@@ -171,6 +171,9 @@ namespace CalradiaRoundtable.Core
             // 议政体（御前会议议题，仅君主可议）：两级问询——选政体，再确认代价与不忠震荡
             GovernmentUI.ProcessPending();
 
+            // M1 连通性测试：自绘 Gauntlet 界面（验证 prefab/ScreenBase/ViewModel 链路，稳定后可删）
+            CalradiaRoundtable.UI.Gauntlet.CouncilTestScreen.ProcessPending();
+
             // 设置变更即时落盘（覆盖 MCM 自动持久化未生效的情况）
             SettingsPersistence.Tick();
         }

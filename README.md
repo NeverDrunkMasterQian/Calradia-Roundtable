@@ -62,16 +62,20 @@ dotnet build "StrategicCouncil\CalradiaRoundtable.csproj" -c Debug --nologo
 
 ### 部署
 
-`bin\Win64_Shipping_Client\` 不是游戏加载点，构建产物必须复制到模块目录，否则游戏加载的仍是旧 DLL：
+`bin\Win64_Shipping_Client\` 不是游戏加载点，构建产物必须同步到模块目录。**要同步的不止 DLL**——`SubModule.xml`、`ModuleData/`、`GUI/`（自绘界面 prefab）都要一起；只拷 DLL 会出现"代码明明写了、界面却不出现"：
 
 ```powershell
-$src = "StrategicCouncil\bin\Win64_Shipping_Client"
-$dst = "…\Mount & Blade II Bannerlord\Modules\CalradiaRoundtable\bin\Win64_Shipping_Client"
-Copy-Item "$src\CalradiaRoundtable.dll" $dst -Force
-Copy-Item "$src\CalradiaRoundtable.pdb" $dst -Force
+$src = "StrategicCouncil"
+$dst = "…\Mount & Blade II Bannerlord\Modules\CalradiaRoundtable"
+
+Copy-Item "$src\SubModule.xml" "$dst\" -Force
+Copy-Item "$src\ModuleData\*"  "$dst\ModuleData\" -Recurse -Force
+Copy-Item "$src\GUI\*"         "$dst\GUI\" -Recurse -Force
+Copy-Item "$src\bin\Win64_Shipping_Client\CalradiaRoundtable.dll" "$dst\bin\Win64_Shipping_Client\" -Force
+Copy-Item "$src\bin\Win64_Shipping_Client\CalradiaRoundtable.pdb" "$dst\bin\Win64_Shipping_Client\" -Force
 ```
 
-游戏运行时会独占该 DLL，部署前需完全退出游戏与启动器。
+游戏或启动器运行时会独占该 DLL，部署前需完全退出两者。
 
 ## 目录结构
 
@@ -79,6 +83,8 @@ Copy-Item "$src\CalradiaRoundtable.pdb" $dst -Force
 StrategicCouncil/
 ├── SubModule.xml
 ├── CalradiaRoundtable.csproj
+├── GUI/Prefabs/               自绘界面（Gauntlet）prefab，自动扫描，无需注册
+├── ModuleData/                配置与本地化 XML
 └── src/
     ├── Models/                  数据模型，不依赖游戏逻辑
     ├── Core/                    引擎逻辑

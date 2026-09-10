@@ -54,6 +54,12 @@
     <!-- ObjectSystem：StringId 等 MBObjectBase 成员定义在此，缺它会导致 CS0012 -->
     <Reference Include="TaleWorlds.ObjectSystem"><HintPath>$(BannerlordManaged)\TaleWorlds.ObjectSystem.dll</HintPath><Private>false</Private></Reference>
 
+    <!-- 自绘 Gauntlet 界面（M1 起）：屏幕框架 + Gauntlet 层。
+         签名已反射本机程序集确认：GauntletLayer(string,int,bool)、LoadMovie(string,ViewModel)、
+         ScreenBase 为抽象类（OnInitialize/OnFinalize 是 protected virtual）、ScreenManager.PushScreen/PopScreen 为静态。 -->
+    <Reference Include="TaleWorlds.ScreenSystem"><HintPath>$(BannerlordManaged)\TaleWorlds.ScreenSystem.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="TaleWorlds.Engine.GauntletUI"><HintPath>$(BannerlordManaged)\TaleWorlds.Engine.GauntletUI.dll</HintPath><Private>false</Private></Reference>
+
     <!-- 四前置程序集：仅引用，不复制。
          Harmony 直接用本机已装的 0Harmony（Bannerlord.Harmony v2.4.2），不再引 Lib.Harmony NuGet，
          避免与游戏运行时 0Harmony 版本错配（蓝图原列 1.2.x 的 NuGet 2.3.3 已过时）。 -->

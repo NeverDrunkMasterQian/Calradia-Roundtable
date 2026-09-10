@@ -100,6 +100,11 @@ namespace CalradiaRoundtable.UI
                 new InquiryElement("strategy", Localizer.Get("privy_agenda_strategy"), null, true,
                     "重开圆桌会议，重新裁定本国的战略决议"
                     + "（建设 / 防御 / 骚扰 / 袭击 / 远征 / 大远征）。"),
+
+                // —— M1 连通性测试（临时项，自绘界面链路验证通过后删除）——
+                new InquiryElement("gauntlet_test", "【测试】自绘界面连通性", null, true,
+                    "打开一块自绘 Gauntlet 界面，用于验证 prefab 扫描 / ScreenBase 推屏 / 数据绑定 / 按钮回调。"
+                    + "属临时调试项，验证通过后即移除。"),
             };
 
             // 城池分配：君主是"处置"，封臣是"申领"——同一个议题，两种身份两种说法
@@ -158,6 +163,10 @@ namespace CalradiaRoundtable.UI
 
                 case "government":
                     GovernmentUI.Request(kingdom);      // 议政体：改制度（仅君主）
+                    return;
+
+                case "gauntlet_test":
+                    Gauntlet.CouncilTestScreen.Request();   // M1 临时：验证自绘界面链路
                     return;
 
                 default:

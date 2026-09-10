@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M1 连通性测试界面（2026-09-11）。
+
+  用途：验证「自绘 Gauntlet 界面」这条链路在本机 v1.5.2 上是否可用——
+  即 prefab 能否被扫描到、ScreenBase 能否挂上 GauntletLayer、ViewModel 绑定与按钮回调是否生效。
+  链路不通则后续所有自绘界面都无从谈起，所以先只做最小可判定的一屏。
+
+  放置位置说明（与网上部分文档不同，以本机官方模块为准）：
+    · prefab 放在**模块根的 `GUI/Prefabs/`**，不是 `ModuleData/`；
+    · **无需在 SubModule.xml 注册**（官方 Native/SandBox/SandBoxCore 的 <Xmls> 里没有任何 GUI 条目，
+      该目录是自动扫描的）。
+
+  资源名均取自官方 prefab 的实际用法：Sprite `BlankWhiteSquare_9`（官方最常用），
+  Brush `WideButton.Flat` / `Popup.Button.Text` / `Kingdom.DecisionTitleMedium.Text` /
+  `Kingdom.DecisionParagraph.Text`。写错资源名会静默不显示，故一律使用官方已有名称。
+-->
+<Prefab>
+  <Window>
+    <!-- 全屏遮罩：证实屏幕确实被推上来（否则仍是游戏画面） -->
+    <Widget Id="CouncilTestOverlay"
+            WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+            Sprite="BlankWhiteSquare_9" Color="#00000099">
+      <Children>
+
+        <!-- 居中面板 -->
+        <Widget Id="CouncilTestPanel"
+                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="760" SuggestedHeight="420"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Sprite="BlankWhiteSquare_9" Color="#1E1E1EF2">
+          <Children>
+
+            <TextWidget Id="CouncilTestTitle"
+                        Text="@Title"
+                        Brush="Kingdom.DecisionTitleMedium.Text"
+                        WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="40"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="34" />
+
+            <TextWidget Id="CouncilTestBody"
+                        Text="@Body"
+                        Brush="Kingdom.DecisionParagraph.Text"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="660" SuggestedHeight="230"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        MarginTop="20" />
+
+            <ButtonWidget Id="CouncilTestCloseButton"
+                          Brush="WideButton.Flat"
+                          WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                          SuggestedWidth="220" SuggestedHeight="52"
+                          HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="30"
+                          Command.Click="ExecuteClose">
+              <Children>
+                <TextWidget Text="@CloseLabel"
+                            Brush="Popup.Button.Text"
+                            WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Children>
+            </ButtonWidget>
+
+          </Children>
+        </Widget>
+
+      </Children>
+    </Widget>
+  </Window>
+</Prefab>

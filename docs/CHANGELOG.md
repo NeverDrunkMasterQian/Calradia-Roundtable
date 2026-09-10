@@ -11,6 +11,22 @@
 > （不含 `.log`/`.bak`，无 `ModuleData`——`<Xmls>` 为空，引擎无需 XML）。
 > 构建：`dotnet build -c Release`，0 警告 0 错误。**注意 `OutputPath` 不分配置**，Release 会覆盖 Debug 产物。
 
+### Added — 自绘 UI（Gauntlet）基础设施 · M1 连通性验证（2026-09-11）
+
+**背景**：原生问询弹窗（`MultiSelectionInquiry`）在"多档位选择"场景下必须滚动、且无法横向对比，决议选择尤其难用——因为**需要横向比较的信息被做成了纵向列表**。定策为自绘 Gauntlet 界面，**原生弹窗保留作兜底**，全量迁移完成后再移除（新旧并存由 `UiPort` 天然支持：只是同一个接口的两份实现）。
+
+**M1 只做一件事：验证链路。** 在链路未验证前铺开写界面等于赌运气。
+
+- 新增 `GUI/Prefabs/CouncilTest.xml`、`src/UI/Gauntlet/CouncilTestScreen.cs`、`CouncilTestViewModel.cs`：最小可判定的一屏（一屏遮罩 + 居中面板 + 文本 + 按钮），四项判定一次过：prefab 扫描 / `ScreenBase` 推屏 / 数据绑定 / 按钮回调。
+- **技术真值（反射本机 v1.5.2 程序集确认，与部分网上文档不符）**：
+  - prefab 放在 **模块根的 `GUI/Prefabs/`**（**不是** `ModuleData/`），且**无需在 `SubModule.xml` 注册**——官方 `Native`/`SandBox`/`SandBoxCore` 的 `<Xmls>` 里没有任何 GUI 条目，该目录是自动扫描的。按网上"注册 `GauntletPrefabs`"的做法会白折腾。
+  - `GauntletLayer(string name, int localOrder, bool shouldClear)`（三参，无默认值）；`LoadMovie(string movieName, ViewModel dataSource)`，movieName 即 prefab **文件名**。
+  - `ScreenBase` 为抽象类，`OnInitialize`/`OnFinalize` 是 `protected virtual`（须 `override`）；`ScreenManager.PushScreen(ScreenBase)`/`PopScreen()` 为静态方法。
+  - 本机程序集里**没有** `ViewCreatorManager`，故直接 `new` 屏幕（`ScreenBase` 有无参构造），少一层依赖。
+  - 资源名一律取自官方 prefab 实际用法：`Sprite="BlankWhiteSquare_9"`（官方最常用），`Brush` 用 `WideButton.Flat` / `Popup.Button.Text` / `Kingdom.DecisionTitleMedium.Text` / `Kingdom.DecisionParagraph.Text`——**资源名写错会静默不显示**，故不自行编造。
+- **⚠️ 部署方式变更（重要）**：此前部署只同步 DLL；自绘界面起必须**整模块同步**（`SubModule.xml` + `ModuleData/` + `GUI/` + DLL），否则界面不会出现。README 部署章节已同步改写。
+- 触发入口：御前会议议事单中的临时项「【测试】自绘界面连通性」，**链路验证通过后移除**。
+
 ### Added — 国家政体系统 + 私盟/派系落地（2026-09-11，重磅更新；DLL 211456）
 
 **与 `StrategicCulture` 正交的新轴**：文化管"能不能/偏好怎么打"，**政体管"怎么议事、怎么执行"**。开局按王国固定，**君主可主动改革**，MCM 有总开关。
