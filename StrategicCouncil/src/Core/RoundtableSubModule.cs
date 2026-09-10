@@ -186,26 +186,22 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         private static void RegisterConversationLines(CampaignGameStarter starter)
         {
-            // 只挂 **lord_talk**（领主对话的**常规主菜单**）：这样本选项与原生对话选项**并列显示**，
-            // 而不是另起一屏把常规选项顶掉。
+            // 引擎真实对话节点（经 UTF-16 字面量扫描本机 v1.5.2 程序集核实，2026-09-11）：
+            //   · `lord_start`   —— 对话**入口**节点；实测会触发（见下）。
+            //   · `lord_pretalk` —— StoryMode 里真实存在的节点，疑即"**常规主菜单**"（原生选项所在）。
+            //   · `lord_talk`    —— **已证伪**：全 DLL 中只作为 `turn_companion_to_lord_talk*` 的子串出现，
+            //                       并非独立节点 token。`AddPlayerLine` 对不存在的 token 会**静默忽略**
+            //                       （不报错、不崩、无日志）——这正是 09-10 "静默回归"的真因。
             //
-            // 教训（2026-09-10）：此前为"让玩家找得到"而额外挂了 lord_start（对话**入口**节点），
-            // 结果第一屏就只剩本选项、覆盖了常规对话。入口节点不该挂功能选项——
-            // 真要追加入口，也应让输出 token 指回 lord_talk 且不影响原生分支。
-            // 【2026-09-11 回归修复】原实现在此**只**挂 `lord_talk`，而实测证明它无效：
-            //   · 与本国王族对话时，日志里 `[御前会议] 对话判定` **0 条** → 选项压根没被构建
-            //     （`AddPlayerLine` 对**不存在的 token 静默忽略**：不报错、不崩、无日志）；
-            //   · `lord_talk` 在游戏全部 XML 中**不存在**，DLL 里的命中全是 C# 方法名
-            //     （`conversation_lord_talk_game_on_condition`），并非可用的对话节点 token。
+            // 09-10 那条定策（"只挂 lord_talk、不挂入口节点 lord_start"）**前提本身是错的**：
+            // 它把常规菜单名记成了 `lord_talk`，引擎里根本没有这个 token，于是改完功能就无声消失。
+            // 规则方向（不挂入口节点）保留，但 token 名必须以**实测/字面量**为准，不得凭记忆。
             //
-            // 00-09-10 那条"改为只挂 lord_talk、去掉 lord_start"的修复因此是**静默回归**——
-            // 此前选项能出现，靠的一直是 `lord_start`；去掉它，功能就无声无息地消失了。
-            //
-            // 现改为**多 token 探针**：三个候选各挂一条、条件里带各自的 token 标记。
-            // 跑一次看日志里哪条标记被打印，即可确定本版本真正的对话节点，随后只保留那一条。
-            // 这是"用实测代替猜测"：对话节点 id 由引擎内部定义，无法从 XML/DLL 可靠推出。
+            // 现保留**两个真实节点**各挂一条（条件里带各自 token 标记，便于日志区分）：
+            //   · `lord_pretalk` —— 期望落点：与原生选项**并列**，符合"只挂常规菜单"的本意；
+            //   · `lord_start`   —— 保底：已实测命中，确保功能不再次静默失效。
+            // 再进游戏与本国领主对话后看日志命中的 `token=`，确认 `lord_pretalk` 生效即可删掉 `lord_start`。
             string text = Localizer.Get("privycouncil_option");
-            AddPrivyProbe(starter, "lord_talk", text);
             AddPrivyProbe(starter, "lord_pretalk", text);
             AddPrivyProbe(starter, "lord_start", text);
 
@@ -213,16 +209,6 @@ namespace CalradiaRoundtable.Core
             // 而在御前会议开议后的「议事单」上挑选——见 PrivyCouncilUI。
         }
 
-        /// <summary>
-        /// 御前会议对话项的显示条件：按玩家身份区分该找谁议事。
-        ///   · 统治者家族（君主）→ 本国**任意**家族族长皆可召见（君主召见诸卿）；
-        ///   · 封臣 → 只能觐见**统治者家族的族长**请其代为召集（封臣无权自行召集诸卿）。
-        /// 两者都要求：对方是家族族长，且与玩家同属一国。
-        ///
-        /// **内含诊断日志（排查用）**：只要和本国任一家族族长对话就会留一行。
-        /// 若日志里**完全看不到**「[御前会议] 对话判定」行，说明是输入 token 没对上
-        /// （选项压根没被构建），而非条件不满足——这正是本次"封臣找不到入口"的头号嫌疑。
-        /// </summary>
         /// <summary>
         /// 把一个探针注册到指定对话 token 上。**仅用于定位真实节点**，找到后应删掉多余的。
         /// 每条探针的 id 不同、条件闭包里带自己的 token 名，便于从日志区分是谁被求值。
@@ -236,6 +222,16 @@ namespace CalradiaRoundtable.Core
                 PrivyCouncilConsequence, 200);
         }
 
+        /// <summary>
+        /// 御前会议对话项的显示条件：按玩家身份区分该找谁议事。
+        ///   · 统治者家族（君主）→ 本国**任意**家族族长皆可召见（君主召见诸卿）；
+        ///   · 封臣 → 只能觐见**统治者家族的族长**请其代为召集（封臣无权自行召集诸卿）。
+        /// 两者都要求：对方是家族族长，且与玩家同属一国。
+        ///
+        /// **内含诊断日志（排查用）**：只要和本国任一家族族长对话就会留一行。
+        /// 若日志里**完全看不到**「[御前会议] 对话判定」行，说明是输入 token 没对上
+        /// （选项压根没被构建），而非条件不满足。
+        /// </summary>
         private static bool PrivyCouncilCondition(string token)
         {
             var partner = Hero.OneToOneConversationHero;

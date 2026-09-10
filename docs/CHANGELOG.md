@@ -18,7 +18,6 @@
 **M1 只做一件事：验证链路。** 在链路未验证前铺开写界面等于赌运气。
 
 - 新增 `GUI/Prefabs/CouncilTest.xml`、`src/UI/Gauntlet/CouncilTestScreen.cs`、`CouncilTestViewModel.cs`：最小可判定的一屏（一屏遮罩 + 居中面板 + 文本 + 按钮），四项判定一次过：prefab 扫描 / `ScreenBase` 推屏 / 数据绑定 / 按钮回调。
-- **输入接通（首测暴露后补齐）**：只 `AddLayer` 会「界面能显示，但鼠标不可见、按钮点不动」。三件缺一不可：`ScreenBase.MouseVisible = true`、`_layer.InputRestrictions.SetInputRestrictions(true, InputUsageMask.All)`、`_layer.IsFocusLayer = true` + `ScreenManager.TrySetFocus(_layer)`；`OnFinalize` 反向交还（`IsFocusLayer=false` + `ResetInputRestrictions()` + `MouseVisible=false`），否则退出本界面后大地图仍以为「有层在接管鼠标」。`InputUsageMask` 在 `TaleWorlds.Library`（**非** `TaleWorlds.InputSystem`）。
 - **技术真值（反射本机 v1.5.2 程序集确认，与部分网上文档不符）**：
   - prefab 放在 **模块根的 `GUI/Prefabs/`**（**不是** `ModuleData/`），且**无需在 `SubModule.xml` 注册**——官方 `Native`/`SandBox`/`SandBoxCore` 的 `<Xmls>` 里没有任何 GUI 条目，该目录是自动扫描的。按网上"注册 `GauntletPrefabs`"的做法会白折腾。
   - `GauntletLayer(string name, int localOrder, bool shouldClear)`（三参，无默认值）；`LoadMovie(string movieName, ViewModel dataSource)`，movieName 即 prefab **文件名**。
@@ -56,6 +55,11 @@
 **改革入口**：御前会议议事单新增「**议政体**」（**仅君主**，封臣不显示）。代价 = **200 影响力 + 50000 第纳尔**，并触发**一轮不忠震荡**（与统治家族关系为负者 +1.5，其余 +0.5）。政体存于 `KingdomState.Government`（**可空枚举**——"没改革过"与"改革成专制"必须可区分）。
 
 ## [未发版] - 2026-09-10 (御前会议议事单 · 协防双向代价 · 分封归王室)
+
+### Fixed（2026-09-11 对话入口静默回归 + 自绘界面输入接通）
+
+- **御前会议对话项静默失效 → 定位到 token 记错**：09-10 那条"只挂 `lord_talk`、不挂入口节点 `lord_start`"的定策**前提是错的**——`lord_talk` 经 UTF-16 字面量扫描本机 v1.5.2 程序集核实，只作为 `turn_companion_to_lord_talk*` 的子串存在，**并非引擎对话节点**；按它挂选项会被 `AddPlayerLine` **静默忽略**（不报错 / 不崩 / 无日志），功能无声消失。引擎真实节点为 `lord_start`（入口）与 `lord_pretalk`（疑即常规主菜单）。现剔除 `lord_talk`，保留两个真实节点各挂一条（条件日志带 `token=` 标记），**已实测 `lord_start` 命中**；待下一次游戏内对话确认 `lord_pretalk` 是否即常规菜单，确认后删掉 `lord_start` 保底项。同步更正 `代码规范.md` 该条规则为"token 名一律以字面量扫描 / 日志实测为准"。
+- **自绘 Gauntlet 界面输入接通**：只 `AddLayer` 会"能显示但鼠标不可见、按钮点不动"。补齐三件：`ScreenBase.MouseVisible=true`、`_layer.InputRestrictions.SetInputRestrictions(true, InputUsageMask.All)`、`_layer.IsFocusLayer=true` + `ScreenManager.TrySetFocus(_layer)`；`OnFinalize` 反向交还（`IsFocusLayer=false` + `ResetInputRestrictions()` + `MouseVisible=false`），否则退出后大地图仍以为有层接管鼠标。`InputUsageMask` 在 `TaleWorlds.Library`（**非** `TaleWorlds.InputSystem`）。
 
 ### Fixed（2026-09-11 全量代码审核后的修复批次）
 **高（全修）**
