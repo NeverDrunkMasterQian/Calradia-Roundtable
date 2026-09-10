@@ -1,4 +1,5 @@
 using System.Text;
+using TaleWorlds.Library;   // InputUsageMask 在此（已反射确认，不在 TaleWorlds.InputSystem）
 using CalradiaRoundtable.Core;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.Engine.GauntletUI;
@@ -73,7 +74,21 @@ namespace CalradiaRoundtable.UI.Gauntlet
 
             _layer = new GauntletLayer("CouncilTestLayer", 1, false);
             _layer.LoadMovie(MovieName, _viewModel);
+
+            // —— 输入接通（2026-09-11 首测暴露的问题）——
+            // 只推屏而不开输入权限时，界面**能显示但鼠标不可见、按钮点不动**
+            // （实测：靠切窗口能找回光标，按钮仍无响应）。
+            // 三件缺一不可：
+            //   ① 屏幕层声明鼠标可见（ScreenBase.MouseVisible）
+            //   ② 本层允许鼠标输入（ScreenLayer.InputRestrictions）
+            //   ③ 本层取得焦点（ScreenLayer.IsFocusLayer + ScreenManager.TrySetFocus）
+            // 签名均已反射本机程序集确认：InputRestrictions.SetInputRestrictions(bool, InputUsageMask)。
+            MouseVisible = true;
+            _layer.InputRestrictions.SetInputRestrictions(true, InputUsageMask.All);
+            _layer.IsFocusLayer = true;
+
             AddLayer(_layer);
+            ScreenManager.TrySetFocus(_layer);
         }
 
         protected override void OnFinalize()
@@ -81,10 +96,14 @@ namespace CalradiaRoundtable.UI.Gauntlet
             if (_viewModel != null) _viewModel.CloseRequested -= OnCloseRequested;
             if (_layer != null)
             {
+                // 交还输入：不清掉的话，退出本界面后大地图会继续以为"有层在接管鼠标"
+                _layer.IsFocusLayer = false;
+                _layer.InputRestrictions.ResetInputRestrictions();
                 RemoveLayer(_layer);
                 _layer = null;
             }
             _viewModel = null;
+            MouseVisible = false;
 
             base.OnFinalize();
         }

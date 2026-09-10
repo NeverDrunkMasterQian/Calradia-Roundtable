@@ -18,6 +18,7 @@
 **M1 只做一件事：验证链路。** 在链路未验证前铺开写界面等于赌运气。
 
 - 新增 `GUI/Prefabs/CouncilTest.xml`、`src/UI/Gauntlet/CouncilTestScreen.cs`、`CouncilTestViewModel.cs`：最小可判定的一屏（一屏遮罩 + 居中面板 + 文本 + 按钮），四项判定一次过：prefab 扫描 / `ScreenBase` 推屏 / 数据绑定 / 按钮回调。
+- **输入接通（首测暴露后补齐）**：只 `AddLayer` 会「界面能显示，但鼠标不可见、按钮点不动」。三件缺一不可：`ScreenBase.MouseVisible = true`、`_layer.InputRestrictions.SetInputRestrictions(true, InputUsageMask.All)`、`_layer.IsFocusLayer = true` + `ScreenManager.TrySetFocus(_layer)`；`OnFinalize` 反向交还（`IsFocusLayer=false` + `ResetInputRestrictions()` + `MouseVisible=false`），否则退出本界面后大地图仍以为「有层在接管鼠标」。`InputUsageMask` 在 `TaleWorlds.Library`（**非** `TaleWorlds.InputSystem`）。
 - **技术真值（反射本机 v1.5.2 程序集确认，与部分网上文档不符）**：
   - prefab 放在 **模块根的 `GUI/Prefabs/`**（**不是** `ModuleData/`），且**无需在 `SubModule.xml` 注册**——官方 `Native`/`SandBox`/`SandBoxCore` 的 `<Xmls>` 里没有任何 GUI 条目，该目录是自动扫描的。按网上"注册 `GauntletPrefabs`"的做法会白折腾。
   - `GauntletLayer(string name, int localOrder, bool shouldClear)`（三参，无默认值）；`LoadMovie(string movieName, ViewModel dataSource)`，movieName 即 prefab **文件名**。
