@@ -192,11 +192,22 @@ namespace CalradiaRoundtable.Core
             // 教训（2026-09-10）：此前为"让玩家找得到"而额外挂了 lord_start（对话**入口**节点），
             // 结果第一屏就只剩本选项、覆盖了常规对话。入口节点不该挂功能选项——
             // 真要追加入口，也应让输出 token 指回 lord_talk 且不影响原生分支。
-            starter.AddPlayerLine(
-                "calradia_roundtable_privycouncil",
-                "lord_talk", "lord_talk",
-                Localizer.Get("privycouncil_option"),
-                PrivyCouncilCondition, PrivyCouncilConsequence, 200);
+            // 【2026-09-11 回归修复】原实现在此**只**挂 `lord_talk`，而实测证明它无效：
+            //   · 与本国王族对话时，日志里 `[御前会议] 对话判定` **0 条** → 选项压根没被构建
+            //     （`AddPlayerLine` 对**不存在的 token 静默忽略**：不报错、不崩、无日志）；
+            //   · `lord_talk` 在游戏全部 XML 中**不存在**，DLL 里的命中全是 C# 方法名
+            //     （`conversation_lord_talk_game_on_condition`），并非可用的对话节点 token。
+            //
+            // 00-09-10 那条"改为只挂 lord_talk、去掉 lord_start"的修复因此是**静默回归**——
+            // 此前选项能出现，靠的一直是 `lord_start`；去掉它，功能就无声无息地消失了。
+            //
+            // 现改为**多 token 探针**：三个候选各挂一条、条件里带各自的 token 标记。
+            // 跑一次看日志里哪条标记被打印，即可确定本版本真正的对话节点，随后只保留那一条。
+            // 这是"用实测代替猜测"：对话节点 id 由引擎内部定义，无法从 XML/DLL 可靠推出。
+            string text = Localizer.Get("privycouncil_option");
+            AddPrivyProbe(starter, "lord_talk", text);
+            AddPrivyProbe(starter, "lord_pretalk", text);
+            AddPrivyProbe(starter, "lord_start", text);
 
             // 注：议题（战略决议 / 分配城市等）不在对话里选，
             // 而在御前会议开议后的「议事单」上挑选——见 PrivyCouncilUI。
@@ -212,7 +223,20 @@ namespace CalradiaRoundtable.Core
         /// 若日志里**完全看不到**「[御前会议] 对话判定」行，说明是输入 token 没对上
         /// （选项压根没被构建），而非条件不满足——这正是本次"封臣找不到入口"的头号嫌疑。
         /// </summary>
-        private static bool PrivyCouncilCondition()
+        /// <summary>
+        /// 把一个探针注册到指定对话 token 上。**仅用于定位真实节点**，找到后应删掉多余的。
+        /// 每条探针的 id 不同、条件闭包里带自己的 token 名，便于从日志区分是谁被求值。
+        /// </summary>
+        private static void AddPrivyProbe(CampaignGameStarter starter, string token, string text)
+        {
+            starter.AddPlayerLine(
+                "calradia_roundtable_privycouncil_" + token,
+                token, token, text,
+                () => PrivyCouncilCondition(token),
+                PrivyCouncilConsequence, 200);
+        }
+
+        private static bool PrivyCouncilCondition(string token)
         {
             var partner = Hero.OneToOneConversationHero;
             var playerClan = Clan.PlayerClan;
@@ -227,11 +251,12 @@ namespace CalradiaRoundtable.Core
 
             bool ok = isLeader && sameKingdom && (playerRuler || isRulerClan);
 
-            // 只在本国族长这一"近失"情形下留痕，避免与无关 NPC 的对话把日志刷爆
+            // 只在本国族长这一"近失"情形下留痕，避免与无关 NPC 的对话把日志刷爆。
+            // **务必带上 token 名**：这正是判定"哪个 token 真正生效"的唯一依据。
             if (isLeader && sameKingdom)
             {
                 RoundtableDiagnostics.LogError(
-                    $"[御前会议] 对话判定：对方={partner.Name}"
+                    $"[御前会议] 对话判定(token={token})：对方={partner.Name}"
                     + $" 我方是君主={playerRuler} 对方是统治家族={isRulerClan}"
                     + $" → {(ok ? "显示" : "不显示")}");
             }
