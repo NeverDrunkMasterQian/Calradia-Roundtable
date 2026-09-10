@@ -1,0 +1,683 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Actions;   // ChangeClanInfluenceAction：扣请求方影响力
+using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.CampaignSystem.Settlements;
+using CalradiaRoundtable.Models;
+
+namespace CalradiaRoundtable.Core
+{
+    /// <summary>
+    /// 协防请求引擎（2026-09-09，⑨）：
+    /// 每日检视本国各封臣据点是否遭敌威胁；遭威胁且其领主尚未提出请求时，生成协防请求。
+    ///   · 被请求方是**玩家家族** → 弹确认框由玩家定夺；
+    ///   · AI 之间 → 自动裁定，只在玩家所属王国给一行提示（避免全球数千条刷屏）。
+    /// 批准效果（2026-09-10 改制后）：出兵家族从自家城池**抽出民兵**进驻求援据点
+    /// （`settlement.Militia += sent`，拆东墙补西墙），请求方按 **1 民兵 = 10 第纳尔 = 1 影响力**
+    /// 混合支付给出兵各家；**不碰**国库、繁荣度与治安/忠诚。请求方更感倚仗（不忠略降）。
+    /// 驳回：关系 −10；不忠仅当"本帮得上却拒绝"时才记。威胁已解的请求自动作罢，不触发效果。
+    /// </summary>
+    public static class DefenseRequestEngine
+    {
+        /// <summary>判定"遭敌威胁"的敌军半径（世界单位，约等同 Bannerlord 地图距离）。</summary>
+        private const float ThreatRadius = 35f;
+
+        /// <summary>
+        /// 协防冷却天数：同一家族就**同一地区**向**同一被请求家族**求援，至少间隔 7 天。
+        /// 键＝「请求家族 | 据点 | 被请求家族」，存于 <see cref="KingdomState.DefenseCooldowns"/>。
+        ///
+        /// 用户反馈"现在整天就在那忙着批协防了"——敌军团在境内游弋的时间远不止一天，
+        /// 旧逻辑下每天都重新提请一次，玩家被同一个求援反复打断。
+        /// 冷却按**地区**而非按家族全局计算：A 城告急不妨碍 B 城同时求援，
+        /// 但同一座城 7 天内只惊动同一家一次。
+        /// </summary>
+        public const int DefenseCooldownDays = 7;
+
+        /// <summary>一名民兵折算的第纳尔代价（**1 民兵 = 10 第纳尔**）。</summary>
+        public const int DenarsPerMilitia = 10;
+
+        /// <summary>一名民兵折算的影响力代价（**1 民兵 = 1 影响力**）。</summary>
+        public const int InfluencePerMilitia = 1;
+
+        /// <summary>
+        /// 单次协防征调民兵的**基准量**。实际派出量还要受两头限制：
+        ///   ① 统治家族名下城镇/城堡**可调出的民兵总数**——协防是拆东墙补西墙，不凭空造兵；
+        ///   ② 请求方**付得起的量**（按 1 民兵 = 10 第纳尔 / 1 影响力折算，支持混合支付）。
+        ///
+        /// 2026-09-10 改制（用户定策）：旧实现是"凭空 +250 民兵且连带属村 +80，再抽当地繁荣度"，
+        /// 实测副作用是"一旦敌方协防基本等于打不进去"——凭空造兵只会让守方越来越硬。
+        /// 改为**调动**后，守军总量不变、只是从王室直辖城池挪到求援据点，
+        /// 王室自己的城因此变空虚，攻方仍有机可乘。
+        /// </summary>
+        /// <summary>城市作为求援据点时的民兵需求基准。</summary>
+        public const int TownMilitiaNeed = 300;
+
+        /// <summary>城堡作为求援据点时的民兵需求基准。</summary>
+        public const int CastleMilitiaNeed = 200;
+
+        /// <summary>求援据点每座下辖村庄追加的民兵需求。</summary>
+        public const int VillageMilitiaNeed = 80;
+
+        /// <summary>
+        /// 一次协防**需要多少民兵**——按求援据点自身的规模**算出来**，而不是写死一个数：
+        ///   城市 300 ＋ 每座属村 80；城堡 200 ＋ 每座属村 80。
+        ///
+        /// 例：城市「拉格塔」下辖 3 座村 → 300 ＋ 3×80 = **540 名**，按 1 民兵 10 第纳尔折 **5400 第纳尔**。
+        /// 早期这是笔咬牙的开支；后期前线则请得起——且可以**一次请很多家一起来**（见 Resolve 的多家分摊）。
+        ///
+        /// 2026-09-10 用户定策：原先写死 250，既与据点规模脱节，也让"大城与小堡同样价钱"说不通。
+        /// </summary>
+        public static int RequiredMilitia(Settlement target)
+        {
+            if (target == null) return 0;
+
+            int baseNeed = target.IsTown ? TownMilitiaNeed
+                         : (target.IsCastle ? CastleMilitiaNeed : 0);
+
+            int villages = 0;
+            try { villages = target.BoundVillages?.Count ?? 0; }
+            catch { /* 取属村失败则按 0 计，不影响主城需求 */ }
+
+            return baseNeed + villages * VillageMilitiaNeed;
+        }
+
+        /// <summary>驳回协防请求时，请求方与出兵方之间的**关系**代价（扣 10 点）。</summary>
+        private const int DenyRelationPenalty = 10;
+
+        /// <summary>
+        /// 关系代价折算成不忠的**折扣比例**：不忠 = 关系代价 × 5% = 0.5。
+        ///
+        /// 且**仅当"本帮得上却拒绝"时才记这 0.5 点不忠**：
+        /// 因无兵可出、或请求方付不起而驳回，属于"帮不了"而非"不肯帮"，
+        /// 再记不忠便是冤枉——偏偏这类正是驳回的绝大多数（实测驳回率超 80%，
+        /// 根因是许多家族被烧村、本就没有足够民兵）。
+        /// </summary>
+        private const float RelationToDisloyaltyRatio = 0.05f;
+
+        /// <summary>够格当被请求方的"有钱"门槛（第纳尔）。</summary>
+        private const int ProviderGoldBar = 20000;
+
+        /// <summary>够格当被请求方的"有影响力"门槛。</summary>
+        private const float ProviderInfluenceBar = 100f;
+
+        /// <summary>够格当被请求方的"兵力充足"门槛（名下城池民兵总量）。</summary>
+        private const int ProviderMilitiaBar = 400;
+
+        /// <summary>已裁决请求的留存天数（超过即从列表清除，允许同一据点日后再次请援）。</summary>
+        private const int ResolvedKeepDays = 25;
+
+        /// <summary>每日调用：生成/裁处本国的协防请求。</summary>
+        public static void UpdateDefenseRequests(Kingdom kingdom, KingdomState state)
+        {
+            if (kingdom == null || state == null) return;
+            state.DefenseRequests ??= new List<DefenseRequest>();
+
+            int today = RoundtableEngine.CurrentDay;
+
+            // 清理：已裁决且超过留存期的请求删除，腾出名额让同据点可再次请援
+            state.DefenseRequests.RemoveAll(r => r.Resolved && today - r.Day > ResolvedKeepDays);
+
+            bool playerRuler = RoundtableEngine.IsPlayerRuler(kingdom);
+
+            // 1) 遍历本国封臣据点：遭威胁且尚无未裁决请求 → 生成请求
+            foreach (var settlement in Settlement.All)
+            {
+                if (!IsOwnVassalSettlement(settlement, kingdom)) continue;
+                // 付不起协防代价就不提请——让 AI 在求援上更审慎，而不是一有风吹草动就张口
+                if (!CanRequesterPay(settlement.OwnerClan)) continue;
+                if (!IsThreatened(settlement, kingdom)) continue;
+                if (state.DefenseRequests.Any(r => !r.Resolved && r.SettlementId == settlement.StringId))
+                    continue;   // 已有待裁决请求，不重复生成
+
+                // 被请求方＝王国内**够格的另一家**（有钱 / 有影响力 / 领地安全且兵力充足）
+                var provider = PickProviderClan(kingdom, settlement.OwnerClan, settlement);
+                if (provider == null) continue;   // 举国无人帮衬得起，本次不提请
+
+                // 冷却：同一家族就同一地区、向同一被请求家族求援，7 天内只提一次
+                string requesterId = settlement.OwnerClan?.StringId;
+                if (IsOnCooldown(state, requesterId, settlement.StringId, provider.StringId, today))
+                    continue;
+                RecordCooldown(state, requesterId, settlement.StringId, provider.StringId, today);
+
+                state.DefenseRequests.Add(new DefenseRequest
+                {
+                    RequestingClanId = settlement.OwnerClan?.StringId,
+                    ProviderClanId = provider.StringId,
+                    SettlementId = settlement.StringId,
+                    Day = today,
+                });
+            }
+
+            // 2) 处理所有未裁决请求：威胁已解则作罢；否则玩家君主入队追问、AI 君主自动裁定
+            foreach (var req in state.DefenseRequests.Where(r => !r.Resolved).ToList())
+            {
+                var settlement = FindSettlement(req.SettlementId);
+                if (settlement == null || !IsThreatened(settlement, kingdom))
+                {
+                    req.Resolved = true;   // 威胁解除，作罢（不触发效果）
+                    continue;
+                }
+
+                var provider = FindClan(req.ProviderClanId);
+                if (provider == null)
+                {
+                    // 被请求方已覆灭或失效：补挑一家，仍挑不到就作罢
+                    provider = PickProviderClan(kingdom, FindClan(req.RequestingClanId), settlement);
+                    if (provider == null) { req.Resolved = true; continue; }
+                    req.ProviderClanId = provider.StringId;
+                }
+
+                if (provider == Clan.PlayerClan)
+                {
+                    // AI 请**玩家家族**出兵 → 弹确认框，由玩家定夺（不代玩家决定）
+                    UiPort.EnqueueDefenseRequest(kingdom, state, req);
+                    continue;
+                }
+
+                // AI 之间互相请求 → 自动裁定，只给一行提示，不打断玩家
+                Resolve(kingdom, state, req, AutoApprove(kingdom, req));
+            }
+        }
+
+        /// <summary>是否"本国封臣（非统治家族）拥有的城镇/城堡"。</summary>
+        private static bool IsOwnVassalSettlement(Settlement s, Kingdom k)
+        {
+            if (s == null || (!s.IsTown && !s.IsCastle)) return false;
+            if (s.MapFaction != k) return false;
+            var owner = s.OwnerClan;
+            if (owner == null || owner.Kingdom != k) return false;
+            return owner != k.RulingClan;   // 君主自己的城不向自己请援
+        }
+
+        /// <summary>
+        /// 据点是否遭敌威胁：**必须有敌国军团（Army）**逼近到 ThreatRadius 内才算。
+        ///
+        /// 2026-09-10 收紧（用户反馈"随便有个部队跑过去就要求协防"）：
+        /// 原判定只要**任意**敌国领主部队路过就成立，而战役里领主部队四处游弋本就是常态，
+        /// 于是协防请求满天飞、玩家"整天就在那忙着批协防"。
+        /// 一支散兵路过构不成威胁，**成建制的军团压境**才值得惊动国内调兵。
+        /// （围城方就贴在据点上、距离≈0；若围城部队隶属军团则照常命中。）
+        /// </summary>
+        private static bool IsThreatened(Settlement s, Kingdom k)
+        {
+            var sp = s.GetPosition2D;
+            foreach (var party in MobileParty.All)
+            {
+                if (party == null || !party.IsLordParty || party.LeaderHero == null) continue;
+                // 只认军团：Army 非空表示该部队隶属某个军团（军团长本人的部队亦然）
+                if (party.Army == null) continue;
+                var pf = party.MapFaction;
+                if (pf == null || pf == k || !(pf is Kingdom enemy)) continue;
+                if (!k.IsAtWarWith(enemy)) continue;
+                if (sp.Distance(party.GetPosition2D) <= ThreatRadius) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 描述据点当前受到的威胁（"谁、在哪、被谁威胁"），供协防问询显示。
+        ///
+        /// 存在理由（2026-09-10）：玩家反馈"协防感觉不大"。根因之一是只说了"某家族某据点遭威胁"，
+        /// 却没说**敌军是谁、离多远**——信息不足时批准/驳回都成了无脑按钮，自然没有决策感。
+        /// 把威胁来源摆在明面上，玩家才谈得上判断"值不值得救"。
+        /// </summary>
+        public static string ThreatText(Settlement s, Kingdom k)
+        {
+            if (s == null || k == null) return "威胁不明";
+
+            var sp = s.GetPosition2D;
+            MobileParty nearest = null;
+            float best = float.MaxValue;
+
+            foreach (var party in MobileParty.All)
+            {
+                if (party == null || !party.IsLordParty || party.LeaderHero == null) continue;
+                if (party.Army == null) continue;   // 与 IsThreatened 同口径：只认军团
+                var pf = party.MapFaction;
+                if (pf == null || pf == k || !(pf is Kingdom enemy)) continue;
+                if (!k.IsAtWarWith(enemy)) continue;
+
+                float d = sp.Distance(party.GetPosition2D);
+                if (d <= ThreatRadius && d < best) { best = d; nearest = party; }
+            }
+
+            if (nearest == null) return "暂无敌军军团在附近";
+            string who = nearest.LeaderHero?.Name?.ToString() ?? "某领主";
+            string faction = nearest.MapFaction?.Name?.ToString() ?? "敌国";
+            return $"{faction} 的 {who} 率军团逼近（约 {best:F0} 里）";
+        }
+
+        /// <summary>
+        /// 该据点当前是否遭敌军威胁（对外暴露，供"选兵源"界面把**前线**领地标注出来）。
+        /// 玩家若从前线要塞抽兵，等于自拆屏障，界面必须让他看得见这个风险。
+        /// </summary>
+        public static bool IsSettlementThreatened(Settlement s, Kingdom k) => IsThreatened(s, k);
+
+        /// <summary>AI 君主是否批准：与请求方关系尚可且国库付得起即批准。</summary>
+        private static bool AutoApprove(Kingdom kingdom, DefenseRequest req)
+        {
+            var clan = FindClan(req.RequestingClanId);
+            if (clan == null) return false;   // 孤儿请求（领主家族缺失）不批准
+
+            // 请求方付不起就不批——派兵按"1 民兵 = 10 第纳尔 = 1 影响力"计价，不是白给
+            if (!CanRequesterPay(clan)) return false;
+
+            // 被请求方自己无兵可调时也不批：协防是拆东墙补西墙，没有东墙可拆就无从驰援
+            var settlement = FindSettlement(req.SettlementId);
+            var provider = FindClan(req.ProviderClanId);
+            if (ClanMilitiaAvailable(provider, settlement) <= 0) return false;
+
+            int rel = kingdom.RulingClan != null ? clan.GetRelationWithClan(kingdom.RulingClan) : 0;
+            return rel >= -20;
+        }
+
+        /// <summary>裁定协防请求：落定效果并标记已裁决（重复裁定由 req.Resolved 守卫）。</summary>
+        /// <param name="sourceIds">
+        /// 可选的**指定兵源**（据点 StringId 列表）：由出兵方在界面上手动挑选"从哪几块领地抽兵"。
+        /// 给了就**只在指定范围内抽**，抽多少算多少（哪怕凑不满需求也不动别的领地）——
+        /// 自动算法按民兵余量从多到少取，很可能把**前线要塞**的兵抽空，故必须由玩家说了算。
+        /// 不指定（AI 之间）则走原来的"本家优先、不足再请别家"。
+        /// </param>
+        public static void Resolve(Kingdom kingdom, KingdomState state, DefenseRequest req, bool approve,
+            List<string> sourceIds = null)
+        {
+            if (req == null || req.Resolved) return;
+            req.Resolved = true;
+
+            var settlement = FindSettlement(req.SettlementId);
+            var clan = FindClan(req.RequestingClanId);
+            var provider = FindClan(req.ProviderClanId);   // 被请求出兵的家族（非王室专属）
+            string sName = settlement?.Name?.ToString() ?? "据点";
+            string cName = clan?.Name?.ToString() ?? "某家族";
+            string pName = provider?.Name?.ToString() ?? "友邻家族";
+
+            if (approve)
+            {
+                // 协防 = **拆东墙补西墙**：自统治家族名下的城镇/城堡**征调**民兵，送往求援据点。
+                // 守军总量不变、只是挪了地方，故王室自己的城会相应空虚——
+                // 旧实现"凭空造兵"正是"一旦敌方协防基本打不进去"的根源，此处从根上改掉。
+                int sent = 0;
+                int sources = 0;
+                string costText = "无（王室无兵可调）";
+
+                if (settlement != null)
+                {
+                    // 需求量按据点规模算：城市 300 + 属村 80/座，城堡 200 + 属村 80/座
+                    int need = RequiredMilitia(settlement);
+                    // 派得出多少，还受"请求方付得起多少"限制（1 民兵 = 10 第纳尔 = 1 影响力）
+                    int affordable = AffordableMilitia(clan);
+                    int goal = Math.Min(need, affordable);
+
+                    if (goal <= 0)
+                    {
+                        costText = "无（请求方付不起）";
+                    }
+                    else
+                    {
+                        int missing = goal;
+                        var parts = new List<string>();
+
+                        bool manual = sourceIds != null && sourceIds.Count > 0;
+                        // 2026-09-11 审核修正：手动兵源路径必须过滤 null。
+                        // provider 由 FindClan(ProviderClanId) 解析而来，家族灭亡/读档失效时会是 null，
+                        // 而下面 `c.Name` / `PayMixed(clan, c, ...)` 会直接 NRE。
+                        var contributors = manual
+                            ? (provider != null ? new List<Clan> { provider } : new List<Clan>())
+                            : BuildContributors(kingdom, clan, settlement, provider);
+
+                        foreach (var c in contributors)
+                        {
+                            if (missing <= 0) break;
+
+                            // 手动指定兵源时只在选定领地里抽；否则按该家族民兵余量从多到少自动取
+                            int take;
+                            int n;
+                            if (manual) take = DrawFromSettlements(sourceIds, settlement, missing, out n);
+                            else take = DrawMilitiaFromClan(c, settlement, missing, out n);
+
+                            if (take <= 0) continue;
+
+                            sent += take;
+                            sources += n;
+                            missing -= take;
+                            parts.Add($"{c.Name} 收 {PayMixed(clan, c, take)}");
+
+                            if (manual) break;   // 指定兵源只此一家（玩家自己的领地）
+                        }
+
+                        if (sent > 0)
+                        {
+                            settlement.Militia += sent;
+                            costText = parts.Count > 0 ? string.Join("；", parts) : "无（无人出兵）";
+                        }
+                    }
+                }
+
+                // 请求方更感倚仗：不忠略降
+                AdjustDisloyalty(state, clan, -1.0f);
+
+                RoundtableDiagnostics.Log(
+                    $"[协防] {kingdom.Name}：应 {cName} 之请驰援「{sName}」，需求 {RequiredMilitia(settlement)} 名，"
+                    + $"实到 {sent} 名（动用 {sources} 座城池，起于 {pName}）；请求方付出 {costText}");
+
+                // AI 之间只在玩家所属王国里给一行提示（否则全球几千条会淹没对话栏）
+                if (provider != Clan.PlayerClan && kingdom == Clan.PlayerClan?.Kingdom)
+                    RoundtableDiagnostics.Notify(
+                        $"[协防] {pName} 出兵 {sent} 名驰援 {cName} 的「{sName}」（收 {costText}）。");
+            }
+            else
+            {
+                // 本帮得上却拒绝，才算政治上的怠慢；帮不了的（无兵/对方付不起）只损关系、不记不忠
+                bool couldHelp = ClanMilitiaAvailable(provider, settlement) > 0
+                                 && AffordableMilitia(clan) > 0;
+
+                // 驳回：请求方与出兵方之间关系受损（10 点）
+                AdjustRelation(provider, clan, -DenyRelationPenalty);
+                if (couldHelp)
+                    AdjustDisloyalty(state, clan, DenyRelationPenalty * RelationToDisloyaltyRatio);
+
+                RoundtableDiagnostics.Log(
+                    $"[协防] {kingdom.Name}：{pName} 驳回 {cName} 对「{sName}」的协防请求"
+                    + $"（关系 -{DenyRelationPenalty}"
+                    + (couldHelp ? $"；本可出兵却拒绝，不忠 +{DenyRelationPenalty * RelationToDisloyaltyRatio:F1}" : "；无兵/对方付不起，不记不忠")
+                    + "）");
+
+                if (provider == Clan.PlayerClan)
+                    RoundtableDiagnostics.Notify(
+                        $"你驳回了 {cName} 对「{sName}」的协防请求；与对方关系 -{DenyRelationPenalty}。");
+            }
+        }
+
+        /// <summary>
+        /// 调整两家族族长之间的个人关系（协防被驳回时，请求方自然对出兵方有怨）。
+        /// 走 ChangeRelationAction 以复用原生的关系变更流程与边界处理。
+        /// </summary>
+        private static void AdjustRelation(Clan a, Clan b, int delta)
+        {
+            var ha = a?.Leader;
+            var hb = b?.Leader;
+            if (ha == null || hb == null || ha == hb) return;
+            try { ChangeRelationAction.ApplyRelationChangeBetweenHeroes(ha, hb, delta); }
+            catch { /* 关系调整失败不影响协防判定 */ }
+        }
+
+        /// <summary>微调请求方家族的不忠值（封臣对君主的离心），夹在 [0,10]。</summary>
+        private static void AdjustDisloyalty(KingdomState state, Clan clan, float delta)
+        {
+            if (state == null || clan == null) return;
+            state.ObedienceRecords ??= new List<ClanObedienceRecord>();
+            var rec = state.ObedienceRecords.FirstOrDefault(r => r.ClanId == clan.StringId);
+            if (rec == null)
+            {
+                rec = new ClanObedienceRecord { ClanId = clan.StringId };
+                state.ObedienceRecords.Add(rec);
+            }
+            rec.DisloyaltyScore = Math.Max(0f, Math.Min(10f, rec.DisloyaltyScore + delta));
+        }
+
+        /// <summary>
+        /// 御前会议「议协防」：君主**主动**为某座城调拨守备（2026-09-10）。
+        ///
+        /// 与批准一次协防请求是**同一套后果**（地区民兵 + 被协防地区繁荣度代价），
+        /// 差别只在发起方：这里是君主先手加强防务，而不是等封臣张口求援。
+        /// 城若由封臣领有，仍向其索取影响力——受益者付费；王室自领则由王室自担。
+        /// </summary>
+        public static void ProactiveReinforce(Kingdom kingdom, KingdomState state, Settlement settlement)
+        {
+            if (kingdom == null || state == null || settlement == null) return;
+
+            // 主动协防同样走"征调"：从**玩家家族**名下其他城池调兵过去，由受益方按民兵计价买单
+            var provider = Clan.PlayerClan;
+            int sources = 0;
+            int sent = DrawMilitiaFromClan(provider, settlement, RequiredMilitia(settlement), out sources);
+            if (sent > 0) settlement.Militia += sent;
+
+            var owner = settlement.OwnerClan;
+            string costText = (owner != null && owner != provider)
+                ? PayMixed(owner, provider, sent)
+                : "无（本家领地，代价由自家承担）";
+
+            RoundtableDiagnostics.Log(
+                $"[协防] {kingdom.Name} 主动为「{settlement.Name}」调拨守备"
+                + $"（自 {sources} 座王室城池征调民兵 {sent} 名；{costText}）");
+            RoundtableDiagnostics.Notify(
+                $"你为「{settlement.Name}」调拨了守备：自 {sources} 座王室城池征调 {sent} 名民兵；"
+                + $"代价：{costText}。");
+        }
+
+        /// <summary>
+        /// 从统治家族名下城镇/城堡**征调**民兵（拆东墙补西墙），返回实际征调数；
+        /// sources 返回动用了几座王室城池。
+        ///
+        /// 只从城镇/城堡征调、不动村庄：村庄并非独立封地，可调之兵也有限。
+        /// 按民兵余量从多到少取——先抽兵最多的城，尽量少动几座城、少伤几处防务。
+        /// </summary>
+        private static int DrawMilitiaFromClan(Clan provider, Settlement target, int need, out int sources)
+        {
+            sources = 0;
+            if (provider == null || target == null || need <= 0) return 0;
+
+            var pool = Settlement.All
+                .Where(s => s != null && (s.IsTown || s.IsCastle)
+                            && s.OwnerClan == provider && s != target && s.Militia >= 1f)
+                .OrderByDescending(s => s.Militia)
+                .ToList();
+            if (pool.Count == 0) return 0;
+
+            int sent = 0;
+            foreach (var s in pool)
+            {
+                if (sent >= need) break;
+                int take = (int)Math.Min(s.Militia, need - sent);
+                if (take <= 0) continue;
+
+                s.Militia -= take;
+                sent += take;
+                sources++;
+            }
+            return sent;
+        }
+
+        /// <summary>
+        /// 请求方按"**1 民兵 = 10 第纳尔 = 1 影响力**"**混合支付**：先用第纳尔，不足部分折算成影响力。
+        /// 第纳尔交付给出兵的统治家族（出兵的补偿），影响力为政治代价、直接消耗。
+        /// 返回用于日志/提示的文案。
+        /// </summary>
+        private static string PayMixed(Clan payer, Clan payee, int militia)
+        {
+            int totalDenars = militia * DenarsPerMilitia;
+            if (payer?.Leader == null || totalDenars <= 0) return "无（请求方无法支付）";
+
+            int gold = (int)Math.Min(totalDenars, Math.Max(0, payer.Gold));
+            if (gold > 0)
+            {
+                try { payer.Leader.ChangeHeroGold(-gold); }
+                catch { gold = 0; }
+            }
+
+            int remain = totalDenars - gold;
+            int influence = remain / DenarsPerMilitia;
+            if (influence > 0)
+            {
+                try
+                {
+                    ChangeClanInfluenceAction.Apply(payer,
+                        -Math.Min(influence, Math.Max(0f, payer.Influence)));
+                }
+                catch { /* 扣费失败不影响协防生效 */ }
+            }
+
+            if (gold > 0 && payee?.Leader != null && payee != payer)
+            {
+                try { payee.Leader.ChangeHeroGold(gold); } catch { }
+            }
+
+            return $"{gold} 第纳尔 + {influence} 影响力";
+        }
+
+        /// <summary>某家族名下城镇/城堡当前可调出的民兵总数（**只读**，不改动任何数值）。</summary>
+        public static int ClanMilitiaAvailable(Clan provider, Settlement target)
+        {
+            if (provider == null) return 0;
+
+            float sum = 0f;
+            foreach (var s in Settlement.All)
+            {
+                if (s == null || s == target) continue;
+                if (!s.IsTown && !s.IsCastle) continue;
+                if (s.OwnerClan != provider) continue;
+                sum += s.Militia;
+            }
+            return (int)sum;
+        }
+
+        /// <summary>
+        /// 该家族是否**够格当被请求方**（2026-09-10 用户定策，条件从简）：
+        ///   ① 有钱（Gold ≥ ProviderGoldBar），或
+        ///   ② 有影响力（Influence ≥ ProviderInfluenceBar），或
+        ///   ③ 领地安全且兵力充足（名下城池民兵总量达标，且自家没有遭威胁的据点）。
+        /// 三条任一满足即可——封臣之间本就是"谁拿得出谁帮衬"，不必人人都是豪强。
+        /// </summary>
+        private static bool IsQualifiedProvider(Clan clan, Kingdom kingdom, Settlement target)
+        {
+            if (clan?.Leader == null || !clan.Leader.IsAlive) return false;
+            if (kingdom != null && clan.Kingdom != kingdom) return false;
+
+            if (clan.Gold >= ProviderGoldBar) return true;
+            if (clan.Influence >= ProviderInfluenceBar) return true;
+
+            // 领地安全且兵力充足：自家没有遭威胁的据点，且城池民兵总量够看
+            if (ClanMilitiaAvailable(clan, target) >= ProviderMilitiaBar
+                && !HasThreatenedSettlement(clan)) return true;
+
+            return false;
+        }
+
+        /// <summary>出兵方顺序：本家优先，其后为国内其余够格家族（多家分摊）。</summary>
+        private static List<Clan> BuildContributors(Kingdom kingdom, Clan requester, Settlement target, Clan primary)
+        {
+            var list = new List<Clan> { primary };
+            list.AddRange(OtherProviders(kingdom, requester, target, primary));
+            return list;
+        }
+
+        /// <summary>
+        /// 只在**玩家选定的领地**里抽兵（按给定顺序），返回实抽数；used 为动用的领地数。
+        /// 凑不满也不动其它领地——宁可少派，也不能擅自动前线要塞的守军。
+        /// </summary>
+        private static int DrawFromSettlements(List<string> sourceIds, Settlement target, int need, out int used)
+        {
+            used = 0;
+            if (sourceIds == null || target == null || need <= 0) return 0;
+
+            int sent = 0;
+            foreach (var id in sourceIds)
+            {
+                if (sent >= need) break;
+                var s = FindSettlement(id);
+                if (s == null || s == target) continue;
+
+                int take = (int)Math.Min(s.Militia, need - sent);
+                if (take <= 0) continue;
+
+                s.Militia -= take;
+                sent += take;
+                used++;
+            }
+            return sent;
+        }
+
+        /// <summary>
+        /// 除"被请求的本家"与请求方自己以外，国内其余够格的家族（可调民兵多者排前）。
+        /// 用于"一家出不满、再请别家一起分摊"——后期前线的大城需求常达数百，单靠一家凑不齐。
+        /// </summary>
+        private static List<Clan> OtherProviders(Kingdom kingdom, Clan requester, Settlement target, Clan exclude)
+        {
+            var list = new List<Clan>();
+            if (kingdom?.Clans == null) return list;
+
+            foreach (var c in kingdom.Clans)
+            {
+                if (c == null || c == requester || c == exclude) continue;
+                if (!IsQualifiedProvider(c, kingdom, target)) continue;
+                list.Add(c);
+            }
+            return list.OrderByDescending(c => ClanMilitiaAvailable(c, target)).ToList();
+        }
+
+        /// <summary>自家名下是否有据点正遭敌军威胁——自家都火烧眉毛了，就不该被拉去帮别人。</summary>
+        private static bool HasThreatenedSettlement(Clan clan)
+        {
+            if (clan?.Kingdom == null) return false;
+            foreach (var s in Settlement.All)
+            {
+                if (s == null || s.OwnerClan != clan) continue;
+                if (!s.IsTown && !s.IsCastle) continue;
+                if (IsThreatened(s, clan.Kingdom)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 挑一个被请求出兵的家族：王国内除请求方自己以外、够格的家族里
+        /// 取"可调民兵最多"的一家（最能拿出兵的优先）。找不到则返回 null。
+        /// </summary>
+        private static Clan PickProviderClan(Kingdom kingdom, Clan requester, Settlement target)
+        {
+            if (kingdom?.Clans == null) return null;
+
+            Clan best = null;
+            int bestMilitia = 0;
+            foreach (var c in kingdom.Clans)
+            {
+                if (c == null || c == requester) continue;
+                if (!IsQualifiedProvider(c, kingdom, target)) continue;
+
+                int have = ClanMilitiaAvailable(c, target);
+                if (have > bestMilitia) { bestMilitia = have; best = c; }
+            }
+            return best;
+        }
+
+        /// <summary>请求方付得起多少民兵（第纳尔与影响力合并折算）。</summary>
+        public static int AffordableMilitia(Clan clan)
+        {
+            if (clan?.Leader == null) return 0;
+            return (int)(Math.Max(0, clan.Gold) / DenarsPerMilitia
+                         + Math.Max(0f, clan.Influence) / InfluencePerMilitia);
+        }
+
+        /// <summary>请求方是否至少付得起一名民兵（请求生成与 AI 审批的门槛）。</summary>
+        private static bool CanRequesterPay(Clan clan)
+            => clan != null && (clan.Gold >= DenarsPerMilitia || clan.Influence >= InfluencePerMilitia);
+
+        private static string CooldownKey(string requesterId, string settlementId, string providerId)
+            => $"{requesterId}|{settlementId}|{providerId}";
+
+        /// <summary>该「家族 × 地区 × 被请求家族」组合是否仍在冷却中。</summary>
+        private static bool IsOnCooldown(KingdomState state, string requesterId, string settlementId,
+            string providerId, int today)
+        {
+            if (state?.DefenseCooldowns == null || string.IsNullOrEmpty(settlementId)) return false;
+            if (!state.DefenseCooldowns.TryGetValue(
+                    CooldownKey(requesterId, settlementId, providerId), out int lastDay)) return false;
+            return today - lastDay < DefenseCooldownDays;
+        }
+
+        /// <summary>记下本次提请的日子，开始 7 天冷却（批准或驳回都一样——问过一次就是问过了）。</summary>
+        private static void RecordCooldown(KingdomState state, string requesterId, string settlementId,
+            string providerId, int today)
+        {
+            if (state == null || string.IsNullOrEmpty(settlementId)) return;
+            if (state.DefenseCooldowns == null) state.DefenseCooldowns = new Dictionary<string, int>();
+            state.DefenseCooldowns[CooldownKey(requesterId, settlementId, providerId)] = today;
+        }
+
+        private static Settlement FindSettlement(string id)
+            => string.IsNullOrEmpty(id) ? null : Settlement.All.FirstOrDefault(s => s.StringId == id);
+        private static Clan FindClan(string id)
+            => string.IsNullOrEmpty(id) ? null : Clan.All.FirstOrDefault(c => c.StringId == id);
+    }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Strings>
+  <String id="str_council_title" text="国家战略评议会" />
+  <String id="str_treason_warning" text="家族 {CLAN} 不忠值已达 {SCORE}，触发叛国预警。" />
+  <String id="str_resolution_passed" text="评议会通过决议：{LEVEL} 针对 {TARGET}。" />
+</Strings>

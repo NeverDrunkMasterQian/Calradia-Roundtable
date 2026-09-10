@@ -1,0 +1,68 @@
+﻿using System.Collections.Generic;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Settlements;
+
+namespace CalradiaRoundtable.Models
+{
+    /// <summary>
+    /// 战略动员等级：从内政到全面动员的递进阶梯，决定 AI 注入层（Phase 3）的目标选择与募兵强度。
+    /// 蓝图 §3.2 定义了四级（骚扰/袭击/远征/大远征），但 §4.1 的草案倾向还含"建设/防御"，
+    /// 故补全为六级并保持数值递增——数值递增便于 Phase 3 直接按等级强度调节 AI 激进度。
+    /// </summary>
+    public enum MobilizationLevel
+    {
+        Build = 0,          // 建设：内政发展，不出兵
+        Defend = 1,         // 防御：守势
+        Harass = 2,         // 骚扰
+        Raid = 3,           // 袭击
+        Expedition = 4,     // 远征
+        GreatExpedition = 5 // 大远征
+    }
+
+    /// <summary>
+    /// 战略决议对象：圆桌会议最终裁定结果，全年影响 AI 行为。
+    /// 设计依据：蓝图 §3.2。
+    /// </summary>
+    public class StrategicResolution
+    {
+        public MobilizationLevel Level { get; set; }
+        public Kingdom TargetKingdom { get; set; }
+
+        /// <summary>
+        /// 本决议生效的游戏内天数（CampaignTime.Now.ToDays）。仅用于「大远征」的三年上限计时：
+        /// 达到上限即强制重开圆桌会议重新定夺，防止"目标唯一且打不死"时王国被永久钉死在战争状态。
+        /// 0 表示尚未计时（非大远征或尚未初始化）。
+        /// P4 起随「当前决议」一并持久化（见 RoundtableSaveState.ResolutionStartDay），
+        /// 故三年上限跨读档连续——否则反复读档即可无限续期，这条上限形同虚设。
+        /// </summary>
+        public int StartDay { get; set; }
+
+        /// <summary>
+        /// 点名的具体用兵目标（村镇 / 城堡 / 城市）。
+        /// null 表示只定了"矛头类型"，具体打哪一处由 AI 按类型自行选取（既有行为）。
+        /// 由玩家在圆桌会议第二阶段指定；议会自行裁定的决议通常不设，以保持 AI 的分散自主性。
+        /// 注意：若玩家点名的据点不属于 TargetKingdom，则以点名据点所属国为准重设 TargetKingdom，
+        /// 避免"决议打 A 国、却宣战 B 国"的矛盾（宣战逻辑读的是 TargetKingdom）。
+        /// </summary>
+        public Settlement TargetSettlement { get; set; }
+
+        /// <summary>
+        /// **采用本决议时**，其矛头（<see cref="TargetKingdom"/>）是否已与我交战。
+        ///
+        /// 存在理由（2026-09-11）：需要区分两种"矛头指向非敌国"的情形——
+        ///   · **战时决议**（本值 true）：为某条战线而定；战线一旦结束即"目标失效"，应当重开会重定方针；
+        ///   · **和平期备战**（本值 false）：玩家在无战事时按备战方向点名一个尚未交战的国家
+        ///     （见 <c>DraftGenerator.IsFeasible</c>）；它压根不为任何战线而定，不存在"失效"。
+        /// 早先 <c>RoundtableEngine.IsResolutionTargetLost</c> 曾用"全境无战事一律 false"来粗判，
+        /// 结果把**战后正当的重定方针**也一并掐掉了。改以本标记作判据后两者得以兼顾。
+        ///
+        /// ⚠️ **刻意不持久化**：`RoundtableSaveState` 是已注册的存档类型，给它加字段可能让读档时
+        /// 字段错位（项目历史上踩过"类型定义不匹配→点'是'即卡死"）。故本标记只存活于运行期：
+        /// 读档后默认 false（视为"备战"），若确为战后退化情形，由既有的**和平期兜底会议**自然重定方针。
+        /// </summary>
+        public bool TargetWasEnemy { get; set; }
+
+        public float PassedScore { get; set; }
+        public Dictionary<string, float> ClanSupport { get; set; } = new Dictionary<string, float>();
+    }
+}

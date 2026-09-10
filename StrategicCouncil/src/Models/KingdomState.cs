@@ -1,0 +1,147 @@
+﻿using System.Collections.Generic;
+using TaleWorlds.CampaignSystem;
+
+namespace CalradiaRoundtable.Models
+{
+    /// <summary>
+    /// 国家状态对象：圆桌会议与状态管理器的核心数据载体。
+    /// 三角指数（本我/自我/超我）驱动全部战略决策，国家精神健康度为衍生值。
+    /// 设计依据：蓝图 §3.1。
+    /// </summary>
+    public class KingdomState
+    {
+        public string KingdomId { get; set; }
+
+        // 三角指数 (0-100)：本我=忠诚/关系场，自我=经济/土地/利益场，超我=天命/民众支持
+        public float IdIndex { get; set; }
+        public float EgoIndex { get; set; }
+        public float SuperEgoIndex { get; set; }
+
+        // 衍生值
+        public float NationalSpirit { get; set; }
+        public StrategicResolution CurrentResolution { get; set; }
+
+        /// <summary>召开年份，仅用于界面/日志显示（判定是否需要再开请用 CouncilDay）。</summary>
+        public int CouncilYear { get; set; }
+
+        /// <summary>
+        /// 本届圆桌会议的召开序号（进程内递增，运行期内存，不进存档）。
+        /// 战况驱动后已无"会期"概念，此值仅用于日志与界面的"第 N 届"显示，不参与任何判定。
+        /// </summary>
+        public int CouncilTerm { get; set; }
+
+        /// <summary>本届会议的原因（新战线/目标失效/和平兜底/读档补齐）。</summary>
+        public RoundtableReason RoundtableReason { get; set; }
+
+        /// <summary>本届会议的显示名（"战时会议"/"常设会议"等），供界面与日志使用。</summary>
+        public string CouncilTermLabel { get; set; }
+        public List<ClanObedienceRecord> ObedienceRecords { get; set; } = new List<ClanObedienceRecord>();
+
+        /// <summary>
+        /// 本次会议所针对的战线（新开战线或刚结束的战线）——存**王国 StringId**而非 Kingdom 对象。
+        /// 决议生成时优先从中挑选主攻方向——"因为跟北帝国开战才开会，矛头自然指向北帝国"，
+        /// 而不是在全国范围内另挑一个最弱者。为空则退回常规的目标选择逻辑。
+        ///
+        /// 为什么存 ID 而不是对象引用（P4 消雷，务必保持）：
+        /// 原实现是 List&lt;Kingdom&gt;，而 RoundtableSaveDefiner 从未注册 List&lt;Kingdom&gt; 的容器定义。
+        /// 只要这个字段被卷进任何一次对象图序列化，读档反序列化就会因找不到容器定义而进入死循环
+        /// （非异常，try-catch 无法拦截），表现为"模组不匹配"弹窗后点"是"即卡死（v1.1.2 元凶）。
+        /// 降级为 string 后该风险从数据结构层面消失，日后即便 KingdomState 整体进存档也不会再炸。
+        /// 本字段仍是短期运行期状态（会后即弃），不持久化。
+        /// </summary>
+        public List<string> PreferredTargetIds { get; set; } = new List<string>();
+
+        /// <summary>
+        /// 进行中的分封竞标（变更案 §2）：settlementId → 竞标状态。
+        /// 运行期内存，不进存档。含"已排期但未开始"的条目（`AuctionStartDay` 在未来）。
+        /// </summary>
+        public Dictionary<string, FiefAuctionState> ActiveAuctions { get; set; }
+            = new Dictionary<string, FiefAuctionState>();
+
+        /// <summary>
+        /// 本国的家族派系（2026-09-09 新增）：抱团的政治集团，
+        /// 派内互相背书、在分封角逐中互相让位。
+        /// </summary>
+        public List<ClanFaction> Factions { get; set; } = new List<ClanFaction>();
+
+        /// <summary>
+        /// 协防请求（2026-09-09 新增，⑨）：封臣据点遭敌威胁时向君主请援。
+        /// 运行期状态，不进存档（下次威胁出现会重新生成）。
+        /// </summary>
+        public List<DefenseRequest> DefenseRequests { get; set; } = new List<DefenseRequest>();
+
+        /// <summary>
+        /// 协防冷却表（2026-09-10 新增）：键＝「请求家族 | 据点 | 被请求家族」，值为**上次提请的纪元日**。
+        ///
+        /// 存在理由：用户反馈"整天就在那忙着批协防"——敌军团在境内反复游弋时，
+        /// 同一家族会就同一地区反复向同一家求援，玩家被问询淹没。
+        /// 故按「家族 × 地区 × 被请求家族」记冷却（天数见 DefenseRequestEngine.DefenseCooldownDays）。
+        /// 同 DefenseRequests：纯运行期、不进存档（读档后冷却归零，至多多问一次，可接受）。
+        /// </summary>
+        public Dictionary<string, int> DefenseCooldowns { get; set; } = new Dictionary<string, int>();
+
+        /// <summary>
+        /// 家族之间的私盟（私人行为 PrivatePact 的产物）。
+        /// 蓝图 §4.4 原本只广播事件、不留痕，于是盟约对政治毫无影响；
+        /// 这里补上记录，让盟友能在投票中互相背书、在角逐中互相让位。
+        /// </summary>
+        public List<ClanPactRecord> Pacts { get; set; } = new List<ClanPactRecord>();
+
+        /// <summary>
+        /// 进行中的军功贷款（变更案 §2）：战功家族财力不足时可贷款参与竞标，按季还款。
+        /// </summary>
+        public List<FiefLoanRecord> ActiveLoans { get; set; } = new List<FiefLoanRecord>();
+
+        /// <summary>
+        /// 国民度 / 战略疲劳指标（0-100，变更案 §四）：战争疲劳、外交敌意、财政透支、民众厌战。
+        /// 自 P4 起随存档持久化（变更案 §7.1）——这是"战争要有长期代价"的前提：
+        /// 读档就清零等于疲劳可以被反复读档洗掉，也就无所谓长期代价了。
+        /// </summary>
+        public float WarFatigue { get; set; }        // 战争疲劳度
+        public float DiplomaticEnmity { get; set; }  // 外交敌意积累
+        public float FiscalOverdraft { get; set; }   // 财政透支度
+        public float PublicWeariness { get; set; }   // 民众厌战度
+
+
+        /// <summary>
+        /// 上次召开圆桌会议的游戏内天数（CampaignTime.Now.ToDays，P4 起随存档持久化）。
+        /// 战况驱动后它是两项判定共同的计时起点：
+        ///   · 目标失效后的重开冷却（避免决议目标一停战就天天重开）；
+        ///   · 和平期兜底会议的间隔（长期无战事也要议事，否则 MOD 在和平期彻底静默）。
+        /// </summary>
+        public int CouncilDay { get; set; }
+
+        /// <summary>
+        /// 玩家所在王国的圆桌会议界面「待补弹」标记（运行期内存，不进存档）。
+        /// 存在理由：读档后首帧为避免打断玩家而静默重算，但重算时若无条件把界面丢弃，
+        /// 玩家本应看到的圆桌会议就永远不会弹出。因此静默重算时挂起本标记，
+        /// 等玩家回到大地图再补弹，最多延后，绝不丢失。
+        /// </summary>
+        public bool PlayerCouncilPending { get; set; }
+
+        /// <summary>
+        /// 本王国的当前决议是否由存档恢复而来（**运行期标记，不进存档**）。
+        /// 存在理由：读档首帧为让 AI 决策依据就位，原本会静默重开一次会议并重新裁定决议；
+        /// 但那会把刚恢复的决议直接覆盖掉，令选择性持久化形同虚设。
+        /// 故由读档流程置位，首帧据此跳过该王国的静默重算（见 RoundtableBehavior.OnDailyTick）。
+        /// </summary>
+        public bool ResolutionRestored { get; set; }
+
+        /// <summary>
+        /// 国家精神是否已就位（**运行期标记，不进存档**）。
+        ///
+        /// 用于区分两种"精神 = 0"：①**读档恢复的真实 0**（国家真的到谷底了，不该被覆盖）；
+        /// ②**尚未初始化的 0**（新战局 / 旧存档无此数据，应由 <c>EnsureNationalSpiritInitialized</c> 兜底算出）。
+        /// 早先用 `NationalSpirit > 0f` 判"是否初始化"，会把真实的谷底值误判成未初始化并改掉。
+        /// </summary>
+        public bool NationalSpiritInitialized { get; set; }
+
+        /// <summary>
+        /// 本国**改革后**的政体；`null` 表示"未改革，按固定表"（见 `GovernmentTypes.FixedTable`）。
+        /// 用可空枚举而非哨兵值，是为了让"没改革过"与"改革成专制"可区分——
+        /// 专制既是初始值也可能是一次改革的**结果**，用哨兵会把两者混为一谈。
+        /// 2026-09-11 政体重磅更新引入；随存档持久化（独立 key）。
+        /// </summary>
+        public GovernmentType? Government { get; set; }
+    }
+}

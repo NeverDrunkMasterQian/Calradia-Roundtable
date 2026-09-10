@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CouncilConfig>
+  <!-- 可调参数：Phase 5 接入 MCM 前先用此 XML 作为静态配置 -->
+  <ImpulseThreshold>5</ImpulseThreshold>
+  <TreasonThreshold>5</TreasonThreshold>
+  <TriangleIndexMin>0</TriangleIndexMin>
+  <TriangleIndexMax>100</TriangleIndexMax>
+  <CouncilMonth>1</CouncilMonth>
+  <CouncilDay>1</CouncilDay>
+</CouncilConfig>

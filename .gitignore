@@ -1,0 +1,44 @@
+# ============================================================================
+# 卡拉狄亚圆桌会议（Calradia Roundtable）—— 版本控制忽略清单
+# ============================================================================
+
+# ---- 构建产物 ----
+# 注意：**不要**用 `*.xml` 通配——模块必需的 SubModule.xml 会被一并忽略掉。
+bin/
+obj/
+*.dll
+*.pdb
+!SubModule.xml
+
+# ---- 发布包 / 打包产物（源码树里不放二进制） ----
+dist/
+release/
+*.zip
+*.7z
+*.rar
+
+# ---- 运行期日志（游戏会写到模块目录，绝不该提交） ----
+*.log
+council_debug.log
+council_observe.log
+
+# ---- 本机路径覆盖（协作者各人一份，见 csproj 顶部说明） ----
+Directory.Build.props
+Directory.Build.targets
+*.user
+*.suo
+.vs/
+.idea/
+.vscode/
+
+# ---- 个人调试脚本（写死本机 Steam 路径，不入库；见 README「开发约定」） ----
+StrategicCouncil/probe_*.ps1
+StrategicCouncil/verify_*.ps1
+
+# ---- AI 协作工具的工作目录（与源码无关） ----
+.codebuddy/
+
+# ---- 系统杂物 ----
+Thumbs.db
+desktop.ini
+.DS_Store

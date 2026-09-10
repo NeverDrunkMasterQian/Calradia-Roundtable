@@ -1,0 +1,174 @@
+using System.Collections.Generic;
+
+namespace CalradiaRoundtable.Models
+{
+    /// <summary>
+    /// 家族派系（2026-09-09 新增）：若干家族因共同利益抱团成的政治集团。
+    ///
+    /// 与"两人私盟"的区别：派系有**领袖**与多个成员，是一个能在投票中集体背书、
+    /// 在分封角逐中互相让位的集团——政治从此不只是家族之间的事。
+    /// </summary>
+    public class ClanFaction
+    {
+        /// <summary>派系领袖（派内影响力最高者）的家族 ID。</summary>
+        public string LeaderClanId { get; set; }
+
+        /// <summary>成员家族 ID（含领袖）。</summary>
+        public List<string> MemberClanIds { get; set; } = new List<string>();
+
+        /// <summary>结派的游戏内天数。</summary>
+        public int StartDay { get; set; }
+    }
+
+    /// <summary>
+    /// 家族之间的私盟记录（2026-09-09 新增）：谁与谁结盟、何时到期。
+    /// 由私人行为的 PrivatePact 产生，供投票背书与角逐让位使用。
+    /// </summary>
+    public class ClanPactRecord
+    {
+        public string ClanAId { get; set; }
+        public string ClanBId { get; set; }
+
+        /// <summary>结盟的游戏内天数。</summary>
+        public int StartDay { get; set; }
+
+        /// <summary>盟约有效天数（过期后自动失效，避免陈旧盟约永久生效）。</summary>
+        public int DurationDays { get; set; } = 60;
+    }
+
+    /// <summary>
+    /// 分封角逐中的一个竞争者（2026-09-09 新增）。
+    ///
+    /// 存在理由：**利益是要争取的**——一座城玩家想要，其他封臣同样想要。
+    /// 于是角逐不止一人，竞争者之间会有收买与让位（利益交换），
+    /// 最后由君主在剩下的人里定夺。只留"单个申领者"是不真实的。
+    /// </summary>
+    public class FiefContestant
+    {
+        public string ClanId { get; set; }
+
+        /// <summary>竞争力 = 家族影响力 + 战功第一加成（越大越有希望拿到）。</summary>
+        public float Weight { get; set; }
+
+        /// <summary>是否已退出（被收买，或主动让位）。</summary>
+        public bool Withdrawn { get; set; }
+
+        /// <summary>退出原因，供角逐会议界面与日志展示——得让人知道城是怎么易主的。</summary>
+        public string WithdrawReason { get; set; }
+
+        /// <summary>可被收买的"心理价位"；荣誉型不吃这套，记为 0 表示不可收买。</summary>
+        public int BuyoutPrice { get; set; }
+    }
+
+    /// <summary>
+    /// 分封处置方式（用户 2026-09-08 重构，取代原先"一律竞标"）：
+    /// 城池攻下后**先硬性归国王**，再由国王（或玩家君主）决定如何处置。
+    /// </summary>
+    public enum FiefGrantMode
+    {
+        /// <summary>尚未决定：等 AuctionStartDay 到来时触发国王决策。</summary>
+        Undecided = 0,
+        /// <summary>免费分封：无偿指定给某家族（慷慨/荣誉型君主，论功行赏）。</summary>
+        FreeGrant = 1,
+        /// <summary>拍卖：由封臣以第纳尔竞标、价高者得（贪婪型君主）。</summary>
+        Auction = 2,
+        /// <summary>君主留下：不二次分配，城池归统治家族。</summary>
+        KeepByRuler = 3,
+    }
+
+    /// <summary>
+    /// 分封竞标状态（变更案 §2.1，2026-09-08 重构）：
+    /// 攻下城池后先归国王，第 3 天召开分封圆桌决定处置方式——
+    /// 免费分封（论功行赏）/ 拍卖（价高者得）/ 君主留下（等封臣申请）。
+    ///
+    /// 按变更案 §7.1 刻意**不进存档**：它描述的是"正在进行中的一件事"，且一旦落盘就要连带
+    /// Dictionary&lt;string, FiefAuctionState&gt; 这类容器，又是一个可能漏注册、进而致读档死循环的雷区。
+    /// 读档后未结算的竞标会丢失，属已知取舍——相比"读档卡死"，宁可丢一次竞标。
+    /// </summary>
+    public class FiefAuctionState
+    {
+        public string SettlementId { get; set; }
+        public string SettlementName { get; set; }
+
+        /// <summary>城池评估价（年收入 × 3）。</summary>
+        public int BasePrice { get; set; }
+
+        public int CurrentBid { get; set; }
+        public string CurrentBidderClanId { get; set; }
+
+        /// <summary>竞标开始日（游戏内天数）；未到即"已排期但未开始"。</summary>
+        public int AuctionStartDay { get; set; }
+
+        /// <summary>竞标结束日（开始后 3 天）。</summary>
+        public int AuctionEndDay { get; set; }
+
+        public List<FiefBidEntry> BidHistory { get; set; } = new List<FiefBidEntry>();
+
+        /// <summary>攻城战功第一名的家族（享有优先权）。</summary>
+        public string TopContributorClanId { get; set; }
+
+        /// <summary>战功前 5 名。</summary>
+        public List<string> TopContributors { get; set; } = new List<string>();
+
+        /// <summary>本次分封的处置方式（未定 / 免费分封 / 拍卖 / 君主留下）。</summary>
+        public FiefGrantMode GrantMode { get; set; } = FiefGrantMode.Undecided;
+
+        /// <summary>国王（或玩家君主）是否已就处置方式拍板——避免每日重复决策。</summary>
+        public bool GrantDecided { get; set; }
+
+        /// <summary>君主选择"自己留下"后，封臣申领是否已处理过一次（避免每日重复驳回刷不忠）。</summary>
+        public bool RequestHandled { get; set; }
+
+        /// <summary>君主拍板的游戏内天数：用于计算"留下"之后要过多久才接受封臣申领。</summary>
+        public int GrantDecidedDay { get; set; }
+
+        /// <summary>是否已问过玩家（封臣）要不要申领——避免同一座城反复弹窗打扰。</summary>
+        public bool PlayerRequestAsked { get; set; }
+
+        /// <summary>角逐者名单（一座城往往多人想要）。</summary>
+        public List<FiefContestant> Contestants { get; set; } = new List<FiefContestant>();
+
+        /// <summary>角逐是否已展开（收集竞争者 + 利益交换）。</summary>
+        public bool ContestStarted { get; set; }
+
+        /// <summary>是否已结算——防止每日 tick 重复结算。</summary>
+        public bool Finalized { get; set; }
+
+        /// <summary>是否已向玩家弹过出价界面——避免同一场竞标反复弹窗。</summary>
+        public bool PlayerNotified { get; set; }
+    }
+
+    /// <summary>一次出价记录。</summary>
+    public class FiefBidEntry
+    {
+        public string ClanId { get; set; }
+        public int BidAmount { get; set; }
+    }
+
+    /// <summary>
+    /// 军功贷款记录（变更案 §2.1）：战功前三但财力不足的家族可贷款参与竞标。
+    /// 按季检查还款，逾期未还会加重不忠。
+    /// </summary>
+    public class FiefLoanRecord
+    {
+        public string ClanId { get; set; }
+        public string SettlementId { get; set; }
+
+        /// <summary>贷款总额。</summary>
+        public int LoanAmount { get; set; }
+
+        /// <summary>已还金额。</summary>
+        public int RepaidAmount { get; set; }
+
+        public int StartDay { get; set; }
+
+        /// <summary>还款期限（天）。</summary>
+        public int TermDays { get; set; }
+
+        /// <summary>年利率。</summary>
+        public float InterestRate { get; set; }
+
+        /// <summary>剩余未还。</summary>
+        public int Remaining => LoanAmount - RepaidAmount;
+    }
+}

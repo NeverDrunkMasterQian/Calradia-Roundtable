@@ -1,0 +1,42 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Module xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/BUTR/Bannerlord.XmlSchemas/master/SubModule.xsd">
+  <Id value="CalradiaRoundtable" />
+  <!-- 模块显示名（启动器 MOD 列表直接读本字段）：**必须保持 ASCII，勿改中文**。
+       曾改为中文「卡拉迪亚圆桌会议」，结果启动器读不出来（MOD 列表该行空白）。
+       中文名请在游戏内呈现（如 Localizer 的 "loaded" 提示），不要写回这里。 -->
+  <Name value="Calradia Roundtable" />
+  <!-- 公测首发：对外统一重订为 v1.0.0.0（内部开发期使用 1.1.x 编号）。
+       存档兼容提示：开发期存档（save021.sav 等）记录的是 v1.1.0.0，与本版
+       不一致会在读档时弹"模组不匹配"。新玩家无旧档、不受影响；本机若仍需
+       继续旧档，可保留本地安装为 v1.1.0.0，公测建议新开档。 -->
+  <Version value="v1.0.0.0" />
+  <DefaultModule value="false" />
+  <ModuleCategory value="Singleplayer" />
+  <ModuleType value="Community" />
+  <DependedModules>
+    <!-- 官方模块 -->
+    <DependedModule Id="Native" />
+    <DependedModule Id="Sandbox" />
+    <DependedModule Id="SandBoxCore" />
+    <DependedModule Id="StoryMode" />
+    <DependedModule Id="CustomBattle" />
+    <!-- 四前置：骑砍2 社区基础运行库（本机 Steam 创意工坊订阅） -->
+    <DependedModule Id="Bannerlord.ButterLib" />
+    <DependedModule Id="Bannerlord.Harmony" />
+    <DependedModule Id="Bannerlord.UIExtenderEx" />
+    <DependedModule Id="Bannerlord.MBOptionScreen" />
+  </DependedModules>
+  <SubModules>
+    <SubModule>
+      <!-- 同上：保持 ASCII，勿改中文 -->
+      <Name value="CalradiaRoundtable" />
+      <DLLName value="CalradiaRoundtable.dll" />
+      <SubModuleClassType value="CalradiaRoundtable.Core.RoundtableSubModule" />
+      <Tags/>
+    </SubModule>
+  </SubModules>
+  <Xmls>
+    <!-- 本 MOD 的 XML 数据（配置/本地化）由引擎自动加载 ModuleData 下的文件 -->
+  </Xmls>
+</Module>

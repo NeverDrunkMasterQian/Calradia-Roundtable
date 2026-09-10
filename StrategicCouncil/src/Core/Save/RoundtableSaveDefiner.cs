@@ -1,0 +1,65 @@
+﻿using System.Collections.Generic;
+using TaleWorlds.SaveSystem;
+using CalradiaRoundtable.Models;
+
+namespace CalradiaRoundtable.Core.Save
+{
+    /// <summary>
+    /// 存档类型定义：向 Bannerlord 存档系统注册本 MOD 的自定义类型与容器，
+    /// 引擎在创建战局时自动发现 SaveableTypeDefiner 的子类。
+    ///
+    /// P4 起改为**选择性持久化**（变更案 §7.1）：
+    ///   · 真正写入存档的只有扁平的 <see cref="RoundtableSaveState"/>（国民度、当前决议、
+    ///     开会计时、军功贷款、家族不忠记录），由 RoundtableBehavior.SyncData 读写；
+    ///   · 进行中的竞标 ActiveAuctions、战线偏好、短期游说状态、UI 状态一律不持久化。
+    ///
+    /// 为什么不让 KingdomState 整体进存档：它挂着 List&lt;Kingdom&gt;、Dictionary&lt;string, FiefAuctionState&gt;
+    /// 这类成员，容器定义稍有遗漏，反序列化就陷入死循环（非异常，try-catch 拦不住）——
+    /// v1.1.2「模组不匹配」弹窗后点"是"即卡死正是这么来的。
+    /// 扁平 DTO 只含 float/int/string 与两个简单 List，所需容器可枚举、可全量注册，风险可控。
+    /// 下方 KingdomState / StrategicResolution 的类定义仅保留以备旧档消费式读取，新链路不再触碰。
+    /// </summary>
+    public class RoundtableSaveDefiner : SaveableTypeDefiner
+    {
+        // 唯一类型 ID：避免与其它 MOD 的 SaveableTypeDefiner 冲突（冲突会导致存档损坏）。
+        private const int TypeId = 0x53510001;
+
+        public RoundtableSaveDefiner() : base(TypeId) { }
+
+        protected override void DefineClassTypes()
+        {
+            base.DefineClassTypes();
+            AddClassDefinition(typeof(KingdomState), 1, null);
+            AddClassDefinition(typeof(StrategicResolution), 2, null);
+            AddClassDefinition(typeof(ClanObedienceRecord), 3, null);
+            AddClassDefinition(typeof(ViolationEntry), 4, null);
+            // P4 新增：扁平持久化快照及其内嵌贷款记录
+            AddClassDefinition(typeof(RoundtableSaveState), 5, null);
+            AddClassDefinition(typeof(RoundtableLoanSnapshot), 6, null);
+            // 2026-09-11 政体更新：政治生态快照（政体 / 私盟 / 派系）。
+            // **纯新增类型**——旧存档不含它们，故不受影响（这也是不往已注册的
+            // RoundtableSaveState 加字段的原因：那会牵连既有存档的字段布局）。
+            AddClassDefinition(typeof(KingdomSocialSnapshot), 7, null);
+            AddClassDefinition(typeof(ClanPactRecord), 8, null);
+            AddClassDefinition(typeof(ClanFaction), 9, null);
+        }
+
+        protected override void DefineContainerDefinitions()
+        {
+            base.DefineContainerDefinitions();
+            ConstructContainerDefinition(typeof(List<ClanObedienceRecord>));
+            ConstructContainerDefinition(typeof(List<ViolationEntry>));
+            ConstructContainerDefinition(typeof(Dictionary<string, float>));
+            ConstructContainerDefinition(typeof(Dictionary<string, KingdomState>));
+            // P4 新增：快照列表，以及快照内部的贷款列表——二者缺一都会让反序列化找不到容器定义
+            ConstructContainerDefinition(typeof(List<RoundtableSaveState>));
+            ConstructContainerDefinition(typeof(List<RoundtableLoanSnapshot>));
+            // 政治生态快照所需的容器：外层列表 + 派系的成员名单（List<string>）。
+            // 缺任一都会让反序列化找不到容器定义而陷入死循环（v1.1.2 卡死的老雷）。
+            ConstructContainerDefinition(typeof(List<KingdomSocialSnapshot>));
+            ConstructContainerDefinition(typeof(List<ClanPactRecord>));
+            ConstructContainerDefinition(typeof(List<ClanFaction>));
+            ConstructContainerDefinition(typeof(List<string>));
+        }
+    }
+}

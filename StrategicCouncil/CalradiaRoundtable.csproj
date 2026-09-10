@@ -1,0 +1,77 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>CalradiaRoundtable</AssemblyName>
+    <RootNamespace>CalradiaRoundtable</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <OutputPath>bin\Win64_Shipping_Client\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+
+  <!-- ============================================================================
+       本机路径配置（**协作者/使用者请只改这一处**）
+       ============================================================================
+       只需按自己的安装位置改下面两个目录，其余路径都由它们推导：
+         · BannerlordDir —— 骑砍2 游戏安装目录
+         · WorkshopDir   —— Steam 创意工坊 content\261550 目录（四前置在此订阅）
+       两种覆盖方式任选其一：
+         1) 直接在下方改默认值；
+         2) 不改本文件，另建 `Directory.Build.props`（推荐，不会被 git 跟踪）：
+              <Project><PropertyGroup>
+                <BannerlordDir>你的路径</BannerlordDir>
+                <WorkshopDir>你的路径</WorkshopDir>
+              </PropertyGroup></Project>
+       路径不对时，构建会给出明确报错（见文件末尾 CheckGameAssemblies 目标），
+       而不是抛出一堆 "找不到 TaleWorlds.*" 的编译错误。
+       ============================================================================ -->
+  <PropertyGroup>
+    <BannerlordDir Condition="'$(BannerlordDir)' == ''">D:\Steam\steamapps\common\Mount &amp; Blade II Bannerlord</BannerlordDir>
+    <WorkshopDir Condition="'$(WorkshopDir)' == ''">D:\Steam\steamapps\workshop\content\261550</WorkshopDir>
+
+    <BannerlordManaged>$(BannerlordDir)\bin\Win64_Shipping_Client</BannerlordManaged>
+    <!-- 四前置的创意工坊 ID：Harmony / UIExtenderEx / ButterLib / MCM -->
+    <BannerlordHarmony>$(WorkshopDir)\2859188632\bin\Win64_Shipping_Client</BannerlordHarmony>
+    <BannerlordUIEE>$(WorkshopDir)\2859222409\bin\Win64_Shipping_Client</BannerlordUIEE>
+    <BannerlordButterLib>$(WorkshopDir)\2859232415\bin\Win64_Shipping_Client</BannerlordButterLib>
+    <BannerlordMCM>$(WorkshopDir)\2859238197\bin\Win64_Shipping_Client</BannerlordMCM>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 游戏程序集：仅引用，不复制（运行时由游戏提供） -->
+    <Reference Include="TaleWorlds.Core"><HintPath>$(BannerlordManaged)\TaleWorlds.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="TaleWorlds.SaveSystem"><HintPath>$(BannerlordManaged)\TaleWorlds.SaveSystem.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="TaleWorlds.CampaignSystem"><HintPath>$(BannerlordManaged)\TaleWorlds.CampaignSystem.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="TaleWorlds.MountAndBlade"><HintPath>$(BannerlordManaged)\TaleWorlds.MountAndBlade.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="TaleWorlds.InputSystem"><HintPath>$(BannerlordManaged)\TaleWorlds.InputSystem.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="TaleWorlds.Library"><HintPath>$(BannerlordManaged)\TaleWorlds.Library.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="TaleWorlds.Localization"><HintPath>$(BannerlordManaged)\TaleWorlds.Localization.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="TaleWorlds.DotNet"><HintPath>$(BannerlordManaged)\TaleWorlds.DotNet.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="TaleWorlds.ModuleManager"><HintPath>$(BannerlordManaged)\TaleWorlds.ModuleManager.dll</HintPath><Private>false</Private></Reference>
+    <!-- ObjectSystem：StringId 等 MBObjectBase 成员定义在此，缺它会导致 CS0012 -->
+    <Reference Include="TaleWorlds.ObjectSystem"><HintPath>$(BannerlordManaged)\TaleWorlds.ObjectSystem.dll</HintPath><Private>false</Private></Reference>
+
+    <!-- 四前置程序集：仅引用，不复制。
+         Harmony 直接用本机已装的 0Harmony（Bannerlord.Harmony v2.4.2），不再引 Lib.Harmony NuGet，
+         避免与游戏运行时 0Harmony 版本错配（蓝图原列 1.2.x 的 NuGet 2.3.3 已过时）。 -->
+    <Reference Include="0Harmony"><HintPath>$(BannerlordHarmony)\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bannerlord.ButterLib"><HintPath>$(BannerlordButterLib)\Bannerlord.ButterLib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bannerlord.UIExtenderEx"><HintPath>$(BannerlordUIEE)\Bannerlord.UIExtenderEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="MCMv5"><HintPath>$(BannerlordMCM)\MCMv5.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <!-- 路径不对时给出**可执行的**报错，而不是一大堆 "找不到 TaleWorlds.*" 的编译错误。
+       这是给协作者的第一道护栏：clone 下来直接 build 就能看清要改什么。 -->
+  <Target Name="CheckGameAssemblies" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(BannerlordManaged)\TaleWorlds.Core.dll')"
+           Text="找不到骑砍2程序集：$(BannerlordManaged)&#10;请设置 BannerlordDir（游戏安装目录）——见本文件顶部说明。" />
+    <Error Condition="!Exists('$(BannerlordHarmony)\0Harmony.dll')"
+           Text="找不到前置 Harmony：$(BannerlordHarmony)&#10;请设置 WorkshopDir（Steam 创意工坊 content\261550 目录）并确认已订阅四前置。" />
+    <Error Condition="!Exists('$(BannerlordMCM)\MCMv5.dll')"
+           Text="找不到前置 MCM：$(BannerlordMCM)&#10;请设置 WorkshopDir 并确认已订阅 Mod Configuration Menu v5。" />
+  </Target>
+
+</Project>

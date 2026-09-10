@@ -1,0 +1,604 @@
+﻿using System.Collections.Generic;
+using System.Linq;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Actions;   // ChangeClanInfluenceAction：动员损耗各家族影响力
+using TaleWorlds.CampaignSystem.Settlements;
+using CalradiaRoundtable.Models;
+using CalradiaRoundtable.Core.Settings;
+using CalradiaRoundtable.HarmonyPatches;
+
+namespace CalradiaRoundtable.Core
+{
+    /// <summary>
+    /// 状态管理器：每日 Tick 轻量更新家族不忠值、私人冲动值、国家精神健康度，并在阈值越过时广播事件。
+    /// 设计依据：蓝图 §4.2（状态管理器）、§3.3/§4.4（不忠值+叛国预警+私人行为事件）。
+    /// 本 MOD 只广播，不演绎内战/剧情；下游 MOD 监听 RoundtableEvents 实现耦合。
+    /// 仅作用于有王国状态（决议）的势力；统治家族自身不参与不忠/私兵评估。
+    /// </summary>
+    public static class StateManager
+    {
+        /// <summary>国家精神低于此值（0-100）开始产生负面政治效应。</summary>
+        private const float LowSpiritThreshold = 50f;
+
+        /// <summary>
+        /// 叛国阈值：国家精神越低，封臣越容易铤而走险。
+        /// `NationalSpirit` 此前**只计算与广播、不作用于任何判定**（等于白算），
+        /// 这里让它真正进入政治：精神低落时阈值下浮，最低到基准的 60%。
+        /// </summary>
+        private static float TreasonThreshold(KingdomState state)
+        {
+            float baseValue = RoundtableSettings.Instance?.TreasonThreshold ?? 5f;
+
+            // 政体（2026-09-11）：专制更严酷（−1，君主不容异心）、联邦最宽容（+3，成员本就离心自治，
+            // 不轻易算作叛国）。下限钳到 1，避免 MCM 把基准调到 0 时政体修正叠加成负数。
+            baseValue += RoundtableEngine.GetGovernment(DraftGenerator.FindKingdom(state?.KingdomId))
+                .TreasonThresholdDelta;
+            if (baseValue < 1f) baseValue = 1f;
+
+            float spirit = state?.NationalSpirit ?? LowSpiritThreshold;
+            if (spirit >= LowSpiritThreshold) return baseValue;
+            return baseValue * (0.6f + 0.4f * (spirit / LowSpiritThreshold));
+        }
+
+        /// <summary>
+        /// 国家精神对不忠**累积**的放大系数：精神每低于 50 一点就略增，最低翻倍。
+        /// 只放大上升、不放大回落——否则精神低落时连安抚政策都会一起失效，无从挽回。
+        /// </summary>
+        private static float SpiritDisloyaltyFactor(KingdomState state)
+        {
+            float spirit = state?.NationalSpirit ?? LowSpiritThreshold;
+            if (spirit >= LowSpiritThreshold) return 1f;
+            return 1f + (LowSpiritThreshold - spirit) / LowSpiritThreshold;   // 1.0 ~ 2.0
+        }
+        // 私人冲动值达到此阈值触发私人行为（蓝图 §4.2），取值来自 MCM 设置（缺省 5）。
+        private static float ImpulseThreshold => RoundtableSettings.Instance?.ImpulseThreshold ?? 5f;
+        // 私兵行为触发后的冷却天数（游戏每日 Tick）：长期高冲动家族约每 20 天发作一次，避免事件刷屏
+        private const int PrivateActionIntervalDays = 20;
+
+        #region 动员代价（综合国耗：经济 + 民心 + 政治）
+
+        // 设计要点：代价按动员强度（大远征=1.0 … 骚扰=0.2）线性缩放，且全部带下限保护。
+        // 下限的意义：避免长期战争把全国一路压到 0 而直接爆发起义——
+        // 我们追求的是"打得起但打不久"的节奏，而不是让高动员变成不可逆的毁灭按钮。
+        // 按游戏默认历法（每季 21 天、一年 84 天），大远征维持半年约 42 天，
+        // 下列每日益耗累积后约为：忠诚 -10、治安 -13、繁荣 -500、不忠 +2，军费则随家族规模累进。
+
+        /// <summary>每日忠诚损耗（×强度）。</summary>
+        private const float LoyaltyDrainPerDay = 0.25f;
+        /// <summary>每日治安损耗（×强度）。</summary>
+        private const float SecurityDrainPerDay = 0.30f;
+        /// <summary>每日繁荣损耗（×强度），繁荣量级通常数千。</summary>
+        private const float ProsperityDrainPerDay = 12f;
+        /// <summary>每日军费基数（×强度），再按家族等级累进。</summary>
+        private const float GoldCostPerDayBase = 60f;
+        /// <summary>军费按家族等级的累进系数。</summary>
+        private const float GoldCostPerTier = 40f;
+        /// <summary>每日封臣不忠增量（×强度）——高动员本身（征兵/征税）即令封臣不满，不限于交战中。</summary>
+        private const float MobilizationDisloyaltyPerDay = 0.05f;
+
+        // 下限保护：低于此值后不再因动员继续下滑（游戏自身因素导致的下降不受影响）
+        private const float LoyaltyFloor = 15f;
+        private const float SecurityFloor = 15f;
+        private const float ProsperityFloor = 500f;
+
+        /// <summary>MCM「动员代价强度」百分比（缺省 100）。0 即关闭代价。</summary>
+        private static float CostScale
+            => (RoundtableSettings.Instance?.MobilizationCostScale ?? 100) / 100f;
+
+        /// <summary>每日家族影响力损耗基数（×动员强度×MCM 强度）。</summary>
+        private const float InfluenceDrainPerDayBase = 0.6f;
+        /// <summary>MCM「影响力损耗强度」百分比（缺省 100）。0 即关闭影响力损耗。</summary>
+        private static float InfluenceScale
+            => (RoundtableSettings.Instance?.InfluenceDrainScale ?? 100) / 100f;
+
+        #endregion
+
+        // 性能优化：敌国聚落列表按敌国缓存，避免每次私人行为都全量扫描 Settlement.All。
+        private static readonly Dictionary<string, List<Settlement>> EnemySettlementCache =
+            new Dictionary<string, List<Settlement>>();
+
+        // 国民度：按王国缓存上次处于交战的国家数，用于侦测"新开战"以累积外交敌意（变更案 §四）
+        private static readonly Dictionary<string, int> WarCountCache = new Dictionary<string, int>();
+
+        public static void DailyUpdate(Kingdom kingdom)
+        {
+            if (kingdom == null) return;
+            // MCM 开关：禁用后不再更新不忠/冲动/国家精神
+            if (RoundtableSettings.Instance?.ModEnabled == false) return;
+            try
+            {
+                var state = RoundtableEngine.GetOrCreateState(kingdom);
+                var res = state.CurrentResolution;
+                float intensity = PatchHelpers.MobilizationIntensity(res?.Level ?? MobilizationLevel.Build);
+                bool offensive = res != null && PatchHelpers.IsOffensive(res.Level);
+                Kingdom enemy = offensive ? res.TargetKingdom : null;
+                bool atWar = enemy != null && enemy != kingdom && kingdom.IsAtWarWith(enemy);
+
+                foreach (var clan in kingdom.Clans)
+                {
+                    if (clan == kingdom.RulingClan) continue; // 统治家族即国家本身，不参与不忠/私兵评估
+                    if (clan.Leader == null) continue;
+                    try { UpdateClanLoyalty(kingdom, clan, state, intensity, atWar); }
+                    catch { /* 单家族异常不影响其余家族 */ }
+                    try { UpdateClanImpulse(kingdom, clan, state, intensity, atWar, enemy); }
+                    catch { /* 同上 */ }
+                }
+
+                ApplyMobilizationCost(kingdom, state, intensity, atWar);
+
+                UpdateNationalFatigue(kingdom, state);
+
+                UpdateNationalSpirit(kingdom, state);
+
+                // 派系的聚散：关系紧密的家族抱团结派，成员散尽的派系自行消散
+                RoundtableEngine.UpdateFactions(kingdom, state);
+
+                // 私盟的缔结（2026-09-11）：不再只等"私人冲动"随机触发——
+                // 关系够好的两家在和平期会主动结盟，联邦政体下门槛更低（结盟是其集结票数的主要手段）。
+                RoundtableEngine.TryFormPacts(kingdom, state);
+
+                // ⑨ 协防请求：封臣据点遭敌威胁时向君主请援（玩家君主弹 UI，AI 君主自动裁定）
+                DefenseRequestEngine.UpdateDefenseRequests(kingdom, state);
+            }
+            catch (System.Exception ex)
+            {
+                RoundtableDiagnostics.Log("[状态管理] DailyUpdate 异常：" + ex.Message);
+            }
+        }
+
+        private static ClanObedienceRecord GetOrCreateRecord(KingdomState state, Clan clan)
+        {
+            var rec = state.ObedienceRecords.FirstOrDefault(r => r.ClanId == clan.StringId);
+            if (rec == null)
+            {
+                rec = new ClanObedienceRecord { ClanId = clan.StringId };
+                state.ObedienceRecords.Add(rec);
+            }
+            return rec;
+        }
+
+        /// <summary>
+        /// 不忠值：与统治家族关系差、小家族、低阶、战争损耗 → 上升；和平与好关系 → 回落。
+        /// 上穿 5 时广播 OnTreasonDetected（每次越过仅一次，避免重复预警）。
+        /// </summary>
+        private static void UpdateClanLoyalty(Kingdom kingdom, Clan clan, KingdomState state, float intensity, bool atWar)
+        {
+            var ruling = kingdom.RulingClan;
+            if (ruling == null) return;
+
+            var rec = GetOrCreateRecord(state, clan);
+
+            int rel = clan.GetRelationWithClan(ruling);                 // [-100,100]
+            float delta = (0f - rel) * 0.0006f;                          // 关系差→升；好→降
+            if (clan.IsMinorFaction) delta += 0.01f;
+            delta += System.Math.Max(0, 4 - clan.Tier) * 0.004f;         // 低阶更易不满
+            if (atWar) delta += 0.03f * intensity;                      // 高动员战争损耗加压
+            // 高动员本身即令封臣不满（征兵、征税、军役），不限于交战中——
+            // 此前仅由 atWar 触发，导致"决议已下但尚未开战"的空窗期毫无政治代价
+            // 国家行为规则（变更案 §5）：不忠累积速率按战略文化缩放（如巴旦尼亚 0.8——封臣更能忍）
+            // 政体（2026-09-11）：不忠累积速率 ÷ 政体系数——专制 ×1.15（高压政治，不满积累更快）、
+            // 联邦 ×0.70（中央本就管不细，离心的日常表现不被记为不忠）。
+            delta += MobilizationDisloyaltyPerDay * intensity * CostScale
+                     * StrategicCultureFactory.Get(kingdom).DisloyaltyAccumulationRate
+                     * RoundtableEngine.GetGovernment(kingdom).DisloyaltyScale;
+            delta -= 0.01f;                                              // 自然恢复（和平/好关系时净回落）
+
+            // 国家精神低落时封臣更易离心：只放大不忠的**上升**部分
+            if (delta > 0f) delta *= SpiritDisloyaltyFactor(state);
+
+            float prev = rec.DisloyaltyScore;
+            float next = Clamp(prev + delta, 0f, 10f);
+            rec.DisloyaltyScore = next;
+
+            float threshold = TreasonThreshold(state);
+            if (prev < threshold && next >= threshold)
+            {
+                rec.Violations.Add(new ViolationEntry
+                {
+                    Description = $"不忠值达 {next:F1}（与统治家族关系 {rel}，{(atWar ? "交战中" : "和平")}）",
+                    Severity = next,
+                });
+                RoundtableDiagnostics.Log($"[不忠] {kingdom.Name} 的 {clan.Name} 不忠值 {next:F1} → 叛国预警");
+                RoundtableEvents.RaiseTreasonDetected(kingdom, clan, next);
+            }
+
+            // 抄没封地必须**独立于"越线瞬间"**判定（2026-09-11 审核修正）。
+            // 旧实现把它放在上面那个 if 里：可越线那一刻分数刚过阈值，远达不到 ConfiscateThreshold(8)，
+            // 而越线后条件不再成立 → **整条"剥夺封地"永远不会触发**（死代码）。
+            // 现改为每次结算后检查：达 8 即剥夺一处封地，剥夺后分数回落 3，自然形成冷却。
+            if (next >= ConfiscateThreshold) ApplyTreasonConsequence(kingdom, state, clan, rec);
+        }
+
+        /// <summary>不忠达到此值（0-10）时，君主将剥夺其封地。</summary>
+        private const float ConfiscateThreshold = 8f;
+
+        /// <summary>每次剥夺后不忠回落多少——既是惩罚，也避免一天抄一次家。</summary>
+        private const float ConfiscateRelief = 3f;
+
+        /// <summary>
+        /// 叛国的实际后果：不忠越线，君主剥夺其**一处封地**、收归王室。
+        ///
+        /// 此前不忠值是"只记不用"的——越过叛国阈值只有一行日志，政治上毫无代价，
+        /// 于是"不忠"这个核心指标形同虚设。这里让它与分封机制衔接：
+        /// 抄没的城进入王室，之后可再次进入分封圆桌。
+        ///
+        /// 剥夺后不忠回落，既是"已受惩罚"，也天然形成冷却（否则会一天抄一次）。
+        /// </summary>
+        private static void ApplyTreasonConsequence(Kingdom kingdom, KingdomState state, Clan clan,
+            ClanObedienceRecord rec)
+        {
+            if (state == null || clan == null || rec == null) return;
+            if (rec.DisloyaltyScore < ConfiscateThreshold) return;
+            if (kingdom?.RulingClan?.Leader == null || clan == kingdom.RulingClan) return;   // 君主不抄自己
+
+            var fief = clan.Fiefs != null && clan.Fiefs.Count > 0 ? clan.Fiefs[0] : null;
+            var settlement = fief?.Settlement;
+            if (settlement == null) return;   // 无封地可抄：无从剥夺
+
+            try
+            {
+                ChangeOwnerOfSettlementAction.ApplyByDefault(kingdom.RulingClan.Leader, settlement);
+            }
+            catch (System.Exception ex)
+            {
+                RoundtableDiagnostics.Log($"[叛国] 剥夺封地失败（{settlement.Name}）：{ex.Message}");
+                return;
+            }
+
+            rec.DisloyaltyScore = System.Math.Max(0f, rec.DisloyaltyScore - ConfiscateRelief);
+            rec.Violations.Add(new ViolationEntry
+            {
+                Description = $"图谋不轨，被剥夺「{settlement.Name}」",
+                Severity = ConfiscateRelief,
+            });
+
+            RoundtableDiagnostics.Log(
+                $"[叛国] {kingdom.Name} 的 {clan.Name} 不忠过甚，"
+                + $"{kingdom.RulingClan.Name} 剥夺其「{settlement.Name}」收归王室");
+
+            if (clan == Clan.PlayerClan)
+                RoundtableDiagnostics.Notify(
+                    $"[叛国] 你的「{settlement.Name}」被 {kingdom.RulingClan.Name} 剥夺——不忠过甚的代价。");
+        }
+
+        /// <summary>
+        /// 私人冲动值：高动员 + 与统治家族关系紧张 + 交战数量 + 小家族 推高。
+        /// 达阈值且冷却结束 → 触发私人行为（烧村/伏击/私盟）并广播 OnPrivateAction；随后进入冷却。
+        /// </summary>
+        private static void UpdateClanImpulse(Kingdom kingdom, Clan clan, KingdomState state, float intensity, bool atWar, Kingdom enemy)
+        {
+            var ruling = kingdom.RulingClan;
+            if (ruling == null) return;
+
+            var rec = GetOrCreateRecord(state, clan);
+
+            int rel = clan.GetRelationWithClan(ruling);
+            int wars = clan.FactionsAtWarWith?.Count ?? 0;
+
+            float impulse = intensity * 3f
+                          + System.Math.Max(0, 20 - rel) * 0.08f
+                          + System.Math.Min(3, wars) * 0.4f;
+            if (clan.IsMinorFaction) impulse += 0.8f;
+            rec.PersonalImpulseValue = impulse;
+
+            if (rec.PrivateActionCooldown > 0) rec.PrivateActionCooldown--;
+            if (impulse >= ImpulseThreshold && rec.PrivateActionCooldown <= 0)
+            {
+                TriggerPrivateAction(kingdom, clan, atWar, enemy);
+                rec.PrivateActionCooldown = PrivateActionIntervalDays;
+            }
+        }
+
+        /// <summary>
+        /// 私人行为触发：交战中 → 对敌国聚落烧村/伏击；和平 → 与同王国其他家族私盟。仅广播，演绎交由下游 MOD。</summary>
+        private static void TriggerPrivateAction(Kingdom kingdom, Clan clan, bool atWar, Kingdom enemy)
+        {
+            PrivateActionType action;
+            object target;
+
+            if (atWar && enemy != null)
+            {
+                // 私人恩怨优先：先找与自己有仇的家族的地盘下手（蓝图 §4.2 的意图，
+                // 此前 Hatreds/Rivalries 完全没接线，挑目标是随机的）
+                var enemySettlement = GetEnemySettlement(enemy, clan);
+                target = enemySettlement;
+                // Village 是 SettlementComponent 子类（非 Settlement 子类），经 SettlementComponent 判定；
+                // 村落优先判为烧村，否则（城镇/城堡）为伏击
+                action = enemySettlement.SettlementComponent is Village ? PrivateActionType.BurnVillage : PrivateActionType.Ambush;
+            }
+            else
+            {
+                var peer = kingdom.Clans.FirstOrDefault(c => c != clan && c != kingdom.RulingClan);
+                target = peer;
+                action = PrivateActionType.PrivatePact;
+
+                // 记下盟约：此前只广播事件、不留痕，于是"结了盟"对投票毫无影响。
+                // 有记录后，盟友才会在裁定中互相背书（见 DraftGenerator.BuildClanSupport）。
+                if (peer != null)
+                {
+                    var st = RoundtableEngine.GetOrCreateState(kingdom);
+                    st.Pacts ??= new List<ClanPactRecord>();
+                    st.Pacts.Add(new ClanPactRecord
+                    {
+                        ClanAId = clan.StringId,
+                        ClanBId = peer.StringId,
+                        StartDay = RoundtableEngine.CurrentDay,
+                    });
+                }
+            }
+
+            RoundtableDiagnostics.Log(
+                $"[私人行为] {kingdom.Name} 的 {clan.Name} → {action}（目标 {TargetLabel(target)}）");
+
+            // 烧村累积外交敌意（变更案 §四：外交敌意 "每次…烧村累积"）
+            if (action == PrivateActionType.BurnVillage)
+            {
+                var fs = RoundtableEngine.GetOrCreateState(kingdom);
+                fs.DiplomaticEnmity = Clamp(fs.DiplomaticEnmity + 2f, 0f, 100f);
+            }
+
+            RoundtableEvents.RaisePrivateAction(clan, action, target);
+        }
+
+        /// <summary>按敌国取一个所属聚落（缓存，避免每次都全量扫描 Settlement.All）。</summary>
+        private static Settlement GetEnemySettlement(Kingdom enemy, Clan attacker = null)
+        {
+            if (enemy == null) return null;
+            if (!EnemySettlementCache.TryGetValue(enemy.StringId, out var list))
+            {
+                list = Settlement.All.Where(s => s.OwnerClan?.Kingdom == enemy).ToList();
+                EnemySettlementCache[enemy.StringId] = list;
+            }
+
+            // 先找仇家的地盘——公报私仇才是私人行为的味道；没有仇家再随便挑一个
+            if (attacker != null)
+            {
+                var rivalTarget = list.FirstOrDefault(s => s.OwnerClan != null
+                    && RoundtableEngine.AreRivals(attacker, s.OwnerClan));
+                if (rivalTarget != null) return rivalTarget;
+            }
+
+            return list.FirstOrDefault();
+        }
+
+        private static string TargetLabel(object target)
+        {
+            if (target is Settlement s) return s.Name?.ToString() ?? "未知聚落";
+            if (target is Clan c) return c.Name?.ToString() ?? "未知家族";
+            return target?.ToString() ?? "无";
+        }
+
+        /// <summary>
+        /// 动员代价（综合国耗）：高动员档位每日侵蚀经济（繁荣 + 家族军费）与民心（忠诚 + 治安），
+        /// 使"远征/大远征"成为需要权衡的选择，而非无脑选最高档的净收益。
+        ///
+        /// 作用范围一视同仁——玩家王国同样承担，否则玩家永远选大远征，权衡形同虚设。
+        /// 整体强度由 MCM「动员代价强度」缩放，设为 0 即关闭代价。
+        ///
+        /// 实现要点（1.5.2 实测）：
+        ///   · Kingdom.Fiefs 的元素本身就是 Town（含城市与城堡），可直接改 Loyalty/Security/Prosperity；
+        ///   · 财政只能走 Hero.ChangeHeroGold —— Clan.Gold 与 Town.Gold 均为只读，直接写会编译不过；
+        ///   · 各项均带下限，避免长期战争把全国压到 0 直接爆发起义（要"打得起但打不久"，而非毁灭按钮）。
+        /// </summary>
+        /// <summary>
+        /// 每日动员代价（繁荣/忠诚/治安/金币/影响力）。
+        ///
+        /// 2026-09-11 修正：新增 <paramref name="atWar"/> 闸门——**未与决议目标交战时一律不收**。
+        /// 起因：`DraftGenerator.IsFeasible` 恢复"和平期可选进攻档（备战）"后，玩家可在无战事时
+        /// 定下进攻决议；而本方法原先**只看档位强度、不问是否真在交战**，
+        /// 加之和平期不再判"目标失效"，该决议将**无限期每日照扣国力**——
+        /// 正是用户早先抱怨的"无战事还持续付进攻性动员代价"。
+        /// 语义上也更顺：**动员费是为"正在打的那一仗"付的**；备战不等于开战（蓝图 §一：MOD 不代行宣战）。
+        /// AI 不受影响：其和平期进攻档已被 <see cref="DraftGenerator.IsDefensiveMood"/> 挡在门外。
+        /// </summary>
+        private static void ApplyMobilizationCost(Kingdom kingdom, KingdomState state, float intensity, bool atWar)
+        {
+            if (intensity <= 0f) return;
+            // 备战（决议目标尚未与我交战）不产生动员代价——无仗可打，何来动员
+            if (!atWar) return;
+
+            float scale = intensity * CostScale;
+            if (scale <= 0f) return;
+
+            // 经济 + 民心：城镇与城堡的繁荣、忠诚、治安同步下滑
+            if (kingdom.Fiefs != null)
+            {
+                foreach (var fief in kingdom.Fiefs)
+                {
+                    if (fief == null) continue;
+                    try
+                    {
+                        fief.Loyalty = System.Math.Max(LoyaltyFloor, fief.Loyalty - LoyaltyDrainPerDay * scale);
+                        fief.Security = System.Math.Max(SecurityFloor, fief.Security - SecurityDrainPerDay * scale);
+                        fief.Prosperity = System.Math.Max(ProsperityFloor, fief.Prosperity - ProsperityDrainPerDay * scale);
+                    }
+                    catch { /* 单个封地异常不影响其余封地 */ }
+                }
+            }
+
+            // 财政：各家族按等级累进军费。含统治家族——君主同样得为自己的决议掏钱
+            foreach (var clan in kingdom.Clans)
+            {
+                var leader = clan?.Leader;
+                if (leader == null) continue;
+                try
+                {
+                    int cost = (int)(GoldCostPerDayBase * scale + GoldCostPerTier * scale * clan.Tier);
+                    if (cost > 0) leader.ChangeHeroGold(-cost);
+                }
+                catch { /* 单家族扣费失败不影响其余家族 */ }
+            }
+
+            // 政治资本：高动员同时消耗各家族影响力（"影响力损耗强度"控制），
+            // 让穷兵黩武也付出政治代价——与金币/民心代价并列，构成"打得起但打不久"的权衡
+            if (InfluenceScale > 0f)
+            {
+                float drain = InfluenceDrainPerDayBase * scale * InfluenceScale;
+                if (drain > 0f)
+                {
+                    foreach (var clan in kingdom.Clans)
+                    {
+                        if (clan == null) continue;
+                        try { ChangeClanInfluenceAction.Apply(clan, -drain); }
+                        catch { /* 单家族扣影响力失败不影响其余家族 */ }
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 动员代价的可读摘要：按当前 MCM 强度换算"每日"损耗，供日志与（日后）界面提示使用。
+        /// 让玩家在决议成立时就看清这一档要付多少代价，而不是事后才发现国库空了、忠诚崩了。
+        /// </summary>
+        public static string DescribeMobilizationCost(MobilizationLevel level)
+        {
+            float intensity = PatchHelpers.MobilizationIntensity(level);
+            if (intensity <= 0f) return "无额外国耗";
+
+            float scale = intensity * CostScale;
+            if (scale <= 0f) return "无额外国耗（代价已在设置中关闭）";
+
+            int gold = (int)(GoldCostPerDayBase * scale);
+            float infl = InfluenceDrainPerDayBase * scale * InfluenceScale;
+            return $"每日 忠诚 -{LoyaltyDrainPerDay * scale:F2}"
+                 + $"、治安 -{SecurityDrainPerDay * scale:F2}"
+                 + $"、繁荣 -{ProsperityDrainPerDay * scale:F0}"
+                 + $"、军费 -{gold} 起（按家族等级累进）"
+                 + $"、家族影响力 -{infl:F2}"
+                 + $"、封臣不忠 +{MobilizationDisloyaltyPerDay * scale:F3}";
+        }
+
+        /// <summary>
+        /// 国民度 / 战略疲劳（变更案 §四）：战争疲劳、外交敌意、财政透支、民众厌战四项每日累积与衰减。
+        /// 全程轻量（只判自身王国状态，不遍历聚落）；累积速率由 MCM「国民度累积速度」整体缩放，自然衰减不受影响。
+        /// 这些指标经 <see cref="RoundtableEngine.CalculateIdIndex"/> 等回灌三角指数，使"长期战争"产生真实政治代价
+        /// （变更案 Fixed：AI 不再年年选骚扰——疲劳让高动员成为需要权衡的抉择）。
+        /// </summary>
+        private static void UpdateNationalFatigue(Kingdom kingdom, KingdomState state)
+        {
+            float rateScale = (RoundtableSettings.Instance?.NationalFatigueScale ?? 100) / 100f;
+
+            bool atWar = Kingdom.All.Any(k => k != kingdom && kingdom.IsAtWarWith(k));
+            var res = state.CurrentResolution;
+            MobilizationLevel level = res?.Level ?? MobilizationLevel.Build;
+
+            int warCount = atWar ? Kingdom.All.Count(k => k != kingdom && kingdom.IsAtWarWith(k)) : 0;
+
+            // 外交敌意：侦测"新开战"（交战国数增加）→ 累加；不增则按日缓慢消退
+            if (WarCountCache.TryGetValue(kingdom.StringId, out int prevWars) && warCount > prevWars)
+            {
+                float gain = 0.5f * (warCount - prevWars) * rateScale;
+                state.DiplomaticEnmity = Clamp(state.DiplomaticEnmity + gain, 0f, 100f);
+                RoundtableDiagnostics.Log($"[国民度] {kingdom.Name} 新开战 → 外交敌意 +{gain:F1}（现 {state.DiplomaticEnmity:F1}）");
+            }
+            WarCountCache[kingdom.StringId] = warCount;
+            state.DiplomaticEnmity = Clamp(state.DiplomaticEnmity * 0.999f, 0f, 100f);
+
+            if (!atWar) return;
+
+            // 战争疲劳：在战每日 +0.022（约每年 +2）；高烈度额外叠加
+            state.WarFatigue = Clamp(state.WarFatigue + 0.022f * rateScale, 0f, 100f);
+            if (level >= MobilizationLevel.Expedition)
+                state.WarFatigue = Clamp(state.WarFatigue + 0.011f * rateScale, 0f, 100f);
+            if (level == MobilizationLevel.GreatExpedition)
+                state.WarFatigue = Clamp(state.WarFatigue + 0.022f * rateScale, 0f, 100f);
+
+            // 财政透支：远征及以上且交战持续累积
+            if (level >= MobilizationLevel.Expedition)
+                state.FiscalOverdraft = Clamp(state.FiscalOverdraft + 0.005f * rateScale, 0f, 100f);
+
+            // 民众厌战：战争越久越快（以决议成立日为战争起点近似）；
+            // 国家精神低落时民众更熬不住——同一个 SpiritDisloyaltyFactor 在此作用于厌战
+            int warDuration = res?.StartDay > 0 ? System.Math.Max(0, RoundtableEngine.CurrentDay - res.StartDay) : 0;
+            state.PublicWeariness = Clamp(state.PublicWeariness
+                + 0.001f * warDuration / 30f * rateScale * SpiritDisloyaltyFactor(state), 0f, 100f);
+        }
+
+        /// <summary>开局/读档时清空国民度的交战计数缓存，避免上一战局残留导致误判"新开战"。</summary>
+        public static void ResetFatigueCache() => WarCountCache.Clear();
+
+        /// <summary>
+        /// 国家精神健康度：三角指数（本我/自我/超我）的加权和，按移动平均平滑过渡，变化显著时广播 OnNationalSpiritChanged。
+        /// </summary>
+        /// <summary>
+        /// 国家精神的**离差放大系数**（2026-09-10）：以 50 为中性把"健康 / 不健康"拉开。
+        ///
+        /// 用户反馈"国家精神实际游玩很中庸"——三角指数常年落在 60~70 的窄带，
+        /// 加权后精神稳在 65 上下，**永远高于 LowSpiritThreshold(50)**，
+        /// 于是"精神低落 → 叛国阈值下浮 / 封臣不忠累积放大"这一整套**从未真正启动过**。
+        /// 放大离差后同样的指数会打出鲜明高低：65 → 80（昂扬），40 → 20（倾颓）。
+        /// </summary>
+        private const float SpiritSpreadFactor = 2f;
+
+        /// <summary>
+        /// 国家精神的目标值：三角指数按 0.3 / 0.3 / 0.4 加权后，以 50 为中性放大离差，再夹回 [0,100]。
+        /// 抽出来是为了让 <see cref="EnsureNationalSpiritInitialized"/> 能复用同一口径（单一数据源）。
+        /// </summary>
+        private static float ComputeSpiritTarget(KingdomState state)
+        {
+            // 政体（2026-09-11）：**不同政体看重的维度不同**，故精神公式的三项权重随政体浮动。
+            // 专制更看"自我"（实力即话语权）、议院更看"超我"（道统与共识）、
+            // 联邦更看"本我"（领主之间的人情关系），寡头同样吃"自我"（钱与兵）。
+            // 修正后重新归一化，保证三项之和仍为 1（否则精神量级会随政体漂移，无法横向比较）。
+            var gov = RoundtableEngine.GetGovernment(DraftGenerator.FindKingdom(state?.KingdomId));
+            float wId = 0.30f + gov.IdBonus;
+            float wEgo = 0.30f + gov.EgoBonus;
+            float wSuper = 0.40f + gov.SuperBonus;
+            float wSum = wId + wEgo + wSuper;
+            if (wSum <= 0f) { wId = 0.30f; wEgo = 0.30f; wSuper = 0.40f; wSum = 1f; }
+            wId /= wSum; wEgo /= wSum; wSuper /= wSum;
+
+            float raw = state.IdIndex * wId
+                      + state.EgoIndex * wEgo
+                      + state.SuperEgoIndex * wSuper;
+
+            // 以 50 为中性放大离差：让健康与倾颓都能真正拉开差距
+            float target = 50f + (raw - 50f) * SpiritSpreadFactor;
+            if (target < 0f) return 0f;
+            if (target > 100f) return 100f;
+            return target;
+        }
+
+        /// <summary>
+        /// 确保国家精神已初始化（2026-09-11）。
+        ///
+        /// 起因：`NationalSpirit` **不持久化**（`RoundtableSaveState` 未含该字段，理由见那里的注释），
+        /// 于是**每次读档后它都是 0**，直到当日 `DailyUpdate` 才被算出真值。
+        /// 而读档后的第一场圆桌会议恰恰发生在这之前，后果有二：
+        ///   ① 诊断行显示"精神 0"，把"读档首帧"误读成"国家精神崩溃"（实测日志里反复出现）；
+        ///   ② `ResolutionCost.DivergenceMultiplier` 在精神 0 时把"逆势加价"放大到 **2 倍**
+        ///      （amplify = 1+(1−0)），使该场会议的提案代价凭空虚高。
+        /// 故在**会议召开时**（三角指数已算好）立刻补一次初始化——不引入任何持久化改动，
+        /// 也避免重蹈"给已注册存档类型加字段"的覆辙。
+        /// </summary>
+        public static void EnsureNationalSpiritInitialized(KingdomState state)
+        {
+            if (state == null || state.NationalSpiritInitialized) return;
+            state.NationalSpirit = ComputeSpiritTarget(state);
+            state.NationalSpiritInitialized = true;
+        }
+
+        private static void UpdateNationalSpirit(Kingdom kingdom, KingdomState state)
+        {
+            float target = ComputeSpiritTarget(state);
+
+            // 平滑由 0.90/0.10 改 0.85/0.15：反应更快，精神才跟得上局势变化。
+            // **仅"首次就位"不做平滑**（新战局 / 旧存档无此数据）：否则从 0 起步要二十余天才爬到
+            // 应有水平，而这期间"精神低落"的全部后果（叛国阈值下浮、不忠放大、厌战加速）都在生效。
+            // 此后（含读档恢复的值）一律按 0.85/0.15 平滑——**这条平滑正是精神"有记忆"的来源**，
+            // 也是它必须持久化的理由（见 KingdomState.NationalSpiritInitialized）。
+            float old = state.NationalSpirit;
+            float next = state.NationalSpiritInitialized ? old * 0.85f + target * 0.15f : target;
+            state.NationalSpirit = next;
+            state.NationalSpiritInitialized = true;
+
+            if (System.Math.Abs(next - old) > 0.25f)
+            {
+                RoundtableEvents.RaiseNationalSpiritChanged(kingdom, old, next);
+            }
+        }
+
+        private static float Clamp(float v, float lo, float hi)
+            => v < lo ? lo : (v > hi ? hi : v);
+    }
+}

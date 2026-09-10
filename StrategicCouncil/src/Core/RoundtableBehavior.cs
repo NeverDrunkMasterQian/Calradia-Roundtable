@@ -1,0 +1,572 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Settlements;   // Settlement：读档恢复决议时按 StringId 解析目标据点
+using TaleWorlds.SaveSystem;                   // IDataStore：选择性持久化
+using CalradiaRoundtable.Core.Settings;
+using CalradiaRoundtable.Models;
+
+namespace CalradiaRoundtable.Core
+{
+    /// <summary>
+    /// 主 Campaign 行为：监听每日 Tick，按「战况变化」驱动圆桌会议，并每日执行轻量状态更新。
+    ///
+    /// 触发模型的变更（本次重构的核心）：
+    ///   旧模型按「定期会期」开会，并由 MOD 依据决议直接下达宣战（TryEnforceResolutions）。
+    ///   这套做法带来一整类无法收尾的问题：决议每天被重新执行，玩家手动议和后又被次日
+    ///   的"决议执行"重新宣战，休战形同无法确认；而负责去重的运行期状态在当时「存档纯洁」
+    ///   的约束下又无法持久化，读档即失效（P4 起已改为选择性持久化，见代码规范 §八）。
+    ///   新模型把开关交还给"宣战"这一事件本身：战况一变（宣战或被宣战）才开会，
+    ///   会议只裁定"这一仗打多狠、打到什么程度才收手"，不再代玩家决定打不打。
+    ///   于是自动宣战的代码连同它存在的问题一起消失——没有自动宣战，就没有可被推翻的休战。
+    ///
+    /// 触发优先级（每日每国至多召开一次）：
+    ///   1. 新开战线（WarOpened）—— 最主要的场景，矛头指向新战线；
+    ///   2. 决议目标已停战（TargetLost）—— 决议落空，冷却后重开重定方针；
+    ///   3. 和平期兜底（Peacetime）—— 长期无战事也要定期议事，否则 MOD 在和平期彻底静默。
+    /// </summary>
+    public class RoundtableBehavior : CampaignBehaviorBase
+    {
+        /// <summary>
+        /// 存档 key。刻意启用与旧版 "council_states" 不同的新名字：
+        /// 旧 key 下可能残留着 List&lt;Kingdom&gt; 那颗雷的载体数据，任何对它的读取都可能触发卡死；
+        /// 换名字即彻底切断与旧数据的关联，旧残留交由引擎自行忽略（见 RoundtableSaveDefiner 注释）。
+        /// </summary>
+        private const string SaveKey = "calradia_roundtable_states_v1";
+
+        /// <summary>
+        /// 国家精神的存档 key（2026-09-11 新增）。**刻意与 <see cref="SaveKey"/> 分开**：
+        /// 精神是**累积型**状态（有平滑记忆 + 参与正反馈，见 ApplySpiritSnapshot），必须持久化；
+        /// 但若把字段加进已注册的 `RoundtableSaveState`，就得换 key 并**一次性丢弃**玩家现有的
+        /// 国民度/决议/贷款/不忠记录。改用一个新 key 存 `Dictionary&lt;string, float&gt;`
+        /// （KingdomId → 精神）即可复用**已注册**的容器定义，旧存档零影响、不丢任何数据；
+        /// 旧存档没有这个 key，读出来是空表，精神由 EnsureNationalSpiritInitialized 兜底算出。
+        /// </summary>
+        private const string SpiritKey = "calradia_roundtable_spirit_v1";
+
+        /// <summary>
+        /// **政治生态**的存档 key（2026-09-11 政体更新）：政体 + 私盟 + 派系。
+        ///
+        /// 自成一份的理由同 <see cref="SpiritKey"/>：不碰已注册的 `RoundtableSaveState`，
+        /// 从而不必换 key、不丢旧存档数据。旧存档无此 key ⇒ 空表 ⇒ 政体走固定表、
+        /// 私盟派系从零积累（可接受的退化）。
+        /// </summary>
+        private const string SocialKey = "calradia_roundtable_social_v1";
+
+        private bool _firstTickAfterLoad = true;
+
+        public override void RegisterEvents()
+        {
+            CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
+        }
+
+        /// <summary>
+        /// 存档钩子——**选择性持久化**（变更案 §7.1，P4）。
+        ///
+        /// 自 P4 起放弃"存档完全纯洁"的旧原则：战争疲劳、当前决议这类状态若读档即清零，
+        /// 变更案想要的"战争要有长期代价"就永远立不起来（读档洗掉疲劳即可白嫖一场持久战）。
+        /// 于是改为挑关键状态持久化：
+        ///   · 持久化：国民度四项、当前决议、开会计时、军功贷款、家族不忠记录；
+        ///   · 不持久化：进行中的竞标 ActiveAuctions、战线偏好、短期游说状态、UI 状态。
+        ///
+        /// 落盘只经由扁平的 <see cref="RoundtableSaveState"/>，而非把 KingdomState 整个交给存档系统：
+        /// 后者挂着 List&lt;Kingdom&gt; 等成员，容器定义稍有遗漏反序列化即死循环（v1.1.2 卡死的元凶，
+        /// 非异常、try-catch 拦不住）。扁平 DTO 只含 float/int/string 与两个简单 List，
+        /// 所需容器在 RoundtableSaveDefiner 里全量显式注册。
+        ///
+        /// 已知取舍：MOD 停用后，存档中的 calradia_roundtable_states_v1 无法再被反序列化——
+        /// 这是放弃存档纯洁的固有代价。若需彻底拔模，请趁它还启用时另存一份干净存档。
+        /// </summary>
+        public override void SyncData(IDataStore dataStore)
+        {
+            try
+            {
+                if (dataStore.IsSaving)
+                {
+                    var snapshot = BuildSnapshot();
+                    if (snapshot.Count > 0)
+                    {
+                        dataStore.SyncData(SaveKey, ref snapshot);
+
+                        // 国家精神另存一个 key（理由见 SpiritKey 注释）
+                        var spirit = new Dictionary<string, float>();
+                        foreach (var pair in RoundtableEngine.States)
+                        {
+                            var st = pair.Value;
+                            if (st == null || string.IsNullOrEmpty(st.KingdomId)) continue;
+                            spirit[st.KingdomId] = st.NationalSpirit;
+                        }
+                        dataStore.SyncData(SpiritKey, ref spirit);
+
+                        // 政治生态（政体 / 私盟 / 派系）：关系与改革都得跨会话保留
+                        var social = BuildSocialSnapshot();
+                        dataStore.SyncData(SocialKey, ref social);
+
+                        // 刻意用 LogError（不受「详细日志」开关控制、始终写入）：
+                        // 存档读写的成败是排查"读档后状态丢失"的第一手依据，不能因玩家没开详细日志而消失。
+                        RoundtableDiagnostics.LogError($"[存档] 已持久化 {snapshot.Count} 个王国的关键状态");
+                    }
+                }
+                else
+                {
+                    var loaded = new List<RoundtableSaveState>();
+                    dataStore.SyncData(SaveKey, ref loaded);
+                    if (loaded != null && loaded.Count > 0)
+                    {
+                        ApplySnapshot(loaded);
+                        RoundtableDiagnostics.LogError($"[存档] 已恢复 {loaded.Count} 个王国的关键状态");
+                    }
+
+                    // 国家精神（累积型）：与决议快照分开存。旧存档无此 key ⇒ 空表 ⇒ 由初始化兜底算出。
+                    var spirit = new Dictionary<string, float>();
+                    dataStore.SyncData(SpiritKey, ref spirit);
+                    if (spirit != null && spirit.Count > 0) ApplySpiritSnapshot(spirit);
+
+                    // 政治生态：旧存档无此 key ⇒ 空表 ⇒ 政体走固定表、私盟派系从零积累
+                    var social = new List<KingdomSocialSnapshot>();
+                    dataStore.SyncData(SocialKey, ref social);
+                    if (social != null && social.Count > 0) ApplySocialSnapshot(social);
+                }
+            }
+            catch (Exception ex)
+            {
+                // 持久化的成败绝不能拖垮读档：最坏情况只是本会话从零开始重算一遍
+                RoundtableDiagnostics.LogError($"[存档] SyncData 异常：{ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 把内存中的王国状态拍成扁平快照——只拍 SyncData 注释所列应当持久化的那部分。
+        /// 竞标 ActiveAuctions 刻意缺席（变更案 §7.1）：丢一次进行中的竞标，远好过读档卡死。
+        /// </summary>
+        private static List<RoundtableSaveState> BuildSnapshot()
+        {
+            var list = new List<RoundtableSaveState>();
+
+            foreach (var pair in RoundtableEngine.States)
+            {
+                var state = pair.Value;
+                if (state == null || string.IsNullOrEmpty(state.KingdomId)) continue;
+
+                var snap = new RoundtableSaveState
+                {
+                    KingdomId = state.KingdomId,
+                    WarFatigue = state.WarFatigue,
+                    DiplomaticEnmity = state.DiplomaticEnmity,
+                    FiscalOverdraft = state.FiscalOverdraft,
+                    PublicWeariness = state.PublicWeariness,
+                    CouncilDay = state.CouncilDay,
+                    ObedienceRecords = state.ObedienceRecords ?? new List<ClanObedienceRecord>(),
+                    Loans = new List<RoundtableLoanSnapshot>(),
+                };
+
+                foreach (var loan in state.ActiveLoans ?? new List<FiefLoanRecord>())
+                {
+                    if (loan == null) continue;
+                    snap.Loans.Add(new RoundtableLoanSnapshot
+                    {
+                        ClanId = loan.ClanId,
+                        SettlementId = loan.SettlementId,
+                        LoanAmount = loan.LoanAmount,
+                        RepaidAmount = loan.RepaidAmount,
+                        StartDay = loan.StartDay,
+                        TermDays = loan.TermDays,
+                        InterestRate = loan.InterestRate,
+                    });
+                }
+
+                var res = state.CurrentResolution;
+                if (res != null)
+                {
+                    snap.HasResolution = true;
+                    snap.ResolutionLevel = (int)res.Level;
+                    snap.TargetKingdomId = res.TargetKingdom?.StringId;
+                    snap.TargetSettlementId = res.TargetSettlement?.StringId;
+                    snap.ResolutionStartDay = res.StartDay;
+                    snap.ResolutionPassedScore = res.PassedScore;
+                }
+
+                list.Add(snap);
+            }
+
+            return list;
+        }
+
+        /// <summary>
+        /// 把读档得到的快照灌回内存状态。
+        /// 引用凭据（Kingdom / Settlement）在此刻由 StringId 重新解析——SyncData 在 Kingdom 等
+        /// 对象还原之后才被调用，故解析是可行的；解析不到的（王国已覆灭、据点已易主）置 null，
+        /// 由下游判定的空值分支自然处理，不留悬空引用。
+        /// </summary>
+        private static void ApplySnapshot(List<RoundtableSaveState> loaded)
+        {
+            foreach (var snap in loaded)
+            {
+                if (snap == null || string.IsNullOrEmpty(snap.KingdomId)) continue;
+
+                var kingdom = DraftGenerator.FindKingdom(snap.KingdomId);
+                if (kingdom == null) continue;   // 王国已不存在：该快照无对象可依附，跳过
+
+                var state = RoundtableEngine.GetOrCreateState(kingdom);
+                state.WarFatigue = snap.WarFatigue;
+                state.DiplomaticEnmity = snap.DiplomaticEnmity;
+                state.FiscalOverdraft = snap.FiscalOverdraft;
+                state.PublicWeariness = snap.PublicWeariness;
+                state.CouncilDay = snap.CouncilDay;
+                state.ObedienceRecords = snap.ObedienceRecords ?? new List<ClanObedienceRecord>();
+
+                state.ActiveLoans = new List<FiefLoanRecord>();
+                foreach (var loan in snap.Loans ?? new List<RoundtableLoanSnapshot>())
+                {
+                    if (loan == null) continue;
+                    state.ActiveLoans.Add(new FiefLoanRecord
+                    {
+                        ClanId = loan.ClanId,
+                        SettlementId = loan.SettlementId,
+                        LoanAmount = loan.LoanAmount,
+                        RepaidAmount = loan.RepaidAmount,
+                        StartDay = loan.StartDay,
+                        TermDays = loan.TermDays,
+                        InterestRate = loan.InterestRate,
+                    });
+                }
+
+                if (!snap.HasResolution) continue;
+
+                state.CurrentResolution = new StrategicResolution
+                {
+                    Level = (MobilizationLevel)snap.ResolutionLevel,
+                    TargetKingdom = DraftGenerator.FindKingdom(snap.TargetKingdomId),
+                    TargetSettlement = FindSettlement(snap.TargetSettlementId),
+                    // TargetWasEnemy（"采用时矛头是否已是敌国"）**刻意不持久化**：
+                    // RoundtableSaveState 是已注册的存档类型，给它加字段可能让读档时字段错位
+                    // （项目历史上踩过"类型定义不匹配→点'是'即卡死"）。故该标记仅存活于运行期：
+                    // 读档后默认 false ⇒ 视为"备战"、不立刻触发战后重开；此时若确为战后退化情形，
+                    // 会由既有的**和平期兜底会议**（RoundtableReason.Peacetime）自然重定方针，属可接受的延迟自愈。
+                    StartDay = snap.ResolutionStartDay,
+                    PassedScore = snap.ResolutionPassedScore,
+                    // ClanSupport 是每次裁定的派生数据（谁支持谁反对），不持久化
+                    ClanSupport = new Dictionary<string, float>(),
+                };
+                // 标记已恢复：读档首帧据此跳过静默重算，否则恢复的决议会被立刻覆盖
+                state.ResolutionRestored = true;
+            }
+        }
+
+        /// <summary>
+        /// 恢复国家精神。
+        ///
+        /// **必须与三角指数区分对待**（2026-09-11 用户指出）：
+        ///   · **三角指数（本我/自我/超我）** 是世界状态的函数（关系/金币/治安/交战/忠诚/文化/治理，
+        ///     再被**已持久化的**国民度侵蚀）——读档时世界未变，**重算即等价**，持久化反而陈旧；
+        ///   · **国家精神** 则**有平滑记忆**（`old×0.85 + target×0.15`）**且参与正反馈**
+        ///     （精神低 → 厌战加速 → 超我↓ → 精神更低）。它是真正的**累积型**状态：
+        ///     读档若归零，正反馈的"势头"被抹掉、颓势可被反复读档洗白，故**必须持久化**。
+        ///
+        /// 恢复后置 `NationalSpiritInitialized`，以免被 `EnsureNationalSpiritInitialized`
+        /// 当成"未初始化"而覆盖——**包括真实的谷底值 0**（那是有意义的状态，不是缺省值）。
+        /// </summary>
+        private static void ApplySpiritSnapshot(Dictionary<string, float> spirit)
+        {
+            int n = 0;
+            foreach (var pair in spirit)
+            {
+                var kingdom = DraftGenerator.FindKingdom(pair.Key);
+                if (kingdom == null) continue;   // 王国已覆灭：无对象可依附
+                var state = RoundtableEngine.GetOrCreateState(kingdom);
+                state.NationalSpirit = pair.Value;
+                state.NationalSpiritInitialized = true;
+                n++;
+            }
+            RoundtableDiagnostics.LogError($"[存档] 已恢复 {n} 个王国的国家精神");
+        }
+
+        /// <summary>把各国的政体 / 私盟 / 派系拍成扁平快照（全部只含 string/int，无对象引用）。</summary>
+        private static List<KingdomSocialSnapshot> BuildSocialSnapshot()
+        {
+            var list = new List<KingdomSocialSnapshot>();
+            foreach (var pair in RoundtableEngine.States)
+            {
+                var st = pair.Value;
+                if (st == null || string.IsNullOrEmpty(st.KingdomId)) continue;
+
+                list.Add(new KingdomSocialSnapshot
+                {
+                    KingdomId = st.KingdomId,
+                    Government = st.Government.HasValue ? (int)st.Government.Value : -1,
+                    Pacts = st.Pacts != null ? new List<ClanPactRecord>(st.Pacts) : new List<ClanPactRecord>(),
+                    Factions = st.Factions != null ? new List<ClanFaction>(st.Factions) : new List<ClanFaction>(),
+                });
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// 恢复政治生态。
+        ///
+        /// 政体用 **-1 哨兵**表示"未改革"，与 `KingdomState.Government` 的可空语义一一对应：
+        /// "没改革过"（按固定表）与"改革成专制"必须可区分——专制既是初始值也可能是改革结果。
+        /// 私盟/派系的**对象引用（Clan）不持久化**，只存 StringId，读档时由 ID 重新解析，
+        /// 避免实体灭亡/易主后留下悬引用。
+        /// </summary>
+        private static void ApplySocialSnapshot(List<KingdomSocialSnapshot> social)
+        {
+            int n = 0;
+            foreach (var snap in social)
+            {
+                if (snap == null || string.IsNullOrEmpty(snap.KingdomId)) continue;
+                var kingdom = DraftGenerator.FindKingdom(snap.KingdomId);
+                if (kingdom == null) continue;   // 王国已覆灭：无对象可依附
+
+                var state = RoundtableEngine.GetOrCreateState(kingdom);
+                state.Government = snap.Government >= 0 && snap.Government <= 3
+                    ? (GovernmentType)snap.Government
+                    : (GovernmentType?)null;
+                state.Pacts = snap.Pacts ?? new List<ClanPactRecord>();
+                state.Factions = snap.Factions ?? new List<ClanFaction>();
+                n++;
+            }
+            RoundtableDiagnostics.LogError($"[存档] 已恢复 {n} 个王国的政治生态（政体/私盟/派系）");
+        }
+
+        /// <summary>按 StringId 取据点；据点不存在或 ID 无效时返回 null。</summary>
+        private static Settlement FindSettlement(string id)
+            => string.IsNullOrEmpty(id) ? null : Settlement.All.FirstOrDefault(s => s.StringId == id);
+
+        private void OnDailyTick()
+        {
+            try
+            {
+                // MCM 开关：禁用后本行为完全不工作
+                if (RoundtableSettings.Instance?.ModEnabled == false) return;
+
+                // 战况 diff —— 圆桌会议唯一的触发源（详见 RoundtableWarTracker 注释）
+                RoundtableWarTracker.TakeDiff(out var opened, out var ended);
+                LogWarChanges(opened, ended);
+
+                // 读档/开局首帧：只把各国决议静默补齐，不弹界面、不播报。
+                // 关键——静默不等于作废：玩家本场会议的界面挂起为 PlayerCouncilPending，
+                // 等玩家回到大地图后补弹（见 RoundtableEngine.ProcessPendingPlayerCouncil）。
+                bool silent = _firstTickAfterLoad;
+                int today = RoundtableEngine.CurrentDay;
+
+                // 分封圆桌（变更案 §2）：据点易主 diff → 排期竞标，并处理进行中的竞标与贷款还款
+                TickFiefAuctions(silent);
+
+                foreach (var kingdom in Kingdom.All)
+                {
+                    var state = RoundtableEngine.GetOrCreateState(kingdom);
+
+                    if (silent)
+                    {
+                        // 读档/开局首帧：先**重算国情**（三角指数 + 精神）。
+                        // 国情是"世界的函数"、不持久化，而决议已恢复的王国会跳过整场会议；
+                        // 若不在此单独补算，其指数将恒为 0，连带精神被算成 0，
+                        // 于是"精神低落"的全部后果被凭空触发（2026-09-11 修正）。
+                        RoundtableEngine.RefreshNationalIndices(kingdom, state);
+
+                        // P4 例外：决议已由存档恢复的王国不再重开会——既无必要（决议就在存档里），
+                        // 又会把刚恢复的决议覆盖掉，选择性持久化形同虚设（见 ApplySnapshot 的 ResolutionRestored）。
+                        // 未恢复的（新战局 / 存档中无决议）才静默补齐一次。
+                        if (!state.ResolutionRestored)
+                            RoundtableEngine.TriggerCouncil(kingdom, RoundtableReason.Reload, false, false);
+                    }
+                    else if (opened.TryGetValue(kingdom.StringId, out var newEnemies) && newEnemies.Count > 0)
+                    {
+                        // 新开战线：为这场战争召开战时会议。
+                        // 把新战线交给会议作偏好——为哪场战争开的会，矛头就指向哪场战争，
+                        // 而不是在全国范围内另挑一个最弱者（见 DraftGenerator.FindWeakestEnemy）。
+                        // 存 ID 而非 Kingdom 对象：List<Kingdom> 没有容器定义，一旦被卷进对象图序列化，
+                        // 读档反序列化即进入死循环（见 RoundtableSaveDefiner 注释与 v1.1.2 卡死教训）
+                        state.PreferredTargetIds = newEnemies.Select(k => k?.StringId).Where(id => id != null).ToList();
+                        RoundtableEngine.TriggerCouncil(kingdom, RoundtableReason.WarOpened, true, true);
+                    }
+                    else if (RoundtableEngine.IsResolutionTargetLost(kingdom, state)
+                             && today - state.CouncilDay >= RoundtableEngine.TargetLostCooldownDays)
+                    {
+                        // 决议所指的目标已停战：决议落空（王国会一直挂着"大远征某国"直到冷却后重定）。
+                        // 冷却不可省，否则停战后"目标失效"天天成立，会每天重开一次会议。
+                        RoundtableEngine.TriggerCouncil(kingdom, RoundtableReason.TargetLost, true, true);
+                    }
+                    else if (RoundtableEngine.IsGreatExpeditionExpired(state))
+                    {
+                        // 大远征已达三年上限：强制重开圆桌会议重新定夺，
+                        // 打破"目标唯一且打不死"时王国被永久钉死在战争状态、且永不停战的死锁。
+                        RoundtableEngine.TriggerCouncil(kingdom, RoundtableReason.GreatExpeditionExpired, true, true);
+                    }
+                    else if (RoundtableEngine.IsPeacetimeCouncilDue(state))
+                    {
+                        // 长期无战事：时间兜底的常设会议，只定决议方向（建设/防御/战备）。
+                        // 它同样不自动宣战——宣战始终是玩家与原生外交的权责。
+                        RoundtableEngine.TriggerCouncil(kingdom, RoundtableReason.Peacetime, true, true);
+                    }
+
+                    // 每日状态更新（轻量，蓝图 §4.2）——对所有王国每日执行，与是否召开圆桌会议无关
+                    StateManager.DailyUpdate(kingdom);
+                }
+
+                // 首帧重算完毕，后续战况驱动的圆桌会议恢复正常互动
+                if (_firstTickAfterLoad) _firstTickAfterLoad = false;
+            }
+            catch (Exception ex)
+            {
+                // 任何异常都不应中断每日 tick（否则会连带阻断 RoundtableObserver 的观测日志与后续每日 tick）
+                RoundtableDiagnostics.LogError(
+                    $"[每日Tick] 异常：{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
+            }
+        }
+
+        /// <summary>
+        /// 分封圆桌每日推进（变更案 §2）：
+        ///   1. 据点易主 diff → 为攻下方排期竞标（`AuctionDelayDays` 天后开始）；
+        ///   2. 已开始的竞标：每日让 AI 出价，并在开局时通知玩家参与；
+        ///   3. 到期竞标：结算（扣款 + 易主 + 不忠后果）；
+        ///   4. 每季检查军功贷款还款。
+        ///
+        /// **读档/开局首帧只重建快照，不排期也不结算**——否则会把历史易主当成今天的战果，
+        /// 一读档就冒出一堆竞标。首帧直接返回，代价是丢掉未结算的竞标
+        /// （变更案 §7.1 明列竞标不持久化，属刻意取舍而非缺陷）。
+        /// </summary>
+        private static void TickFiefAuctions(bool silent)
+        {
+            var captures = new List<FiefAuctionEngine.CaptureEvent>();
+            FiefAuctionEngine.TakeDiff(captures);
+
+            if (silent) return;
+
+            foreach (var cap in captures)
+            {
+                try
+                {
+                    var ownerState = RoundtableEngine.GetOrCreateState(cap.NewOwner);
+                    FiefAuctionEngine.ScheduleFiefDistribution(cap.NewOwner, ownerState, cap.Settlement);
+                }
+                catch (Exception ex)
+                {
+                    RoundtableDiagnostics.LogError($"[分封] 排期异常：{ex.Message}");
+                }
+            }
+
+            int today = RoundtableEngine.CurrentDay;
+
+            foreach (var kingdom in Kingdom.All)
+            {
+                var state = RoundtableEngine.GetOrCreateState(kingdom);
+
+                // 2026-09-11 审核修正：**按王国隔离异常**（见 TickFiefAuctionsForKingdom 注释）。
+                try { TickFiefAuctionsForKingdom(kingdom, state, today); }
+                catch (System.Exception ex)
+                {
+                    RoundtableDiagnostics.LogError(
+                        $"[分封] {kingdom?.Name} 每日分封处理异常：{ex.GetType().Name}: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// 单个王国当日的分封推进（分封圆桌 / 拍卖 / 角逐 / 贷款）。
+        ///
+        /// 独立成法是为了让**每个王国各自兜底**：此前整段共用最外层那一个 try/catch，
+        /// 任一国的一笔处理异常都会中断**其余所有王国**当日的分封
+        /// （如 `ResolveContest` 直接 `ChangeHeroGold` 且无内部兜底）。
+        ///
+        /// 注：本方法体沿用原缩进层级，仅为减小改动面。
+        /// </summary>
+        private static void TickFiefAuctionsForKingdom(Kingdom kingdom, KingdomState state, int today)
+        {
+                // 分封圆桌落槌前，把城每日钉回统治家族——原版的归属裁决是异步的，
+                // 会在 MOD 收归王室之后又把城判给别的封臣（见 FiefAuctionEngine.ReassertCrownOwnership）。
+                FiefAuctionEngine.ReassertCrownOwnership(kingdom, state);
+
+                if (state?.ActiveAuctions != null && state.ActiveAuctions.Count > 0)
+                {
+                    foreach (var auction in state.ActiveAuctions.Values.ToList())
+                    {
+                        if (auction.Finalized) continue;
+                        if (today < auction.AuctionStartDay) continue;          // 尚未到分封圆桌日
+
+                        // 第一步：召开分封圆桌，决定处置方式（免费分封 / 拍卖 / 君主留下）
+                        if (!auction.GrantDecided)
+                        {
+                            if (RoundtableEngine.IsPlayerRuler(kingdom))
+                                UiPort.RequestFiefGrant(kingdom, state, auction);   // 玩家君主：交给玩家拍板
+                            else
+                                FiefAuctionEngine.DecideGrantMode(kingdom, state, auction);
+                            continue;   // 决策当日先不推进后续，等玩家选完或下一天
+                        }
+
+                        // 君主留下：过了持有期后进入"可申领"状态
+                        if (auction.GrantMode == FiefGrantMode.KeepByRuler)
+                        {
+                            if (!auction.RequestHandled && FiefAuctionEngine.IsRequestOpen(auction))
+                            {
+                                // 玩家是该国封臣时**先问玩家**——申领的决定权交还玩家，
+                                // 玩家放弃（或压根不是该国的人）才轮到 AI 封臣去争。
+                                bool playerIsVassal = !RoundtableEngine.IsPlayerRuler(kingdom)
+                                                      && Clan.PlayerClan != null
+                                                      && Clan.PlayerClan.Kingdom == kingdom;
+
+                                // 玩家参与角逐与利益交换；不是该国封臣则由 AI 自行角逐
+                                if (playerIsVassal && !auction.PlayerRequestAsked)
+                                    UiPort.RequestFiefContest(kingdom, state, auction);
+                                else
+                                    FiefAuctionEngine.ResolveContest(kingdom, state, auction);
+                            }
+                            continue;
+                        }
+
+                        if (today >= auction.AuctionEndDay)
+                        {
+                            FiefAuctionEngine.FinalizeAuction(kingdom, state, auction);
+                            continue;
+                        }
+
+                        // 拍卖进行中：AI 每日出价；玩家可参与时也通知一次（不代玩家出价）
+                        AuctionAI.RunBidding(kingdom, state, auction);
+                        if (!auction.PlayerNotified)
+                            UiPort.NotifyFiefAuction(kingdom, state, auction);
+                    }
+                }
+
+                FiefAuctionEngine.TickLoanRepayments(kingdom, state);
+        }
+
+        /// <summary>
+        /// 战况变化诊断：只在真的有战线开合时记一行，避免每日刷屏。
+        /// 始终写入（LogError 不受「详细日志」开关控制）——排查"该开会却没开"时，
+        /// 这是判断触发源是否正常工作的第一手依据。
+        /// </summary>
+        private static void LogWarChanges(
+            Dictionary<string, List<Kingdom>> opened, Dictionary<string, List<Kingdom>> ended)
+        {
+            if (opened.Count == 0 && ended.Count == 0) return;
+
+            var sb = new StringBuilder();
+            // CurrentDay 是 CampaignTime 的绝对纪元天数（÷84 天/年 ≈ 年号），不是"战役已进行天数"，
+            // 故带上年份一并打出，避免 91433 这种数字被误读成已玩了 250 年。
+            sb.Append($"[战况] 年{CampaignTime.Now.GetYear} 纪元第{RoundtableEngine.CurrentDay}天");
+
+            foreach (var pair in opened)
+            {
+                var names = string.Join("、", pair.Value.Select(k => k.Name?.ToString() ?? "?"));
+                sb.Append($" | 新战线 {KingdomName(pair.Key)} → {names}");
+            }
+
+            foreach (var pair in ended)
+            {
+                var names = string.Join("、", pair.Value.Select(k => k.Name?.ToString() ?? "?"));
+                sb.Append($" | 战事结束 {KingdomName(pair.Key)} ↔ {names}");
+            }
+
+            RoundtableDiagnostics.LogError(sb.ToString());
+        }
+
+        private static string KingdomName(string id)
+        {
+            var kingdom = Kingdom.All.FirstOrDefault(k => k.StringId == id);
+            return kingdom?.Name?.ToString() ?? id;
+        }
+    }
+}

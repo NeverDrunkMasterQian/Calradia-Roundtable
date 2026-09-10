@@ -1,0 +1,208 @@
+using System.Collections.Generic;
+using TaleWorlds.CampaignSystem;
+
+namespace CalradiaRoundtable.Models
+{
+    /// <summary>
+    /// 国家政体（2026-09-11 新增，重磅更新）。
+    ///
+    /// 与 <c>Core.StrategicCulture</c> **正交**：
+    ///   · StrategicCulture 管"这个国家**能不能 / 偏好怎么打**"（可选档位、宣战倾向、矛头偏好）；
+    ///   · GovernmentType 管"这个国家**怎么议事、怎么执行**"
+    ///     （谁定基调、支持度怎么聚合、通过门槛、提案代价、不忠容忍、执行强度、指数权重）。
+    ///
+    /// 开局按王国固定；**玩家（君主）可通过御前会议改革**（见 UI/GovernmentUI）。
+    /// </summary>
+    public enum GovernmentType
+    {
+        /// <summary>专制：传统君臣。君主独断，令行禁止，但压不住不满。</summary>
+        Autocracy = 0,
+
+        /// <summary>寡头：军头 / 富商政治。大族影响力独大，惜战。</summary>
+        Oligarchy = 1,
+
+        /// <summary>议院：贵族元老院。一人一票，最稳也最不敢动。</summary>
+        Senate = 2,
+
+        /// <summary>联邦：城邦联邦。私盟/派系决定票数，中央最弱、成员自治。</summary>
+        Federation = 3,
+    }
+
+    /// <summary>
+    /// 某政体的全部修正值（**单一数据源**）。
+    ///
+    /// 约定：所有"乘子"默认 1.0、"加值"默认 0 —— 即中立值，保证未启用政体时行为与加入本系统前一致
+    /// （代码规范 §六：新增机制不得改变既有行为，除非显式启用）。
+    /// 参考量级见 蓝图 §三·补三。
+    /// </summary>
+    public class GovernmentProfile
+    {
+        public GovernmentType Type { get; set; }
+        public string Name { get; set; } = "";
+        public string NameEn { get; set; } = "";
+
+        /// <summary>一句话要点，供会议正文与「议政体」界面显示。</summary>
+        public string Summary { get; set; } = "";
+
+        // —— 决策层 ——
+
+        /// <summary>提案者自持的支持度（默认 100）。专制更高（君主一言九鼎）。</summary>
+        public float ProposerSupport { get; set; } = 100f;
+
+        /// <summary>支持度聚合时对影响力取的幂次 α：&lt;1 削平大族（一人一票倾向），&gt;1 放大（大族独大）。</summary>
+        public float InfluencePower { get; set; } = 1f;
+
+        /// <summary>私盟（两人）支持度加成。</summary>
+        public float PactBonus { get; set; } = 1.25f;
+
+        /// <summary>同派支持度加成。</summary>
+        public float FactionBonus { get; set; } = 1.3f;
+
+        /// <summary>联邦专属：**未与任何人结盟**的家族支持度 ×0.5（孤家寡人说服不了谁）。</summary>
+        public bool UnalignedHalved { get; set; }
+
+        /// <summary>决议通过所需支持度（默认 12）。</summary>
+        public float PassThreshold { get; set; } = 12f;
+
+        /// <summary>提案代价乘子（一次性代价，见 ResolutionCost）。</summary>
+        public float ProposalCostScale { get; set; } = 1f;
+
+        // —— 不忠 / 叛国 ——
+
+        /// <summary>不忠值累积速率乘子。</summary>
+        public float DisloyaltyScale { get; set; } = 1f;
+
+        /// <summary>叛国阈值修正（加到 MCM 阈值上）：负数更严酷，正数更宽容。</summary>
+        public int TreasonThresholdDelta { get; set; }
+
+        // —— 执行层 ——
+
+        /// <summary>决议对 AI 军队加成的乘子（中央越弱越低，联邦最低）。</summary>
+        public float ArmyBoostScale { get; set; } = 1f;
+
+        /// <summary>宣战倾向修正（加到 StrategicCulture.WarAppetiteMultiplier）。</summary>
+        public float WarAppetiteDelta { get; set; }
+
+        /// <summary>议和倾向修正（加到议和加权分）。</summary>
+        public float PeaceScoreDelta { get; set; }
+
+        // —— 三角指数权重修正 ——
+
+        /// <summary>本我 / 自我 / 超我 的权重修正（会重新归一化，见 RoundtableEngine）。</summary>
+        public float IdBonus { get; set; }
+        public float EgoBonus { get; set; }
+        public float SuperBonus { get; set; }
+    }
+
+    /// <summary>
+    /// 政体表与查询（单一数据源）。四类政体的修正值集中在此，任何地方都不得另写一份。
+    /// </summary>
+    public static class GovernmentTypes
+    {
+        public static readonly GovernmentProfile Autocracy = new GovernmentProfile
+        {
+            Type = GovernmentType.Autocracy, Name = "专制", NameEn = "Autocracy",
+            Summary = "君主一言九鼎：提案者自持更高、门槛最低、代价最便宜；但封臣不满累积更快，叛国也更严酷。",
+            ProposerSupport = 130f,
+            InfluencePower = 0.8f,
+            PactBonus = 1.10f, FactionBonus = 1.15f,
+            PassThreshold = 8f,
+            ProposalCostScale = 0.85f,
+            DisloyaltyScale = 1.15f, TreasonThresholdDelta = -1,
+            ArmyBoostScale = 1.15f, WarAppetiteDelta = 0.15f, PeaceScoreDelta = 0f,
+            EgoBonus = 0.05f,
+        };
+
+        public static readonly GovernmentProfile Oligarchy = new GovernmentProfile
+        {
+            Type = GovernmentType.Oligarchy, Name = "寡头", NameEn = "Oligarchy",
+            Summary = "军头与富商共治：大族影响力被放大、门槛偏高、提案更贵；惜战，愿意谈判。",
+            ProposerSupport = 120f,
+            InfluencePower = 1.4f,
+            PactBonus = 1.25f, FactionBonus = 1.30f,
+            PassThreshold = 16f,
+            ProposalCostScale = 1.15f,
+            DisloyaltyScale = 0.90f, TreasonThresholdDelta = 1,
+            ArmyBoostScale = 1.05f, WarAppetiteDelta = -0.15f, PeaceScoreDelta = 150f,
+            EgoBonus = 0.10f,
+        };
+
+        public static readonly GovernmentProfile Senate = new GovernmentProfile
+        {
+            Type = GovernmentType.Senate, Name = "议院", NameEn = "Senate",
+            Summary = "元老院议事：近乎一人一票，任何家族都能提案；门槛最高、最保守，执行也最拖沓。",
+            ProposerSupport = 100f,
+            InfluencePower = 0.3f,
+            PactBonus = 1.15f, FactionBonus = 1.20f,
+            PassThreshold = 20f,
+            ProposalCostScale = 1.0f,
+            DisloyaltyScale = 0.80f, TreasonThresholdDelta = 2,
+            ArmyBoostScale = 0.95f, WarAppetiteDelta = -0.25f, PeaceScoreDelta = 100f,
+            SuperBonus = 0.08f,
+        };
+
+        public static readonly GovernmentProfile Federation = new GovernmentProfile
+        {
+            Type = GovernmentType.Federation, Name = "联邦", NameEn = "Federation",
+            Summary = "城邦联邦：私盟与派系决定票数，未结盟者几乎说不上话；成员高度自治，中央号令最弱。",
+            ProposerSupport = 110f,
+            InfluencePower = 1.0f,
+            PactBonus = 1.40f, FactionBonus = 1.50f,
+            UnalignedHalved = true,
+            PassThreshold = 14f,
+            ProposalCostScale = 0.90f,
+            DisloyaltyScale = 0.70f, TreasonThresholdDelta = 3,
+            ArmyBoostScale = 0.85f, WarAppetiteDelta = 0f, PeaceScoreDelta = 0f,
+            IdBonus = 0.10f,
+        };
+
+        /// <summary>未配置的王国：一切"不修正"，保证与加入本系统前完全一致。</summary>
+        public static readonly GovernmentProfile Neutral = new GovernmentProfile
+        {
+            Type = GovernmentType.Autocracy, Name = "无（未启用）", NameEn = "None",
+            Summary = "未启用政体系统：一切修正取中立值。",
+        };
+
+        public static readonly List<GovernmentProfile> All =
+            new List<GovernmentProfile> { Autocracy, Oligarchy, Senate, Federation };
+
+        /// <summary>
+        /// 按 **王国 StringId** 固定的初始政体。
+        ///
+        /// 为什么不用文化（Culture）判定：**帝国三家共用同一文化**，按文化无法区分
+        /// 北帝国（议院）/ 南帝国（寡头）/ 西帝国（专制）——只能按王国。
+        /// 键与 <c>StrategicCultureFactory</c> 的表保持一致，便于对照维护。
+        /// </summary>
+        private static readonly Dictionary<string, GovernmentProfile> FixedTable =
+            new Dictionary<string, GovernmentProfile>
+            {
+                // 帝国三家：同一文化、三种政体（本次更新的核心对照）
+                ["western_empire"] = Autocracy,     // 西帝国：大军团压境，君主独断
+                ["northern_empire"] = Senate,       // 北帝国：元老院议事
+                ["southern_empire"] = Oligarchy,    // 南帝国：正统复兴，大族共治
+                // 王权与商业
+                ["vlandia"] = Autocracy,            // 瓦兰迪亚：骑士王权
+                ["sturgia"] = Autocracy,            // 斯特吉亚：雪原王公
+                ["aserai"] = Oligarchy,             // 阿塞莱：军头与富商
+                // 城邦联邦
+                ["khuzait"] = Federation,           // 库赛特：部落部族
+                ["battania"] = Federation,          // 巴旦尼亚：部族联盟
+                ["nord"] = Federation,              // 诺德：城邦自治（原 StrategicCulture 表未收录，此处补上）
+            };
+
+        /// <summary>取某王国的政体档案；未配置的王国返回 <see cref="Neutral"/>。</summary>
+        public static GovernmentProfile Of(string kingdomId)
+            => !string.IsNullOrEmpty(kingdomId) && FixedTable.TryGetValue(kingdomId, out var p) ? p : Neutral;
+
+        /// <summary>取该王国的政体档案。改革后的政体由 <c>RoundtableEngine.GetGovernment</c> 统一给出。</summary>
+        public static GovernmentProfile Of(Kingdom kingdom)
+            => kingdom == null ? Neutral : Of(kingdom.StringId);
+
+        /// <summary>按枚举取档案（改革界面用）。</summary>
+        public static GovernmentProfile ByType(GovernmentType type)
+        {
+            foreach (var p in All) if (p.Type == type) return p;
+            return Neutral;
+        }
+    }
+}
