@@ -30,6 +30,22 @@
   Kingdom.DecisionParagraph.Text / WideButton.Flat / Popup.Button.Text（写错资源名会静默不显示）。
 -->
 <Prefab>
+  <!-- ============================================================
+       调色板（2026-09-11 配色轮第四版，用户供色）：⚠ 全部字面量直写。
+       ⚠ 两类颜色属性，管的东西完全不同（2026-09-11 实测定案）：
+         · Brush.FontColor=   文字字色，**直接覆盖**、所见即所得（原版 8+ 处先例：
+           GameMenuTournamentLeaderboard / Credits / SPScoreboard / CharacterCreation）；
+         · Brush.Color=       控件自身精灵/贴图层的颜色（文字控件没贴图，写了等于没写
+           ——前三轮配色失效的真正根因，与常量无关）。
+       当前取值（用户供色，FontColor 直出无需补偿）：
+         Gold       #C9A063F2  金框线；发光带 = 两层同心金线 #8A6B3F/#B08A4F（用户方案）
+         TextBright #FFF0DBFF  奶油正文（标题/详情）
+         TextCool   #8F9CAFFF  冷蓝灰数据色（会期/国力/摘要）
+         Ink        #644644FF  墨色（羊皮纸卡上全部文字）
+         Base       #644644FF（M2PanelRing 圆角环 + M2PanelBaseColor 内芯方块，同色拼接——
+                    基座颜色的旋钮就是这两个 Color 值。教训：scrollable_field_9 自带黑描边，
+                    垫色方案里禁止再引入它）
+       ============================================================ -->
   <Window>
     <!-- 全屏遮罩：**必须接受事件**（2026-09-11 反编译实证）。
          MapScreen.decompiled L1640：地图点击的闸门是 `ScreenManager.FirstHitLayer == SceneLayer`。
@@ -42,88 +58,76 @@
             Sprite="BlankWhiteSquare_9" Color="#00000000">
       <Children>
 
-        <!-- 面板基座（2026-09-11 用户要求 100% 遮住游戏画面）：scrollable_field_9 自身
-             材质是半透明的，单层遮不住；同一九宫格叠 4 层做 alpha 累积（1-(1-a)^4 ≈ 97%），
-             圆角不破坏，底下画面只剩残光。别用"方角不透明底 + 圆角框"的组合——
-             方角的四个角会露在圆角弧线外面。 -->
-        <Widget Id="M2PanelBase1" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+        <!-- 底色两件套（回退到用户认可版）：棕圆角环 + 同色方形内芯（四边内缩 8px 接框内缘）。
+             金框线与内芯之间那条 3~8px 的半透明缝，由下面的发光层负责填满。
+             （scrollable_field_9 已弃用：它的九宫格自带一圈黑色半透明描边，正是黑线来源。） -->
+        <Widget Id="M2PanelRing" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                 SuggestedWidth="1400" SuggestedHeight="820"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                Sprite="scrollable_field_9" DoNotAcceptEvents="true" />
-        <Widget Id="M2PanelBase2" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                SuggestedWidth="1400" SuggestedHeight="820"
+                Sprite="rounded_frame_9" Color="#644644FF" DoNotAcceptEvents="true" />
+        <Widget Id="M2PanelBaseColor" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="1384" SuggestedHeight="804"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                Sprite="scrollable_field_9" DoNotAcceptEvents="true" />
-        <Widget Id="M2PanelBase3" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                SuggestedWidth="1400" SuggestedHeight="820"
-                HorizontalAlignment="Center" VerticalAlignment="Center"
-                Sprite="scrollable_field_9" DoNotAcceptEvents="true" />
-        <Widget Id="M2PanelBase4" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                SuggestedWidth="1400" SuggestedHeight="820"
-                HorizontalAlignment="Center" VerticalAlignment="Center"
-                Sprite="scrollable_field_9" DoNotAcceptEvents="true" />
-        <Widget Id="M2PanelBase5" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                SuggestedWidth="1400" SuggestedHeight="820"
-                HorizontalAlignment="Center" VerticalAlignment="Center"
-                Sprite="scrollable_field_9" DoNotAcceptEvents="true" />
-        <Widget Id="M2PanelBase6" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                SuggestedWidth="1400" SuggestedHeight="820"
-                HorizontalAlignment="Center" VerticalAlignment="Center"
-                Sprite="scrollable_field_9" DoNotAcceptEvents="true" />
+                Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
 
-        <!-- 金框外发光：rounded_frame_glow_9 染金、低透明度，垫在主框下面 -->
-        <Widget Id="M2PanelGlow" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                SuggestedWidth="1400" SuggestedHeight="820"
+        <!-- 金框发光带（2026-09-11 用户方案"发光遮住半透明区"落地版）：
+             rounded_frame_glow_9 光晕实测太弱近乎隐形，弃用；改用三层同心 rounded_frame_9
+             金线（逐层内缩 4px、由深到亮），2px 间距的线组把金框线与内芯之间 3~8px 的
+             半透明缝填成渐变金带——每层都是已实证可渲染的画刷，确定性成立。 -->
+        <!-- 发光带最内圈（用户反馈"再往里加一圈"）：更深一档的金，收住渐变 -->
+        <Widget Id="M2PanelGlowDeepest" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="1388" SuggestedHeight="808"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                Sprite="rounded_frame_glow_9" Color="#C9A06355" DoNotAcceptEvents="true" />
+                Sprite="rounded_frame_9" Color="#C9A063F2" DoNotAcceptEvents="true" />
+        <Widget Id="M2PanelGlowOuter" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="1392" SuggestedHeight="812"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Sprite="rounded_frame_9" Color="#B08A4FF2" DoNotAcceptEvents="true" />
+        <Widget Id="M2PanelGlowInner" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="1396" SuggestedHeight="816"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Sprite="rounded_frame_9" Color="#8A6B3FF2" DoNotAcceptEvents="true" />
 
-        <!-- 面板本体：rounded_frame_9 是白色圆角框、靠 Color 染色（GamepadCursor.xml L35 的官方用法），
-             染成描金即"圆角倒角 + 金色镶边"二合一；gold_frame_9 原图是方角，弃用 -->
+        <!-- 面板容器 + 金框线（压在光带上） -->
         <Widget Id="M2Panel"
                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                 SuggestedWidth="1400" SuggestedHeight="820"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                Sprite="rounded_frame_9" Color="#C9A063F2"
+                Sprite="rounded_frame_9" Color="#7A5C34F2"
                 DoNotAcceptEvents="true">
           <Children>
 
-            <!-- ① 会议头（副标题含 会期/原因 + 政体两行，实测三行需要 60px——26px 会裁成一行） -->
-            <TextWidget Id="M2Title"
-                        Text="@Title"
-                        Brush="Kingdom.DecisionTitleMedium.Text"
-                        WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="40"
-                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="20"
-                        DoNotAcceptEvents="true" />
+            <!-- ① 会议头：标题已上移为面板上沿的悬浮牌匾（M2TitlePlaque，见文件尾） -->
             <TextWidget Id="M2SubTitle"
                         Text="@SubTitle"
-                        Brush="Kingdom.DecisionParagraph.Text"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#8F9CAFFF"
                         WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="1340" SuggestedHeight="60"
-                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="64"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="26"
                         DoNotAcceptEvents="true" />
 
             <!-- ② 国力带 -->
             <TextWidget Id="M2Indices"
                         Text="@Indices"
-                        Brush="Kingdom.DecisionParagraph.Text"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#8F9CAFFF"
                         WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="1340" SuggestedHeight="26"
-                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="130"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="92"
                         DoNotAcceptEvents="true" />
 
             <!-- ③ 摘要行 -->
             <TextWidget Id="M2Summary"
                         Text="@Summary"
-                        Brush="Kingdom.DecisionParagraph.Text"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#8F9CAFFF"
                         WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="1340" SuggestedHeight="48"
-                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="162"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="124"
                         DoNotAcceptEvents="true" />
 
             <!-- ④ 卡片区：容器铺满宽，六张卡靠 MarginLeft 手工并排 -->
             <Widget Id="M2CardRow"
                     WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="390"
-                    VerticalAlignment="Top" MarginTop="216"
+                    VerticalAlignment="Top" MarginTop="190"
                     DoNotAcceptEvents="true">
               <Children>
 
@@ -136,19 +140,19 @@
                               DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
                               Command.Click="ExecuteSelect0">
                   <Children>
-                    <TextWidget Text="@Card0Name" Brush="Kingdom.DecisionTitleMedium.Text"
+                    <TextWidget Text="@Card0Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card0Vector" Brush="Kingdom.DecisionParagraph.Text"
+                    <TextWidget Text="@Card0Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card0Body" Brush="Kingdom.DecisionParagraph.Text"
+                    <TextWidget Text="@Card0Body" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card0ButtonLabel" Brush="Popup.Button.Text"
+                    <TextWidget Text="@Card0ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
                                 DoNotAcceptEvents="true" />
@@ -163,19 +167,19 @@
                               DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
                               Command.Click="ExecuteSelect1">
                   <Children>
-                    <TextWidget Text="@Card1Name" Brush="Kingdom.DecisionTitleMedium.Text"
+                    <TextWidget Text="@Card1Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card1Vector" Brush="Kingdom.DecisionParagraph.Text"
+                    <TextWidget Text="@Card1Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card1Body" Brush="Kingdom.DecisionParagraph.Text"
+                    <TextWidget Text="@Card1Body" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card1ButtonLabel" Brush="Popup.Button.Text"
+                    <TextWidget Text="@Card1ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
                                 DoNotAcceptEvents="true" />
@@ -190,19 +194,19 @@
                               DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
                               Command.Click="ExecuteSelect2">
                   <Children>
-                    <TextWidget Text="@Card2Name" Brush="Kingdom.DecisionTitleMedium.Text"
+                    <TextWidget Text="@Card2Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card2Vector" Brush="Kingdom.DecisionParagraph.Text"
+                    <TextWidget Text="@Card2Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card2Body" Brush="Kingdom.DecisionParagraph.Text"
+                    <TextWidget Text="@Card2Body" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card2ButtonLabel" Brush="Popup.Button.Text"
+                    <TextWidget Text="@Card2ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
                                 DoNotAcceptEvents="true" />
@@ -217,19 +221,19 @@
                               DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
                               Command.Click="ExecuteSelect3">
                   <Children>
-                    <TextWidget Text="@Card3Name" Brush="Kingdom.DecisionTitleMedium.Text"
+                    <TextWidget Text="@Card3Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card3Vector" Brush="Kingdom.DecisionParagraph.Text"
+                    <TextWidget Text="@Card3Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card3Body" Brush="Kingdom.DecisionParagraph.Text"
+                    <TextWidget Text="@Card3Body" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card3ButtonLabel" Brush="Popup.Button.Text"
+                    <TextWidget Text="@Card3ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
                                 DoNotAcceptEvents="true" />
@@ -244,19 +248,19 @@
                               DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
                               Command.Click="ExecuteSelect4">
                   <Children>
-                    <TextWidget Text="@Card4Name" Brush="Kingdom.DecisionTitleMedium.Text"
+                    <TextWidget Text="@Card4Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card4Vector" Brush="Kingdom.DecisionParagraph.Text"
+                    <TextWidget Text="@Card4Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card4Body" Brush="Kingdom.DecisionParagraph.Text"
+                    <TextWidget Text="@Card4Body" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card4ButtonLabel" Brush="Popup.Button.Text"
+                    <TextWidget Text="@Card4ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
                                 DoNotAcceptEvents="true" />
@@ -271,19 +275,19 @@
                               DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
                               Command.Click="ExecuteSelect5">
                   <Children>
-                    <TextWidget Text="@Card5Name" Brush="Kingdom.DecisionTitleMedium.Text"
+                    <TextWidget Text="@Card5Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card5Vector" Brush="Kingdom.DecisionParagraph.Text"
+                    <TextWidget Text="@Card5Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card5Body" Brush="Kingdom.DecisionParagraph.Text"
+                    <TextWidget Text="@Card5Body" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card5ButtonLabel" Brush="Popup.Button.Text"
+                    <TextWidget Text="@Card5ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
                                 DoNotAcceptEvents="true" />
@@ -296,43 +300,103 @@
             <!-- ⑤ 详情带 -->
             <TextWidget Id="M2Detail"
                         Text="@Detail"
-                        Brush="Kingdom.DecisionParagraph.Text"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
                         WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="1340" SuggestedHeight="118"
                         HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="90"
                         DoNotAcceptEvents="true" />
 
-            <!-- ⑥ 操作带 -->
-            <ButtonWidget Id="M2PrimaryButton" Brush="WideButton.Flat"
-                          WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                          SuggestedWidth="240" SuggestedHeight="52"
-                          HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                          MarginBottom="26" MarginRight="40"
-                          DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
-                          Command.Click="ExecutePrimary">
+            <!-- ⑥ 按钮牌匾：挂面板局部坐标（不再受屏幕分辨率/换算影响）——跨底边：
+                 MarginTop 782 = 面板高 820 − 牌匾半高 38，下半段溢出面板底边渲染
+                 （M2Panel 未开裁剪）。宽度按用户反馈收 1/5（560→450），按钮 240→190；
+                 金框同心三层，外圈暗、内圈亮（与主面板同序）。 -->
+            <Widget Id="M2ButtonsPlaque" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="450" SuggestedHeight="76"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="782" MarginRight="30"
+                    DoNotAcceptEvents="true">
               <Children>
-                <TextWidget Text="@PrimaryLabel" Brush="Popup.Button.Text"
-                            WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
-                            HorizontalAlignment="Center" VerticalAlignment="Center"
-                            DoNotAcceptEvents="true" />
+                <Widget Id="M2BtnPlaqueDeepest" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="438" SuggestedHeight="64"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                <Widget Id="M2BtnPlaqueOuter" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="442" SuggestedHeight="68"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Sprite="rounded_frame_9" Color="#B08A4FFF" DoNotAcceptEvents="true" />
+                <Widget Id="M2BtnPlaqueInner" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="446" SuggestedHeight="72"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Sprite="rounded_frame_9" Color="#8A6B3FFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="434" SuggestedHeight="60"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
+                <ButtonWidget Id="M2AbstainButton" Brush="WideButton.Flat"
+                              WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                              SuggestedWidth="190" SuggestedHeight="52"
+                              HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="12"
+                              DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
+                              Command.Click="ExecuteAbstain">
+                  <Children>
+                    <TextWidget Text="@AbstainLabel" Brush="Popup.Button.Text"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                DoNotAcceptEvents="true" />
+                  </Children>
+                </ButtonWidget>
+                <ButtonWidget Id="M2PrimaryButton" Brush="WideButton.Flat"
+                              WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                              SuggestedWidth="190" SuggestedHeight="52"
+                              HorizontalAlignment="Right" VerticalAlignment="Center" MarginRight="12"
+                              DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
+                              Command.Click="ExecutePrimary">
+                  <Children>
+                    <TextWidget Text="@PrimaryLabel" Brush="Popup.Button.Text"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                DoNotAcceptEvents="true" />
+                  </Children>
+                </ButtonWidget>
+                <Widget Id="M2BtnPlaqueFrame" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="450" SuggestedHeight="76"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Sprite="rounded_frame_9" Color="#7A5C34FF" DoNotAcceptEvents="true" />
               </Children>
-            </ButtonWidget>
+            </Widget>
 
-            <ButtonWidget Id="M2AbstainButton" Brush="WideButton.Flat"
-                          WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                          SuggestedWidth="240" SuggestedHeight="52"
-                          HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                          MarginBottom="26" MarginRight="300"
-                          DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
-                          Command.Click="ExecuteAbstain">
-              <Children>
-                <TextWidget Text="@AbstainLabel" Brush="Popup.Button.Text"
-                            WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
-                            HorizontalAlignment="Center" VerticalAlignment="Center"
-                            DoNotAcceptEvents="true" />
-              </Children>
-            </ButtonWidget>
+          </Children>
+        </Widget>
 
+        <!-- 标题牌匾：悬于面板上沿中央、跨边覆盖（图层高于面板外框，压住外框线）。
+             金框 + 暖棕底与外框同逻辑；位置：面板上沿 y=130，牌匾高 64 → MarginTop 98。 -->
+        <Widget Id="M2TitlePlaque" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="720" SuggestedHeight="64"
+                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98"
+                DoNotAcceptEvents="true">
+          <Children>
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="708" SuggestedHeight="52"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="712" SuggestedHeight="56"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Sprite="rounded_frame_9" Color="#B08A4FFF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="716" SuggestedHeight="60"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Sprite="rounded_frame_9" Color="#8A6B3FFF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="704" SuggestedHeight="48"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
+            <TextWidget Text="@Title"
+                        Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#FFF0DBFF"
+                        WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="40"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                    Sprite="rounded_frame_9" Color="#7A5C34FF" DoNotAcceptEvents="true" />
           </Children>
         </Widget>
 
