@@ -20,31 +20,111 @@
         四条方角金条撤除（与圆角矛盾）。
       · 卷轴边缘有卷边装饰，卡片文字整体内收（上 22/56/98、下 26）。
 
-  布局基准（面板 1400 × 820，设计分辨率假设 1920×1080，缩放行为未实测）：
-    ① 会议头   y=20..124（标题 40 + 副标题 60，副标题矮于 60 会把三行裁成一行——实测）
-    ② 国力带   y=130..156   ③ 摘要行 y=162..210
-    ④ 卡片区   y=216..606  六张 212×390 卡，步长 222，左起 39（(1400-1322)/2）
-    ⑤ 详情带   y=612..730  ⑥ 操作带  y=742..794
-  卡片内：名 y10 / 矛头行 y44 / 正文 y88 / 按钮 底10。
-  资源名沿用 M1 已验证写法：Sprite BlankWhiteSquare_9、Brush Kingdom.DecisionTitleMedium.Text /
+  2026-09-11 第七轮（对照参考图"理想目标"落地结构元素，配色沿用第五套雾青瓷+古银）：
+    ① 会议头独立底带 M2HeaderBand（rounded_frame_9 边框 + BlankWhiteSquare_9 内胆，近白 #F7FBF9），
+       把"届次行 / 政体段 / 国力带 / 摘要行"收成一个视觉分区，底边即与卡片区的分界线。
+    ② 分隔线：M2HeaderRule（政体段与国力带之间）＋每张卡名下的 M2CardN名分隔线。
+       分隔线一律 BlankWhiteSquare_9 细条（2px），无描边、无九宫格变形。
+    ③ 国力带与卡内国情改**图形条**：原生 `FillBarWidget`（Terrain: Order/OrderTroopItem.xml L99
+       的已验证写法）——外层 Widget 铺轨道色（#C9CFCB），FillBarWidget 按 0~1 的 float 裁剪填充
+       （#4A534F）。填充量走 `InitialAmountAsFloat="@Prop"`，属性为 float，开屏前写入（LoadMovie 之前）。
+    ④ 卡内字段拆两栏：标签列左对齐（Brush.TextHorizontalAlignment=Left）+ 数值列右对齐（=Right），
+       两列同一画刷、同一字号 → 行基线天然对齐，这才做得出"标签左、数值右"的整列。
+       （旧版把六行塞进一个多行字符串，对齐只能靠空格，做不出右对齐。）
+    ⑤ 卡底按钮加视觉框（同心 rounded_frame_9 + 内胆），但**不新增按钮控件**：
+       整卡本身就是 ButtonWidget，内嵌真按钮会抢事件；这里只加"看起来像按钮"的装饰层。
+    ⑥ 标题牌匾造型（参考图的缎带横幅 + 端部花饰）：2026-09-12 改为**自绘拼件**——
+       原版没有对应装饰 sprite，"找 sprite"只能靠猜（试过 tabbar_long_namebox / TitleHeader），
+       现用匾框 + 匾芯 + 内金线 + 两端竖金条立柱四层拼出，细节见 M2TitlePlaque 处注释。
+    ⑦ 届次行遮挡（2026-09-12，后由 ⑪② 重定）：标题牌匾 MarginTop 曾由 98 改 76 以避开会议头
+       第一行；⑪② 中用户要求牌匾"与主窗口边框重合居中"，改为 98 并让会议头各行下移让位。
+       （当时被压的那个"届次行"控件 M2SubTitle 已在 ⑪① 中删除，届次行改由牌匾承担。）
+    ⑧ 四角包角（2026-09-12，第五轮 v5）：面板四角自绘金属包角，**已改用原生贴图去锯齿**。
+       每角 10 件：横臂 = 实心底 + `GradientDivider_9` 渐变覆盖 + `SquareWRoundedCorners_9` 端头圆头；
+       竖臂同构；角块 = 1 个 32×32 纯色方块（2026-09-12 定版轮由 4 象限合成，见 v5 注释块）。
+       为什么不用自建贴图：模块 GUI/SpriteParts 不被引擎注册（已实证，见 M2MaterialTestScreen 注释）。
+       边框装饰维持现状（同心金线）＝样片墙的 A 方案，同一手法故未改。
+    ⑨ 材质回迁（2026-09-12）：面板内胆改「奶油底 + flat_panel_texture 深纹半透」= 羊皮纸内胆
+       （样片墙 ④，用户实机选定）；会议头底带底色改「奶油降一档 #E6D5B5」以与浅内胆区分。
+       摘要行字色由点缀金改为次要色 #644644（金在奶油底上对比过低，且点缀色不该承载信息）；
+       会议头底带边框由 #8F9CAF（补充色）改为 #B0894E（描金）——纯装饰框线不该用补充色。
+    ⑩ 设计语言统一轮（2026-09-12，用户反馈"内容太杂、设计语言不够统一"）。
+       诊断先做的客观清单：字色**只有 3 种**、画刷**只有 6 种**、全文件**零处显式 FontSize**。
+       所以问题不是"颜色太多"，而是 **① 层级缺失**（会议头四行同画刷同字号、无主次）
+       与 **② 同一信息反复出现**（财力/代价/支持各两处，★最优三处）。
+       本轮定下三条 token 化规则（**改本文件任何一处前先读这三条**）：
+       · 对齐：会议头"文字列"恒为 **1280 宽居中** ⇒ x = 60..1340，含
+         M2GovLine / M2Summary / M2HeaderRule / M2Detail。国力带是绝对定位仪表组，
+         故改用 HorizontalAlignment=Left，使其首项与行尾右缘**恰好落在这条列的两端**
+         （见 M2IndicesRow 注释）。卡片区是独立分区：M2BandRule 与六张卡同为 x 39..1361。
+       · 颜色角色（`docs/代码规范.md §十二·补之三`）：**点缀金 #C9A063 只做框线与装饰、
+         不承载文字**；**一切信息走次要色 #644644**；奶油三档承载底色 ——
+         面板 #FFF0DB ＞ 数据条轨道 #E6D5B5 ＞ 会议头底带 / 按钮牌匾 #DCC69F。
+         ⚠ **补充色 #8F9CAF 本轮归零（全文件 0 处）**。用户指定它的落点是"★最优 / ✓达门槛"，
+           但这两种标记分别藏在「卡片名字符串」和「多行数值字符串」里——prefab 无法只给
+           其中一个字符上色，要落地必须拆控件（★ 拆成 6 个独立 TextWidget）。故本轮先收干净，
+           3 色（墨棕信息 / 奶油底 / 金装饰）自成体系；要恢复强调色请先拆 ★。
+       · 组件：**按钮只有一套**（浅底金框 + 墨棕字，主次靠金线粗细与宽度，不靠反色）；
+         **数据条只有一套**（轨道 #E6D5B5 / 填充 #644644 / 分格线 #FFF0DB）；
+         **分隔线只有一套**（2px 点缀金）。
+       内容精简四条（用户 2026-09-12 选定"四条全做"）：
+         ① 详情带删「（当前财力：…）」——会议头国力带已有一份（口径：一条信息只出现一次）；
+         ② 政体说明（约 30 字）从会议头政体行移到提示行首行——它是背景说明，不是本次会议的数据；
+         ③ ★最优只保留**卡片名**一处（原为卡名前缀 / 国情数值后缀 / 摘要行 三处）；
+         ④ 卡内国情去掉数值只留条（条已表意），原位改放"国情段 ↔ 数值两列"的分组线。
+       ⇒ 政体行由"数据 + 30 字说明"缩成一行数据；卡内 11 行 → 10 行。
+
+    ⑪ 用户批注轮（2026-09-12，用户在截图里圈注六处，逐条落地）：
+       ① **牌匾接管真标题**：牌匾（@Title）改显示届次行「国名 · 届次 · 会期 · 触发原因」
+          （用户认定"这行才是真正的标题"）。随后按用户要求**删除**会议头原第一行
+          「卡拉迪亚圆桌会议 · 领主/君主提案」——旧 M2SubTitle 控件、VM 的 SubTitle 绑定、
+          Screen.BuildTitle() 一并移除（无死绑定），并把为它让出的 24px 归还给下方各块。
+          注：Localizer 的 council_title_ruler / _vassal 两键保留（原生兜底路径 RoundtableUI 仍用）。
+       ② **牌匾下移**：由 MarginTop 76 改 98，令"牌匾垂直中心 = 面板上沿 y=130"，骑在上沿线上
+          上下各露 32（用户："位置太高，要和主窗口边框重合居中"）。会议头各行随之下移让位。
+          ⚠ 详见 M2TitlePlaque 处的约束说明，动牌匾位置前必读。
+       ③ **牌匾金色倒角边**：改为与右下主按钮**完全同构**的"外暗金 #7A5C34 → 内亮金 #C9A063
+          → 深底"三段式（原先亮金环是叠在深底上的，层级与按钮不同）。
+       ④ **按钮牌匾左移**：MarginRight 30 → 60，右缘落在 x=1340（与内容列右边界同一竖线）。
+       ⑤ **基座降一级**：面板基座/内胆 #FFF0DB → #E6D5B5（用户："奶油色的基座太亮"）。
+       ⑥ **卡名分隔线缩短**：由 StretchToParent 满宽 212 改固定 140 居中。
+
+    ⑫ 定版轮（2026-09-12，用户批注两处；此轮后定版）：
+       ① **牌匾金色包边**：按用户"复用基座的包边实现方法"，逐层照搬主面板 M2Panel 那一套——
+          深金 #7A5C34 → 深金 #7A5C34F2 → 中金 #B0894EF2 → 亮金 #C9A063F2 → 内胆 #644644，
+          尺寸 720/716/712/708/704，每层内缩 **4**（与主面板 1400/1396/1392/1388/1384 同比），
+          ⇒ 肉眼是一条 **16px 厚的金色包边**，最亮的一层紧贴内胆形成内高光。
+          ⚠ 内胆仍是 704×48，标题排版未受影响。
+       ② **包角方块改纯色**：四角的"角块"原为 4 个 16×16 象限拼 32×32（#C9A063/#E0C48C/
+          #7A5C34/#C9A063 四色对角光），现合成 **1 个 32×32 纯色 #C9A063 方块**；
+          每角件数 10 → 7。臂与端头圆头（`GradientDivider_9` / `SquareWRoundedCorners_9`）未动。
+
+ 布局基准（面板 1400 × 820，设计分辨率假设 1920×1080，缩放行为未实测）：
+    会议头底带  y=6..190（届次 16、政体 40、分隔线 110、国力带 116、摘要 148）
+    ④ 卡片区   y=194..584  六张 212×390 卡，步长 222，左起 39（(1400-1322)/2）
+    ⑤ 详情带   y=612..730  ⑥ 操作带  y=782..（跨面板底边）
+  卡片内（y 为卡内坐标）：名 50 / 分隔 82 / 矛头行 88 / 国情行 134 / 国情条 158 / 两栏 178 / 按钮 324。
+  资源名沿用 M1 已验证写法：Sprite BlankWhiteSquare_9、rounded_frame_9、Brush Kingdom.DecisionTitleMedium.Text /
   Kingdom.DecisionParagraph.Text / WideButton.Flat / Popup.Button.Text（写错资源名会静默不显示）。
 -->
 <Prefab>
   <!-- ============================================================
-       调色板（2026-09-11 配色轮第四版，用户供色）：⚠ 全部字面量直写。
+       4角色颜色规范（2026-09-11 立，前身"四色原则"；定义见 代码规范.md §十二·补之三）。
        ⚠ 两类颜色属性，管的东西完全不同（2026-09-11 实测定案）：
          · Brush.FontColor=   文字字色，**直接覆盖**、所见即所得（原版 8+ 处先例：
            GameMenuTournamentLeaderboard / Credits / SPScoreboard / CharacterCreation）；
          · Brush.Color=       控件自身精灵/贴图层的颜色（文字控件没贴图，写了等于没写
            ——前三轮配色失效的真正根因，与常量无关）。
-       当前取值（用户供色，FontColor 直出无需补偿）：
-         Gold       #C9A063F2  金框线；发光带 = 两层同心金线 #8A6B3F/#B08A4F（用户方案）
-         TextBright #FFF0DBFF  奶油正文（标题/详情）
-         TextCool   #8F9CAFFF  冷蓝灰数据色（会期/国力/摘要）
-         Ink        #644644FF  墨色（羊皮纸卡上全部文字）
-         Base       #644644FF（M2PanelRing 圆角环 + M2PanelBaseColor 内芯方块，同色拼接——
-                    基座颜色的旋钮就是这两个 Color 值。教训：scrollable_field_9 自带黑描边，
-                    垫色方案里禁止再引入它）
+       当前取值（2026-09-11 第五套配色：雾青瓷 + 古银）：
+         角色        颜色         使用区域
+         次要 #644644FF   常规信息文字(卡名/正文/按钮标签) + 标题牌匾主标题 + 详情带
+                                  —— 石墨，作纸面/面板常规信息色（深色=可读，占比最大）
+         补充 #C9A063FF   划重点（本版挂摘要行；预留 ★国情最优档 / ✓达门槛 / 不可提交·付不起 / 选中态）
+         主要 #644644FF   最大面积基调色(面板基座 / 牌匾内芯)：冷灰定调
+                                  —— 雾青瓷，作面板/牌匾浅底；卡面为 Kingdom.Voter.Tuple 自绘羊皮纸，不随主要色变
+         点缀 #B9BDB8 系  四档渐变（内亮→外暗）：#CFD3CE / #B9BDB8 / #A1A5A0 / #898D88，用于外框线·发光带·按钮牌匾·标题牌匾
+         第七轮追加：会议头底带边框 #C9CFCB + 内胆 #F7FBF9（比面板更亮一档，成"抬头带"）；
+                     分隔线 #A1A5A0（古银中调）；进度条轨道 #C9CFCB、填充 #4A534F（石墨中调）。
        ============================================================ -->
   <Window>
     <!-- 全屏遮罩：**必须接受事件**（2026-09-11 反编译实证）。
@@ -65,10 +145,17 @@
                 SuggestedWidth="1400" SuggestedHeight="820"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
                 Sprite="rounded_frame_9" Color="#644644FF" DoNotAcceptEvents="true" />
+        <!-- ⚠ 2026-09-12 用户反馈"奶油色的基座太亮，再往下降一级"：#FFF0DB → **#E6D5B5**。
+             奶油明度阶梯（同一色相，不算新色，见 4 角色规范）：
+               #FFF0DB（高光：卡内按钮内胆 / 底部按钮内胆）
+                 ＞ **#E6D5B5（面板基座 · 本处 ／ 数据条轨道）**
+                 ＞ #DCC69F（会议头底带 / 按钮牌匾）
+             注：数据条轨道与面板基座同值。二者在本界面**不会同框**（轨道只出现在会议头底带
+             与卡片内），故无可见冲突；若将来把轨道画到面板基座上，需另行分档。 -->
         <Widget Id="M2PanelBaseColor" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                 SuggestedWidth="1384" SuggestedHeight="804"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
+                Sprite="BlankWhiteSquare_9" Color="#E6D5B5FF" DoNotAcceptEvents="true" />
 
         <!-- 金框发光带（2026-09-11 用户方案"发光遮住半透明区"落地版）：
              rounded_frame_glow_9 光晕实测太弱近乎隐形，弃用；改用三层同心 rounded_frame_9
@@ -82,57 +169,277 @@
         <Widget Id="M2PanelGlowOuter" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                 SuggestedWidth="1392" SuggestedHeight="812"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                Sprite="rounded_frame_9" Color="#B08A4FF2" DoNotAcceptEvents="true" />
+                Sprite="rounded_frame_9" Color="#B0894EF2" DoNotAcceptEvents="true" />
         <Widget Id="M2PanelGlowInner" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                 SuggestedWidth="1396" SuggestedHeight="816"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                Sprite="rounded_frame_9" Color="#8A6B3FF2" DoNotAcceptEvents="true" />
+                Sprite="rounded_frame_9" Color="#7A5C34F2" DoNotAcceptEvents="true" />
 
         <!-- 面板容器 + 金框线（压在光带上） -->
         <Widget Id="M2Panel"
                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                 SuggestedWidth="1400" SuggestedHeight="820"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                Sprite="rounded_frame_9" Color="#7A5C34F2"
+                Sprite="frame_9" Color="#7A5C34FF"
                 DoNotAcceptEvents="true">
           <Children>
+            <!-- G6 修正（2026-09-12）：frame_9 花纹框的中心不透明，会把 M2PanelBaseColor 内胆整块盖成深色。
+                 故把羊皮纸 canvas 作为 M2Panel 的「首个子件」盖住不透明框心；尺寸 1364×784（四周外缩 18px）
+                 恰好让 frame_9 的 18px 花纹边露在四周，得到「铜金花纹框 + 羊皮纸内胆」。 -->
+            <!-- 面板内胆材质（2026-09-12 回迁，方案取自样片墙 ④，用户实机选定）：
+                 **奶油底承担颜色 + flat_panel_texture 深纹半透承担花纹** —— 即"羊皮纸内胆"，
+                 兑现 G6 定下的「铜金花纹框 + 羊皮纸内胆」。
+                 原先是 `StdAssets\Popup\canvas` 染白，渲染出来偏深青灰且没有质感。
+                 ⚠ 两个旋钮：底色 = 上一条的 Color；纹强度 = 下面那条的末两位 alpha（`80`=0.5）。
+                 ⚠ 已知的连带风险（改大面积前必须知道）：内胆变浅后，会议头底带与卡面（原生
+                   `Kingdom.Voter.Tuple` 卷轴，本身也是浅色羊皮纸）可能"贴"在内胆上分不出来。
+                   底带已用"奶油降一档"处理；卡面若仍分不出，下一步给卡面加一圈更深的描边或换底。 -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="1364" SuggestedHeight="784"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Sprite="BlankWhiteSquare_9" Color="#E6D5B5FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="1364" SuggestedHeight="784"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Sprite="StdAssets\flat_panel_texture" Color="#64464480" DoNotAcceptEvents="true" />
 
-            <!-- ① 会议头：标题已上移为面板上沿的悬浮牌匾（M2TitlePlaque，见文件尾） -->
-            <TextWidget Id="M2SubTitle"
-                        Text="@SubTitle"
-                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#8F9CAFFF"
+            <!-- ① 会议头底带（第七轮新增）：把届次/政体/国力/摘要收成一个视觉分区。
+                 边框 rounded_frame_9 比内胆大 16（八边各缩 8），与主面板同款套法。 -->
+            <Widget Id="M2HeaderBand" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="1372" SuggestedHeight="184"
+                    HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="6"
+                    Sprite="rounded_frame_9" Color="#B0894EFF" DoNotAcceptEvents="true" />
+            <!-- 底带底色 = **奶油降两档**（#DCC69F）。内胆换成 ④ 之后两者同为浅色，
+                 若都用 #FFF0DB 底带就"化"在面板里了；这里不引入新色相，只把奶油压暗，
+                 让层次来自明度差（4 角色规范：主要色同色相深浅变化，不算新色）。
+                 ⚠ 2026-09-12 设计语言统一轮：由 #E6D5B5 再压一档到 #DCC69F。原因——本轮的
+                   数据条轨道统一改成 #E6D5B5 之后，若底带也是 #E6D5B5，会议头那三条国力条的
+                   轨道就会与底带**完全同色而看不见**（填充部分还在，但"满格 100"的读数没了）。
+                   压一档后：底带 #DCC69F ＜ 轨道 #E6D5B5 ＜ 分格线 #FFF0DB，三级明度全部可辨。
+                   若想回到 #E6D5B5：把三条头部轨道（M2IdBarFill / M2EgoBarFill / M2SuperBarFill
+                   上方那三个 100×12 的 BlankWhiteSquare_9）也改成 #FFF0DB 即可。 -->
+            <Widget Id="M2HeaderBandFill" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="1356" SuggestedHeight="168"
+                    HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="14"
+                    Sprite="BlankWhiteSquare_9" Color="#DCC69FFF" DoNotAcceptEvents="true" />
+            <!-- 会议头底带的材质（2026-09-12 回迁，方案取自样片墙 ④，用户实机选定）：
+                 奶油底（上一条，承担颜色）+ `flat_panel_texture` 染 #644644 α0.5（承担花纹）。
+                 这正是"纯色 + 花纹蒙版"的正确做法——纹层必须半透明，底色才透得出来
+                 （第一版把它写成不透明，底色被整块盖掉，等于没有底色）。
+                 ⚠ 强度旋钮就是末两位 alpha：`80`=0.5，`59`=0.35，`99`=0.6。 -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="1356" SuggestedHeight="168"
+                    HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="14"
+                    Sprite="StdAssets\flat_panel_texture" Color="#64464480" DoNotAcceptEvents="true" />
+
+            <!-- ⚠ 会议头原第一行「卡拉迪亚圆桌会议 · 领主提案 · M2 原型」（旧 M2SubTitle / @SubTitle）
+                 已于 2026-09-12 按用户要求**整行删除**——届次行上移到牌匾后，会议名成了冗余信息。
+                 同时把"为它让出的 24px"还给下面各块：政体行 66→42、分隔线 122→112、
+                 国力带 128→118、摘要行 162→150、底带 196/180→184/168、卡片区 210→196。
+                 VM 的 SubTitle 绑定与 Screen.BuildTitle() 已同步删除（无死绑定）。 -->
+
+            <!-- 政体段（第七轮从届次行里拆出来，改为左对齐——参考图同为左对齐段落）。
+                 2026-09-12 起它是会议头**第一行**（旧会议名行已删）。
+                 高度 48：正常 1 行（政体），和平期多一行提示。
+                 ⚠ MarginTop 42 受牌匾约束（牌匾底边在面板内 y=32），见 M2TitlePlaque 处注释。 -->
+            <TextWidget Id="M2GovLine"
+                        Text="@GovLine"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                        Brush.TextHorizontalAlignment="Left"
                         WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                        SuggestedWidth="1340" SuggestedHeight="60"
-                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="26"
+                        SuggestedWidth="1280" SuggestedHeight="48"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="42"
                         DoNotAcceptEvents="true" />
 
-            <!-- ② 国力带 -->
-            <TextWidget Id="M2Indices"
-                        Text="@Indices"
-                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#8F9CAFFF"
-                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                        SuggestedWidth="1340" SuggestedHeight="26"
-                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="92"
-                        DoNotAcceptEvents="true" />
+            <!-- 分隔线 1（第七轮）：政体段与国力带之间 -->
+            <Widget Id="M2HeaderRule" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="1280" SuggestedHeight="2"
+                    HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="112"
+                    Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+
+            <!-- ② 国力带（第七轮改图形条）：本我/自我/超我 三条 FillBarWidget + 国家精神 + 财力。
+                 子控件全部靠 MarginLeft 手工并排（沿用 M1 绝对定位写法）。
+
+                 ⚠ 对齐口径（2026-09-12 设计语言统一轮定下，改任何一行宽度前先读这条）：
+                   会议头所有"文字列"统一为 **1280 宽、居中** ⇒ 面板 1400 宽内左右各留 60，
+                   即文字列恒为 x = 60..1340。含：M2GovLine / M2Summary /
+                   M2HeaderRule / M2Detail。
+                   本行（国力带）是绝对定位的仪表组，改用 **HorizontalAlignment=Left**，
+                   于是行左边缘 = 面板 x=0，首个子控件 MarginLeft=60 恰好落在 x=60 —— 与上行
+                   文字列左边界严格对齐；行尾 @FortuneText 的 980+360=1340 又与文字列右边界重合。
+                   改本行任一 MarginLeft 都会破坏这条对齐，务必连同整组一起改。 -->
+            <Widget Id="M2IndicesRow"
+                    WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="1340" SuggestedHeight="26"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="118"
+                    DoNotAcceptEvents="true">
+              <Children>
+
+                <!-- 本我 -->
+                <TextWidget Text="本我" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                            Brush.TextHorizontalAlignment="Left"
+                            WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="60"
+                            DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="100" SuggestedHeight="12"
+                        HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="112"
+                        Sprite="BlankWhiteSquare_9" Color="#E6D5B5FF" DoNotAcceptEvents="true" />
+                <FillBarWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                               SuggestedWidth="100" SuggestedHeight="12"
+                               HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="112"
+                               FillWidget="M2IdBarFill" MaxAmountAsFloat="1" InitialAmountAsFloat="@IdIndexValue">
+                  <Children>
+                    <Widget Id="M2IdBarFill" ClipContents="true"
+                            WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100"
+                            Sprite="BlankWhiteSquare_9" Color="#00000000" DoNotAcceptEvents="true">
+                      <Children>
+                        <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100"
+                                Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
+                      </Children>
+                    </Widget>
+                  </Children>
+                </FillBarWidget>
+                <!-- G3 分格：9 条垂直细线把本我条切成 10 段 -->
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="122" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="132" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="142" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="152" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="162" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="172" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="182" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="192" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="202" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <TextWidget Text="@IdIndexText" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                            Brush.TextHorizontalAlignment="Left"
+                            WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="220"
+                            DoNotAcceptEvents="true" />
+
+                <!-- 自我 -->
+                <TextWidget Text="自我" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                            Brush.TextHorizontalAlignment="Left"
+                            WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="300"
+                            DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="100" SuggestedHeight="12"
+                        HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="352"
+                        Sprite="BlankWhiteSquare_9" Color="#E6D5B5FF" DoNotAcceptEvents="true" />
+                <FillBarWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                               SuggestedWidth="100" SuggestedHeight="12"
+                               HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="352"
+                               FillWidget="M2EgoBarFill" MaxAmountAsFloat="1" InitialAmountAsFloat="@EgoIndexValue">
+                  <Children>
+                    <Widget Id="M2EgoBarFill" ClipContents="true"
+                            WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100"
+                            Sprite="BlankWhiteSquare_9" Color="#00000000" DoNotAcceptEvents="true">
+                      <Children>
+                        <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100"
+                                Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
+                      </Children>
+                    </Widget>
+                  </Children>
+                </FillBarWidget>
+                <!-- G3 分格：9 条垂直细线把自我条切成 10 段 -->
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="362" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="372" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="382" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="392" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="402" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="412" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="422" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="432" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="442" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <TextWidget Text="@EgoIndexText" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                            Brush.TextHorizontalAlignment="Left"
+                            WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="460"
+                            DoNotAcceptEvents="true" />
+
+                <!-- 超我 -->
+                <TextWidget Text="超我" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                            Brush.TextHorizontalAlignment="Left"
+                            WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="540"
+                            DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="100" SuggestedHeight="12"
+                        HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="592"
+                        Sprite="BlankWhiteSquare_9" Color="#E6D5B5FF" DoNotAcceptEvents="true" />
+                <FillBarWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                               SuggestedWidth="100" SuggestedHeight="12"
+                               HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="592"
+                               FillWidget="M2SuperBarFill" MaxAmountAsFloat="1" InitialAmountAsFloat="@SuperEgoIndexValue">
+                  <Children>
+                    <Widget Id="M2SuperBarFill" ClipContents="true"
+                            WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100"
+                            Sprite="BlankWhiteSquare_9" Color="#00000000" DoNotAcceptEvents="true">
+                      <Children>
+                        <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100"
+                                Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
+                      </Children>
+                    </Widget>
+                  </Children>
+                </FillBarWidget>
+                <!-- G3 分格：9 条垂直细线把超我条切成 10 段 -->
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="602" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="612" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="622" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="632" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="642" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="652" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="662" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="672" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="682" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                <TextWidget Text="@SuperEgoIndexText" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                            Brush.TextHorizontalAlignment="Left"
+                            WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="700"
+                            DoNotAcceptEvents="true" />
+
+                <!-- 国家精神 -->
+                <TextWidget Text="@SpiritText" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                            Brush.TextHorizontalAlignment="Left"
+                            WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="180" SuggestedHeight="26"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="780"
+                            DoNotAcceptEvents="true" />
+                <!-- 财力 -->
+                <TextWidget Text="@FortuneText" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                            Brush.TextHorizontalAlignment="Left"
+                            WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="360" SuggestedHeight="26"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="980"
+                            DoNotAcceptEvents="true" />
+
+              </Children>
+            </Widget>
 
             <!-- ③ 摘要行 -->
             <TextWidget Id="M2Summary"
                         Text="@Summary"
-                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#8F9CAFFF"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                         WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                        SuggestedWidth="1340" SuggestedHeight="48"
-                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="124"
+                        SuggestedWidth="1280" SuggestedHeight="26"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="150"
                         DoNotAcceptEvents="true" />
 
+            <!-- 分隔线 2（G2 新增）：会议头底带与卡片区之间。
+                 宽度口径与会议头文字列（1280）不同：本线属于"卡片区"，取 1322 宽居中
+                 ⇒ x = 39..1361，与下方六张卡的总跨度（首卡 MarginLeft 39、末卡右缘 1361）严格同界。
+                 卡片区与会议头是两个分区，各自内部对齐即可（2026-09-12 设计语言统一轮）。 -->
+            <Widget Id="M2BandRule" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="1322" SuggestedHeight="2"
+                    HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="194"
+                    Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
             <!-- ④ 卡片区：容器铺满宽，六张卡靠 MarginLeft 手工并排 -->
             <Widget Id="M2CardRow"
                     WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="390"
-                    VerticalAlignment="Top" MarginTop="190"
+                    VerticalAlignment="Top" MarginTop="196"
                     DoNotAcceptEvents="true">
               <Children>
 
                 <!-- 卡 1：建设 -->
-                <!-- 整卡即按钮：点卡片任意位置＝选中（普通 Widget 接不了 Command.Click，实测） -->
+                <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
                 <ButtonWidget Id="M2Card0" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
@@ -141,25 +448,87 @@
                               Command.Click="ExecuteSelect0">
                   <Children>
                     <TextWidget Text="@Card0Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="28"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="50"
                                 DoNotAcceptEvents="true" />
+                    <!-- 卡名下的分隔线（六卡同款）：2026-09-12 按要求由满宽 212 缩成固定 140 居中。 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="140" SuggestedHeight="2"
+                            HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="82"
+                            Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card0Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card0Body" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
+                    <TextWidget Text="国情" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Left"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
                                 DoNotAcceptEvents="true" />
+                    <!-- 分组线（2026-09-12 设计语言统一轮）：分隔"国情段"与"数值两列"。
+                         此处原为 @Card0FitValue 国情数值控件——已随"一条信息只出现一次"删除
+                         （条已表意，数值与之重复）；位置改放分组线，卡内行数由 11 降到 10。 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="180" SuggestedHeight="1"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="172" MarginLeft="16"
+                            Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="180" SuggestedHeight="12"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="16"
+                            Sprite="BlankWhiteSquare_9" Color="#E6D5B5FF" DoNotAcceptEvents="true" />
+                    <FillBarWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                                   SuggestedWidth="180" SuggestedHeight="12"
+                                   HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="16"
+                                   FillWidget="M2Card0BarFill" MaxAmountAsFloat="1" InitialAmountAsFloat="@Card0Fit">
+                      <Children>
+                        <Widget Id="M2Card0BarFill" ClipContents="true"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180"
+                                Sprite="BlankWhiteSquare_9" Color="#00000000" DoNotAcceptEvents="true">
+                          <Children>
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180"
+                                    Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
+                          </Children>
+                        </Widget>
+                      </Children>
+                    </FillBarWidget>
+                    <!-- G3 分格：9 条细线把卡内国情条切成 10 段 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="34" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="52" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="70" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="88" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="106" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="124" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="142" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="160" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="178" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card0Labels" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Left"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="178" MarginLeft="16"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card0Values" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Right"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="178" MarginRight="16"
+                                DoNotAcceptEvents="true" />
+                    <!-- 卡底按钮视觉框（第七轮）：同心框 + 内胆，纯装饰，不接事件（点击仍由整卡接） -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="132" SuggestedHeight="38"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="28"
+                            Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="124" SuggestedHeight="30"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="32"
+                            Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card0ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
                 <!-- 卡 2：防御 -->
+                <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
                 <ButtonWidget Id="M2Card1" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
@@ -168,25 +537,84 @@
                               Command.Click="ExecuteSelect1">
                   <Children>
                     <TextWidget Text="@Card1Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="28"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="50"
                                 DoNotAcceptEvents="true" />
+                    <!-- 卡名下的分隔线（六卡同款）：2026-09-12 按要求由满宽 212 缩成固定 140 居中。 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="140" SuggestedHeight="2"
+                            HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="82"
+                            Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card1Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card1Body" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
+                    <TextWidget Text="国情" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Left"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
                                 DoNotAcceptEvents="true" />
+                    <!-- 分组线：国情段 ↔ 数值两列（2026-09-12；此处原为 @Card1FitValue 国情数值控件）。 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="180" SuggestedHeight="1"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="172" MarginLeft="16"
+                            Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="180" SuggestedHeight="12"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="16"
+                            Sprite="BlankWhiteSquare_9" Color="#E6D5B5FF" DoNotAcceptEvents="true" />
+                    <FillBarWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                                   SuggestedWidth="180" SuggestedHeight="12"
+                                   HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="16"
+                                   FillWidget="M2Card1BarFill" MaxAmountAsFloat="1" InitialAmountAsFloat="@Card1Fit">
+                      <Children>
+                        <Widget Id="M2Card1BarFill" ClipContents="true"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180"
+                                Sprite="BlankWhiteSquare_9" Color="#00000000" DoNotAcceptEvents="true">
+                          <Children>
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180"
+                                    Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
+                          </Children>
+                        </Widget>
+                      </Children>
+                    </FillBarWidget>
+                    <!-- G3 分格：9 条细线把卡内国情条切成 10 段 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="34" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="52" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="70" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="88" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="106" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="124" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="142" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="160" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="178" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card1Labels" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Left"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="178" MarginLeft="16"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card1Values" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Right"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="178" MarginRight="16"
+                                DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="132" SuggestedHeight="38"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="28"
+                            Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="124" SuggestedHeight="30"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="32"
+                            Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card1ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
                 <!-- 卡 3：骚扰 -->
+                <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
                 <ButtonWidget Id="M2Card2" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
@@ -195,25 +623,84 @@
                               Command.Click="ExecuteSelect2">
                   <Children>
                     <TextWidget Text="@Card2Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="28"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="50"
                                 DoNotAcceptEvents="true" />
+                    <!-- 卡名下的分隔线（六卡同款）：2026-09-12 按要求由满宽 212 缩成固定 140 居中。 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="140" SuggestedHeight="2"
+                            HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="82"
+                            Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card2Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card2Body" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
+                    <TextWidget Text="国情" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Left"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
                                 DoNotAcceptEvents="true" />
+                    <!-- 分组线：国情段 ↔ 数值两列（2026-09-12；此处原为 @Card2FitValue 国情数值控件）。 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="180" SuggestedHeight="1"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="172" MarginLeft="16"
+                            Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="180" SuggestedHeight="12"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="16"
+                            Sprite="BlankWhiteSquare_9" Color="#E6D5B5FF" DoNotAcceptEvents="true" />
+                    <FillBarWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                                   SuggestedWidth="180" SuggestedHeight="12"
+                                   HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="16"
+                                   FillWidget="M2Card2BarFill" MaxAmountAsFloat="1" InitialAmountAsFloat="@Card2Fit">
+                      <Children>
+                        <Widget Id="M2Card2BarFill" ClipContents="true"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180"
+                                Sprite="BlankWhiteSquare_9" Color="#00000000" DoNotAcceptEvents="true">
+                          <Children>
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180"
+                                    Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
+                          </Children>
+                        </Widget>
+                      </Children>
+                    </FillBarWidget>
+                    <!-- G3 分格：9 条细线把卡内国情条切成 10 段 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="34" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="52" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="70" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="88" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="106" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="124" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="142" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="160" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="178" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card2Labels" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Left"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="178" MarginLeft="16"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card2Values" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Right"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="178" MarginRight="16"
+                                DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="132" SuggestedHeight="38"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="28"
+                            Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="124" SuggestedHeight="30"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="32"
+                            Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card2ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
                 <!-- 卡 4：袭击 -->
+                <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
                 <ButtonWidget Id="M2Card3" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
@@ -222,25 +709,84 @@
                               Command.Click="ExecuteSelect3">
                   <Children>
                     <TextWidget Text="@Card3Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="28"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="50"
                                 DoNotAcceptEvents="true" />
+                    <!-- 卡名下的分隔线（六卡同款）：2026-09-12 按要求由满宽 212 缩成固定 140 居中。 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="140" SuggestedHeight="2"
+                            HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="82"
+                            Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card3Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card3Body" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
+                    <TextWidget Text="国情" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Left"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
                                 DoNotAcceptEvents="true" />
+                    <!-- 分组线：国情段 ↔ 数值两列（2026-09-12；此处原为 @Card3FitValue 国情数值控件）。 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="180" SuggestedHeight="1"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="172" MarginLeft="16"
+                            Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="180" SuggestedHeight="12"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="16"
+                            Sprite="BlankWhiteSquare_9" Color="#E6D5B5FF" DoNotAcceptEvents="true" />
+                    <FillBarWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                                   SuggestedWidth="180" SuggestedHeight="12"
+                                   HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="16"
+                                   FillWidget="M2Card3BarFill" MaxAmountAsFloat="1" InitialAmountAsFloat="@Card3Fit">
+                      <Children>
+                        <Widget Id="M2Card3BarFill" ClipContents="true"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180"
+                                Sprite="BlankWhiteSquare_9" Color="#00000000" DoNotAcceptEvents="true">
+                          <Children>
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180"
+                                    Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
+                          </Children>
+                        </Widget>
+                      </Children>
+                    </FillBarWidget>
+                    <!-- G3 分格：9 条细线把卡内国情条切成 10 段 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="34" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="52" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="70" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="88" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="106" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="124" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="142" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="160" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="178" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card3Labels" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Left"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="178" MarginLeft="16"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card3Values" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Right"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="178" MarginRight="16"
+                                DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="132" SuggestedHeight="38"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="28"
+                            Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="124" SuggestedHeight="30"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="32"
+                            Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card3ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
                 <!-- 卡 5：远征 -->
+                <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
                 <ButtonWidget Id="M2Card4" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
@@ -249,25 +795,84 @@
                               Command.Click="ExecuteSelect4">
                   <Children>
                     <TextWidget Text="@Card4Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="28"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="50"
                                 DoNotAcceptEvents="true" />
+                    <!-- 卡名下的分隔线（六卡同款）：2026-09-12 按要求由满宽 212 缩成固定 140 居中。 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="140" SuggestedHeight="2"
+                            HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="82"
+                            Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card4Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card4Body" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
+                    <TextWidget Text="国情" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Left"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
                                 DoNotAcceptEvents="true" />
+                    <!-- 分组线：国情段 ↔ 数值两列（2026-09-12；此处原为 @Card4FitValue 国情数值控件）。 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="180" SuggestedHeight="1"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="172" MarginLeft="16"
+                            Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="180" SuggestedHeight="12"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="16"
+                            Sprite="BlankWhiteSquare_9" Color="#E6D5B5FF" DoNotAcceptEvents="true" />
+                    <FillBarWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                                   SuggestedWidth="180" SuggestedHeight="12"
+                                   HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="16"
+                                   FillWidget="M2Card4BarFill" MaxAmountAsFloat="1" InitialAmountAsFloat="@Card4Fit">
+                      <Children>
+                        <Widget Id="M2Card4BarFill" ClipContents="true"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180"
+                                Sprite="BlankWhiteSquare_9" Color="#00000000" DoNotAcceptEvents="true">
+                          <Children>
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180"
+                                    Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
+                          </Children>
+                        </Widget>
+                      </Children>
+                    </FillBarWidget>
+                    <!-- G3 分格：9 条细线把卡内国情条切成 10 段 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="34" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="52" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="70" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="88" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="106" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="124" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="142" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="160" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="178" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card4Labels" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Left"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="178" MarginLeft="16"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card4Values" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Right"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="178" MarginRight="16"
+                                DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="132" SuggestedHeight="38"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="28"
+                            Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="124" SuggestedHeight="30"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="32"
+                            Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card4ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
                 <!-- 卡 6：大远征 -->
+                <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
                 <ButtonWidget Id="M2Card5" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
@@ -276,20 +881,78 @@
                               Command.Click="ExecuteSelect5">
                   <Children>
                     <TextWidget Text="@Card5Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="28"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="50"
                                 DoNotAcceptEvents="true" />
+                    <!-- 卡名下的分隔线（六卡同款）：2026-09-12 按要求由满宽 212 缩成固定 140 居中。 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="140" SuggestedHeight="2"
+                            HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="82"
+                            Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card5Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card5Body" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
+                    <TextWidget Text="国情" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Left"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
                                 DoNotAcceptEvents="true" />
+                    <!-- 分组线：国情段 ↔ 数值两列（2026-09-12；此处原为 @Card5FitValue 国情数值控件）。 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="180" SuggestedHeight="1"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="172" MarginLeft="16"
+                            Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="180" SuggestedHeight="12"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="16"
+                            Sprite="BlankWhiteSquare_9" Color="#E6D5B5FF" DoNotAcceptEvents="true" />
+                    <FillBarWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                                   SuggestedWidth="180" SuggestedHeight="12"
+                                   HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="16"
+                                   FillWidget="M2Card5BarFill" MaxAmountAsFloat="1" InitialAmountAsFloat="@Card5Fit">
+                      <Children>
+                        <Widget Id="M2Card5BarFill" ClipContents="true"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180"
+                                Sprite="BlankWhiteSquare_9" Color="#00000000" DoNotAcceptEvents="true">
+                          <Children>
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180"
+                                    Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
+                          </Children>
+                        </Widget>
+                      </Children>
+                    </FillBarWidget>
+                    <!-- G3 分格：9 条细线把卡内国情条切成 10 段 -->
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="34" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="52" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="70" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="88" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="106" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="124" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="142" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="160" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="178" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card5Labels" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Left"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="178" MarginLeft="16"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card5Values" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                                Brush.TextHorizontalAlignment="Right"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="178" MarginRight="16"
+                                DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="132" SuggestedHeight="38"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="28"
+                            Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="124" SuggestedHeight="30"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="32"
+                            Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card5ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
-                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
@@ -297,22 +960,123 @@
               </Children>
             </Widget>
 
-            <!-- ⑤ 详情带 -->
+            <!-- ⑤ 详情带（提示行）。2026-09-12 设计语言统一轮起：未选中档位时它的**首行**
+                 承载从会议头政体行移出来的"政体说明"（见 M2CouncilSelectScreen.BuildGovLine）。 -->
             <TextWidget Id="M2Detail"
                         Text="@Detail"
-                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                         WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                        SuggestedWidth="1340" SuggestedHeight="118"
+                        SuggestedWidth="1280" SuggestedHeight="118"
                         HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="90"
                         DoNotAcceptEvents="true" />
+
+            <!-- ============ 四角包角 v5（2026-09-12 第五轮：改用原生贴图去锯齿）============
+                 背景：v3/v4 全是"轴对齐实心矩形"拼的，硬边 + 阶梯倒角在实际 UI 缩放下必然锯齿
+                 （用户实测："倒角这些装饰性元素的分辨率不足"）。**自建贴图已证不通**
+                 （模块 GUI/SpriteParts 不被注册，见 M2MaterialTestScreen 注释），
+                 故改用**原生自带贴图**——贴图边缘由 GPU 采样，天然抗锯齿。
+
+                 用户从候选墙（GUI/Prefabs/M2MaterialTest.xml）里选定：
+                   · `GradientDivider_9` —— **中心亮、两边暗的对称渐变**，用来替"3 条硬色带"。
+                     为什么不用另一个候选 `horizontal_gradient_divider_9`：那是"左亮右暗"的单向渐变，
+                     而四个角是**镜像**的——用在左边两角亮的是外侧、用在右边两角亮的却是内侧，
+                     方向会自相矛盾；对称渐变四角通用。
+                   · `SquareWRoundedCorners_9` —— 实心纯色金 + 圆角，用来做**臂端圆头**替阶梯倒角。
+                   · 棱面**细分**观感更好（用户确认），故保留方向性明暗，渐变作覆盖层叠上去。
+
+                 v5 每角 10 件 → 2026-09-12 定版轮改为 **7 件**：
+                   横臂 = 底(实心暗档，兜住渐变贴图可能透明的边缘) + 渐变覆盖层 + 端头圆头
+                   竖臂 = 同上
+                   角块 = **1 个 32×32 纯色 #C9A063 方块**
+                          （用户："把包角的方块换成纯色方块"；原为 4 个 16×16 象限拼四色对角光）
+                 几何（2026-09-12 第五轮·第二次调整，按用户反馈"端头圆不够大 + 臂太细"）：
+                   臂厚 **18**（原 12）、臂自面板角 12 起、长 78（到 90）；
+                   端头圆头 **26×26**（原 12×12，比臂厚大 8）落在 84..96，两侧各溢出 4px
+                   ⇒ 用 **负 Margin -4** 把它对称居中（M2Panel 未开裁剪，溢出可渲染）。
+                 总足迹仍是 96，不影响与角块/面板的关系。
+                 ⚠ 若渐变贴图边缘是透明的，会露出底层的 #6B4E28 暗轮廓（这是刻意的兜底，不是 bug）；
+                   若露出太多显得脏，把底层的颜色调亮或直接删掉底层即可。
+                 ⚠ 负 Margin 是本轮新引入的写法：若实机看到圆头整体偏了 4px，说明该写法不生效，
+                   退路是把圆头改回 18×18（与臂同厚、Margin 归零），牺牲一点"圆"的观感。 -->
+            <!-- ———— 左上角 ———— -->
+            <!-- 横臂：底（兜轮廓）+ 渐变覆盖层 + 端头圆头（臂厚 18、圆头 26，两侧各溢出 4 ⇒ 负 Margin -4 居中）-->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="78" SuggestedHeight="18"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="12" MarginTop="0" Sprite="BlankWhiteSquare_9" Color="#6B4E28FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="78" SuggestedHeight="18"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="12" MarginTop="0" Sprite="GradientDivider_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="26" SuggestedHeight="26"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="70" MarginTop="-4" Sprite="SquareWRoundedCorners_9" Color="#8A6B3FFF" DoNotAcceptEvents="true" />
+            <!-- 竖臂：底 + 渐变覆盖层 + 端头圆头 -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="18" SuggestedHeight="78"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="0" MarginTop="12" Sprite="BlankWhiteSquare_9" Color="#6B4E28FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="18" SuggestedHeight="78"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="0" MarginTop="12" Sprite="GradientDivider_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="26" SuggestedHeight="26"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="-4" MarginTop="70" Sprite="SquareWRoundedCorners_9" Color="#8A6B3FFF" DoNotAcceptEvents="true" />
+            <!-- 角块（2026-09-12 定版轮）：原为 4 个 16×16 象限拼 32×32（#C9A063 / #E0C48C /
+                 #7A5C34 / #C9A063 四色对角光），用户要求"把包角的方块换成纯色方块" ⇒
+                 合成 1 个 32×32 纯色 #C9A063 方块。 -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="32" SuggestedHeight="32"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="0" MarginTop="0" Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <!-- ———— 右上角 ———— -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="78" SuggestedHeight="18"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" MarginRight="12" MarginTop="0" Sprite="BlankWhiteSquare_9" Color="#6B4E28FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="78" SuggestedHeight="18"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" MarginRight="12" MarginTop="0" Sprite="GradientDivider_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="26" SuggestedHeight="26"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" MarginRight="70" MarginTop="-4" Sprite="SquareWRoundedCorners_9" Color="#8A6B3FFF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="18" SuggestedHeight="78"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" MarginRight="0" MarginTop="12" Sprite="BlankWhiteSquare_9" Color="#6B4E28FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="18" SuggestedHeight="78"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" MarginRight="0" MarginTop="12" Sprite="GradientDivider_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="26" SuggestedHeight="26"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" MarginRight="-4" MarginTop="70" Sprite="SquareWRoundedCorners_9" Color="#8A6B3FFF" DoNotAcceptEvents="true" />
+            <!-- 角块：4 象限合成 1 个 32×32 纯色方块（2026-09-12 定版轮，同左上角）。 -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="32" SuggestedHeight="32"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" MarginRight="0" MarginTop="0" Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <!-- ———— 左下角 ———— -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="78" SuggestedHeight="18"
+                    HorizontalAlignment="Left" VerticalAlignment="Bottom" MarginLeft="12" MarginBottom="0" Sprite="BlankWhiteSquare_9" Color="#6B4E28FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="78" SuggestedHeight="18"
+                    HorizontalAlignment="Left" VerticalAlignment="Bottom" MarginLeft="12" MarginBottom="0" Sprite="GradientDivider_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="26" SuggestedHeight="26"
+                    HorizontalAlignment="Left" VerticalAlignment="Bottom" MarginLeft="70" MarginBottom="-4" Sprite="SquareWRoundedCorners_9" Color="#8A6B3FFF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="18" SuggestedHeight="78"
+                    HorizontalAlignment="Left" VerticalAlignment="Bottom" MarginLeft="0" MarginBottom="12" Sprite="BlankWhiteSquare_9" Color="#6B4E28FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="18" SuggestedHeight="78"
+                    HorizontalAlignment="Left" VerticalAlignment="Bottom" MarginLeft="0" MarginBottom="12" Sprite="GradientDivider_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="26" SuggestedHeight="26"
+                    HorizontalAlignment="Left" VerticalAlignment="Bottom" MarginLeft="-4" MarginBottom="70" Sprite="SquareWRoundedCorners_9" Color="#8A6B3FFF" DoNotAcceptEvents="true" />
+            <!-- 角块：4 象限合成 1 个 32×32 纯色方块（2026-09-12 定版轮，同左上角）。 -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="32" SuggestedHeight="32"
+                    HorizontalAlignment="Left" VerticalAlignment="Bottom" MarginLeft="0" MarginBottom="0" Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <!-- ———— 右下角 ———— -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="78" SuggestedHeight="18"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" MarginRight="12" MarginBottom="0" Sprite="BlankWhiteSquare_9" Color="#6B4E28FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="78" SuggestedHeight="18"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" MarginRight="12" MarginBottom="0" Sprite="GradientDivider_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="26" SuggestedHeight="26"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" MarginRight="70" MarginBottom="-4" Sprite="SquareWRoundedCorners_9" Color="#8A6B3FFF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="18" SuggestedHeight="78"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" MarginRight="0" MarginBottom="12" Sprite="BlankWhiteSquare_9" Color="#6B4E28FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="18" SuggestedHeight="78"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" MarginRight="0" MarginBottom="12" Sprite="GradientDivider_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="26" SuggestedHeight="26"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" MarginRight="-4" MarginBottom="70" Sprite="SquareWRoundedCorners_9" Color="#8A6B3FFF" DoNotAcceptEvents="true" />
+            <!-- 角块：4 象限合成 1 个 32×32 纯色方块（2026-09-12 定版轮，同左上角）。 -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="32" SuggestedHeight="32"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" MarginRight="0" MarginBottom="0" Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
 
             <!-- ⑥ 按钮牌匾：挂面板局部坐标（不再受屏幕分辨率/换算影响）——跨底边：
                  MarginTop 782 = 面板高 820 − 牌匾半高 38，下半段溢出面板底边渲染
                  （M2Panel 未开裁剪）。宽度按用户反馈收 1/5（560→450），按钮 240→190；
                  金框同心三层，外圈暗、内圈亮（与主面板同序）。 -->
+            <!-- ⚠ 2026-09-12 用户反馈"确认按钮太靠右"：MarginRight 30 → **60**，
+                 使牌匾右缘落在 x=1340 —— 与会议头文字列（1280 宽居中 ⇒ 60..1340）右边界同一竖线，
+                 也和 M2HeaderRule / M2Detail 的右端对齐。除 MarginRight 外本块未动。 -->
             <Widget Id="M2ButtonsPlaque" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                     SuggestedWidth="450" SuggestedHeight="76"
-                    HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="782" MarginRight="30"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="782" MarginRight="60"
                     DoNotAcceptEvents="true">
               <Children>
                 <Widget Id="M2BtnPlaqueDeepest" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
@@ -322,37 +1086,70 @@
                 <Widget Id="M2BtnPlaqueOuter" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="442" SuggestedHeight="68"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                        Sprite="rounded_frame_9" Color="#B08A4FFF" DoNotAcceptEvents="true" />
+                        Sprite="rounded_frame_9" Color="#B0894EFF" DoNotAcceptEvents="true" />
                 <Widget Id="M2BtnPlaqueInner" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="446" SuggestedHeight="72"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                        Sprite="rounded_frame_9" Color="#8A6B3FFF" DoNotAcceptEvents="true" />
+                        Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                <!-- 牌匾内胆：由墨棕 #644644 改 **奶油降两档 #DCC69F**（与会议头底带同色，
+                     2026-09-12 设计语言统一轮）。原先是"深底浅字"，与卡内的"浅底深字"反向；
+                     统一后整块牌匾与会议头底带是同一套语言：浅底 + 金框 + 墨棕字。 -->
                 <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="434" SuggestedHeight="60"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                        Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
+                        Sprite="BlankWhiteSquare_9" Color="#DCC69FFF" DoNotAcceptEvents="true" />
+                <!-- 次按钮（附议君主裁定 / 交由圆桌决定）。2026-09-12 设计语言统一轮：
+                     统一为**卡内那套"浅底金框 + 墨棕字"**。此前右下是"墨棕底 + 奶油字"，
+                     与卡内"奶油底 + 墨棕字"正好**反向**——同尺寸按钮两套相反配色，是最刺眼的不统一。
+                     主次改由「金线粗细 + 宽度」区分，不靠反色：本按钮单层金框、180 宽；
+                     主按钮双层金框、210 宽。
+                     ⚠ 装饰层必须完全盖住按钮自身的 WideButton.Flat 底（180×44 全覆盖），
+                       否则会露出底刷自带的框线，两套边框打架。 -->
                 <ButtonWidget Id="M2AbstainButton" Brush="WideButton.Flat"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                              SuggestedWidth="190" SuggestedHeight="52"
-                              HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="12"
+                              SuggestedWidth="180" SuggestedHeight="44"
+                              HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="14"
                               DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
                               Command.Click="ExecuteAbstain">
                   <Children>
-                    <TextWidget Text="@AbstainLabel" Brush="Popup.Button.Text"
-                                WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="180" SuggestedHeight="44"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="172" SuggestedHeight="36"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <TextWidget Text="@AbstainLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="36"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
                                 DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
+                <!-- 主按钮（定为决议 / 提出此提案）。与次按钮同语言（浅底金框 + 墨棕字），
+                     只靠**双层金框（外 #7A5C34 暗金 + 内 #C9A063 亮金）与 210×46 更宽**来体现主次。
+                     两层金框的间距本身就是"更粗的金线"，不需要靠反色。 -->
                 <ButtonWidget Id="M2PrimaryButton" Brush="WideButton.Flat"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                              SuggestedWidth="190" SuggestedHeight="52"
-                              HorizontalAlignment="Right" VerticalAlignment="Center" MarginRight="12"
+                              SuggestedWidth="210" SuggestedHeight="46"
+                              HorizontalAlignment="Right" VerticalAlignment="Center" MarginRight="14"
                               DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
                               Command.Click="ExecutePrimary">
                   <Children>
-                    <TextWidget Text="@PrimaryLabel" Brush="Popup.Button.Text"
-                                WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="210" SuggestedHeight="46"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Sprite="rounded_frame_9" Color="#7A5C34FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="202" SuggestedHeight="40"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                            SuggestedWidth="194" SuggestedHeight="32"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
+                    <TextWidget Text="@PrimaryLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
                                 DoNotAcceptEvents="true" />
                   </Children>
@@ -364,34 +1161,98 @@
               </Children>
             </Widget>
 
+            <!-- 四角包角 v2 已删除（2026-09-12 第三轮）。v2 的两个错误留档，别再犯：
+                   · 外角做了 6 级阶梯斜切 ⇒ 把 v1 原有的方形角块"倒没了"；
+                   · 整体声明在按钮牌匾**之后** ⇒ 右下角压住「提出此提案」按钮。
+                 已由上方 v3 取代（方块恢复 + 倒角改到臂端 + 光源改右上 + 提到牌匾之前）。 -->
+            <!-- （v2 的左上/右上角件已删除，见上方 v3） -->
+            <!-- （v2 的左下/右下角件已删除，见上方 v3） -->
+
           </Children>
         </Widget>
 
         <!-- 标题牌匾：悬于面板上沿中央、跨边覆盖（图层高于面板外框，压住外框线）。
-             金框 + 暖棕底与外框同逻辑；位置：面板上沿 y=130，牌匾高 64 → MarginTop 98。 -->
+             2026-09-12 第三改（用户反馈"位置太高，要和主窗口边框重合居中"）：
+               面板 820 高垂直居中 ⇒ 面板上沿 y=130。牌匾高 64，令**牌匾垂直中心 = 130**
+               ⇒ MarginTop = 130 − 32 = **98** ⇒ 牌匾 y 98..162，骑在面板上沿线上、上下各露 32。
+             ⚠ 由此产生一条硬约束（下次动它先读）：
+               牌匾底边 = 162 ⇒ **会议头第一行必须排在面板内 y ≥ 32（屏幕 162 以下）**。
+               当前会议头布局：GovLine（第一行）MarginTop=42 → HeaderRule 112 → IndicesRow 118
+               → Summary 150；底带框/内胆 184/168；卡片区 BandRule 194 / CardRow 196。
+               （旧会议名行已删，故这组值比"两行时代"整体上移 24 —— 见 M2GovLine 上方注释。）
+             ⚠ 历史弯路（第二轮）：曾把 MarginTop 定 76 来"避开"届次行——那是错的方向。
+               正解是**牌匾按用户要求下移到 98、会议头各行下移让位**，而不是把牌匾浮高。
+               要再动牌匾位置，必须同时核算"牌匾底边 vs 会议头第一行顶边"。 -->
         <Widget Id="M2TitlePlaque" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                 SuggestedWidth="720" SuggestedHeight="64"
                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98"
                 DoNotAcceptEvents="true">
           <Children>
+            <!-- G1 端部花饰：改为**自绘拼件**（2026-09-12 第二次改定）。
+                 走过的弯路（留档，别再走）：先想从原版 sprite 里找现成的缎带/横幅 —— 试过
+                 `StdAssets\tabbar_long_namebox`（长铭牌）、`TitleHeader`（原生窗口标题，615×114）。
+                 但用户指出**原版没有这种装饰物**，且贴图打包在 `Modules\Native\AssetPackages\*.tpac`
+                 里、本机无解包工具无法离线比对，所以"找 sprite"这条路只能靠猜，方向本身是错的。
+                 现改为用本项目已实证能渲染的基础 sprite 逐层拼造型，形状完全可控、可逐次迭代。
+                 层次（自下而上，全部是 prefab 里已在用的资源）：
+                   ① 金色包边五层（720/716/712/708/704）——**口径见下一段"金色包边"注释**，
+                      2026-09-12 定版轮已改成照搬主面板那套；旧版是"匾框 720 + 匾芯 708 + 内金线 700"。
+                   ② 端部立柱 ×4：每端一粗一细两根竖金条（粗 4 宽、细 2 宽、高 32，距端 18 / 27px）
+                   ③ 标题文字
+                   ④ 顶层外框：StretchToParent 的 rounded_frame_9 #7A5C34，把框线压在文字之上
+                 ⚠ ④ 的根数/粗细/位置是按设计图**目测**还原的（设计图在磁盘上是悬空链接，工具能渲染
+                   但 .NET/PIL 都打不开，无法裁切放大核对）。要改就动那几个 Widget 的 SuggestedWidth /
+                   MarginLeft / MarginRight；设计上若还有"端部方块 / 尖角"，说明形状我照着拼。 -->
+            <!-- 金色包边（2026-09-12 定版轮，用户："牌匾的金色包边还没做，可以复用基座的包边实现方法"）：
+                 **逐层照搬主面板 M2Panel 那一套** —— 同色序、同 4px 步长、同 F2 透明度：
+                   主面板： frame_9 1400(#7A5C34) → 1396(#7A5C34F2) → 1392(#B0894EF2)
+                            → 1388(#C9A063F2) → 1384 内胆
+                   本牌匾： 720(#7A5C34) → 716(#7A5C34F2) → 712(#B0894EF2)
+                            → 708(#C9A063F2) → 704 内胆
+                 色序由外到内：深金 → 深金 → 中金 → **亮金（最亮的一层紧贴内胆，形成内高光）**。
+                 声明顺序 = 由大到小：每层只在其内侧露出 4px 宽的环 ⇒ 肉眼是一条 16px 厚的金色包边。
+                 ⚠ 内胆保持 704×48 未变，故标题排版不受影响；要加厚包边就再插一层（步长仍取 4）。
+                 ⚠ 别把层序改成"由小到大"——那样大层会盖住小层，包边会整条消失。 -->
             <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                    SuggestedWidth="708" SuggestedHeight="52"
+                    SuggestedWidth="720" SuggestedHeight="64"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
-            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
-                    SuggestedWidth="712" SuggestedHeight="56"
-                    HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Sprite="rounded_frame_9" Color="#B08A4FFF" DoNotAcceptEvents="true" />
+                    Sprite="rounded_frame_9" Color="#7A5C34FF" DoNotAcceptEvents="true" />
             <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                     SuggestedWidth="716" SuggestedHeight="60"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Sprite="rounded_frame_9" Color="#8A6B3FFF" DoNotAcceptEvents="true" />
+                    Sprite="rounded_frame_9" Color="#7A5C34F2" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="712" SuggestedHeight="56"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Sprite="rounded_frame_9" Color="#B0894EF2" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="708" SuggestedHeight="52"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Sprite="rounded_frame_9" Color="#C9A063F2" DoNotAcceptEvents="true" />
             <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                     SuggestedWidth="704" SuggestedHeight="48"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
                     Sprite="BlankWhiteSquare_9" Color="#644644FF" DoNotAcceptEvents="true" />
+            <!-- 端部立柱：左端（粗 + 细） -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="4" SuggestedHeight="32"
+                    HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="18"
+                    Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="2" SuggestedHeight="32"
+                    HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="27"
+                    Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <!-- 端部立柱：右端（粗 + 细），与左端镜像 -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="4" SuggestedHeight="32"
+                    HorizontalAlignment="Right" VerticalAlignment="Center" MarginRight="18"
+                    Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="2" SuggestedHeight="32"
+                    HorizontalAlignment="Right" VerticalAlignment="Center" MarginRight="27"
+                    Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
             <TextWidget Text="@Title"
-                        Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush="M2.Roundtable.TitleCrisp.Text"
                         WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="40"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         DoNotAcceptEvents="true" />

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 本 MOD 专用 brush 文件（放在 GUI/Brushes 下会被引擎在 UI 初始化时自动加载）。
+     用途：M2 圆桌会议界面的「清晰标题」。
+     背景：标题原先复用原生 Kingdom.DecisionTitleMedium.Text，该 brush 的 Default 样式带
+           TextBlur="0.5" + TextGlowRadius="0.1" + TextOutlineAmount="0.01"（描边+光晕+柔化）；
+           而简体中文字体被 NativeLanguages.xml 映射为楷体 simkai，笔画密，叠加后标题发糊。
+           此处沿用原生字体/字号，仅把三项特效置 0，得到清晰标题。 -->
+<Brushes>
+  <Brush Name="M2.Roundtable.TitleCrisp.Text" Font="Galahad" FontSize="28" TextHorizontalAlignment="Center">
+    <Styles>
+      <Style Name="Default" FontColor="#FFF0DBFF"
+             TextOutlineAmount="0" TextOutlineColor="#00000000"
+             TextGlowRadius="0" TextBlur="0"
+             TextShadowOffset="0" TextShadowAngle="0" />
+    </Styles>
+  </Brush>
+</Brushes>

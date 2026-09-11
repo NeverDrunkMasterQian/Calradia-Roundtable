@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M2 原生贴图候选墙（2026-09-12 第三版）——**只用来挑资源，不进正式流程**。
+
+  前置结论（已验证，别再走）：
+    装饰件原先用**轴对齐实心矩形**拼（几何拼件），硬边 + 阶梯倒角，在非整数 UI 缩放下必然
+    锯齿/台阶（用户实测："倒角这些装饰性元素的分辨率不足"）。**自建贴图这条路已证不通**：
+      · `UIResourceManager.LoadSpriteCategory("ui_roundtable")` 抛 NullReferenceException
+        （对未知类别名不返回 null 而是抛异常）⇒ 模块 GUI/SpriteParts 没被扫描注册；
+      · 引擎只认 `GUI/GauntletUI/`（+ SpriteParts/SpriteSheets 两个路径属性），游戏自身 UI 图集
+        打包在资源包里、不在磁盘上 ⇒ 模块无法插话，除非走官方打包工具链。
+    故改用**原生自带贴图**：贴图边缘由 GPU 采样，天然抗锯齿。
+
+  本页要挑的两类：
+    ① 渐变类：替换"3 条硬色带"，让棱面过渡连续而不是三段跳变。
+    ② 实心圆角类：替换"阶梯倒角"，给臂端做平滑圆头（阶梯是锯齿的主要来源）。
+  判定口径（我看不到贴图本体，只能靠这一页）：
+    · 观察**明暗方向**（渐变是横向还是纵向？哪边亮）——决定能不能用在横臂/竖臂上；
+    · 观察**形态**（是实心、是空心框、还是纯渐变）——决定能不能当填充/圆头用；
+    · 整格空白 = 该 sprite 不在已加载类别里（静默不报错）。
+-->
+<Prefab>
+  <Window>
+    <Widget Id="M2TestOverlay"
+            WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+            Sprite="BlankWhiteSquare_9" Color="#000000CC">
+      <Children>
+
+        <Widget Id="M2TestPanel" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="1520" SuggestedHeight="860"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                DoNotAcceptEvents="true">
+          <Children>
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="1520" SuggestedHeight="860"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Sprite="rounded_frame_9" Color="#7A5C34FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                    SuggestedWidth="1504" SuggestedHeight="844"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Sprite="BlankWhiteSquare_9" Color="#26221EFF" DoNotAcceptEvents="true" />
+
+            <TextWidget Text="@Title" Brush="M2.Roundtable.TitleCrisp.Text"
+                        WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="40"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="10"
+                        DoNotAcceptEvents="true" />
+            <TextWidget Text="@Hint"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush.FontSize="16" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="1380" SuggestedHeight="22"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="52"
+                        DoNotAcceptEvents="true" />
+
+            <ButtonWidget Id="M2TestCloseButton" Brush="WideButton.Flat"
+                          WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                          SuggestedWidth="120" SuggestedHeight="36"
+                          HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="14" MarginRight="30"
+                          DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
+                          Command.Click="ExecuteClose">
+              <Children>
+                <TextWidget Text="关闭 (ESC)" Brush="Popup.Button.Text" Brush.FontColor="#FFF0DBFF"
+                            Brush.FontSize="16"
+                            WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            DoNotAcceptEvents="true" />
+              </Children>
+            </ButtonWidget>
+
+            <!-- ================= ① 渐变候选（150×150 方格，金 #C9A063 染色看方向） ================= -->
+            <TextWidget Text="① 渐变候选：看明暗方向（横/纵、哪边亮）与是否平滑 —— 用来替换 3 条硬色带"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#C9A063FF"
+                        Brush.FontSize="18" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="1400" SuggestedHeight="22"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="84" MarginLeft="40"
+                        DoNotAcceptEvents="true" />
+
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="150" SuggestedHeight="150"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="40" MarginTop="110"
+                    Sprite="gradient_texture" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="150" SuggestedHeight="150"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="206" MarginTop="110"
+                    Sprite="highlight_gradient_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="150" SuggestedHeight="150"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="372" MarginTop="110"
+                    Sprite="GradientDivider" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="150" SuggestedHeight="150"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="538" MarginTop="110"
+                    Sprite="GradientDivider_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="150" SuggestedHeight="150"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="704" MarginTop="110"
+                    Sprite="horizontal_gradient_divider_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="150" SuggestedHeight="150"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="870" MarginTop="110"
+                    Sprite="StdAssets\Popup\canvas_gradient" Color="#C9A063FF" DoNotAcceptEvents="true" />
+
+            <TextWidget Text="gradient_texture"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush.FontSize="12" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="150" SuggestedHeight="16"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="40" MarginTop="264"
+                        DoNotAcceptEvents="true" />
+            <TextWidget Text="highlight_gradient_9"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush.FontSize="12" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="150" SuggestedHeight="16"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="206" MarginTop="264"
+                        DoNotAcceptEvents="true" />
+            <TextWidget Text="GradientDivider"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush.FontSize="12" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="150" SuggestedHeight="16"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="372" MarginTop="264"
+                        DoNotAcceptEvents="true" />
+            <TextWidget Text="GradientDivider_9"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush.FontSize="12" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="150" SuggestedHeight="16"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="538" MarginTop="264"
+                        DoNotAcceptEvents="true" />
+            <TextWidget Text="horizontal_gradient_divider_9"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush.FontSize="12" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="150" SuggestedHeight="16"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="704" MarginTop="264"
+                        DoNotAcceptEvents="true" />
+            <TextWidget Text="canvas_gradient"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush.FontSize="12" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="150" SuggestedHeight="16"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="870" MarginTop="264"
+                        DoNotAcceptEvents="true" />
+
+            <!-- ================= ② 实心圆角候选（110×110，看能否当臂端圆头） ================= -->
+            <TextWidget Text="② 圆角/填充候选：是实心还是空心框？圆角是否平滑 —— 用来替换阶梯倒角（臂端做圆头）"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#C9A063FF"
+                        Brush.FontSize="18" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="1400" SuggestedHeight="22"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="300" MarginLeft="40"
+                        DoNotAcceptEvents="true" />
+
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="110"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="40" MarginTop="326"
+                    Sprite="SquareWRoundedCorners_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="110"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="166" MarginTop="326"
+                    Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="110"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="292" MarginTop="326"
+                    Sprite="frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="110"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="418" MarginTop="326"
+                    Sprite="gold_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="110"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="544" MarginTop="326"
+                    Sprite="escape_menu_gradient_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="110"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="670" MarginTop="326"
+                    Sprite="scrollable_field_gradient_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+
+            <TextWidget Text="SquareWRoundedCorners_9"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush.FontSize="12" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="16"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="40" MarginTop="440"
+                        DoNotAcceptEvents="true" />
+            <TextWidget Text="rounded_frame_9"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush.FontSize="12" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="16"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="166" MarginTop="440"
+                        DoNotAcceptEvents="true" />
+            <TextWidget Text="frame_9"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush.FontSize="12" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="16"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="292" MarginTop="440"
+                        DoNotAcceptEvents="true" />
+            <TextWidget Text="gold_frame_9"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush.FontSize="12" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="16"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="418" MarginTop="440"
+                        DoNotAcceptEvents="true" />
+            <TextWidget Text="escape_menu_gradient_9"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush.FontSize="12" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="16"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="544" MarginTop="440"
+                        DoNotAcceptEvents="true" />
+            <TextWidget Text="scrollable_field_gradient_9"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#FFF0DBFF"
+                        Brush.FontSize="12" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="110" SuggestedHeight="16"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="670" MarginTop="440"
+                        DoNotAcceptEvents="true" />
+
+            <!-- ================= ③ 现方案对照：3 条硬色带 vs 6 条细分 ================= -->
+            <TextWidget Text="③ 对照（臂 300×60）：左＝现有 3 条硬色带；右＝细分 6 条（只比平滑度，两者都仍是几何拼件）"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#C9A063FF"
+                        Brush.FontSize="18" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="1400" SuggestedHeight="22"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="476" MarginLeft="40"
+                        DoNotAcceptEvents="true" />
+            <!-- 左：3 条硬色带（= 现方案） -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="300" SuggestedHeight="20"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="40" MarginTop="502"
+                    Sprite="BlankWhiteSquare_9" Color="#E0C48CFF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="300" SuggestedHeight="20"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="40" MarginTop="522"
+                    Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="300" SuggestedHeight="20"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="40" MarginTop="542"
+                    Sprite="BlankWhiteSquare_9" Color="#7A5C34FF" DoNotAcceptEvents="true" />
+            <!-- 右：6 条细分 -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="300" SuggestedHeight="10"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="380" MarginTop="502"
+                    Sprite="BlankWhiteSquare_9" Color="#EFDCB4FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="300" SuggestedHeight="10"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="380" MarginTop="512"
+                    Sprite="BlankWhiteSquare_9" Color="#E0C48CFF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="300" SuggestedHeight="10"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="380" MarginTop="522"
+                    Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="300" SuggestedHeight="10"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="380" MarginTop="532"
+                    Sprite="BlankWhiteSquare_9" Color="#A6853FFF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="300" SuggestedHeight="10"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="380" MarginTop="542"
+                    Sprite="BlankWhiteSquare_9" Color="#8A6B3FFF" DoNotAcceptEvents="true" />
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="300" SuggestedHeight="10"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="380" MarginTop="552"
+                    Sprite="BlankWhiteSquare_9" Color="#6B4E28FF" DoNotAcceptEvents="true" />
+
+            <TextWidget Text="选法：① 里若出现平滑渐变 ⇒ 用它替 3 条硬带；② 里若出现实心圆角 ⇒ 用它替阶梯倒角（臂端圆头）。两样都没有就只能接受几何版或简化造型。"
+                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#C9A063FF"
+                        Brush.FontSize="14" Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="1400" SuggestedHeight="20"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="40" MarginTop="600"
+                        DoNotAcceptEvents="true" />
+
+          </Children>
+        </Widget>
+
+      </Children>
+    </Widget>
+  </Window>
+</Prefab>

@@ -179,6 +179,11 @@ namespace CalradiaRoundtable.Core
             CalradiaRoundtable.UI.Gauntlet.M2CouncilSelectScreen.ProcessPending();
             CalradiaRoundtable.UI.Gauntlet.M2CouncilSelectScreen.ProcessPendingHandoff();
 
+            // M2 视觉可行性测试页（材质 / 边框装饰 / 四角包角 三组样片）。
+            // 确认哪些方案可用后回迁到 M2CouncilSelect.xml，届时本页连同入口一并删除。
+            CalradiaRoundtable.UI.Gauntlet.M2MaterialTestScreen.ProcessPending();
+            CalradiaRoundtable.UI.Gauntlet.M2MaterialTestScreen.ProcessPendingHandoff();
+
             // 设置变更即时落盘（覆盖 MCM 自动持久化未生效的情况）
             SettingsPersistence.Tick();
         }

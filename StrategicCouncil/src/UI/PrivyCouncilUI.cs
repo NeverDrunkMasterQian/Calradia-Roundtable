@@ -106,6 +106,13 @@ namespace CalradiaRoundtable.UI
                 new InquiryElement("m2ui", "【M2 原型】决议选择（自绘）", null, true,
                     "打开 M2 自绘 Gauntlet 决议选择原型：六档同屏横向对比，不滚动。"
                     + "临时调试项，仅用于迭代观察，M2 接入正式流程后移除。"),
+
+                // —— M2 原生贴图候选墙（临时项）——
+                // 自建贴图已证不通（模块 GUI/SpriteParts 不被注册）。本页挑**原生自带贴图**来给装饰件去锯齿：
+                // ① 渐变类替换 3 条硬色带；② 实心圆角类替换阶梯倒角。选完回迁正式界面，本项移除。
+                new InquiryElement("m2mat", "【M2 测试】原生贴图候选墙（去锯齿）", null, true,
+                    "挑原生自带贴图给装饰件去锯齿：① 渐变候选 6 种（替换硬色带）；"
+                    + "② 圆角/填充候选 6 种（替换阶梯倒角）；③ 现方案 3 带 vs 6 带对照。"),
             };
 
             // 城池分配：君主是"处置"，封臣是"申领"——同一个议题，两种身份两种说法
@@ -158,6 +165,11 @@ namespace CalradiaRoundtable.UI
                     var m2State = RoundtableEngine.GetState(kingdom);
                     if (m2State != null) RoundtableEngine.RefreshNationalIndices(kingdom, m2State);
                     Gauntlet.M2CouncilSelectScreen.Request(kingdom, m2State);
+                    return;
+
+                case "m2mat":
+                    // M2 视觉可行性测试页：不读游戏状态，只渲染样片（挂到地图屏的层）。
+                    Gauntlet.M2MaterialTestScreen.Request();
                     return;
 
                 case "fief":

@@ -63,6 +63,8 @@ namespace CalradiaRoundtable.UI.Gauntlet
         private static KingdomState _state;
         private static Clan _playerClan;
         private static bool _isRuler;
+        /// <summary>政体说明（2026-09-12 设计语言统一轮由会议头政体行移到此，交底部提示行承载）。</summary>
+        private static string _govSummary = "";
         private static List<CardData> _cards;
         private static int _selected = -1;
 
@@ -155,14 +157,26 @@ namespace CalradiaRoundtable.UI.Gauntlet
             _cards = BuildCards();
             _selected = -1;
 
+            // ⚠ 2026-09-12 用户批注轮的两步：① 牌匾（prefab 的 @Title）改显示届次行
+            //   「国名 · 届次 · 会期 · 触发原因」——用户认定它才是真标题；
+            //   ② 会议头原第一行「卡拉迪亚圆桌会议 · 领主提案」按用户要求**整行删除**，
+            //   故 VM 的 SubTitle 绑定与 prefab 的 @SubTitle 控件都已移除（无死绑定）。
             _viewModel = new M2CouncilSelectViewModel(
-                BuildTitle(), BuildSubTitle(), BuildIndices(), BuildSummary(),
+                BuildSessionLine(), BuildGovLine(), BuildSummary(),
                 Localizer.Get(_isRuler ? "propose_ruler" : "propose_vassal"),
                 Localizer.Get(_isRuler ? "abstain_ruler" : "abstain_vassal"));
+            // ⚠ 国力带与卡片内容都必须在 LoadMovie 之前写入：进度条的长度走 FillBarWidget 的
+            //   InitialAmountAsFloat，只在装配时读一次（之后改属性不会重画）。
+            _viewModel.SetTopIndices(
+                Norm01(_state.IdIndex / 100f), Norm01(_state.EgoIndex / 100f), Norm01(_state.SuperEgoIndex / 100f),
+                $"{_state.IdIndex:F0}", $"{_state.EgoIndex:F0}", $"{_state.SuperEgoIndex:F0}",
+                $"国家精神 {_state.NationalSpirit:F0}",
+                $"财力：影响力 {_playerClan.Influence:F0} / 第纳尔 {_playerClan.Leader?.Gold ?? _playerClan.Gold}");
             for (int i = 0; i < _cards.Count; i++)
             {
                 var card = _cards[i];
-                _viewModel.SetCardContent(i, card.Name, card.Vector, card.Body, card.DefaultButtonLabel);
+                _viewModel.SetCardContent(i, card.Name, card.Vector, card.Fit,
+                    card.Labels, card.Values, card.DefaultButtonLabel);
             }
             UpdateDetail();
 
@@ -293,7 +307,10 @@ namespace CalradiaRoundtable.UI.Gauntlet
         {
             if (_selected < 0)
             {
-                _viewModel.Detail = "点击卡片任意位置选中该档；「不可提交 / 付不起」的档位同样可以点开看原因。"
+                // 2026-09-12 设计语言统一轮：政体说明从会议头政体行移到提示行首行——
+                // 它是"背景说明"而非"本次会议的数据"，占会议头一整行会把四行都拉成同一重量。
+                _viewModel.Detail = _govSummary + "\n"
+                    + "点击卡片任意位置选中该档；「不可提交 / 付不起」的档位同样可以点开看原因。"
                     + "选定后按右下按钮继续。";
                 return;
             }
@@ -307,7 +324,12 @@ namespace CalradiaRoundtable.UI.Gauntlet
             public MobilizationLevel Level;
             public string Name;
             public string Vector;
-            public string Body;
+            /// <summary>国情契合条长（0~1，已归一化；交 FillBarWidget）。</summary>
+            public float Fit;
+            /// <summary>卡内左列标签（多行）。</summary>
+            public string Labels;
+            /// <summary>卡内右列数值（多行，行数与顺序必须与 Labels 一致）。</summary>
+            public string Values;
             public string DefaultButtonLabel;
             public string DetailText;
             public bool Feasible;
@@ -355,13 +377,17 @@ namespace CalradiaRoundtable.UI.Gauntlet
                     : (target != null ? $"矛头 {kind}（{target.Name}）" : $"矛头 {kind}");
                 string vector = spearhead + "\n" + DraftGenerator.WarDesireText(level);
 
-                var body = new StringBuilder();
-                body.AppendLine($"国情 {FitBar(fit)} {fit:F2}{(isTendency ? " ★" : "")}");
-                body.AppendLine($"影响力 {influenceCost}");
-                body.AppendLine($"第纳尔 {goldCost}");
-                body.AppendLine($"支持 {supporters}/{clans.Count}");
-                body.AppendLine($"通过 {passed:F1}{(passGate ? " ✓" : "")}");
-                body.Append($"日耗 {DailyLabel(level)}");
+                // 卡内五行的两列（第七轮）：左列标签、右列数值，两列**同序同行数**；
+                // 行数一变，prefab 里那对 120 高的两列控件就会错位，增删行务必同步。
+                const string rowLabels = "影响力\n第纳尔\n支持\n通过\n日耗";
+                string rowValues = string.Join("\n", new[]
+                {
+                    $"{influenceCost}",
+                    $"{goldCost}",
+                    $"{supporters}/{clans.Count}",
+                    $"{passed:F1}{(passGate ? " ✓" : "")}",
+                    DailyLabel(level),
+                });
 
                 var detail = new StringBuilder();
                 var sup = new List<string>();
@@ -375,9 +401,9 @@ namespace CalradiaRoundtable.UI.Gauntlet
                 detail.AppendLine(
                     $"{RoundtableUIConstants.SupportPrefix}{string.Join("、", sup)}"
                     + (opp.Count > 0 ? $"    {RoundtableUIConstants.OpposePrefix}{string.Join("、", opp)}" : ""));
-                detail.AppendLine(
-                    $"代价：{ResolutionCost.DescribeCost(influenceCost, goldCost)}"
-                    + $"（当前财力：影响力 {_playerClan.Influence:F0} / 第纳尔 {_playerClan.Leader?.Gold ?? _playerClan.Gold}）");
+                // 2026-09-12 设计语言统一轮：删掉「（当前财力：…）」——会议头国力带已有一份，
+                // 同一条信息出现两处正是用户反馈的"内容太杂"。口径：一条信息只出现一次。
+                detail.AppendLine($"代价：{ResolutionCost.DescribeCost(influenceCost, goldCost)}");
                 detail.Append(StateManager.DescribeMobilizationCost(level));
 
                 cards.Add(new CardData
@@ -385,7 +411,9 @@ namespace CalradiaRoundtable.UI.Gauntlet
                     Level = level,
                     Name = (isTendency ? "★ " : "") + DraftGenerator.NameOf(level),
                     Vector = vector,
-                    Body = body.ToString(),
+                    Fit = Norm01(fit / 0.6f),
+                    Labels = rowLabels,
+                    Values = rowValues,
                     DefaultButtonLabel = feasible ? (affordable ? "选 择" : "付不起") : "不可提交",
                     DetailText = detail.ToString(),
                     Feasible = feasible,
@@ -398,38 +426,55 @@ namespace CalradiaRoundtable.UI.Gauntlet
             return cards;
         }
 
-        private static string BuildTitle()
-            => (_isRuler ? Localizer.Get("council_title_ruler") : Localizer.Get("council_title_vassal")) + " · M2 原型";
+        // 2026-09-12 已删除 BuildTitle()：它产出「卡拉迪亚圆桌会议 · 领主/君主提案 · M2 原型」，
+        // 原用于会议头第一行；用户要求整行去删，方法随之移除（不留死代码）。
+        // Localizer 的 council_title_ruler / _vassal 两键**保留**——原生兜底路径 RoundtableUI 仍可能用到。
 
-        private static string BuildSubTitle()
+        /// <summary>
+        /// 会议头届次行：国名 · 届次 · 会期 · 触发原因。
+        /// ⚠ 2026-09-12 起它进**牌匾**（prefab 的 @Title），即界面上最醒目的"真标题"。
+        /// </summary>
+        private static string BuildSessionLine()
         {
             string termLabel = string.IsNullOrEmpty(_state.CouncilTermLabel)
                 ? Localizer.Get("term_annual")
                 : _state.CouncilTermLabel;
             string reason = RoundtableEngine.ReasonPhrase(_state.RoundtableReason, _state);
-            var gov = RoundtableEngine.GetGovernment(_kingdom);
 
             var sb = new StringBuilder();
             sb.Append($"{_kingdom.Name} · {_state.CouncilYear}年 第{_state.CouncilTerm}届 {termLabel}");
             if (!string.IsNullOrEmpty(reason)) sb.Append($" · {reason.TrimEnd('，', '：')}");
-            sb.AppendLine();
-            sb.Append($"{Localizer.Get("gov_label")}{gov.Name}（通过门槛 {gov.PassThreshold:F0}）——{gov.Summary}");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// 会议头第二段（左对齐）：政体 · 通过门槛；和平期另起一行提示。
+        ///
+        /// 2026-09-11 第七轮从届次行里拆出来：一个 TextWidget 只能有一种文本对齐，
+        /// 而届次要居中、政体段要左对齐（参考图即如此），故必须拆成两个控件。
+        ///
+        /// 2026-09-12 设计语言统一轮：**政体说明（gov.Summary，约 30 字）从本行移出**，
+        /// 存进 <see cref="_govSummary"/> 交给底部提示行（M2Detail）承载。
+        /// 理由：它是"背景说明"，与届次/门槛/国力/倾向同处会议头时四行视觉重量完全一致，
+        /// 会议头没有主次（用户反馈"内容太杂、设计语言不统一"）。
+        /// </summary>
+        private static string BuildGovLine()
+        {
+            var gov = RoundtableEngine.GetGovernment(_kingdom);
+            _govSummary = gov.Summary;
+            var sb = new StringBuilder();
+            sb.Append($"{Localizer.Get("gov_label")}{gov.Name}（通过门槛 {gov.PassThreshold:F0}）");
             if (_state.RoundtableReason == RoundtableReason.Peacetime)
                 sb.Append("\n" + Localizer.Get("note_peacetime"));
             return sb.ToString();
         }
 
-        private static string BuildIndices()
-        {
-            return $"本我 {Bar(_state.IdIndex)} {_state.IdIndex:F0}    自我 {Bar(_state.EgoIndex)} {_state.EgoIndex:F0}    "
-                 + $"超我 {Bar(_state.SuperEgoIndex)} {_state.SuperEgoIndex:F0}    国家精神 {_state.NationalSpirit:F0}    "
-                 + $"财力：影响力 {_playerClan.Influence:F0} / 第纳尔 {_playerClan.Leader?.Gold ?? _playerClan.Gold}";
-        }
-
         private static string BuildSummary()
         {
             var sb = new StringBuilder();
-            sb.Append($"{Localizer.Get("national_tendency")}★{DraftGenerator.NameOf(DraftGenerator.GetNationalTendency(_state))}");
+            // 2026-09-12 设计语言统一轮：去掉 ★ —— 最优档原先标在三处（卡名前缀 / 国情数值后缀 /
+            // 本行），现只保留卡片名「★ 骚扰」一处。
+            sb.Append($"{Localizer.Get("national_tendency")}{DraftGenerator.NameOf(DraftGenerator.GetNationalTendency(_state))}");
 
             var proposals = DraftGenerator.BuildProposals(_kingdom, _state, RoundtableUIConstants.SummaryProposalCount);
             if (proposals.Count > 0)
@@ -442,26 +487,18 @@ namespace CalradiaRoundtable.UI.Gauntlet
 
         // ———— 小工具 ————
 
-        /// <summary>把 0-100 的指数画成 10 格文本条（与 RoundtableUI.Bar 同口径）。</summary>
-        private static string Bar(float value)
-        {
-            int filled = (int)Math.Round(value / 100f * 10);
-            filled = Math.Max(0, Math.Min(10, filled));
-            return new string('█', filled) + new string('░', 10 - filled);
-        }
-
         /// <summary>
-        /// 国情契合条（M2-界面草稿.md §九 待定项 2）：点积理论上限 1、实践约 0.6，
-        /// 先以 0.6 为满格基准，视觉迭代时再定归一化方式。
-        /// 6 格而非 10 格：卡片正文一行约 11 个汉字，10 格条会超出行宽被迫折行。
+        /// 把任意数值压进 0~1（进度条只吃 0~1）。
+        /// 第七轮起国力带与国情条都改图形条（原生 FillBarWidget + float），文本条（█░）全部退役：
+        /// 一是楷体下 █/░ 未必有字形，二是文本条既表达不了小数、也无法与两列文本对齐。
+        /// 国情满格基准仍取 0.6（点积理论上限 1、实践约 0.6，见 M2-界面草稿.md §九 待定项 2），
+        /// 归一化在 BuildCards 里做（Norm01(fit / 0.6f)）。
         /// </summary>
-        private static string FitBar(float fit)
+        private static float Norm01(float v)
         {
-            float norm = fit / 0.6f;
-            if (norm < 0f) norm = 0f;
-            if (norm > 1f) norm = 1f;
-            int filled = (int)Math.Round(norm * 6);
-            return new string('█', filled) + new string('░', 6 - filled);
+            if (v < 0f) return 0f;
+            if (v > 1f) return 1f;
+            return v;
         }
 
         /// <summary>
