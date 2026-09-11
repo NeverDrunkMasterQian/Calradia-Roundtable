@@ -3,6 +3,22 @@
 > 发版时向本节追加，append-only。版本号随 Phase 推进。
 > 2026-09-08 项目更名为「卡拉迪亚圆桌会议（Calradia Roundtable）」，Slogan「桌上的决议，桌下的利益」。
 
+## [未发版] - 2026-09-11（M1 自绘界面链路验证通过 · 移除临时测试入口）
+
+### Verified — 自绘 Gauntlet 界面四项判定全部通过
+- 触发御前会议议事单临时项后，实机读数确认链路全通：
+  - 光标**不在**按钮上：`top=1 focus=1 mouse=0 hit=0 frm=0 me=0 hov=3`；
+  - 光标**移到**关闭按钮上：`mouse=1 hit=1 frm=1 me=1`，`hov` 3 → **7**（`HoverBegin` 事件确实命中按钮控件）；
+  - **点击后页面正常关闭** → `Command.Click` → `ExecuteClose` → `CloseRequested` → `PopScreen` 全链通。
+- **根因定案**：第一轮"读数全绿却点不动"，真因是 prefab 事件传递——非交互容器未加 `DoNotAcceptEvents="true"`（参与命中测试、挡在按钮前），按钮未加 `DoNotPassEventsToChildren="true"`（铺满的 `TextWidget` 子控件吃掉了按下事件）。补齐这两条即通，与官方 prefab 写法一致。
+- 无效读数确认剔除：`in`（`IsFocusedOnInput`）本界面恒 `0`，已证伪其语义（见 `代码规范.md` §十二）；`ord`（跨屏全局层序号）在本场景无意义。
+- **技术真值已归档**：`代码规范.md` 新增 §十二「自绘界面（Gauntlet）规约」（prefab 位置与免注册 / 事件传递两条铁律 / 资源名不得编造 / 整模块部署 / 无效读数清单 / 焦点与输入细节）。
+
+### Removed
+- 御前会议议事单移除临时项「【测试】自绘界面连通性」（`PrivyCouncilUI.BuildAgenda` 与 `Route`），按 M1 既定计划"链路验证通过后移除"执行。
+- **暂留**：`GUI/Prefabs/CouncilTest.xml`、`src/UI/Gauntlet/CouncilTestScreen.cs`、`CouncilTestViewModel.cs` —— 作 M2 首屏的可用模板（一屏遮罩 + 居中面板 + 绑定 + 命令回调的最小骨架已实测可跑）。**M2 首屏落地后一并删除**；在此期间 `CouncilTestScreen.Request()` 无调用方，属**已知保留**而非遗漏。
+- 同步修正 `PrivyCouncilUI.BuildAgenda` 的陈旧文档注释（原写"目前两项"，实为五项）。
+
 ## [1.0.0] - 2026-09-11（公测首发）
 
 > 对外版本号 **v1.0.0.0**（内部开发期用 1.1.x 编号）；本节汇总 2026-09-09 ~ 09-11 联调期的全部改动。
@@ -58,8 +74,37 @@
 
 ### Fixed（2026-09-11 对话入口静默回归 + 自绘界面输入接通）
 
-- **御前会议对话项静默失效 → 定位到 token 记错**：09-10 那条"只挂 `lord_talk`、不挂入口节点 `lord_start`"的定策**前提是错的**——`lord_talk` 经 UTF-16 字面量扫描本机 v1.5.2 程序集核实，只作为 `turn_companion_to_lord_talk*` 的子串存在，**并非引擎对话节点**；按它挂选项会被 `AddPlayerLine` **静默忽略**（不报错 / 不崩 / 无日志），功能无声消失。引擎真实节点为 `lord_start`（入口）与 `lord_pretalk`（疑即常规主菜单）。现剔除 `lord_talk`，保留两个真实节点各挂一条（条件日志带 `token=` 标记），**已实测 `lord_start` 命中**；待下一次游戏内对话确认 `lord_pretalk` 是否即常规菜单，确认后删掉 `lord_start` 保底项。同步更正 `代码规范.md` 该条规则为"token 名一律以字面量扫描 / 日志实测为准"。
-- **自绘 Gauntlet 界面输入接通**：只 `AddLayer` 会"能显示但鼠标不可见、按钮点不动"。补齐三件：`ScreenBase.MouseVisible=true`、`_layer.InputRestrictions.SetInputRestrictions(true, InputUsageMask.All)`、`_layer.IsFocusLayer=true` + `ScreenManager.TrySetFocus(_layer)`；`OnFinalize` 反向交还（`IsFocusLayer=false` + `ResetInputRestrictions()` + `MouseVisible=false`），否则退出后大地图仍以为有层接管鼠标。`InputUsageMask` 在 `TaleWorlds.Library`（**非** `TaleWorlds.InputSystem`）。
+- **御前会议对话项：token 记错（09-10）→ 挂点记错 → 排到看不见的位置（09-11）**，三次同栽一处，现逐条实证定稿：
+  - `lord_talk` 经 UTF-16 字面量扫描本机 v1.5.2 程序集核实，只作为 `turn_companion_to_lord_talk*` 的子串存在，**并非引擎对话节点**；挂它会被 `AddPlayerLine` **静默忽略**（不报错 / 不崩 / 无日志），功能无声消失。
+  - `lord_start` 虽真实、实测命中，但它是对话**入口**节点——**挂它会把正常对话整个顶掉**（进对话后只剩本选项，原生"问点事 / 任务 / 交易 / 离开"全部不见）。**入口节点一律不得挂**。
+  - `lord_pretalk` = 领主对话**主菜单枢纽**（实证：在 `StoryMode.dll` 中**仅出现 1 次**，且紧邻"话题分支台词"群，正是话题讲完后的**回跳目标**）。挂点定稿在此。
+  - **优先级必须 > 100（改用 200）**：`ConversationManager.SortSentences` 的排序键是 `OrderByDescending(x => x.Priority)`（反射其排序 lambda 的 IL 实证：仅调用 `get_Priority`），即**优先级越大排得越靠前**。原先用默认 100 与原生选项同值，同值退化为"后加入的排最后"，本选项被挤到长列表**最底部、界面里看不见**——实测表现就是"对话里找不到召开选项，退出对话时反而弹出了议事单"（其实正是点到了最底下那一条）。改 200 后排在**首位**：一眼可见，且不覆盖任何原生选项。
+  - 判定依据仍是条件日志里的 `token=`：若进对话后日志**无** `token=lord_pretalk` 行，才说明挂点不对（而非条件不满足）。
+  - 同步更正 `代码规范.md` 该条规则为"token 名一律以字面量扫描 / 日志实测为准"。
+- **自绘 Gauntlet 界面"鼠标可见但点不动"**：已排除两条
+  1. `SetInputRestrictions(bool, InputUsageMask)` 的第二参是**限制（阻断）**语义——传 `InputUsageMask.All`(=7，MouseButtons|MouseWheels|Keyboardkeys) 等于把点击/滚轮/键盘**全挡在层外** → 已改为**无参** `SetInputRestrictions()`；
+  2. 取焦点从 `OnInitialize` 移到 **`OnActivate`**（`OnDeactivate` 里 `IsFocusLayer=false` + `TryLoseFocus` 交还）。
+  改完**仍然点不动**。部署 DLL 时间戳(7:47:12) 晚于全部源码(7:47:05)，已确认新代码在场，而日志里**没有任何**点击回调行 → 判定"点击根本没到达 ViewModel"。本轮不再猜，改为**装仪表**：
+  - `OnFrameTick` 每秒一行 `[M1] tick isTop=? sameFocused=? focusedOnInput=? layerActive=? focusLayer=? leftPressed=?`——前三项定位焦点归属，`leftPressed`（全局输入）用于区分"点击压根没发生"与"点击发生了但没送到按钮"；
+  - `OnInitialize/OnActivate/OnDeactivate/OnFinalize` 各加一行生命周期日志，确认回调链是否完整；
+  - 加 **ESC 兜底退出**（走全局输入，不依赖层焦点），既保证一定能退出，也用来判定输入事件是否可达。
+  `InputUsageMask` 在 `TaleWorlds.Library`（**非** `TaleWorlds.InputSystem`）。
+- **⚠ 更正上一条的错误结论（同轮反射证伪，务必先读）**：上一轮断言"`SetInputRestrictions` 第二参是阻断语义，传 `InputUsageMask.All` 会把点击全挡在层外"——**错的**：
+  - 该方法**不在 `ScreenLayer` 上**，而在 `TaleWorlds.ScreenSystem.InputRestrictions` 上；签名是 `SetInputRestrictions(bool isMouseVisible = true, InputUsageMask mask = All)`，IL 只做 `set_InputUsageMask` + `SetMouseVisibility`（另无分支）；
+  - 故"**无参**"与"传 `(true, All)`"**完全等价**——两轮实测的输入限制状态本就一模一样，**它不是点击失效的原因**，不要再从这条线索改；
+  - 枚举全貌：`Invalid=0 | MouseButtons=1 | MouseWheels=2 | Mouse=3 | Keyboardkeys=4 | All=7 | BlockEverythingWithoutHitTest=8`（末项供遮挡层用）。
+  - 教训：**"参数语义"这种结论必须反射 IL 求证，不能靠记忆或类比**；本轮因此白跑一轮。
+- **对话选项挂点纠正：`lord_pretalk` → `hero_main_options`**（用户报"选项被放在对话结束那一段"后查实）。
+  - 用反射把 `TaleWorlds.CampaignSystem.CampaignBehaviors.LordConversationsCampaignBehavior.AddHeroGeneralConversations` 的 **IL `ldstr` 操作数按序解出来**，还原出真实的四元组 `lineId | 节点 | 下一节点 | 文本`。原生选项**全部**挂在 `hero_main_options` 下：
+    `main_option_discussions_1`「我想加入你的军队」、`main_option_discussions_3`「有件事我想和你谈谈」(`{=lord_conversations_343}`)、`main_option_discussions_4`「我有个提议可免无谓流血」、`main_option_questions_1`「我想问点事」、`hero_give_issue`、`main_option_prisoner_interaction`、`clan_member_manage_troops/_inventory`、`player_is_leaving_neutral_or_friendly`「我现在得走了」(`{=9mBy0qNW}`)。
+  - `lord_pretalk` 只是 NPC 台词 `hero_pretalk_2`「Is there anything else?」所在节点，其 `next` 指向 `hero_main_options` —— 挂错它，选项就落到"谈完收尾"那一段，与上述两条不同框。
+  - **⚠ 方法论的坑：字面量在字符串堆里相邻 ≠ 调用顺序。** 本轮先按堆偏移相邻误判成 `main_option_discussions_2`，IL 里实为 `_3`。查对话节点/选项归属，**必须解 IL 的 ldstr 序列**，不能靠堆内相邻或文本搜索。
+  - 副产品：定位中文串要先去 `Modules\*\ModuleData\Languages\CNs\std_*.xml` 拿 `id`，再据前缀判断真实定义程序集（`std_TaleWorlds_CampaignSystem` → 定义在 `bin\Win64_Shipping_Client\TaleWorlds.CampaignSystem.dll`，**不在 Modules 下**）。
+  - 附带更正 `lord_start` 的旧结论：`AddPlayerLine` 语义上**不可能删除别人的选项**，旧记录的"挂 lord_start 后原生选项全部不见"更可能是"本选项 priority=200 排首位后被当成唯一项"，标记为存疑未复核。
+- **鼠标输入诊断改"印在界面上"**（ESC 已实测可关，说明 `OnFrameTick` 与全局输入可达，坏的只是"点击到层"这一环）：`OnFrameTick` 每 0.25 秒把 `top/focus/in/mouse/hit/frm/me/ord/clk/f` 刷进 ViewModel，显示在面板底部。
+  - 为什么放屏幕而不是日志：点击根本进不到 VM，日志注定是空的，只能翻文件猜；而**界面内容一定渲染得出来**（已实测）。
+  - 各项对应真实开关（均为反射确认的 public 成员）：`top`=`ScreenManager.TopScreen`、`focus`=`FocusedLayer`、`in`=`ScreenLayer.IsFocusedOnInput()`、`mouse`=`_layer.Input.IsMouseButtonAllowed`（由 `ScreenLayer.ProcessEvents()` 依 `_usedInputs` 设置）、`hit`=`_layer.HitTest()`（`ScreenManager` 正靠它挑 `FirstHitLayer`）、`frm`=`IsHitThisFrame`、`me`=`Input.MouseOnMe`、`ord`=`ScreenOrderInLastFrame`、`clk`=全局左键计数、`f`=当前聚焦层名。
+  - 坑：带参重载 `HitTest(System.Numerics.Vector2)` 的 `Vector2` 在未引用的 `System.Numerics.Vectors` 里，直接用会 **CS0012**；用**无参 `HitTest()`** 等价且零新依赖。
 
 ### Fixed（2026-09-11 全量代码审核后的修复批次）
 **高（全修）**
