@@ -31,22 +31,59 @@
 -->
 <Prefab>
   <Window>
-    <!-- 全屏遮罩：改为**全透明**（2026-09-11 用户要求背景不要一片黑）。
-         仍保留这层并保持 DoNotAcceptEvents：它是结构兜底；若推屏模式下下层地图屏
-         本来就不渲染，透明后依然是引擎清屏色（黑）——那就得改成"往地图屏挂层"。 -->
+    <!-- 全屏遮罩：**必须接受事件**（2026-09-11 反编译实证）。
+         MapScreen.decompiled L1640：地图点击的闸门是 `ScreenManager.FirstHitLayer == SceneLayer`。
+         本层若整体不参与命中测试（DoNotAcceptEvents），鼠标落在空白处时 FirstHitLayer 恒为
+         SceneLayer，点击全部穿透到地图（用户实测）。去掉该属性后，全屏任何点击都落在本层
+         → FirstHitLayer 变为本层 → 地图点击闸门关闭；卡面按钮仍是更深的可交互控件，不受影响。
+         （M1"容器不接受事件"铁律针对的是挡在按钮前面的兄弟容器，与根容器不同。） -->
     <Widget Id="M2Overlay"
             WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
-            Sprite="BlankWhiteSquare_9" Color="#00000000"
-            DoNotAcceptEvents="true">
+            Sprite="BlankWhiteSquare_9" Color="#00000000">
       <Children>
 
-        <!-- 面板：原生 popup 内框同款九宫格精灵，自带四角圆弧（用户要求的半圆倒角）；
-             半透明靠该精灵自身的材质，不再叠 Color 调制 -->
+        <!-- 面板基座（2026-09-11 用户要求 100% 遮住游戏画面）：scrollable_field_9 自身
+             材质是半透明的，单层遮不住；同一九宫格叠 4 层做 alpha 累积（1-(1-a)^4 ≈ 97%），
+             圆角不破坏，底下画面只剩残光。别用"方角不透明底 + 圆角框"的组合——
+             方角的四个角会露在圆角弧线外面。 -->
+        <Widget Id="M2PanelBase1" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="1400" SuggestedHeight="820"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Sprite="scrollable_field_9" DoNotAcceptEvents="true" />
+        <Widget Id="M2PanelBase2" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="1400" SuggestedHeight="820"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Sprite="scrollable_field_9" DoNotAcceptEvents="true" />
+        <Widget Id="M2PanelBase3" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="1400" SuggestedHeight="820"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Sprite="scrollable_field_9" DoNotAcceptEvents="true" />
+        <Widget Id="M2PanelBase4" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="1400" SuggestedHeight="820"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Sprite="scrollable_field_9" DoNotAcceptEvents="true" />
+        <Widget Id="M2PanelBase5" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="1400" SuggestedHeight="820"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Sprite="scrollable_field_9" DoNotAcceptEvents="true" />
+        <Widget Id="M2PanelBase6" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="1400" SuggestedHeight="820"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Sprite="scrollable_field_9" DoNotAcceptEvents="true" />
+
+        <!-- 金框外发光：rounded_frame_glow_9 染金、低透明度，垫在主框下面 -->
+        <Widget Id="M2PanelGlow" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="1400" SuggestedHeight="820"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Sprite="rounded_frame_glow_9" Color="#C9A06355" DoNotAcceptEvents="true" />
+
+        <!-- 面板本体：rounded_frame_9 是白色圆角框、靠 Color 染色（GamepadCursor.xml L35 的官方用法），
+             染成描金即"圆角倒角 + 金色镶边"二合一；gold_frame_9 原图是方角，弃用 -->
         <Widget Id="M2Panel"
                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                 SuggestedWidth="1400" SuggestedHeight="820"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                Sprite="scrollable_field_9"
+                Sprite="rounded_frame_9" Color="#C9A063F2"
                 DoNotAcceptEvents="true">
           <Children>
 
@@ -92,7 +129,7 @@
 
                 <!-- 卡 1：建设 -->
                 <!-- 整卡即按钮：点卡片任意位置＝选中（普通 Widget 接不了 Command.Click，实测） -->
-                <ButtonWidget Id="M2Card0" Sprite="StdAssets\Popup\canvas"
+                <ButtonWidget Id="M2Card0" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="39"
@@ -101,25 +138,25 @@
                   <Children>
                     <TextWidget Text="@Card0Name" Brush="Kingdom.DecisionTitleMedium.Text"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="22"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card0Vector" Brush="Kingdom.DecisionParagraph.Text"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="56"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card0Body" Brush="Kingdom.DecisionParagraph.Text"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card0ButtonLabel" Brush="Popup.Button.Text"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="26"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
                                 DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
                 <!-- 卡 2：防御 -->
-                <ButtonWidget Id="M2Card1" Sprite="StdAssets\Popup\canvas"
+                <ButtonWidget Id="M2Card1" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="261"
@@ -128,25 +165,25 @@
                   <Children>
                     <TextWidget Text="@Card1Name" Brush="Kingdom.DecisionTitleMedium.Text"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="22"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card1Vector" Brush="Kingdom.DecisionParagraph.Text"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="56"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card1Body" Brush="Kingdom.DecisionParagraph.Text"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card1ButtonLabel" Brush="Popup.Button.Text"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="26"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
                                 DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
                 <!-- 卡 3：骚扰 -->
-                <ButtonWidget Id="M2Card2" Sprite="StdAssets\Popup\canvas"
+                <ButtonWidget Id="M2Card2" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="483"
@@ -155,25 +192,25 @@
                   <Children>
                     <TextWidget Text="@Card2Name" Brush="Kingdom.DecisionTitleMedium.Text"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="22"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card2Vector" Brush="Kingdom.DecisionParagraph.Text"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="56"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card2Body" Brush="Kingdom.DecisionParagraph.Text"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card2ButtonLabel" Brush="Popup.Button.Text"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="26"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
                                 DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
                 <!-- 卡 4：袭击 -->
-                <ButtonWidget Id="M2Card3" Sprite="StdAssets\Popup\canvas"
+                <ButtonWidget Id="M2Card3" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="705"
@@ -182,25 +219,25 @@
                   <Children>
                     <TextWidget Text="@Card3Name" Brush="Kingdom.DecisionTitleMedium.Text"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="22"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card3Vector" Brush="Kingdom.DecisionParagraph.Text"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="56"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card3Body" Brush="Kingdom.DecisionParagraph.Text"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card3ButtonLabel" Brush="Popup.Button.Text"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="26"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
                                 DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
                 <!-- 卡 5：远征 -->
-                <ButtonWidget Id="M2Card4" Sprite="StdAssets\Popup\canvas"
+                <ButtonWidget Id="M2Card4" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="927"
@@ -209,25 +246,25 @@
                   <Children>
                     <TextWidget Text="@Card4Name" Brush="Kingdom.DecisionTitleMedium.Text"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="22"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card4Vector" Brush="Kingdom.DecisionParagraph.Text"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="56"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card4Body" Brush="Kingdom.DecisionParagraph.Text"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card4ButtonLabel" Brush="Popup.Button.Text"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="26"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
                                 DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
                 <!-- 卡 6：大远征 -->
-                <ButtonWidget Id="M2Card5" Sprite="StdAssets\Popup\canvas"
+                <ButtonWidget Id="M2Card5" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="1149"
@@ -236,19 +273,19 @@
                   <Children>
                     <TextWidget Text="@Card5Name" Brush="Kingdom.DecisionTitleMedium.Text"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="22"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="55"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card5Vector" Brush="Kingdom.DecisionParagraph.Text"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="56"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="85"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card5Body" Brush="Kingdom.DecisionParagraph.Text"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
-                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="129"
                                 DoNotAcceptEvents="true" />
                     <TextWidget Text="@Card5ButtonLabel" Brush="Popup.Button.Text"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
-                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="26"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="36"
                                 DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>

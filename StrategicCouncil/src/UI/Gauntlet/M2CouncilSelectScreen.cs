@@ -5,6 +5,7 @@ using System.Text;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.Engine.GauntletUI;
 using TaleWorlds.ScreenSystem;
+using TaleWorlds.TwoDimension;
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
 
@@ -49,6 +50,14 @@ namespace CalradiaRoundtable.UI.Gauntlet
         private static ScreenBase _hostScreen;
         private static GauntletLayer _layer;
         private static M2CouncilSelectViewModel _viewModel;
+
+        /// <summary>
+        /// 开屏时按需加载的精灵类别（卷轴卡用 SPKingdom\Decision\option，属 ui_kingdom 类别）。
+        /// 该类别只在原版王国界面打开时才加载——直接开层时贴图缺失，画刷渲染为空
+        /// （2026-09-11 实测：卡片底完全消失）。照抄原版 GauntletKingdomScreen 的生命周期：
+        /// OnActivate 里 LoadSpriteCategory、OnDeactivate 里 Unload，我们对应 Open/Close。
+        /// </summary>
+        private static SpriteCategory _spriteCategory;
 
         private static Kingdom _kingdom;
         private static KingdomState _state;
@@ -162,18 +171,30 @@ namespace CalradiaRoundtable.UI.Gauntlet
             _viewModel.AbstainRequested += OnAbstainRequested;
 
             _hostScreen = host;
-            _layer = new GauntletLayer(LayerName, 1, false);
+            // 层序 500：地图名牌（马凯布等部队标记）所在的层序更高，序 1 时会浮在我们的面板之上
+            // 且可交互（用户实测）；500 同样压过百科层 310（skill 参考经验）。挂层时整层盖住地图全部 UI。
+            _layer = new GauntletLayer(LayerName, 500, false);
             _layer.IsFocusLayer = true;
             _hostScreen.AddLayer(_layer);
 
             // 输入接通照抄 M1 实测结论：SetInputRestrictions 无参（等价 (true, All)），
             // 其 IL 会顺带 SetMouseVisibility，鼠标可见性由它负责，不再另设。
             _layer.InputRestrictions.SetInputRestrictions();
+            // 卷轴卡贴图属 ui_kingdom 类别，须显式加载（在 LoadMovie 之前，装配时精灵必须在场）
+            _spriteCategory = UIResourceManager.LoadSpriteCategory("ui_kingdom");
+
             _layer.LoadMovie(MovieName, _viewModel);
             _open = true;
 
             RoundtableDiagnostics.Log($"[M2] 宿主屏={host.GetType().Name}，层已加载 movie={MovieName}");
         }
+
+        // ⚠ 地图交互封锁不需要任何额外代码（2026-09-11 反编译实证 + 用户实测修正）：
+        // MapScreen.decompiled L1640 显示地图点击的闸门是 `ScreenManager.FirstHitLayer == SceneLayer`。
+        // 此前误用 MapScreen.SetIsInTownManagement 旗标——反编译证实它只是 UI 记账、不进点击路径，已撤除。
+        // 真正的机关在 prefab：全屏遮罩 M2Overlay 必须接受事件（去掉 DoNotAcceptEvents），
+        // 空白处点击才会计入本层命中，FirstHitLayer 才会从 SceneLayer 变为本层，地图点击随之关闭。
+        // 详见 M2CouncilSelect.xml 遮罩处的注释。
 
         private static void Close()
         {
@@ -201,6 +222,11 @@ namespace CalradiaRoundtable.UI.Gauntlet
 
             _layer = null;
             _viewModel = null;
+            if (_spriteCategory != null)
+            {
+                _spriteCategory.Unload();   // 对称卸载（原版 OnDeactivate 同款）
+                _spriteCategory = null;
+            }
             _hostScreen = null;
             _cards = null;
             _selected = -1;

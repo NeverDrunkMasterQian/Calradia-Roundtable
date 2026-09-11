@@ -3,6 +3,26 @@
 > 发版时向本节追加，append-only。版本号随 Phase 推进。
 > 2026-09-08 项目更名为「卡拉迪亚圆桌会议（Calradia Roundtable）」，Slogan「桌上的决议，桌下的利益」。
 
+## [未发版] - 2026-09-11（M2 决议选择自绘原型 · 视觉与交互验收通过）
+
+### Added — M2 决议选择原型（挂层模式，六卡同屏横向对比）
+- 新增 `GUI/Prefabs/M2CouncilSelect.xml`、`src/UI/Gauntlet/M2CouncilSelectScreen.cs`（静态层控制器）、`M2CouncilSelectViewModel.cs`（7 全局 + 6×4 卡片绑定）。
+- **架构定案：不推屏、往地图屏挂层**。`PushScreen` 会压得地图屏隔帧渲染，背景以 20-30Hz 闪烁（实测）；改为向 `ScreenManager.TopScreen`（地图屏）`AddLayer` / `RemoveLayer`。层序 **500**——压过地图名牌层（序 1 时名牌浮在 UI 上且可交互）与百科层 310。
+- **卡片照抄原版王国决策卷轴**：`Kingdom.Voter.Tuple` 画刷（`SPKingdom\Decision\option`，自带悬停提亮 / 选中换图五态）。其精灵属 `ui_kingdom` 类别、按需加载，直接开层时贴图缺失——照抄原版 `GauntletKingdomScreen` 生命周期：开屏 `UIResourceManager.LoadSpriteCategory("ui_kingdom")`、关屏 `Unload()`；csproj 补 `TaleWorlds.TwoDimension` 引用。
+- **面板**：`scrollable_field_9` 叠 6 层做不透明基座（alpha 累积，圆角不破坏）+ `rounded_frame_9` 染金圆角框 + `rounded_frame_glow_9` 外发光（用户定稿）。
+- **数据口径全走引擎单一数据源**（`ResolutionCost` / `DraftGenerator`）；支持阈值三常量上移 `RoundtableUIConstants`；`RoundtableUI` 新增 `ProposeFromExternal` / `AbstainFromExternal` 交接点——选定档位后下一帧交回原生流程（游说 → 代价确认 → 落定），原生实现保留兜底。
+- 入口：御前会议议事单临时项「【M2 原型】决议选择（自绘）」（视觉定稿后移除）；打开前补刷三角指数（调试入口绕过 `TriggerCouncil`，指数会停在 0）。
+
+### Verified — 实机截图验收
+- 六档同屏无滚动横向对比；整卡点选、详情带刷新、主按钮交回原生游说 / 代价确认全链通。
+- 遮蔽：不透明基座遮住游戏画面；层序 500 后地图名牌不再浮在 UI 上、不可交互。
+- 羊皮纸卷轴造型与选中提亮符合预期（用户定稿）。
+
+### Fixed
+- **地图点击穿透**：反编译 `MapScreen` 实证闸门为 `ScreenManager.FirstHitLayer == SceneLayer`（L1640）——全屏遮罩此前挂 `DoNotAcceptEvents`，空白处点击全部穿到地图；改为遮罩接受事件即堵住。`SetIsInTownManagement` 等旗标经反编译证实只是 UI 记账、不进点击路径，反射方案已撤除。
+- **卡片文字糊版**：正文控件缺 `SuggestedHeight`（高度为 0、互相叠印）+ 长行自动折行；改手动拆行 + 显式高度。
+- **三角指数全 0**：调试入口绕过 `TriggerCouncil` 不刷新指数，入口处补 `RefreshNationalIndices`。
+
 ## [未发版] - 2026-09-11（M1 自绘界面链路验证通过 · 移除临时测试入口）
 
 ### Verified — 自绘 Gauntlet 界面四项判定全部通过
