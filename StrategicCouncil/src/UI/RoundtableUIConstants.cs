@@ -15,5 +15,20 @@ namespace CalradiaRoundtable.UI
         public const string SupportPrefix = "支持：";
         public const string OpposePrefix = "反对：";
         public const string LobbiedMark = "已游说✓";
+
+        /// <summary>
+        /// 判定某家族对某草案"支持 / 反对"的支持度分界线（0-100）。
+        /// 单一数据源：可游说筛选（ShowLobby）、支持度拆解（DescribeLobbySupport）
+        /// 与 M2 自绘决议选择界面（M2CouncilSelectScreen）共用同一阈值——
+        /// 否则会出现"界面说他已支持、游说列表里却还能买到他"的口径漂移
+        /// （M2-设计简报.md §四.3）。
+        /// </summary>
+        public const float SupportThreshold = 50f;
+
+        /// <summary>支持度高于此值（但未达支持线）视为"中立"，否则视为"反对"。</summary>
+        public const float NeutralStanceThreshold = 20f;
+
+        /// <summary>界面上展示的关键领主提案数量。</summary>
+        public const int SummaryProposalCount = 3;
     }
 }

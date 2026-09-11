@@ -101,6 +101,11 @@ namespace CalradiaRoundtable.UI
                 new InquiryElement("strategy", Localizer.Get("privy_agenda_strategy"), null, true,
                     "重开圆桌会议，重新裁定本国的战略决议"
                     + "（建设 / 防御 / 骚扰 / 袭击 / 远征 / 大远征）。"),
+
+                // —— M2 原型（临时项：自绘决议选择界面的迭代入口，M2 接入正式流程后移除）——
+                new InquiryElement("m2ui", "【M2 原型】决议选择（自绘）", null, true,
+                    "打开 M2 自绘 Gauntlet 决议选择原型：六档同屏横向对比，不滚动。"
+                    + "临时调试项，仅用于迭代观察，M2 接入正式流程后移除。"),
             };
 
             // 城池分配：君主是"处置"，封臣是"申领"——同一个议题，两种身份两种说法
@@ -143,6 +148,16 @@ namespace CalradiaRoundtable.UI
                 case "strategy":
                     // 复用圆桌会议全套 UI，仅会议名显示为「御前会议」
                     RoundtableEngine.TriggerCouncil(kingdom, RoundtableReason.Manual, true, true);
+                    return;
+
+                case "m2ui":
+                    // M2 原型：以当前国家状态直接打开自绘界面（不重播会议流程、不重算决议）。
+                    // 本入口绕过了 TriggerCouncil，必须补刷三角指数——否则 Id/Ego/SuperEgo 停在 0：
+                    // 支持度与通过分全为 0、代价吃满逆势乘子（2026-09-11 实测：骚扰 133 影响力、
+                    // 大远征 76.5 万第纳尔、支持 0/12）。
+                    var m2State = RoundtableEngine.GetState(kingdom);
+                    if (m2State != null) RoundtableEngine.RefreshNationalIndices(kingdom, m2State);
+                    Gauntlet.M2CouncilSelectScreen.Request(kingdom, m2State);
                     return;
 
                 case "fief":

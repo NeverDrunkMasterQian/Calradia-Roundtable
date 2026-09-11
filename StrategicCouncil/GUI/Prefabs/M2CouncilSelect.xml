@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M2 原型 · 决议选择界面（2026-09-11）。设计稿：docs/M2-界面草稿.md（方案 B：六卡并排）。
+
+  放置位置与扫描方式同 M1（CouncilTest.xml）：模块根 GUI/Prefabs/，无需在 SubModule.xml 注册。
+
+  ⚠ 事件属性两条铁律（M1 两轮实测结论，一处都不能省）：
+    · 非交互容器一律 DoNotAcceptEvents="true"（否则参与命中测试、挡在按钮前面）；
+    · 带子控件的按钮一律 DoNotPassEventsToChildren="true"（否则事件被按钮内铺满的
+      子 TextWidget 吃掉，按钮自己收不到）。
+    2026-09-11 第三轮实测：普通 Widget 接不了 Command.Click（整卡点不动，按钮能动）→
+    整卡升级为 ButtonWidget，卡面被多个 TextWidget 覆盖，故 DoNotPassEventsToChildren 必须带上
+    （M1 铁律第二种情形）。
+    2026-09-11 第四轮（用户要求卷轴卡 + 页面圆角）：
+      · 卡片底改 `Sprite="StdAssets\Popup\canvas"`——原生问询弹窗（MultiSelectionQueryPopup.xml
+        L16）的同款羊皮纸卷轴；ButtonWidget 直接挂 Sprite 是官方写法（TutorialItemPanel.xml L48）。
+        同时修掉"文字错位"：WideButton.Flat 拉到 390 高后可视边框与控件矩形不符（边框画小了），
+        文字按矩形定位就显得溢出；canvas 精确铺满矩形，定位随之归位。
+      · 面板底改 `Sprite="scrollable_field_9"`（NineRegionSprite 九宫格，四角圆弧不变形），
+        四条方角金条撤除（与圆角矛盾）。
+      · 卷轴边缘有卷边装饰，卡片文字整体内收（上 22/56/98、下 26）。
+
+  布局基准（面板 1400 × 820，设计分辨率假设 1920×1080，缩放行为未实测）：
+    ① 会议头   y=20..124（标题 40 + 副标题 60，副标题矮于 60 会把三行裁成一行——实测）
+    ② 国力带   y=130..156   ③ 摘要行 y=162..210
+    ④ 卡片区   y=216..606  六张 212×390 卡，步长 222，左起 39（(1400-1322)/2）
+    ⑤ 详情带   y=612..730  ⑥ 操作带  y=742..794
+  卡片内：名 y10 / 矛头行 y44 / 正文 y88 / 按钮 底10。
+  资源名沿用 M1 已验证写法：Sprite BlankWhiteSquare_9、Brush Kingdom.DecisionTitleMedium.Text /
+  Kingdom.DecisionParagraph.Text / WideButton.Flat / Popup.Button.Text（写错资源名会静默不显示）。
+-->
+<Prefab>
+  <Window>
+    <!-- 全屏遮罩：改为**全透明**（2026-09-11 用户要求背景不要一片黑）。
+         仍保留这层并保持 DoNotAcceptEvents：它是结构兜底；若推屏模式下下层地图屏
+         本来就不渲染，透明后依然是引擎清屏色（黑）——那就得改成"往地图屏挂层"。 -->
+    <Widget Id="M2Overlay"
+            WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+            Sprite="BlankWhiteSquare_9" Color="#00000000"
+            DoNotAcceptEvents="true">
+      <Children>
+
+        <!-- 面板：原生 popup 内框同款九宫格精灵，自带四角圆弧（用户要求的半圆倒角）；
+             半透明靠该精灵自身的材质，不再叠 Color 调制 -->
+        <Widget Id="M2Panel"
+                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                SuggestedWidth="1400" SuggestedHeight="820"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Sprite="scrollable_field_9"
+                DoNotAcceptEvents="true">
+          <Children>
+
+            <!-- ① 会议头（副标题含 会期/原因 + 政体两行，实测三行需要 60px——26px 会裁成一行） -->
+            <TextWidget Id="M2Title"
+                        Text="@Title"
+                        Brush="Kingdom.DecisionTitleMedium.Text"
+                        WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="40"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="20"
+                        DoNotAcceptEvents="true" />
+            <TextWidget Id="M2SubTitle"
+                        Text="@SubTitle"
+                        Brush="Kingdom.DecisionParagraph.Text"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="1340" SuggestedHeight="60"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="64"
+                        DoNotAcceptEvents="true" />
+
+            <!-- ② 国力带 -->
+            <TextWidget Id="M2Indices"
+                        Text="@Indices"
+                        Brush="Kingdom.DecisionParagraph.Text"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="1340" SuggestedHeight="26"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="130"
+                        DoNotAcceptEvents="true" />
+
+            <!-- ③ 摘要行 -->
+            <TextWidget Id="M2Summary"
+                        Text="@Summary"
+                        Brush="Kingdom.DecisionParagraph.Text"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="1340" SuggestedHeight="48"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="162"
+                        DoNotAcceptEvents="true" />
+
+            <!-- ④ 卡片区：容器铺满宽，六张卡靠 MarginLeft 手工并排 -->
+            <Widget Id="M2CardRow"
+                    WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="390"
+                    VerticalAlignment="Top" MarginTop="216"
+                    DoNotAcceptEvents="true">
+              <Children>
+
+                <!-- 卡 1：建设 -->
+                <!-- 整卡即按钮：点卡片任意位置＝选中（普通 Widget 接不了 Command.Click，实测） -->
+                <ButtonWidget Id="M2Card0" Sprite="StdAssets\Popup\canvas"
+                              WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                              SuggestedWidth="212" SuggestedHeight="390"
+                              HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="39"
+                              DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
+                              Command.Click="ExecuteSelect0">
+                  <Children>
+                    <TextWidget Text="@Card0Name" Brush="Kingdom.DecisionTitleMedium.Text"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="22"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card0Vector" Brush="Kingdom.DecisionParagraph.Text"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="56"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card0Body" Brush="Kingdom.DecisionParagraph.Text"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card0ButtonLabel" Brush="Popup.Button.Text"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="26"
+                                DoNotAcceptEvents="true" />
+                  </Children>
+                </ButtonWidget>
+
+                <!-- 卡 2：防御 -->
+                <ButtonWidget Id="M2Card1" Sprite="StdAssets\Popup\canvas"
+                              WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                              SuggestedWidth="212" SuggestedHeight="390"
+                              HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="261"
+                              DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
+                              Command.Click="ExecuteSelect1">
+                  <Children>
+                    <TextWidget Text="@Card1Name" Brush="Kingdom.DecisionTitleMedium.Text"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="22"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card1Vector" Brush="Kingdom.DecisionParagraph.Text"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="56"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card1Body" Brush="Kingdom.DecisionParagraph.Text"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card1ButtonLabel" Brush="Popup.Button.Text"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="26"
+                                DoNotAcceptEvents="true" />
+                  </Children>
+                </ButtonWidget>
+
+                <!-- 卡 3：骚扰 -->
+                <ButtonWidget Id="M2Card2" Sprite="StdAssets\Popup\canvas"
+                              WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                              SuggestedWidth="212" SuggestedHeight="390"
+                              HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="483"
+                              DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
+                              Command.Click="ExecuteSelect2">
+                  <Children>
+                    <TextWidget Text="@Card2Name" Brush="Kingdom.DecisionTitleMedium.Text"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="22"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card2Vector" Brush="Kingdom.DecisionParagraph.Text"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="56"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card2Body" Brush="Kingdom.DecisionParagraph.Text"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card2ButtonLabel" Brush="Popup.Button.Text"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="26"
+                                DoNotAcceptEvents="true" />
+                  </Children>
+                </ButtonWidget>
+
+                <!-- 卡 4：袭击 -->
+                <ButtonWidget Id="M2Card3" Sprite="StdAssets\Popup\canvas"
+                              WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                              SuggestedWidth="212" SuggestedHeight="390"
+                              HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="705"
+                              DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
+                              Command.Click="ExecuteSelect3">
+                  <Children>
+                    <TextWidget Text="@Card3Name" Brush="Kingdom.DecisionTitleMedium.Text"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="22"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card3Vector" Brush="Kingdom.DecisionParagraph.Text"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="56"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card3Body" Brush="Kingdom.DecisionParagraph.Text"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card3ButtonLabel" Brush="Popup.Button.Text"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="26"
+                                DoNotAcceptEvents="true" />
+                  </Children>
+                </ButtonWidget>
+
+                <!-- 卡 5：远征 -->
+                <ButtonWidget Id="M2Card4" Sprite="StdAssets\Popup\canvas"
+                              WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                              SuggestedWidth="212" SuggestedHeight="390"
+                              HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="927"
+                              DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
+                              Command.Click="ExecuteSelect4">
+                  <Children>
+                    <TextWidget Text="@Card4Name" Brush="Kingdom.DecisionTitleMedium.Text"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="22"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card4Vector" Brush="Kingdom.DecisionParagraph.Text"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="56"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card4Body" Brush="Kingdom.DecisionParagraph.Text"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card4ButtonLabel" Brush="Popup.Button.Text"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="26"
+                                DoNotAcceptEvents="true" />
+                  </Children>
+                </ButtonWidget>
+
+                <!-- 卡 6：大远征 -->
+                <ButtonWidget Id="M2Card5" Sprite="StdAssets\Popup\canvas"
+                              WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                              SuggestedWidth="212" SuggestedHeight="390"
+                              HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="1149"
+                              DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
+                              Command.Click="ExecuteSelect5">
+                  <Children>
+                    <TextWidget Text="@Card5Name" Brush="Kingdom.DecisionTitleMedium.Text"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="22"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card5Vector" Brush="Kingdom.DecisionParagraph.Text"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="56"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card5Body" Brush="Kingdom.DecisionParagraph.Text"
+                                WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="180"
+                                HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="98"
+                                DoNotAcceptEvents="true" />
+                    <TextWidget Text="@Card5ButtonLabel" Brush="Popup.Button.Text"
+                                WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="30"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="26"
+                                DoNotAcceptEvents="true" />
+                  </Children>
+                </ButtonWidget>
+
+              </Children>
+            </Widget>
+
+            <!-- ⑤ 详情带 -->
+            <TextWidget Id="M2Detail"
+                        Text="@Detail"
+                        Brush="Kingdom.DecisionParagraph.Text"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                        SuggestedWidth="1340" SuggestedHeight="118"
+                        HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="90"
+                        DoNotAcceptEvents="true" />
+
+            <!-- ⑥ 操作带 -->
+            <ButtonWidget Id="M2PrimaryButton" Brush="WideButton.Flat"
+                          WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                          SuggestedWidth="240" SuggestedHeight="52"
+                          HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                          MarginBottom="26" MarginRight="40"
+                          DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
+                          Command.Click="ExecutePrimary">
+              <Children>
+                <TextWidget Text="@PrimaryLabel" Brush="Popup.Button.Text"
+                            WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            DoNotAcceptEvents="true" />
+              </Children>
+            </ButtonWidget>
+
+            <ButtonWidget Id="M2AbstainButton" Brush="WideButton.Flat"
+                          WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
+                          SuggestedWidth="240" SuggestedHeight="52"
+                          HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                          MarginBottom="26" MarginRight="300"
+                          DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
+                          Command.Click="ExecuteAbstain">
+              <Children>
+                <TextWidget Text="@AbstainLabel" Brush="Popup.Button.Text"
+                            WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            DoNotAcceptEvents="true" />
+              </Children>
+            </ButtonWidget>
+
+          </Children>
+        </Widget>
+
+      </Children>
+    </Widget>
+  </Window>
+</Prefab>

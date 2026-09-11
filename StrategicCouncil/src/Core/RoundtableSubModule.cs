@@ -174,6 +174,11 @@ namespace CalradiaRoundtable.Core
             // M1 连通性测试：自绘 Gauntlet 界面（验证 prefab/ScreenBase/ViewModel 链路，稳定后可删）
             CalradiaRoundtable.UI.Gauntlet.CouncilTestScreen.ProcessPending();
 
+            // M2 原型：自绘决议选择界面——开屏与"交回原生流程"的交接都挂到下一帧执行
+            //（交接会立刻弹原生游说问询，与自绘屏同帧会互踩，见 M2CouncilSelectScreen.ProcessPendingHandoff）
+            CalradiaRoundtable.UI.Gauntlet.M2CouncilSelectScreen.ProcessPending();
+            CalradiaRoundtable.UI.Gauntlet.M2CouncilSelectScreen.ProcessPendingHandoff();
+
             // 设置变更即时落盘（覆盖 MCM 自动持久化未生效的情况）
             SettingsPersistence.Tick();
         }

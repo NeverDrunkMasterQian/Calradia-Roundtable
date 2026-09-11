@@ -36,8 +36,8 @@ namespace CalradiaRoundtable.UI
         /// <summary>指数文本条长度（一格代表 10 点）。</summary>
         private const int BarLength = 10;
 
-        /// <summary>界面上展示的关键领主提案数量。</summary>
-        private const int SummaryProposalCount = 3;
+        /// <summary>界面上展示的关键领主提案数量（定义已上移 RoundtableUIConstants，M2 自绘界面共用）。</summary>
+        private const int SummaryProposalCount = RoundtableUIConstants.SummaryProposalCount;
 
         /// <summary>
         /// 第二阶段目标列表的最大条目数。候选按距离取最近的若干条，
@@ -50,10 +50,10 @@ namespace CalradiaRoundtable.UI
         /// 单一数据源：可游说筛选（ShowLobby）与支持度拆解（DescribeLobbySupport）共用同一阈值，
         /// 否则会出现"拆解里说他已支持、游说列表里却还能买到他"的口径漂移。
         /// </summary>
-        private const float SupportThreshold = 50f;
+        private const float SupportThreshold = RoundtableUIConstants.SupportThreshold;
 
         /// <summary>支持度高于此值（但未达支持线）视为"中立"，否则视为"反对"。仅用于游说面板的立场文案。</summary>
-        private const float NeutralStanceThreshold = 20f;
+        private const float NeutralStanceThreshold = RoundtableUIConstants.NeutralStanceThreshold;
 
         /// <summary>挂起到下一帧再显示的问询（同一时刻只允许一个）。</summary>
         private static Action _pendingInquiry;
@@ -728,5 +728,27 @@ namespace CalradiaRoundtable.UI
             RoundtableDiagnostics.Log($"[附议] {kingdom.Name}：沿用议会裁定 {DraftGenerator.Describe(state.CurrentResolution)}");
             RoundtableDiagnostics.Notify($"[圆桌会议] 决议：{DraftGenerator.Describe(state.CurrentResolution)}");
         }
+
+        // ———— M2 自绘界面的交接点（M2-设计简报.md §二"替换点"）————
+        // 自绘屏只负责"选定哪一档"，选定后从这里交回原生后续流程（游说 → 代价确认 → 目标选择 → 落定）。
+        // 原生与自绘共用同一条下游链路，保证"同一输入同一输出"（M2-设计简报.md §七 验收 3）。
+        // 注意：调用方须保证本方法在**下一帧**执行（见 M2CouncilSelectScreen.ProcessPendingHandoff）。
+
+        /// <summary>玩家已在自绘界面选定档位：与 OnPropose 同口径进入游说 → 代价确认 → 落定。</summary>
+        public static void ProposeFromExternal(Kingdom kingdom, KingdomState state, MobilizationLevel level)
+        {
+            var playerClan = Clan.PlayerClan;
+            if (playerClan == null) return;
+
+            _lobbiedClans.Clear();
+            ResolutionCost.CalculateFinalCost(state, playerClan, level, out int influenceCost, out int goldCost);
+            var opponents = DraftGenerator.GetOpposingClans(kingdom, level);
+            ShowLobby(kingdom, state, playerClan, level, influenceCost, goldCost, opponents,
+                RoundtableEngine.IsPlayerRuler(kingdom));
+        }
+
+        /// <summary>玩家在自绘界面明确选择"交由圆桌决定 / 附议君主裁定"。</summary>
+        public static void AbstainFromExternal(Kingdom kingdom, KingdomState state)
+            => OnAbstain(kingdom, state);
     }
 }
