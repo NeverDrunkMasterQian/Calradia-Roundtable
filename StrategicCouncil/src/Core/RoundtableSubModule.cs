@@ -186,37 +186,59 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         private static void RegisterConversationLines(CampaignGameStarter starter)
         {
-            // 引擎真实对话节点（经 UTF-16 字面量扫描本机 v1.5.2 程序集核实，2026-09-11）：
-            //   · `lord_start`   —— 对话**入口**节点；实测会触发（见下）。
-            //   · `lord_pretalk` —— StoryMode 里真实存在的节点，疑即"**常规主菜单**"（原生选项所在）。
+            // 引擎真实对话节点（2026-09-11 反射 **IL 的 ldstr 序列**实证，**修正上一轮的误判**）：
+            //
+            //   · `hero_main_options` —— **主菜单节点**，玩家可见选项的**唯一正确挂点**。
+            //      `LordConversationsCampaignBehavior.AddHeroGeneralConversations` 的 ldstr 序列实证，
+            //      原生选项**全部**挂在它下面（调用格式为四元组 `lineId | 节点 | 下一节点 | 文本`）：
+            //        main_option_discussions_1 「I want to join your army.」
+            //        main_option_discussions_3 「There is something I'd like to discuss.」({=lord_conversations_343})
+            //        main_option_discussions_4 「I have a proposal that may spare us both unnecessary bloodshed.」
+            //        main_option_questions_1   「I have a quick question.」
+            //        hero_give_issue           「I heard you may need some help with a problem?」
+            //        main_option_prisoner_interaction 「Can I talk to one of your prisoners?」
+            //        clan_member_manage_troops / _inventory 「Let me inspect your troops / equipment.」
+            //        player_is_leaving_neutral_or_friendly 「I must leave now.」({=9mBy0qNW})
+            //      → 挂这里，本选项才与「有件事我想和你谈谈」「我现在得走了」**并列同框**。
+            //
+            //   · `lord_pretalk` —— **上一轮的错误挂点，已弃用**。它只是 NPC 台词 `hero_pretalk_2`
+            //      「Is there anything else?」所在节点，且该台词的 `next` 就指向 `hero_main_options`；
+            //      挂它 → 选项落在"谈完话收尾"那一段，与上述两条**不同框**（实测即用户所报现象：
+            //      "被放在了对话结束这段上了"）。
+            //
+            //   · `lord_start`   —— 对话**入口**节点。曾实测"挂它后原生选项全部不见"，但 `AddPlayerLine`
+            //      在语义上**不可能删除别人的选项**，该现象更可能是"本选项以 priority=200 排到首位后被
+            //      当成了唯一项"。存疑未复核；本轮不动它，`hero_main_options` 已满足需求。
+            //
             //   · `lord_talk`    —— **已证伪**：全 DLL 中只作为 `turn_companion_to_lord_talk*` 的子串出现，
-            //                       并非独立节点 token。`AddPlayerLine` 对不存在的 token 会**静默忽略**
-            //                       （不报错、不崩、无日志）——这正是 09-10 "静默回归"的真因。
+            //      并非独立节点 token。`AddPlayerLine` 对不存在的 token 会**静默忽略**
+            //      （不报错、不崩、无日志）——这正是 09-10 "静默回归"的真因。
             //
-            // 09-10 那条定策（"只挂 lord_talk、不挂入口节点 lord_start"）**前提本身是错的**：
-            // 它把常规菜单名记成了 `lord_talk`，引擎里根本没有这个 token，于是改完功能就无声消失。
-            // 规则方向（不挂入口节点）保留，但 token 名必须以**实测/字面量**为准，不得凭记忆。
-            //
-            // 现保留**两个真实节点**各挂一条（条件里带各自 token 标记，便于日志区分）：
-            //   · `lord_pretalk` —— 期望落点：与原生选项**并列**，符合"只挂常规菜单"的本意；
-            //   · `lord_start`   —— 保底：已实测命中，确保功能不再次静默失效。
-            // 再进游戏与本国领主对话后看日志命中的 `token=`，确认 `lord_pretalk` 生效即可删掉 `lord_start`。
+            // ⚠ 方法论（本轮踩的坑）：**字面量在字符串堆里相邻 ≠ 调用顺序**。本轮先按堆偏移相邻
+            //   误判成 `main_option_discussions_2`，实际 IL 里是 `_3`。**只有把方法 IL 的 ldstr 操作数
+            //   按序解出来，才能还原真实的 (id, node, next, text) 四元组。**
             string text = Localizer.Get("privycouncil_option");
-            AddPrivyProbe(starter, "lord_pretalk", text);
-            AddPrivyProbe(starter, "lord_start", text);
+            AddPrivyLine(starter, "hero_main_options", text);
 
             // 注：议题（战略决议 / 分配城市等）不在对话里选，
             // 而在御前会议开议后的「议事单」上挑选——见 PrivyCouncilUI。
         }
 
         /// <summary>
-        /// 把一个探针注册到指定对话 token 上。**仅用于定位真实节点**，找到后应删掉多余的。
-        /// 每条探针的 id 不同、条件闭包里带自己的 token 名，便于从日志区分是谁被求值。
+        /// 把「召开御前会议」注册到 `hero_main_options`（领主主菜单节点）上。
+        /// 条件闭包里带 token 标记：进对话后若日志**没有** `token=hero_main_options` 行，
+        /// 说明该节点未被求值（挂点不对），而非条件不满足——这是唯一的判定依据。
+        ///
+        /// **优先级必须高于 100（这里用 200）**：`ConversationManager.SortSentences` 用的是
+        /// `OrderByDescending`（反射其 IL 实证），即**优先级越大排得越靠前**。原先用默认 100 与原生
+        /// 选项同值，同值退化为"后加入的排最后"→ 本选项被挤到长列表**最底部**，玩家在对话界面里
+        /// 根本看不到（实测就表现为"找不到召开选项，退出对话时反而弹出了议事单"——其实正是他点到了
+        /// 最底下那一条）。用 200 排到**首位**：一眼可见，且不覆盖任何原生选项。
         /// </summary>
-        private static void AddPrivyProbe(CampaignGameStarter starter, string token, string text)
+        private static void AddPrivyLine(CampaignGameStarter starter, string token, string text)
         {
             starter.AddPlayerLine(
-                "calradia_roundtable_privycouncil_" + token,
+                "calradia_roundtable_privycouncil",
                 token, token, text,
                 () => PrivyCouncilCondition(token),
                 PrivyCouncilConsequence, 200);

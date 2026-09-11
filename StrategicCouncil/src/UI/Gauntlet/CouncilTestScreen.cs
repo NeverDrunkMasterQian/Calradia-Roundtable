@@ -33,6 +33,12 @@ namespace CalradiaRoundtable.UI.Gauntlet
 
         private static bool _pendingOpen;
 
+        /// <summary>输入诊断节流计时（0.25 秒刷一次界面读数）。</summary>
+        private float _diagTimer;
+
+        /// <summary>全局左键按下计数：只读全局输入，不受层焦点影响，用来证明"点击确实发生了"。</summary>
+        private int _leftClickCount;
+
         /// <summary>
         /// 请求打开测试界面。**只登记、不当场推屏**——触发点在问询回调里，
         /// 与问询关闭同帧推屏容易互相踩到；挂到下一帧处理是本项目既有的惯例
@@ -73,32 +79,64 @@ namespace CalradiaRoundtable.UI.Gauntlet
             _viewModel.CloseRequested += OnCloseRequested;
 
             _layer = new GauntletLayer("CouncilTestLayer", 1, false);
-            _layer.LoadMovie(MovieName, _viewModel);
-
-            // —— 输入接通（2026-09-11 首测暴露的问题）——
-            // 只推屏而不开输入权限时，界面**能显示但鼠标不可见、按钮点不动**
-            // （实测：靠切窗口能找回光标，按钮仍无响应）。
-            // 三件缺一不可：
-            //   ① 屏幕层声明鼠标可见（ScreenBase.MouseVisible）
-            //   ② 本层允许鼠标输入（ScreenLayer.InputRestrictions）
-            //   ③ 本层取得焦点（ScreenLayer.IsFocusLayer + ScreenManager.TrySetFocus）
-            // 签名均已反射本机程序集确认：InputRestrictions.SetInputRestrictions(bool, InputUsageMask)。
-            MouseVisible = true;
-            _layer.InputRestrictions.SetInputRestrictions(true, InputUsageMask.All);
             _layer.IsFocusLayer = true;
-
             AddLayer(_layer);
-            ScreenManager.TrySetFocus(_layer);
+
+            // —— 输入接通（2026-09-11 三次实测修正）——
+            // ⚠ 更正上一轮的错误结论：早先注释断言"`SetInputRestrictions` 第二参是阻断语义，
+            //   传 `InputUsageMask.All` 会把点击全挡在层外"——**该结论已被反射证伪**：
+            //     · `SetInputRestrictions` 不在 `ScreenLayer` 上，而在
+            //       `TaleWorlds.ScreenSystem.InputRestrictions` 上；
+            //     · 签名为 `SetInputRestrictions(bool isMouseVisible = true, InputUsageMask mask = All)`，
+            //       IL 只做 `set_InputUsageMask` + `SetMouseVisibility`；
+            //       故"**无参**"与"传 `(true, All)`"**完全等价**——两轮实测的输入限制状态
+            //       本来就一模一样，它**不是**点击失效的原因，别再从这条线索改。
+            //   · 枚举全貌：`Invalid=0 | MouseButtons=1 | MouseWheels=2 | Mouse=3 |
+            //     Keyboardkeys=4 | All=7 | BlockEverythingWithoutHitTest=8`
+            //     （最后一项供遮挡层用，与本例无关）。保持放行全部类别。
+            //   ① 取焦点须在 **OnActivate**：OnInitialize 时屏幕尚未推入完成，
+            //      此刻 `TrySetFocus` 不生效（官方模板即在 OnActivate 取、OnDeactivate 还）。
+            // 另：`MouseVisible = true` 在本机 v1.5.2 上实测必要（不设则光标不出现），保留。
+            MouseVisible = true;
+            _layer.InputRestrictions.SetInputRestrictions();
+
+            _layer.LoadMovie(MovieName, _viewModel);
+        }
+
+        /// <summary>屏幕推入/激活后才取焦点（对齐官方模板：焦点在 OnActivate 取、OnDeactivate 还）。</summary>
+        protected override void OnActivate()
+        {
+            base.OnActivate();
+            if (_layer != null)
+            {
+                ScreenManager.TrySetFocus(_layer);
+                RoundtableDiagnostics.Log(
+                    $"[M1] OnActivate：TrySetFocus 后 FocusedLayer={Describe(ScreenManager.FocusedLayer)}"
+                    + $" isTop={ScreenManager.TopScreen == this} layerActive={_layer.IsActive}");
+            }
+            else
+            {
+                RoundtableDiagnostics.LogError("[M1] OnActivate 时 _layer 为 null —— 层没建起来，输入必然不通");
+            }
+        }
+
+        protected override void OnDeactivate()
+        {
+            base.OnDeactivate();
+            RoundtableDiagnostics.Log("[M1] OnDeactivate");
+            if (_layer != null)
+            {
+                _layer.IsFocusLayer = false;
+                ScreenManager.TryLoseFocus(_layer);
+            }
         }
 
         protected override void OnFinalize()
         {
+            RoundtableDiagnostics.Log("[M1] OnFinalize");
             if (_viewModel != null) _viewModel.CloseRequested -= OnCloseRequested;
             if (_layer != null)
             {
-                // 交还输入：不清掉的话，退出本界面后大地图会继续以为"有层在接管鼠标"
-                _layer.IsFocusLayer = false;
-                _layer.InputRestrictions.ResetInputRestrictions();
                 RemoveLayer(_layer);
                 _layer = null;
             }
@@ -108,8 +146,110 @@ namespace CalradiaRoundtable.UI.Gauntlet
             base.OnFinalize();
         }
 
+        /// <summary>
+        /// 输入诊断（**读数直接印在界面上**）＋ ESC 兜底退出。
+        ///
+        /// 为什么放到屏幕上而不只写日志：鼠标点不动时"点击根本没进 VM"，日志里注定没有
+        /// 点击行，只能靠翻文件猜；而界面内容一定渲染得出来（已实测），所以把决定输入
+        /// 归属的那几个开关直接显示出来，念一行即可定位。
+        ///
+        /// 字段（`1`=真 `0`=假）：
+        ///   top   本屏是否 ScreenManager.TopScreen（0 = 输入发给别的屏了）
+        ///   focus ScreenManager.FocusedLayer 是否本层（0 = 焦点被别人抢走）
+        ///   in    ScreenLayer.IsFocusedOnInput() —— ⚠ **已证伪为无效读数，可忽略**。
+        ///         基类 `ScreenLayer` 的这方法 IL 只有 2 字节（`16 2A` = `ldc.i4.0; ret`，写死 false），
+        ///         是 virtual，实际执行的是 `GauntletLayer` 的重写版本，其 IL 解出来是：
+        ///           `return !(UIContext.EventManager.FocusedWidget is EditableTextWidget);`
+        ///         即"Gauntlet 当前焦点**不在可编辑文本框上**"。本界面里没有任何 EditableTextWidget，
+        ///         这里读到 0 只说明 Gauntlet 里有个**残留的 EditableTextWidget 占着焦点**
+        ///         （多半是开界面前那个问询框留下的），**与鼠标点击能否送达无关**。
+        ///         教训：探针字段必须先确认它的真实语义，否则会把人往错方向带一整轮。
+        ///   mouse `_layer.Input.IsMouseButtonAllowed` —— 层自己的鼠标键放行开关，
+        ///         由 `ScreenLayer.ProcessEvents()` 依 `_usedInputs` 设置（IL 实证）；
+        ///         为 0 即"鼠标键没送到本层的 Gauntlet 上下文"
+        ///   hit   此刻光标位置上的 `_layer.HitTest(pointerPosition)` —— ScreenManager
+        ///         正靠 HitTest 挑 `FirstHitLayer`（IL 实证），为 0 即"引擎认为光标不在本层上"
+        ///   frm   `IsHitThisFrame`（引擎本帧判定）    me `Input.MouseOnMe`
+        ///   ord   `ScreenOrderInLastFrame`（跨屏全局层排序序号）
+        ///   clk   全局左键按下计数（证明"点击确实发生了"）
+        ///   f     当前聚焦层名字（不是本层时，能看出被谁抢了）
+        /// </summary>
+        protected override void OnFrameTick(float dt)
+        {
+            base.OnFrameTick(dt);
+
+            // 全局左键计数：只读全局输入，不依赖层是否拿到焦点。
+            if (TaleWorlds.InputSystem.Input.IsKeyPressed(TaleWorlds.InputSystem.InputKey.LeftMouseButton))
+            {
+                _leftClickCount++;
+                RoundtableDiagnostics.Log($"[M1] 全局检测到左键按下 #{_leftClickCount}");
+            }
+
+            _diagTimer += dt;
+            if (_diagTimer >= 0.25f)
+            {
+                _diagTimer = 0f;
+                UpdateDiagReadout();
+            }
+
+            // 兜底：无论按钮能不能点，都留一条确定能退出的路；
+            // 全局 ESC 能生效即证明"输入事件本身可达"，据此把故障分成两类。
+            if (TaleWorlds.InputSystem.Input.IsKeyPressed(TaleWorlds.InputSystem.InputKey.Escape))
+            {
+                RoundtableDiagnostics.Log("[M1] 收到 ESC（全局输入可达），执行 PopScreen");
+                ScreenManager.PopScreen();
+            }
+        }
+
+        /// <summary>把"输入归属"的各开关刷到界面上（字段含义见 OnFrameTick 注释）。</summary>
+        private void UpdateDiagReadout()
+        {
+            if (_viewModel == null) return;
+
+            if (_layer == null)
+            {
+                _viewModel.Diag = "layer=null，层没建起来";
+                return;
+            }
+
+            bool isTop = ScreenManager.TopScreen == this;
+            bool sameFocused = ScreenManager.FocusedLayer == _layer;
+            bool focusedOnInput = _layer.IsFocusedOnInput();
+            bool mouseAllowed = _layer.Input.IsMouseButtonAllowed;
+            bool hitThisFrame = _layer.IsHitThisFrame;
+            bool mouseOnMe = _layer.Input.MouseOnMe;
+            int order = _layer.ScreenOrderInLastFrame;
+
+            // 与 ScreenManager 挑 FirstHitLayer 用的是同一个判定：光标当前是否打在本层上。
+            // 用**无参**重载 `HitTest()`：带参重载收 `System.Numerics.Vector2`（在未引用的
+            // `System.Numerics.Vectors` 程序集里，编译期就会 CS0012），无参版等价且零新依赖。
+            bool hitNow = false;
+            try { hitNow = _layer.HitTest(); }
+            catch { /* 取不到光标位置时保持 0，不影响其余读数 */ }
+
+            ScreenLayer focused = ScreenManager.FocusedLayer;
+            string focusedName = focused == null ? "<null>" : focused.Name;
+            if (focusedName.Length > 14) focusedName = focusedName.Substring(0, 14);
+
+            _viewModel.Diag =
+                $"top={B(isTop)} focus={B(sameFocused)} in={B(focusedOnInput)} mouse={B(mouseAllowed)}"
+                + $" hit={B(hitNow)} frm={B(hitThisFrame)} me={B(mouseOnMe)}"
+                + $" ord={order} clk={_leftClickCount} hov={_viewModel.HoverCount} f={focusedName}";
+        }
+
+        private static string B(bool value)
+        {
+            return value ? "1" : "0";
+        }
+
+        private static string Describe(ScreenLayer layer)
+        {
+            return layer == null ? "<null>" : layer.Name;
+        }
+
         private void OnCloseRequested()
         {
+            RoundtableDiagnostics.Log("[M1] 关闭回调已到达 Screen，执行 PopScreen");
             ScreenManager.PopScreen();
         }
 
