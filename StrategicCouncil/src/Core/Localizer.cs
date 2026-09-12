@@ -48,6 +48,12 @@ namespace CalradiaRoundtable.Core
             ["privy_agenda_defense"] = "议协防（主动调拨守备）",
             ["privy_agenda_expedite"] = "催办分封（推进城池归属）",
             ["privy_agenda_government"] = "议政体（改革国家制度）",
+            // 自绘议事单（2026-09-12 UI 重建）新增两键：会议头说明行 + 详情带默认提示
+            ["privy_agenda_hint_line"] = "议题按身份给出：君主可议全部事项，封臣只可提案与申领。",
+            ["privy_agenda_footnote"] = "点击任意一行即选中该议题，按右下按钮开议；按「暂不开议」或 ESC 离开。",
+            // 通用选择界面（M2Choice，2026-09-12）：所有"列几项让玩家挑"的界面共用这两句
+            ["ui_choice_hint_line"] = "点击整行即选中；按右下按钮确认，按「取消」或 ESC 离开。",
+            ["ui_choice_footnote"] = "尚未选中任何一项。点击列表中的任意一行即可选中它，随后按右下按钮继续。",
             // —— 政体改革（2026-09-11）——
             ["gov_title"] = "御前会议 · 议政体",
             ["gov_label"] = "政体：",
@@ -160,6 +166,12 @@ namespace CalradiaRoundtable.Core
             ["privy_agenda_defense"] = "Discuss defense (dispatch garrison)",
             ["privy_agenda_expedite"] = "Expedite a grant (settle ownership)",
             ["privy_agenda_government"] = "Discuss government (reform the state)",
+            // Self-drawn agenda (2026-09-12 UI rebuild): header note + default detail hint
+            ["privy_agenda_hint_line"] = "Topics depend on your station: a ruler may raise all, a vassal may only propose and claim.",
+            ["privy_agenda_footnote"] = "Click a row to select the topic, then press the button at bottom right; press \"Not now\" or ESC to leave.",
+            // Shared lines for the generic choice screen (M2Choice, 2026-09-12)
+            ["ui_choice_hint_line"] = "Click a row to select it; press the button at bottom right to confirm, or Cancel / ESC to leave.",
+            ["ui_choice_footnote"] = "Nothing selected yet. Click any row to select it, then press the button at bottom right.",
             // —— Government reform (2026-09-11) ——
             ["gov_title"] = "Privy Council - Government",
             ["gov_label"] = "Government: ",

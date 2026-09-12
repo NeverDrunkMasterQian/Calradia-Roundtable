@@ -7,6 +7,7 @@ using TaleWorlds.Core;          // MBInformationManager
 using TaleWorlds.Library;       // InquiryElement / MultiSelectionInquiryData
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
+using CalradiaRoundtable.UI.Gauntlet;
 
 namespace CalradiaRoundtable.UI
 {
@@ -17,6 +18,10 @@ namespace CalradiaRoundtable.UI
     /// 后果与批准一次协防请求完全一致（地区民兵 + 被协防地区繁荣度代价），
     /// 差别只在**发起方**：这里是君主先手加强防务。
     /// 城若由封臣领有，仍向其索取影响力——受益者付费；王室自领则由王室自担。
+    ///
+    /// ⚠ 2026-09-12 全套 UI 重建：展示层由原生 `MultiSelectionInquiryData` 换成自绘
+    /// <see cref="M2ChoiceScreen"/>（通用选择界面）。**据点过滤、代价口径、引擎调用一字未改**。
+    /// 原生路径保留作兜底（MCM「新版自绘界面」关闭即回退）。
     /// </summary>
     public static class DefenseCouncilUI
     {
@@ -64,6 +69,43 @@ namespace CalradiaRoundtable.UI
                 return;
             }
 
+            if (M2Ui.Enabled)
+            {
+                var items = new List<M2ChoiceItem>();
+                foreach (var s in list)
+                    items.Add(BuildItem(kingdom, s));
+
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("privy_defense_title"),
+                    HeadLine = Localizer.Get("privy_defense_desc"),
+                    SubLine = Localizer.Get("ui_choice_hint_line"),
+                    FootNote = Localizer.Get("ui_choice_footnote"),
+                    Items = items,
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("privy_defense_confirm"),
+                    CancelLabel = Localizer.Get("privy_agenda_cancel"),
+                    LogTag = "[协防]",
+                    OnConfirm = ids =>
+                    {
+                        try
+                        {
+                            var s = Settlement.All.FirstOrDefault(x => x.StringId == ids[0]);
+                            if (s != null)
+                                DefenseRequestEngine.ProactiveReinforce(
+                                    kingdom, RoundtableEngine.GetOrCreateState(kingdom), s);
+                        }
+                        catch (Exception ex)
+                        {
+                            RoundtableDiagnostics.LogError($"[协防] 主动调拨异常：{ex.GetType().Name}: {ex.Message}");
+                        }
+                        finally { Reset(); }
+                    },
+                    OnCancel = Reset,
+                });
+                return;
+            }
+
             var options = list.Select(s =>
             {
                 var owner = s.OwnerClan;
@@ -103,6 +145,24 @@ namespace CalradiaRoundtable.UI
                 "", false);
 
             MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+        }
+
+        /// <summary>把一座据点装成自绘界面的一行：右列放短提示，长说明进详情带。</summary>
+        private static M2ChoiceItem BuildItem(Kingdom kingdom, Settlement s)
+        {
+            var owner = s.OwnerClan;
+            string ownerName = owner?.Name?.ToString() ?? "?";
+            bool crownOwned = owner != null && owner == kingdom.RulingClan;
+            int myMilitia = DefenseRequestEngine.ClanMilitiaAvailable(Clan.PlayerClan, s);
+
+            string hint = $"领有 {ownerName} · 可调 {myMilitia}";
+            string detail = crownOwned
+                ? $"领有：{ownerName}（本家领地，代价由自家承担）；你可调动民兵 {myMilitia} 名。"
+                : $"领有：{ownerName}；你可调动民兵 {myMilitia} 名；由 {ownerName} 按 "
+                  + $"1 民兵 = {DefenseRequestEngine.DenarsPerMilitia} 第纳尔 / "
+                  + $"{DefenseRequestEngine.InfluencePerMilitia} 影响力混合支付给你。";
+
+            return new M2ChoiceItem(s.StringId, s.Name.ToString(), hint, true, null, detail);
         }
     }
 }

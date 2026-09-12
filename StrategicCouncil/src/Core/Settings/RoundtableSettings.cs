@@ -52,6 +52,16 @@ namespace CalradiaRoundtable.Core.Settings
         [SettingPropertyGroup("通用")]
         public bool EnableGovernment { get; set; } = true;
 
+        /// <summary>
+        /// 「新版自绘界面」开关（2026-09-12 全套 UI 重建）。
+        /// 开启：御前会议议事单等界面走 MOD 自绘的 Gauntlet 界面（单屏不滚动、层级统一）；
+        /// 关闭：回退原生问询弹窗（旧版观感）——**仅用于对照排查，不作为长期选项**。
+        /// </summary>
+        [SettingPropertyBool("新版自绘界面", Order = 6, RequireRestart = false,
+            HintText = "开启后，御前会议议事单等界面改用 MOD 自绘界面（单屏显示、不滚动）；关闭则回退原生弹窗（旧版观感）。若自绘界面出现异常，可用它一键对照，无需重装模组。")]
+        [SettingPropertyGroup("通用")]
+        public bool M2UiEnabled { get; set; } = true;
+
         [SettingPropertyInteger("和平期议会间隔（年）", 1, 5, "F0", Order = 3, RequireRestart = false,
             HintText = "圆桌会议由战况驱动（宣战或被宣战后召开）。此值用于兜底：长期没有战事时，每隔这么多年仍召开一次常设会议，以免战略长期无法调整。常设会议只定决议方向，不会自动宣战——打不打始终由你或外交决定。")]
         [SettingPropertyGroup("通用")]

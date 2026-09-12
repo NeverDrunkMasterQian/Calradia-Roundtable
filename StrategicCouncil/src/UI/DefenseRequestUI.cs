@@ -7,6 +7,7 @@ using TaleWorlds.Core;
 using TaleWorlds.Library;   // MBInformationManager
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
+using CalradiaRoundtable.UI.Gauntlet;
 
 namespace CalradiaRoundtable.UI
 {
@@ -16,6 +17,10 @@ namespace CalradiaRoundtable.UI
     /// 避免每日 tick 回调里直接弹框被紧接着的关闭动作吞掉。
     /// 一次只弹一个（_showing 守卫），玩家选"稍后再议"则留作未裁决，次日引擎会再次入队追问——
     /// 绝不代玩家决断。
+    ///
+    /// ⚠ 2026-09-12 全套 UI 重建：两步都换成自绘 <see cref="M2ChoiceScreen"/>
+    /// （第一步单选批准/驳回；第二步**多选**抽兵领地）。状态机、抽兵口径、引擎调用一字未改；
+    /// 原生路径保留作兜底（MCM「新版自绘界面」关闭即回退）。
     /// </summary>
     public static class DefenseRequestUI
     {
@@ -98,13 +103,67 @@ namespace CalradiaRoundtable.UI
             int myMilitia = DefenseRequestEngine.ClanMilitiaAvailable(provider, settlement);
             int willSend = Math.Min(Math.Min(need, affordable), myMilitia);
 
+            string threat = DefenseRequestEngine.ThreatText(settlement, kingdom);
+            string approveDetail =
+                $"「{sName}」需求 {need} 名；自**你的**城池征调约 {willSend} 名（你可调动 {myMilitia} 名）。"
+                + $"{cName} 按 1 民兵 = {DefenseRequestEngine.DenarsPerMilitia} 第纳尔 混合支付，"
+                + $"你将获得约 {willSend * DefenseRequestEngine.DenarsPerMilitia} 第纳尔。"
+                + BuildCostNote(sName, willSend, cName);
+
+            if (M2Ui.Enabled)
+            {
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("defense_request_title"),
+                    HeadLine = Localizer.Get("defense_request_desc", cName, sName),
+                    SubLine = $"需求 {need} 名 · 你可调动 {myMilitia} 名 · 实派约 {willSend} 名",
+                    FootNote = $"【威胁来源】{threat}\n点选一行即选中，按右下按钮裁定；按「稍后再议」则次日再问。",
+                    Items = new List<M2ChoiceItem>
+                    {
+                        new M2ChoiceItem("approve", Localizer.Get("defense_request_approve"),
+                            $"实派约 {willSend} 名", true, null, approveDetail),
+                        new M2ChoiceItem("deny", Localizer.Get("defense_request_deny"), "不相援", true, null,
+                            "据点须独自承压；请求方或感被弃，不忠微升。"),
+                    },
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("defense_request_confirm"),
+                    CancelLabel = Localizer.Get("defense_request_later"),
+                    LogTag = "[协防]",
+                    OnConfirm = ids =>
+                    {
+                        try
+                        {
+                            string id = (ids != null && ids.Count > 0) ? ids[0] : null;
+                            if (id == "approve")
+                            {
+                                // 同意出兵 → 转入第二步，由玩家挑"从哪几块领地抽兵"（暂不出队）
+                                _pendingKingdom = kingdom;
+                                _pendingState = state;
+                                _pendingReq = req;
+                                return;
+                            }
+                            DefenseRequestEngine.Resolve(kingdom, state, req, false);   // 驳回
+                        }
+                        catch (Exception ex)
+                        {
+                            RoundtableDiagnostics.LogError($"[协防] 裁定异常：{ex.GetType().Name}: {ex.Message}");
+                        }
+                        finally
+                        {
+                            _showing = false;
+                            if (_pendingReq != req) OnResolved(req);   // 进入第二步时不出队
+                        }
+                    },
+                    // 稍后：留作未裁决，次日再问
+                    OnCancel = () => OnResolved(req),
+                });
+                return;
+            }
+
             var options = new List<InquiryElement>
             {
                 new InquiryElement("approve",
-                    Localizer.Get("defense_request_approve"), null, true,
-                    $"「{sName}」需求 {need} 名；自**你的**城池征调约 {willSend} 名（你可调动 {myMilitia} 名）。"
-                    + $"{cName} 按 1 民兵 = {DefenseRequestEngine.DenarsPerMilitia} 第纳尔 混合支付，"
-                    + $"你将获得约 {willSend * DefenseRequestEngine.DenarsPerMilitia} 第纳尔。"),
+                    Localizer.Get("defense_request_approve"), null, true, approveDetail),
                 new InquiryElement("deny",
                     Localizer.Get("defense_request_deny"), null, true,
                     "据点须独自承压；请求方或感被弃，不忠微升。"),
@@ -113,7 +172,7 @@ namespace CalradiaRoundtable.UI
             var data = new MultiSelectionInquiryData(
                 Localizer.Get("defense_request_title"),
                 Localizer.Get("defense_request_desc", cName, sName)
-                + $"\n\n【威胁来源】{DefenseRequestEngine.ThreatText(settlement, kingdom)}"
+                + $"\n\n【威胁来源】{threat}"
                 + BuildCostNote(sName, willSend, cName),
                 options,
                 true,   // 允许"稍后再议"
@@ -184,6 +243,54 @@ namespace CalradiaRoundtable.UI
             {
                 DefenseRequestEngine.Resolve(kingdom, state, req, true);
                 FinishPending(req);
+                return;
+            }
+
+            if (M2Ui.Enabled)
+            {
+                var items = mine.Select(s =>
+                {
+                    bool frontline = DefenseRequestEngine.IsSettlementThreatened(s, kingdom);
+                    return new M2ChoiceItem(s.StringId, s.Name.ToString(),
+                        $"民兵 {s.Militia:F0} · {(frontline ? "⚠ 前线" : "后方")}", true, null,
+                        $"现有民兵 {s.Militia:F0} · {(frontline ? "⚠ 前线" : "后方")}"
+                        + (frontline ? "（抽空恐被敌军趁虚而入）" : ""));
+                }).ToList();
+
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("defense_source_title"),
+                    HeadLine = Localizer.Get("defense_source_desc"),
+                    SubLine = "标 ⚠ 前线的领地正对敌军，抽空恐被趁虚而入；不勾选则不从该地抽兵。",
+                    FootNote = "勾选要从哪几块领地抽兵（可多选），按右下按钮出兵；按「取消」视同驳回。",
+                    Items = items,
+                    MultiSelect = true,
+                    PrimaryLabel = Localizer.Get("defense_source_confirm"),
+                    CancelLabel = Localizer.Get("defense_source_cancel"),
+                    LogTag = "[协防]",
+                    OnConfirm = ids =>
+                    {
+                        try
+                        {
+                            var clanIds = (ids ?? new List<string>())
+                                .Where(x => !string.IsNullOrEmpty(x))
+                                .ToList();
+                            DefenseRequestEngine.Resolve(kingdom, state, req, true, clanIds);
+                        }
+                        catch (Exception ex)
+                        {
+                            RoundtableDiagnostics.LogError($"[协防] 出兵异常：{ex.GetType().Name}: {ex.Message}");
+                        }
+                        finally { FinishPending(req); }
+                    },
+                    OnCancel = () =>
+                    {
+                        // 取消＝放弃这次出兵，按驳回处理（会损关系）
+                        try { DefenseRequestEngine.Resolve(kingdom, state, req, false); }
+                        catch { }
+                        finally { FinishPending(req); }
+                    },
+                });
                 return;
             }
 

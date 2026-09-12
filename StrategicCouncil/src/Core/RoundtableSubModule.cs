@@ -171,18 +171,15 @@ namespace CalradiaRoundtable.Core
             // 议政体（御前会议议题，仅君主可议）：两级问询——选政体，再确认代价与不忠震荡
             GovernmentUI.ProcessPending();
 
-            // M1 连通性测试：自绘 Gauntlet 界面（验证 prefab/ScreenBase/ViewModel 链路，稳定后可删）
-            CalradiaRoundtable.UI.Gauntlet.CouncilTestScreen.ProcessPending();
-
-            // M2 原型：自绘决议选择界面——开屏与"交回原生流程"的交接都挂到下一帧执行
-            //（交接会立刻弹原生游说问询，与自绘屏同帧会互踩，见 M2CouncilSelectScreen.ProcessPendingHandoff）
+            // 决议选择自绘界面：开屏与"交回后续流程"的交接都挂到下一帧执行
+            //（交接会立刻驱动下一屏，与自绘屏同帧会互踩，见 M2CouncilSelectScreen.ProcessPendingHandoff）
             CalradiaRoundtable.UI.Gauntlet.M2CouncilSelectScreen.ProcessPending();
             CalradiaRoundtable.UI.Gauntlet.M2CouncilSelectScreen.ProcessPendingHandoff();
 
-            // M2 视觉可行性测试页（材质 / 边框装饰 / 四角包角 三组样片）。
-            // 确认哪些方案可用后回迁到 M2CouncilSelect.xml，届时本页连同入口一并删除。
-            CalradiaRoundtable.UI.Gauntlet.M2MaterialTestScreen.ProcessPending();
-            CalradiaRoundtable.UI.Gauntlet.M2MaterialTestScreen.ProcessPendingHandoff();
+            // 通用选择界面（2026-09-12 全套 UI 重建）：议事单等"列几项让玩家挑"的界面都走它。
+            // 开屏与"选中/取消后的交接"都挂到下一帧执行（交接往往会立刻开另一屏，同帧会互踩）。
+            CalradiaRoundtable.UI.Gauntlet.M2ChoiceScreen.ProcessPending();
+            CalradiaRoundtable.UI.Gauntlet.M2ChoiceScreen.ProcessPendingHandoff();
 
             // 设置变更即时落盘（覆盖 MCM 自动持久化未生效的情况）
             SettingsPersistence.Tick();

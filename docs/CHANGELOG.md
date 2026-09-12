@@ -3,6 +3,115 @@
 > 发版时向本节追加，append-only。版本号随 Phase 推进。
 > 2026-09-08 项目更名为「卡拉迪亚圆桌会议（Calradia Roundtable）」，Slogan「桌上的决议，桌下的利益」。
 
+## [未发版] - 2026-09-12（全套 UI 重建 · 第 1 批：通用底座 + 御前会议五屏）
+
+> 立项依据：样板页 `M2CouncilSelect` 已定版 ⇒ 按界面指北的「从一个页面扩散到所有页面」
+> 把 token / 组件 / 流程横铺到其余界面。扩散期纪律：**只替换内容与布局，
+> 不引入新色、新按钮样式、新分隔线**（需要新组件先回样板页做成"第二套"）。
+
+### Added — 自绘界面通用底座（三个新文件 + 一页 prefab）
+- `src/UI/Gauntlet/M2LayerHost.cs`：把 M1/M2 用血的教训换来的"挂层/摘层"机械动作抽成**通用层控制器**
+  （层序 500 / `SetInputRestrictions()` / 精灵类别显式加载且 try-catch / 摘层失败不拖垮游戏 / ESC 轮询）。
+  存在理由：重建十来个界面时若各抄一遍，会长出"十套挂层写法"——正是本轮要消灭的不统一。
+- `src/UI/Gauntlet/M2ChoiceRequest.cs`：通用选择界面的请求模型（项 Id / 标题 / 短提示 / 可选性 / 不可选原因 / 详情 + 单选多选 + 主次按钮文案 + 确认取消回调）。
+  **把原生 `MultiSelectionInquiryData` 的全部语义装进来**，于是"列几项让玩家挑"的弹窗全都塌缩成"装配一次请求"。
+- `src/UI/Gauntlet/M2ChoiceViewModel.cs` + `M2ChoiceScreen.cs` + `GUI/Prefabs/M2Choice.xml`：
+  **7 槽位 × 4 绑定**（Name / Hint / Fill / Visible）+ 10 个全局绑定 + 分页（>7 项自动分页，左下一块分页牌匾）。
+- `src/UI/Gauntlet/M2Ui.cs` + MCM 新开关「新版自绘界面」（默认开）：**原生实现全部保留作兜底**，
+  实机出问题可在 MCM 一键回退对照，**不必重新构建部署**。
+
+### Changed — 御前会议全线自绘（原生保留兜底）
+- `PrivyCouncilUI`（议事单）、`FiefCouncilUI`（分城，两级）、`DefenseCouncilUI`（议协防）、
+  `FiefExpediteUI`（催办分封）、`GovernmentUI`（议政体，两级）。
+- **业务逻辑一字未改**，改的只是"装进 `InquiryElement`"→"装进 `M2ChoiceItem`"。
+  两处必要的适配：① 第二级标识由"对象"改为**字符串**（`clan:<StringId>` 前缀承载家族选择）；
+  ② 据点/城用 `StringId` 往返（`Settlement.All.FirstOrDefault`）。
+- 新增本地化键 6 个：`privy_agenda_hint_line` / `privy_agenda_footnote`（议事单专用）、
+  `ui_choice_hint_line` / `ui_choice_footnote`（**所有自绘选择界面共用**，中英各一份）。
+
+### 口径（新增，勿改回去）
+- **Token 的权威定义仍在样板页 `M2CouncilSelect.xml` 头部注释 ⑩⑫**；`M2Choice.xml` 是照抄，
+  其头部注释写明"哪四条不许在本页特化"。
+- 选中态**不引入新色**：靠「`✓ ` 前缀 + 行内胆由 `#FFF0DB` 降到 `#DCC69F`」两重表达；
+  不可选态用同色 α0.4（透出面板底色 ⇒ 观感变灰）。运行时换色走 `Slot{n}Fill` 绑定到 `Widget.Color`
+  （原生 `PowerLevelComparer.xml` / `BannerBuilderSigilLayerItem.xml` 同款写法，已实证可绑定）。
+- 分页牌匾左缘取 x=110 而非内容列左边界 60：**避让左下包角**（包角足迹 96）。
+
+### Changed — 决议选择**正式接入**（用户实测报告后补做，同批）
+- **现象**（用户报告）：读档后**自动发起**的第一次会议仍是原生界面（截图）。
+- **根因**：`UiPort.ShowCouncil` 是引擎触发会议的**唯一出口**（战况触发 / 读档补弹 / 御前会议「重议国是」都走它），
+  此前它一律调原生六选一；自绘屏只能从议事单的**临时项**进入 ⇒ 正式流程根本没走新界面。
+  这不是"读档特例"，是**全量会议都还没接**。
+- **修法**：`RoundtableUI.ShowCouncil` 在 `M2Ui.Enabled` 时改为 `M2CouncilSelectScreen.Request`
+  （过场 CG 与入参校验原样保留）；确认/退出仍走 `ProposeFromExternal` / `AbstainFromExternal`，
+  与原生**共用同一条下游链路**。同时删除议事单里的「【M2 原型】决议选择（自绘）」临时项与 `Route("m2ui")` 分支
+  （已冗余：走「重议国是」即得自绘屏）。
+- ⚠ **连带修一处行为漂移（真机必看）**：原生 `MultiSelectionInquiryData` / `TextInquiryData` 都是**暂停游戏**的，
+  而"挂一层"默认**不暂停** ⇒ 迁移后会变成"世界照常推进（AI 行动、季节流逝），玩家在决策时挨打"。
+  已在 `M2LayerHost` 里显式暂停（记住开屏前的 `Campaign.TimeControlMode`、摘层时还原），
+  并把 `M2CouncilSelectScreen` 也接到 `M2LayerHost`（它原先自带一套挂层代码 ⇒ 两套会各走各的）。
+
+### Changed — 决议流程四屏 + 分封/协防四屏迁移（同批第二、三批）
+- **决议流程**（`RoundtableUI`）：游说拉票（**多选**）/ 代价确认 / 点名据点 / 选远征国 四屏换成自绘。
+  自绘路径下"一次收买/一个家族"用**字符串标识**承载（`clan:<StringId>` 等），
+  `ConfirmLobby` 的入参由 `List<InquiryElement>` 改为 `List<string>`（原生路径用 `ToClanIds` 适配）。
+  ⚠ 代价确认的长文案必须**压进三层**（会议头 2 行 / 信息行 1 行 / 详情带 ≈4 行，详情带高度由 prefab 定死）
+  ⇒ 反对派只列前 4 家 + 计数，与原 sb 同口径但更紧。
+- **分封与协防**：`FiefGrantUI`（分封决策）/ `FiefContestUI`（角逐，**多选**）/
+  `DefenseRequestUI`（两步：批准驳回单选 + 抽兵领地多选）/ `FiefAuctionUI`（不参拍通知 + 军功贷款确认）。
+- **通用组件的两处补强**（都是被真实需求逼出来的）：
+  · `M2ChoiceRequest.ShowCancel`——纯"通知类"单按钮弹层（"知道了"）不该给第二个同义出口，
+    置 false 即隐藏次按钮（ESC 仍等同取消）；
+  · **分页**在 `FiefCouncilUI` 第二级（最多 8 位受封候选 + 3 个动作 = 11 项）首次真正用上，
+    证明"固定 7 槽 + 分页"够用，不必上 `ListPanel`（后者在本机程序集上未验证）。
+
+### Removed — 临时测试页与临时入口（正式接入完成后的收尾）
+- 删除 `CouncilTest{Screen,ViewModel}.cs` + `CouncilTest.xml`（M1 连通性测试，`Request()` 早已无调用方）
+  与 `M2MaterialTest{Screen,ViewModel}.cs` + `M2MaterialTest.xml`（材质/装饰选型墙，选型已定稿并回迁）；
+  同步移除 `RoundtableSubModule` 的两处 tick 与议事单里的「【M2 测试】原生贴图候选墙」临时项、
+  `Route("m2mat")` 分支，以及**游戏模块目录里对应的两个 prefab**（否则引擎仍会扫描到无 ViewModel 的页）。
+- **仍保留的原始路径**：MCM「新版自绘界面」关闭时逐个回退原生弹窗（`UiPort` 双实现口径）——
+  该开关是过渡期的对照手段，**原生实现暂不删除**（全量迁移稳定后再评估）。
+
+### Added — **第二套组件：自绘数字键盘**（用户选定方案 2，2026-09-12 同轮收官）
+- **动机**：Gauntlet **没有原生输入框 / ComboBox**（原版用 `TextInquiryData`），全量自绘后
+  "替代支付点数"与"竞标出价"两处会露出原生小框。按扩散期纪律"新组件先回样板页做成第二套"，
+  做成**通用组件**（`M2ChoiceRequest.NumberInput`），而不是在某一页悄悄特化。
+- **形态**：`M2NumberInputSpec { Min, Max, Initial, UnitLabel, StepSmall, StepLarge, Preview, OnConfirm }`
+  ＋ prefab 的 `M2NumberBlock`（1280×402，占选项行同一区域，二者二选一显示）：
+  左区＝数值牌（金框 + 奶油内胆 + 大号数值 + 单位）＋范围提示＋四个档位键（-10 / -1 / +1 / +10）；
+  右区＝3×4 数字键盘（1-9 / 退格 / 0 / 清空）。
+  **零新增颜色、零新增按钮样式**——沿用金框 `#C9A063` + 内胆 `#FFF0DB` + 墨棕字 `#644644`。
+- **两个刻意的口径**（改了会出 bug）：
+  · `Preview` 必须是**纯函数**（每次按键都调它刷新详情带），有副作用的计算留在 `OnConfirm`
+    —— 替代支付那条已核验 `ResolutionCost.ApplySubstitute` 只做算术、无副作用；
+  · **「清空」回到下限而不是 0**：竞标出价的合法下限是"当前最高价 +1"，回 0 反而非法。
+- **两处接入**：`RoundtableUI.ShowSubstituteInput`（「点」，0~上限，步长 ±1/±10）与
+  `FiefAuctionUI.ShowBidding`（第纳尔，下限＝当前最高 +1，步长 ±100/±1000）。
+  **至此 MOD 内不再有面向玩家的原生弹窗文本输入框**。
+- ⚠ 文案避开 `⌫` 这类符号字形（简体中文映射到楷体，符号未必有字形 ⇒ 会显示成方框），改写成「退格」。
+
+### Fixed — "返回重选档位"绕过自绘开关，退回旧界面（用户实测截图报告）
+- **现象**：替代支付填了付不起的点数 → 提示"财力不足" → 紧接着弹出的是**原生六选一**。
+- **根因**：所有"回到第一阶段"的路径（游说取消 / 代价确认取消 / 付不起退回 / 目标选择取消）
+  都**直接调 `ShowProposalSelection`**——那是原生函数，于是绕过了 `M2Ui` 开关。
+  自绘化只改了"入口"（`ShowCouncil`）与"各阶段"，漏改了"**回退到上一阶段**"这一类。
+- **修法**：新增 `RoundtableUI.ReturnToProposalSelection(kingdom, state)` 作**唯一入口**
+  （自绘开 ⇒ 清游说记录 + `M2CouncilSelectScreen.Request`；关 ⇒ 原样走 `ShowProposalSelection`），
+  并把 **10 处**返回点全部改为经它中转；`ShowProposalSelection` 的注释上写明"调用方一律走统一入口"。
+- **同类隐患排检**：把 `src/UI/` 下所有 `MBInformationManager.Show* / InformationManager.Show*`
+  逐条核对了 21 处，确认其余全部位于各自方法的"自绘关闭"分支之后（唯二例外是过场 CG 与
+  三条原生兜底路径本身）。**教训**：迁移一个流程时，除了"进入 + 各阶段"，
+  必须显式清点"**回退 / 重来**"这类跨阶段跳转。
+- **顺带修正一条误导文案**：替代支付失败的提示原为"请减少替代点数或改选更低档位"——
+  方向片面（替代点数**加大**省影响力但更花钱、**减小**反之）。现先判"缺影响力还是缺第纳尔"
+  再说怎么调。
+
+### Verified
+- 构建 **0 警告 0 错误**；`M2Choice.xml` 校验 `WELL_FORMED_OK`（画刷未找到项与本项目既有页面同源，属脚本在本目录下的已知噪声）。
+- 部署：DLL **267776** B、`M2Choice.xml` **5859ED50…**，dev ↔ `Modules\CalradiaRoundtable\` **SHA256 逐位一致**（部署时无进程占用）。
+- **待用户实机验收**：议事单/分城/协防/催办/政体五屏的开、关、选中、分页、ESC 与两个 MCM 开关对照。
+
 ## [未发版] - 2026-09-12（M2 材质定稿 + 四角包角五轮迭代 + 自建贴图路线证伪）
 
 ### Added — 视觉候选墙（临时调试页，用途随轮次改）

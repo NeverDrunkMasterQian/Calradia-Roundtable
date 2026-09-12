@@ -5,11 +5,12 @@ using TaleWorlds.Core;          // MBInformationManager
 using TaleWorlds.Library;       // InquiryElement / MultiSelectionInquiryData
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
+using CalradiaRoundtable.UI.Gauntlet;
 
 namespace CalradiaRoundtable.UI
 {
     /// <summary>
-    /// 御前会议 · 议事单（2026-09-10）。
+    /// 御前会议 · 议事单（2026-09-10 立；**2026-09-12 全套 UI 重建：改为自绘界面**）。
     ///
     /// 定位：御前会议是**玩家过问国是的统一入口**——玩家召集会议后先出这张单子，
     /// 由玩家挑"本次要议什么事"，再进入对应功能。
@@ -20,6 +21,12 @@ namespace CalradiaRoundtable.UI
     ///      对话菜单会越长越乱，且玩家要猜该用哪一条。
     /// 故对话只负责"开会"（见 RoundtableSubModule.RegisterConversationLines），
     /// 议题集中在此处，日后新增可议事项只需在 BuildAgenda 加一项、在 Route 给出去处。
+    ///
+    /// ⚠ 本轮（UI 重建）改了什么：展示层由原生 `MultiSelectionInquiryData` 换成
+    /// <see cref="M2ChoiceScreen"/>（通用选择界面）。**议题数据、路由逻辑一字未改**，
+    /// 只是"装进 InquiryElement"变成"装进 M2ChoiceItem"——这正是自绘化的正确姿势：
+    /// 动的是展示层，不动业务。
+    /// 原生路径**保留**作兜底（MCM「新版自绘界面」关掉即回退），与 `UiPort` 双实现口径一致。
     /// </summary>
     public static class PrivyCouncilUI
     {
@@ -59,10 +66,39 @@ namespace CalradiaRoundtable.UI
 
         private static void ShowAgenda(Kingdom kingdom)
         {
+            var items = BuildAgenda(kingdom);
+
+            if (M2Ui.Enabled)
+            {
+                // —— 自绘路径（默认）——
+                // 回调时机：M2ChoiceScreen 把"确认/取消"挂到**摘层后的下一帧**再执行，
+                // 故这里可以放心直接 Route（不会与自绘层同帧互踩）。
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("privy_agenda_title"),
+                    HeadLine = Localizer.Get("privy_agenda_desc") + "　点选一项，再按右下按钮开议。",
+                    SubLine = Localizer.Get("privy_agenda_hint_line"),
+                    FootNote = Localizer.Get("privy_agenda_footnote"),
+                    Items = items,
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("privy_agenda_confirm"),
+                    CancelLabel = Localizer.Get("privy_agenda_cancel"),
+                    LogTag = "[御前会议]",
+                    OnConfirm = ids =>
+                    {
+                        Reset();
+                        if (ids != null && ids.Count > 0) Route(kingdom, ids[0]);
+                    },
+                    OnCancel = Reset,
+                });
+                return;
+            }
+
+            // —— 原生兜底（MCM「新版自绘界面」关闭时走这条；全量迁移完成后再评估是否移除）——
             var data = new MultiSelectionInquiryData(
                 Localizer.Get("privy_agenda_title"),
                 Localizer.Get("privy_agenda_desc"),
-                BuildAgenda(kingdom),
+                ToInquiryElements(items),
                 true, 1, 1,
                 Localizer.Get("privy_agenda_confirm"), Localizer.Get("privy_agenda_cancel"),
                 (List<InquiryElement> sel) =>
@@ -92,59 +128,68 @@ namespace CalradiaRoundtable.UI
         /// 议事单：MOD 能影响、且适合由玩家在御前会议上提出的事项都列在这里。
         /// 现有五项——战略决议、城池分配（按身份分档）、协防、催办分封、议政体（后三项仅君主）；
         /// 日后新增可议事项在本方法追加一项、并在 <see cref="Route"/> 给出去处即可。
+        ///
+        /// 字段口径（自绘界面用）：`Title` 行主标题 / `Hint` 行右列短提示 /
+        /// `Detail` 选中后进详情带的长说明（原生路径只用到 Title 与 Detail）。
         /// </summary>
-        private static List<InquiryElement> BuildAgenda(Kingdom kingdom)
+        private static List<M2ChoiceItem> BuildAgenda(Kingdom kingdom)
         {
             bool playerRuler = RoundtableEngine.IsPlayerRuler(kingdom);
-            var options = new List<InquiryElement>
+            var items = new List<M2ChoiceItem>
             {
-                new InquiryElement("strategy", Localizer.Get("privy_agenda_strategy"), null, true,
+                new M2ChoiceItem("strategy", Localizer.Get("privy_agenda_strategy"), "自绘 · 六档同屏",
+                    true, null,
                     "重开圆桌会议，重新裁定本国的战略决议"
-                    + "（建设 / 防御 / 骚扰 / 袭击 / 远征 / 大远征）。"),
+                    + "（建设 / 防御 / 骚扰 / 袭击 / 远征 / 大远征）。"
+                    + "决议选择已是自绘界面：六档同屏横向对比、不滚动。"),
 
-                // —— M2 原型（临时项：自绘决议选择界面的迭代入口，M2 接入正式流程后移除）——
-                new InquiryElement("m2ui", "【M2 原型】决议选择（自绘）", null, true,
-                    "打开 M2 自绘 Gauntlet 决议选择原型：六档同屏横向对比，不滚动。"
-                    + "临时调试项，仅用于迭代观察，M2 接入正式流程后移除。"),
-
-                // —— M2 原生贴图候选墙（临时项）——
-                // 自建贴图已证不通（模块 GUI/SpriteParts 不被注册）。本页挑**原生自带贴图**来给装饰件去锯齿：
-                // ① 渐变类替换 3 条硬色带；② 实心圆角类替换阶梯倒角。选完回迁正式界面，本项移除。
-                new InquiryElement("m2mat", "【M2 测试】原生贴图候选墙（去锯齿）", null, true,
-                    "挑原生自带贴图给装饰件去锯齿：① 渐变候选 6 种（替换硬色带）；"
-                    + "② 圆角/填充候选 6 种（替换阶梯倒角）；③ 现方案 3 带 vs 6 带对照。"),
+                // 城池分配：君主是"处置"，封臣是"申领"——同一个议题，两种身份两种说法
+                new M2ChoiceItem("fief",
+                    playerRuler ? Localizer.Get("privy_agenda_fief_ruler")
+                                : Localizer.Get("privy_agenda_fief_vassal"),
+                    playerRuler ? "留 / 拍 / 赏" : $"{FiefCouncilUI.ClaimInfluenceCost} 影响力",
+                    true, null,
+                    playerRuler
+                        ? "处置王室名下的城池：维持持有、挂出去拍卖，或论功行赏分给某位封臣。"
+                        : $"向统治者家族申领一座尚未分配的城，须付 {FiefCouncilUI.ClaimInfluenceCost} 影响力。"),
             };
 
-            // 城池分配：君主是"处置"，封臣是"申领"——同一个议题，两种身份两种说法
-            options.Add(new InquiryElement("fief",
-                playerRuler ? Localizer.Get("privy_agenda_fief_ruler")
-                            : Localizer.Get("privy_agenda_fief_vassal"),
-                null, true,
-                playerRuler
-                    ? "处置王室名下的城池：维持持有、挂出去拍卖，或论功行赏分给某位封臣。"
-                    : $"向统治者家族申领一座尚未分配的城，须付 {FiefCouncilUI.ClaimInfluenceCost} 影响力。"));
-
-            // 以下两项只有统治者家族（君主）可议——都要动用国力，封臣无权发起
+            // 以下三项只有统治者家族（君主）可议——都要动用国力，封臣无权发起
             if (playerRuler)
             {
-                options.Add(new InquiryElement("defense", Localizer.Get("privy_agenda_defense"), null, true,
+                items.Add(new M2ChoiceItem("defense", Localizer.Get("privy_agenda_defense"), "调动守备",
+                    true, null,
                     "主动为一座城调拨守备，不等敌军压境；代价由被协防地区的繁荣度承担，"
                     + "城若属封臣领有则同时向其索取影响力。"));
 
-                options.Add(new InquiryElement("expedite", Localizer.Get("privy_agenda_expedite"), null, true,
+                items.Add(new M2ChoiceItem("expedite", Localizer.Get("privy_agenda_expedite"), "推进归属",
+                    true, null,
                     "把某座城的归属立刻推进：尚未定夺的现在定夺、竞标中的提前落槌、"
                     + "王室持有的立刻受理申领。"));
 
                 // 政体改革（2026-09-11 政体更新）：只有君主能改制度——
                 // 封臣的提案权本就是制度给的，谈不上改制度。
                 var gov = RoundtableEngine.GetGovernment(kingdom);
-                options.Add(new InquiryElement("government", Localizer.Get("privy_agenda_government"), null, true,
+                items.Add(new M2ChoiceItem("government", Localizer.Get("privy_agenda_government"), $"现为{gov.Name}",
+                    true, null,
                     $"本国现行政体：{gov.Name}。{gov.Summary}"
                     + $"改为其他政体需 {GovernmentUI.ReformInfluenceCost} 影响力与 "
                     + $"{GovernmentUI.ReformGoldCost} 第纳尔，并会引发一轮不忠震荡。"));
             }
 
-            return options;
+            return items;
+        }
+
+        /// <summary>自绘项 → 原生 `InquiryElement`（仅兜底路径用）。</summary>
+        private static List<InquiryElement> ToInquiryElements(List<M2ChoiceItem> items)
+        {
+            var list = new List<InquiryElement>();
+            foreach (var it in items)
+            {
+                // 原生弹窗只有"标题 + 悬浮说明"两段，故长说明放第五参数
+                list.Add(new InquiryElement(it.Id, it.Title, null, it.Enabled, it.Detail));
+            }
+            return list;
         }
 
         /// <summary>按所选议题跳到对应功能。</summary>
@@ -158,18 +203,9 @@ namespace CalradiaRoundtable.UI
                     return;
 
                 case "m2ui":
-                    // M2 原型：以当前国家状态直接打开自绘界面（不重播会议流程、不重算决议）。
-                    // 本入口绕过了 TriggerCouncil，必须补刷三角指数——否则 Id/Ego/SuperEgo 停在 0：
-                    // 支持度与通过分全为 0、代价吃满逆势乘子（2026-09-11 实测：骚扰 133 影响力、
-                    // 大远征 76.5 万第纳尔、支持 0/12）。
-                    var m2State = RoundtableEngine.GetState(kingdom);
-                    if (m2State != null) RoundtableEngine.RefreshNationalIndices(kingdom, m2State);
-                    Gauntlet.M2CouncilSelectScreen.Request(kingdom, m2State);
-                    return;
-
-                case "m2mat":
-                    // M2 视觉可行性测试页：不读游戏状态，只渲染样片（挂到地图屏的层）。
-                    Gauntlet.M2MaterialTestScreen.Request();
+                    // 2026-09-12 已删除入口：自绘决议选择已**正式接入** RoundtableUI.ShowCouncil，
+                    // 走「重议国是」（上面 case "strategy"）即可，原先的临时项与这条分支一并移除。
+                    RoundtableDiagnostics.LogError("[御前会议] 收到已下线的议程 m2ui（自绘决议选择已正式接入，请走「重议国是」）");
                     return;
 
                 case "fief":

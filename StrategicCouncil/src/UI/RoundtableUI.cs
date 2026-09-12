@@ -10,6 +10,7 @@ using TaleWorlds.Library;
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Core.Settings;
 using CalradiaRoundtable.Models;
+using CalradiaRoundtable.UI.Gauntlet;
 
 namespace CalradiaRoundtable.UI
 {
@@ -101,12 +102,71 @@ namespace CalradiaRoundtable.UI
             }
             catch { }
 
+            // ⚠ 2026-09-12 全套 UI 重建：**正式流程改走自绘决议选择界面**（M2CouncilSelect）。
+            //
+            // 为什么必须在这里改：`UiPort.ShowCouncil` 是引擎触发会议的唯一出口
+            // （战况触发 / 读档补弹 / 御前会议「重议国是」都走它）。此前它一律调原生六选一，
+            // 自绘屏只能从议事单的**临时项**进入 —— 于是"读档后自动发起的第一次会议"
+            // 看到的仍是原生界面（用户实测报告）。
+            //
+            // 交接口径（与自绘屏约定一致，勿改）：自绘屏只负责"选定哪一档"，
+            // 确认/退出分别接回 `ProposeFromExternal` / `AbstainFromExternal`，
+            // 与原生**共用同一条下游链路**（游说 → 代价确认 → 目标选择 → 落定），
+            // 保证"同一输入同一输出"。MCM「新版自绘界面」关闭即回退下面的原生路径。
+            if (M2Ui.Enabled)
+            {
+                // 新一轮会议：清空上次的游说记录（原生路径在 ShowProposalSelection 里清）
+                _lobbiedClans.Clear();
+                M2CouncilSelectScreen.Request(kingdom, state);
+                return;
+            }
+
+            // —— 原生路径（兜底，原样保留）——
+            ShowProposalSelection(kingdom, state);
+        }
+
+        /// <summary>
+        /// 替代支付失败时的提示。
+        ///
+        /// 2026-09-12 修正：原文只说"请减少替代点数"——**方向是错的/至少是片面的**：
+        /// 替代点数**加大**省影响力但更花钱，**减小**省钱但更花影响力；
+        /// 究竟该往哪边调，取决于缺的是哪一头。故这里先判"缺谁"再说怎么调。
+        /// </summary>
+        private static void NotifySubstituteShortfall(Clan playerClan, int influence, int gold)
+        {
+            string lack = playerClan.Influence < influence ? "影响力" : "第纳尔";
+            RoundtableDiagnostics.Notify(
+                $"财力不足以支付（需 影响力 {influence} / 第纳尔 {gold}，缺{lack}）。"
+                + "可调替代点数（加大＝省影响力多花钱，减小＝省钱多花影响力），或返回改选更低档位。");
+        }
+
+        /// <summary>
+        /// **回到第一阶段选档**：自绘 / 原生两条路径的唯一入口。
+        ///
+        /// ⚠ 存在的理由（真机实测踩过，别再改回去）：所有"返回重选档位"的路径
+        /// （游说取消 / 代价确认取消 / 付不起退回 / 目标选择取消）原先**直接调
+        /// `ShowProposalSelection`**，那是原生函数，于是绕过了 MCM 的自绘开关——
+        /// 表现为"财力不足退回后弹出的还是旧的原生六选一"（用户截图报告）。
+        /// 自绘化之后，"回到第一阶段"必须走本方法，由它按开关决定去哪一边。
+        /// </summary>
+        private static void ReturnToProposalSelection(Kingdom kingdom, KingdomState state)
+        {
+            if (M2Ui.Enabled)
+            {
+                // 与 ShowCouncil 的自绘分支同口径：新一轮选档要清掉上一轮的游说记录
+                //（原生路径在 ShowProposalSelection 里清，自绘路径在这里清）
+                _lobbiedClans.Clear();
+                M2CouncilSelectScreen.Request(kingdom, state);
+                return;
+            }
+
             ShowProposalSelection(kingdom, state);
         }
 
         /// <summary>
         /// 第一阶段：动员等级六选一（"打什么仗"）。
         /// 单独成法，是因为第二阶段点"返回"要回到这里——回到时不再重播过场动画。
+        /// ⚠ 调用方一律走 <see cref="ReturnToProposalSelection"/>，不要直接调本方法。
         /// </summary>
         private static void ShowProposalSelection(Kingdom kingdom, KingdomState state)
         {
@@ -180,6 +240,57 @@ namespace CalradiaRoundtable.UI
             int maxSubstitute = ResolutionCost.MaxSubstituteInfluence(state, playerClan, level);
             int perInfluence = RoundtableSettings.Instance?.GoldPerInfluence ?? 1000;
 
+            // —— 自绘路径（默认）：通用界面的**数字键盘模式**（第二套组件）——
+            if (M2Ui.Enabled)
+            {
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("substitute_title"),
+                    HeadLine = $"提案「{DraftGenerator.NameOf(level)}」的基础代价：影响力 {baseInfluence}；"
+                             + $"本档最多可用第纳尔替代 {maxSubstitute} 点（1 点 = {perInfluence} 第纳尔）。"
+                             + (lobbyGold > 0 ? $" 另有游说费 {lobbyGold} 第纳尔（不可替代）。" : ""),
+                    SubLine = "用右侧键盘输入要替代的点数；0 表示全部付影响力。",
+                    FootNote = "输入替代点数后，下方会实时显示最终代价；按右下按钮继续。",
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("substitute_confirm"),
+                    CancelLabel = Localizer.Get("substitute_cancel"),
+                    LogTag = "[提案代价]",
+                    NumberInput = new M2NumberInputSpec
+                    {
+                        Min = 0,
+                        Max = maxSubstitute,
+                        Initial = 0,
+                        UnitLabel = "点",
+                        StepSmall = 1,
+                        StepLarge = 10,
+                        // ⚠ Preview 必须是纯函数：ApplySubstitute 只做算术、无副作用（已核验源码）
+                        Preview = v =>
+                        {
+                            ResolutionCost.ApplySubstitute(state, playerClan, level, v, lobbyGold,
+                                out int inf, out int gold);
+                            bool ok = ResolutionCost.CanAfford(playerClan, inf, gold);
+                            return $"替代 {v} 点 ⇒ 影响力 {inf} / 第纳尔 {gold}"
+                                 + (ok ? "" : "\n⚠ 财力不足：请减少替代点数，或返回改选更低档位。");
+                        },
+                        OnConfirm = v =>
+                        {
+                            ResolutionCost.ApplySubstitute(state, playerClan, level, v, lobbyGold,
+                                out int influence, out int gold);
+                            if (!ResolutionCost.CanAfford(playerClan, influence, gold))
+                            {
+                                NotifySubstituteShortfall(playerClan, influence, gold);
+                                ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state));
+                                return;
+                            }
+                            ContinueProposal(kingdom, state, playerClan, level, isRuler, influence, gold);
+                        },
+                    },
+                    // 取消：回到重选档位（与原生 TextInquiryData 的取消语义一致）
+                    OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
+                });
+                return;
+            }
+
             var sb = new StringBuilder();
             sb.AppendLine($"提案「{DraftGenerator.NameOf(level)}」的基础代价：影响力 {baseInfluence}。");
             sb.AppendLine($"本档最多可用第纳尔替代 {maxSubstitute} 点（1 点影响力 = {perInfluence} 第纳尔）。");
@@ -204,16 +315,15 @@ namespace CalradiaRoundtable.UI
 
                     if (!ResolutionCost.CanAfford(playerClan, influence, gold))
                     {
-                        RoundtableDiagnostics.Notify(
-                            $"财力不足以支付（需 影响力 {influence} / 第纳尔 {gold}）。请减少替代点数或改选更低档位。");
-                        ShowInquiryNextFrame(() => ShowProposalSelection(kingdom, state));
+                        NotifySubstituteShortfall(playerClan, influence, gold);
+                        ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state));
                         return;
                     }
 
                     ContinueProposal(kingdom, state, playerClan, level, isRuler, influence, gold);
                 },
                 // 取消：回到重选档位（代价确认的局部变量不在本方法作用域，故不回弹它）
-                () => ShowInquiryNextFrame(() => ShowProposalSelection(kingdom, state)),
+                () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
                 false)));
         }
 
@@ -338,7 +448,7 @@ namespace CalradiaRoundtable.UI
         {
             _lobbiedClans.Clear();
             var monarch = kingdom.RulingClan;
-            var lobbyable = new List<InquiryElement>();
+            var lobbyable = new List<M2ChoiceItem>();
             int perVote = ResolutionCost.LobbyGoldCost(1);   // 单价一次算出，循环内共用
 
             foreach (var c in kingdom.Clans)
@@ -348,8 +458,10 @@ namespace CalradiaRoundtable.UI
                 if (support >= SupportThreshold) continue;   // 已支持：无需游说
 
                 string stance = support > NeutralStanceThreshold ? "中立" : "反对";
-                string hint = $"当前立场：{stance}（支持度 {support:F0}）· 游说花费 {perVote} 第纳尔/票";
-                lobbyable.Add(new InquiryElement(c, c.Name?.ToString() ?? c.StringId, null, true, hint));
+                string detail = $"当前立场：{stance}（支持度 {support:F0}）· 游说花费 {perVote} 第纳尔/票；"
+                              + "勾选后把该家族对此档的支持度拉满（等同押上影响力附议）。";
+                lobbyable.Add(new M2ChoiceItem(c.StringId, c.Name?.ToString() ?? c.StringId,
+                    $"{stance} · {support:F0}", true, null, detail));
             }
 
             if (lobbyable.Count == 0)
@@ -357,6 +469,40 @@ namespace CalradiaRoundtable.UI
                 // 没有可游说的家族（都已支持）→ 直接进代价确认
                 ShowCostConfirmation(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler);
                 return;
+            }
+
+            // —— 自绘路径（默认）：多选列表，右下「确认游说」/「不游说，直接提案」——
+            if (M2Ui.Enabled)
+            {
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("lobby_title"),
+                    HeadLine = $"你提案「{DraftGenerator.NameOf(level)}」——可花钱游说其他家族，把它们的票拉到你这边："
+                             + $"每票 {perVote} 第纳尔（100% 可替代），已支持你的家族不在此列。",
+                    SubLine = $"提案本身代价：{ResolutionCost.DescribeCost(influenceCost, goldCost)}",
+                    FootNote = "勾选要游说的家族（可多选），按右下按钮一并付费；也可按「不游说，直接提案」跳过。",
+                    Items = lobbyable,
+                    MultiSelect = true,
+                    PrimaryLabel = Localizer.Get("lobby_confirm"),
+                    CancelLabel = Localizer.Get("lobby_skip"),
+                    LogTag = "[游说]",
+                    OnConfirm = ids => ConfirmLobby(kingdom, state, playerClan, level,
+                        influenceCost, goldCost, opponents, isRuler, ids),
+                    // 「不游说，直接提案」：跳过游说、直接进入代价确认（ShowCostConfirmation 内部已挂到下一帧）。
+                    // 这里若退回第一阶段重选档位，就与按钮文案不符了——属最伤信任的文案/行为漂移。
+                    OnCancel = () => ShowCostConfirmation(kingdom, state, playerClan, level,
+                        influenceCost, goldCost, opponents, isRuler),
+                });
+                return;
+            }
+
+            // —— 原生兜底（MCM「新版自绘界面」关闭时走这条）——
+            var nativeOptions = new List<InquiryElement>();
+            foreach (var item in lobbyable)
+            {
+                var clan = Clan.All.FirstOrDefault(x => x.StringId == item.Id);
+                if (clan != null)
+                    nativeOptions.Add(new InquiryElement(clan, item.Title, null, true, item.Detail));
             }
 
             var sb = new StringBuilder();
@@ -368,16 +514,14 @@ namespace CalradiaRoundtable.UI
             var data = new MultiSelectionInquiryData(
                 Localizer.Get("lobby_title"),
                 sb.ToString(),
-                lobbyable,
+                nativeOptions,
                 true,   // 允许退出
                 0,      // 至少 0 项（可不选 = 不游说）
-                lobbyable.Count,
+                nativeOptions.Count,
                 Localizer.Get("lobby_confirm"),
                 Localizer.Get("lobby_skip"),
-                (List<InquiryElement> sel) =>
-                    ConfirmLobby(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler, sel),
-                // 「不游说，直接提案」：跳过游说、直接进入代价确认（ShowCostConfirmation 内部已挂到下一帧）。
-                // 这里若退回第一阶段重选档位，就与按钮文案不符了——属最伤信任的文案/行为漂移。
+                (List<InquiryElement> sel) => ConfirmLobby(kingdom, state, playerClan, level,
+                    influenceCost, goldCost, opponents, isRuler, ToClanIds(sel)),
                 (List<InquiryElement> sel) => ShowCostConfirmation(
                     kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler),
                 "", false);
@@ -385,19 +529,29 @@ namespace CalradiaRoundtable.UI
             MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
         }
 
+        /// <summary>原生勾选结果 → 家族 StringId 列表（自绘与原生两条路径的统一入参口径）。</summary>
+        private static List<string> ToClanIds(List<InquiryElement> selected)
+        {
+            var ids = new List<string>();
+            if (selected == null) return ids;
+            foreach (var e in selected)
+                if (e.Identifier is Clan c && c != null) ids.Add(c.StringId);
+            return ids;
+        }
+
         /// <summary>
         /// 游说确认：记录被选中的家族，预览游说后的支持度，再进入合并代价确认（提案 + 游说一并付费）。
         /// </summary>
         private static void ConfirmLobby(
             Kingdom kingdom, KingdomState state, Clan playerClan, MobilizationLevel level,
-            int influenceCost, int goldCost, List<Clan> opponents, bool isRuler, List<InquiryElement> selected)
+            int influenceCost, int goldCost, List<Clan> opponents, bool isRuler, List<string> clanIds)
         {
             _lobbiedClans.Clear();
-            if (selected != null)
+            if (clanIds != null)
             {
-                foreach (var e in selected)
+                foreach (var id in clanIds)
                 {
-                    if (e.Identifier is Clan c && c != null) _lobbiedClans.Add(c.StringId);
+                    if (!string.IsNullOrEmpty(id)) _lobbiedClans.Add(id);
                 }
             }
 
@@ -524,6 +678,68 @@ namespace CalradiaRoundtable.UI
                 ? "是否提案？"
                 : "⚠ 财力不足，无法推行该提案——请改选更低烈度的档位，或减少游说的家族数。");
 
+            // —— 自绘路径（默认）：一行"确认并提案" + 会议头摊开反对派 + 详情带摊开总账 ——
+            // ⚠ 文案要压进三层（会议头 2 行 / 信息行 1 行 / 详情带 ≈4 行），比原生 sb 紧：
+            //   详情带高度由 prefab 定死（SuggestedHeight 118），超出的会被裁，
+            //   故反对派只列前 4 家 + 计数（与原生同口径，只是更紧）。
+            if (M2Ui.Enabled)
+            {
+                string oppLine = "以下领主不同意："
+                    + string.Join("、", opponents.Take(4).Select(c => c.Name.ToString()))
+                    + (opponents.Count > 4 ? $" 等共 {opponents.Count} 家" : "");
+
+                var detail = new StringBuilder();
+                detail.Append($"总开销：{ResolutionCost.DescribeCost(influenceCost, totalGold)}");
+                detail.Append($"\n当前财力：影响力 {playerClan.Influence:F0} / 第纳尔 {playerClan.Leader?.Gold ?? playerClan.Gold}");
+                if (lobbyCount > 0)
+                    detail.Append($"\n游说：买下 {lobbyCount} 票 · {lobbyGold} 第纳尔"
+                        + (previewScore.HasValue ? $" · 预计支持度 {previewScore.Value:F0}" : ""));
+                detail.Append(affordable
+                    ? "\n确认后即按此代价推行该提案（代价在决议真正落定时才扣）。"
+                    : "\n⚠ 财力不足，无法推行该提案——请返回改选更低烈度的档位，或减少游说的家族数。");
+
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("proposal_cost_title"),
+                    HeadLine = $"你提案「{DraftGenerator.NameOf(level)}」——{oppLine}",
+                    SubLine = $"总开销：{ResolutionCost.DescribeCost(influenceCost, totalGold)}"
+                              + (lobbyCount > 0 ? $"（含游说 {lobbyGold} 第纳尔）" : ""),
+                    FootNote = affordable
+                        ? "点击下方一行即选中，按右下按钮确认提案；按「返回」重选档位。"
+                        : "⚠ 财力不足：请按「返回」改选更低烈度的档位，或减少游说的家族数。",
+                    Items = new List<M2ChoiceItem>
+                    {
+                        new M2ChoiceItem("ok",
+                            affordable ? "确认并提案" : "财力不足，无法提案",
+                            affordable ? ResolutionCost.DescribeCost(influenceCost, totalGold) : "付不起",
+                            affordable,
+                            "付不起：需 " + ResolutionCost.DescribeCost(influenceCost, totalGold),
+                            detail.ToString()),
+                    },
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("proposal_cost_confirm"),
+                    CancelLabel = Localizer.Get("proposal_cost_cancel"),
+                    LogTag = "[提案代价]",
+                    OnConfirm = ids =>
+                    {
+                        // 该档位允许用钱替代时，先让玩家自己决定替代多少（变更案 §6.1 第 2 步）。
+                        // 此前是按档位的固定比例自动替代，玩家只能全盘接受。
+                        if (ResolutionCost.MaxSubstituteInfluence(state, playerClan, level) > 0)
+                        {
+                            ShowSubstituteInput(kingdom, state, playerClan, level, totalGold, opponents, isRuler);
+                            return;
+                        }
+                        // 二次核验：即使按钮可见（或将来改动绕过界面）也不放行付不起的提案
+                        if (!ResolutionCost.CanAfford(playerClan, influenceCost, totalGold)) return;
+                        // 此处**只放行、不扣费**：后面还有"选国 / 选具体目标"两步，玩家在那里点"返回"合法；
+                        // 若此刻就扣，中途退出即成"钱花了、决议没定"（实测：付了 42636 却没落定大远征）。
+                        ContinueProposal(kingdom, state, playerClan, level, isRuler, influenceCost, totalGold);
+                    },
+                    OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
+                });
+                return;
+            }
+
             // 挂到下一帧再弹：与 ShowInquiryNextFrame 同理——当前问询（六选一）的回调里直接弹新框，
             // 新框会被紧接着的"关闭旧框"动作一并关掉/卡住，须避开同帧时序。
             ShowInquiryNextFrame(() => InformationManager.ShowInquiry(new InquiryData(
@@ -552,7 +768,7 @@ namespace CalradiaRoundtable.UI
                     // 扣费推迟到 FinalizeResolution 真正落定决议时。
                     ContinueProposal(kingdom, state, playerClan, level, isRuler, influenceCost, totalGold);
                 },
-                () => ShowInquiryNextFrame(() => ShowProposalSelection(kingdom, state)),
+                () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
                 ""), true, false));
         }
 
@@ -586,6 +802,39 @@ namespace CalradiaRoundtable.UI
                 return;
             }
 
+            // —— 自绘路径（默认）：一屏列出候选据点，单行一项 ——
+            if (M2Ui.Enabled)
+            {
+                var items = candidates.Select(s => new M2ChoiceItem(
+                    s.StringId,
+                    s.Name?.ToString() ?? "",
+                    DraftGenerator.TargetKindOf(level),
+                    true, null,
+                    $"{DraftGenerator.TargetKindOf(level)} · {s.MapFaction?.Name?.ToString() ?? ""}（{s.Name}）"
+                    + " —— 选中即把它定为主攻目标。")).ToList();
+
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("target_title"),
+                    HeadLine = Localizer.Get("target_desc", DraftGenerator.NameOf(level),
+                        DraftGenerator.TargetKindOf(level)),
+                    SubLine = $"候选按离我方疆域由近及远排序，最多列出 {MaxTargetOptions} 处。",
+                    FootNote = "点选一处作为主攻目标，再按右下按钮落定决议；按「返回」重选档位。",
+                    Items = items,
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("target_confirm"),
+                    CancelLabel = Localizer.Get("target_back"),
+                    LogTag = "[提案目标]",
+                    OnConfirm = ids =>
+                    {
+                        var target = Settlement.All.FirstOrDefault(x => x.StringId == ids[0]);
+                        FinalizeResolution(kingdom, state, playerClan, level, target, true, influenceCost, goldCost);
+                    },
+                    OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
+                });
+                return;
+            }
+
             var options = new List<InquiryElement>();
             foreach (var settlement in candidates)
             {
@@ -610,7 +859,7 @@ namespace CalradiaRoundtable.UI
                     FinalizeResolution(kingdom, state, playerClan, level, sel[0].Identifier as Settlement, true,
                         influenceCost, goldCost);
                 },
-                (List<InquiryElement> sel) => ShowInquiryNextFrame(() => ShowProposalSelection(kingdom, state)),
+                (List<InquiryElement> sel) => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
                 "",     // 音效路径
                 false); // 不插队
 
@@ -633,6 +882,40 @@ namespace CalradiaRoundtable.UI
                 RoundtableDiagnostics.Notify(Localizer.Get("target_none", "国家"));
                 FinalizeResolution(kingdom, state, playerClan, MobilizationLevel.GreatExpedition, null, true,
                     influenceCost, goldCost);
+                return;
+            }
+
+            // —— 自绘路径（默认）：一屏列出可远征的敌国，单行一项 ——
+            if (M2Ui.Enabled)
+            {
+                var items = candidates.Select(k =>
+                {
+                    int fiefs = k.Fiefs != null ? k.Fiefs.Count : 0;
+                    return new M2ChoiceItem(k.StringId, k.Name?.ToString() ?? "", $"领地 {fiefs} 处",
+                        true, null,
+                        $"远征目标国 · 领地 {fiefs} 处 —— 选中后决议锁该国的全国加成，"
+                        + "具体据点由 AI 在类型加成下自行挑选。");
+                }).ToList();
+
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("target_title"),
+                    HeadLine = Localizer.Get("target_kingdom_desc"),
+                    SubLine = "多国交战时取其一为主攻国；这个选择决定全国加成落在谁头上。",
+                    FootNote = "点选一个国家作为远征主攻对象，再按右下按钮落定决议；按「返回」重选档位。",
+                    Items = items,
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("target_confirm"),
+                    CancelLabel = Localizer.Get("target_back"),
+                    LogTag = "[提案目标]",
+                    OnConfirm = ids =>
+                    {
+                        var target = Kingdom.All.FirstOrDefault(x => x.StringId == ids[0]);
+                        FinalizeResolution(kingdom, state, playerClan, MobilizationLevel.GreatExpedition,
+                            null, true, influenceCost, goldCost, target);
+                    },
+                    OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
+                });
                 return;
             }
 
@@ -659,7 +942,7 @@ namespace CalradiaRoundtable.UI
                     FinalizeResolution(kingdom, state, playerClan, MobilizationLevel.GreatExpedition,
                         null, true, influenceCost, goldCost, sel[0].Identifier as Kingdom);
                 },
-                (List<InquiryElement> sel) => ShowInquiryNextFrame(() => ShowProposalSelection(kingdom, state)),
+                (List<InquiryElement> sel) => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
                 "",     // 音效路径
                 false); // 不插队
 

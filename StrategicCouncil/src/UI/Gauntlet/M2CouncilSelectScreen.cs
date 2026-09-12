@@ -3,9 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using TaleWorlds.CampaignSystem;
-using TaleWorlds.Engine.GauntletUI;
-using TaleWorlds.ScreenSystem;
-using TaleWorlds.TwoDimension;
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
 
@@ -47,17 +44,16 @@ namespace CalradiaRoundtable.UI.Gauntlet
 
         private const string LayerName = "M2CouncilSelectLayer";
 
-        private static ScreenBase _hostScreen;
-        private static GauntletLayer _layer;
-        private static M2CouncilSelectViewModel _viewModel;
-
         /// <summary>
-        /// 开屏时按需加载的精灵类别（卷轴卡用 SPKingdom\Decision\option，属 ui_kingdom 类别）。
-        /// 该类别只在原版王国界面打开时才加载——直接开层时贴图缺失，画刷渲染为空
-        /// （2026-09-11 实测：卡片底完全消失）。照抄原版 GauntletKingdomScreen 的生命周期：
-        /// OnActivate 里 LoadSpriteCategory、OnDeactivate 里 Unload，我们对应 Open/Close。
+        /// 通用层控制器（2026-09-12 全套 UI 重建时接入）：
+        /// 挂层/摘层、输入接通、**精灵类别显式加载**（卷轴卡用 SPKingdom\Decision\option，属 ui_kingdom
+        /// 类别；该类别只在原版王国界面打开时才加载，不显式加载则贴图缺失、画刷渲染为空——
+        /// 2026-09-11 实测卡片底完全消失）、ESC 轮询、以及**开关屏时暂停/还原战役时间**，
+        /// 全部收在 M2LayerHost 一处，与本 MOD 其余自绘界面共用同一套写法。
         /// </summary>
-        private static SpriteCategory _spriteCategory;
+        private static readonly M2LayerHost Host = new M2LayerHost("[M2]", LayerName);
+
+        private static M2CouncilSelectViewModel _viewModel;
 
         private static Kingdom _kingdom;
         private static KingdomState _state;
@@ -68,7 +64,6 @@ namespace CalradiaRoundtable.UI.Gauntlet
         private static List<CardData> _cards;
         private static int _selected = -1;
 
-        private static bool _open;
         private static bool _pendingOpen;
         private static Kingdom _pendingKingdom;
         private static KingdomState _pendingState;
@@ -85,7 +80,7 @@ namespace CalradiaRoundtable.UI.Gauntlet
                 RoundtableDiagnostics.LogError("[M2] Request 被拒：kingdom 或 state 为 null（该国尚无状态数据）");
                 return;
             }
-            if (_open)
+            if (Host.IsOpen || _pendingOpen)
             {
                 RoundtableDiagnostics.LogError("[M2] Request 被拒：界面已打开（重复请求）");
                 return;
@@ -109,8 +104,10 @@ namespace CalradiaRoundtable.UI.Gauntlet
 
             try
             {
-                Open();
-                RoundtableDiagnostics.Log("[M2] 决议选择原型已挂到地图屏（层 " + LayerName + "）");
+                if (Open())
+                    RoundtableDiagnostics.Log("[M2] 决议选择界面已挂到地图屏（层 " + LayerName + "）");
+                else
+                    Close();   // 挂层失败：把事件订阅与静态状态一并复位，避免卡住后续会议
             }
             catch (Exception ex)
             {
@@ -127,7 +124,7 @@ namespace CalradiaRoundtable.UI.Gauntlet
         /// </summary>
         public static void ProcessPendingHandoff()
         {
-            if (_open && TaleWorlds.InputSystem.Input.IsKeyPressed(TaleWorlds.InputSystem.InputKey.Escape))
+            if (Host.IsOpen && TaleWorlds.InputSystem.Input.IsKeyPressed(TaleWorlds.InputSystem.InputKey.Escape))
             {
                 RoundtableDiagnostics.Log("[M2] ESC 关闭（未做任何决定）");
                 Close();
@@ -141,15 +138,9 @@ namespace CalradiaRoundtable.UI.Gauntlet
 
         // ———— 开 / 关（挂层模式）———
 
-        private static void Open()
+        /// <summary>装配数据并挂层。返回 false 表示没挂上（调用方据此复位，避免卡住后续会议）。</summary>
+        private static bool Open()
         {
-            var host = ScreenManager.TopScreen;
-            if (host == null)
-            {
-                RoundtableDiagnostics.LogError("[M2] 没有宿主屏（TopScreen 为 null）——只在地图上可用");
-                return;
-            }
-
             _kingdom = _pendingKingdom;
             _state = _pendingState;
             _playerClan = Clan.PlayerClan;
@@ -184,23 +175,9 @@ namespace CalradiaRoundtable.UI.Gauntlet
             _viewModel.ConfirmRequested += OnConfirmRequested;
             _viewModel.AbstainRequested += OnAbstainRequested;
 
-            _hostScreen = host;
-            // 层序 500：地图名牌（马凯布等部队标记）所在的层序更高，序 1 时会浮在我们的面板之上
-            // 且可交互（用户实测）；500 同样压过百科层 310（skill 参考经验）。挂层时整层盖住地图全部 UI。
-            _layer = new GauntletLayer(LayerName, 500, false);
-            _layer.IsFocusLayer = true;
-            _hostScreen.AddLayer(_layer);
-
-            // 输入接通照抄 M1 实测结论：SetInputRestrictions 无参（等价 (true, All)），
-            // 其 IL 会顺带 SetMouseVisibility，鼠标可见性由它负责，不再另设。
-            _layer.InputRestrictions.SetInputRestrictions();
-            // 卷轴卡贴图属 ui_kingdom 类别，须显式加载（在 LoadMovie 之前，装配时精灵必须在场）
-            _spriteCategory = UIResourceManager.LoadSpriteCategory("ui_kingdom");
-
-            _layer.LoadMovie(MovieName, _viewModel);
-            _open = true;
-
-            RoundtableDiagnostics.Log($"[M2] 宿主屏={host.GetType().Name}，层已加载 movie={MovieName}");
+            // 挂层交给通用层控制器（层序 500 / 输入接通 / ui_kingdom 精灵类别 / 暂停战役时间 都在它里面）。
+            // 卷轴卡的贴图属 ui_kingdom 类别，必须显式加载且在 LoadMovie 之前——故作为参数传进去。
+            return Host.Open(MovieName, _viewModel, "ui_kingdom");
         }
 
         // ⚠ 地图交互封锁不需要任何额外代码（2026-09-11 反编译实证 + 用户实测修正）：
@@ -219,32 +196,12 @@ namespace CalradiaRoundtable.UI.Gauntlet
                 _viewModel.AbstainRequested -= OnAbstainRequested;
             }
 
-            try
-            {
-                if (_layer != null && _hostScreen != null && _hostScreen.HasLayer(_layer))
-                {
-                    _layer.IsFocusLayer = false;
-                    ScreenManager.TryLoseFocus(_layer);
-                    _hostScreen.RemoveLayer(_layer);
-                }
-            }
-            catch (Exception ex)
-            {
-                // 宿主屏可能在挂层期间被弹掉（进了城内菜单等），摘层失败只留痕、不拖垮游戏
-                RoundtableDiagnostics.LogError($"[M2] 摘层异常：{ex.GetType().Name}: {ex.Message}");
-            }
+            // 摘层 / 卸载精灵类别 / 还原战役时间：全部由通用层控制器处理（幂等，未开时无副作用）
+            Host.Close();
 
-            _layer = null;
             _viewModel = null;
-            if (_spriteCategory != null)
-            {
-                _spriteCategory.Unload();   // 对称卸载（原版 OnDeactivate 同款）
-                _spriteCategory = null;
-            }
-            _hostScreen = null;
             _cards = null;
             _selected = -1;
-            _open = false;
         }
 
         // ———— 交互 ————

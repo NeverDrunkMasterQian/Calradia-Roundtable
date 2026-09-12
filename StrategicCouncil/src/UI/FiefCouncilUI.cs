@@ -7,6 +7,7 @@ using TaleWorlds.Core;          // MBInformationManager
 using TaleWorlds.Library;       // InquiryElement / MultiSelectionInquiryData
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
+using CalradiaRoundtable.UI.Gauntlet;
 
 namespace CalradiaRoundtable.UI
 {
@@ -22,11 +23,18 @@ namespace CalradiaRoundtable.UI
     /// 沿用本 MOD 的"挂起下一帧再弹"范式，避开对话菜单与问询框同帧互相吞噬。
     /// 两级问询（先选城、再选处置方式）靠 _pendingSettlement 递进：第一级回调置位后，
     /// 下一帧由 ProcessPending 推进到第二级，避免在一帧内连弹两框。
+    ///
+    /// ⚠ 2026-09-12 全套 UI 重建：展示层换成自绘 <see cref="M2ChoiceScreen"/>。
+    /// 自绘路径下第二级的标识由"对象"改为**字符串**（`clan:<StringId>` 前缀承载家族选择），
+    /// 其余分支与引擎调用一字未改；原生路径保留作兜底（MCM「新版自绘界面」关闭即回退）。
     /// </summary>
     public static class FiefCouncilUI
     {
         /// <summary>封臣申领一次需付的影响力代价——张口要城不能免费。</summary>
         public const int ClaimInfluenceCost = 200;
+
+        /// <summary>第二级里"分给某家族"这一类的标识前缀（后面接 Clan.StringId）。</summary>
+        private const string ClanPrefix = "clan:";
 
         private static Kingdom _pendingKingdom;
         private static Settlement _pendingSettlement;
@@ -78,6 +86,46 @@ namespace CalradiaRoundtable.UI
             }
 
             bool playerRuler = RoundtableEngine.IsPlayerRuler(kingdom);
+            string headLine = playerRuler
+                ? Localizer.Get("fief_council_pick_ruler")
+                : Localizer.Get("fief_council_pick_vassal", ClaimInfluenceCost);
+
+            if (M2Ui.Enabled)
+            {
+                var items = list.Select(s =>
+                {
+                    int price = FiefAuctionEngine.EstimatePrice(s);
+                    return new M2ChoiceItem(s.StringId, s.Name.ToString(), $"评估价 {price}", true, null,
+                        $"「{s.Name}」评估价 {price}。"
+                        + (playerRuler
+                            ? "选中后决定：维持王室持有 / 挂出拍卖 / 论功行赏分给某位封臣。"
+                            : $"选中后申领，须付 {ClaimInfluenceCost} 影响力；获批与否看与君主的关系门槛。"));
+                }).ToList();
+
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("fief_council_title"),
+                    HeadLine = headLine,
+                    SubLine = Localizer.Get("ui_choice_hint_line"),
+                    FootNote = Localizer.Get("ui_choice_footnote"),
+                    Items = items,
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("fief_council_next"),
+                    CancelLabel = Localizer.Get("fief_council_cancel"),
+                    LogTag = "[分封]",
+                    OnConfirm = ids =>
+                    {
+                        // 只置位、不弹窗：第二级由下一帧的 ProcessPending 推进（一帧只弹一屏）
+                        _showing = false;
+                        var s = Settlement.All.FirstOrDefault(x => x.StringId == ids[0]);
+                        if (s != null) _pendingSettlement = s;
+                        else Reset();
+                    },
+                    OnCancel = Reset,
+                });
+                return;
+            }
+
             var options = list.Select(s => new InquiryElement(
                     s, s.Name.ToString(), null, true,
                     $"评估价 {FiefAuctionEngine.EstimatePrice(s)}")
@@ -85,9 +133,7 @@ namespace CalradiaRoundtable.UI
 
             var data = new MultiSelectionInquiryData(
                 Localizer.Get("fief_council_title"),
-                playerRuler
-                    ? Localizer.Get("fief_council_pick_ruler")
-                    : Localizer.Get("fief_council_pick_vassal", ClaimInfluenceCost),
+                headLine,
                 options, true, 1, 1,
                 Localizer.Get("fief_council_next"), Localizer.Get("fief_council_cancel"),
                 (List<InquiryElement> sel) =>
@@ -109,6 +155,67 @@ namespace CalradiaRoundtable.UI
             var state = RoundtableEngine.GetOrCreateState(kingdom);
             bool playerRuler = RoundtableEngine.IsPlayerRuler(kingdom);
             string sName = settlement.Name.ToString();
+            int price = FiefAuctionEngine.EstimatePrice(settlement);
+
+            if (M2Ui.Enabled)
+            {
+                var items = new List<M2ChoiceItem>();
+
+                if (playerRuler)
+                {
+                    items.Add(new M2ChoiceItem("keep", Localizer.Get("fief_council_keep"), "暂不分配", true, null,
+                        "维持王室持有、暂不分配；封臣日后可提出申领，由你定夺批不批。"));
+                    items.Add(new M2ChoiceItem("auction", Localizer.Get("fief_council_auction"),
+                        $"{FiefAuctionEngine.AuctionDurationDays} 天后落槌", true, null,
+                        $"立即挂出拍卖，{FiefAuctionEngine.AuctionDurationDays} 天后价高者得。"));
+
+                    // 论功行赏的候选：领地尚不算多的封臣，按影响力排序，最多 8 个
+                    foreach (var clan in GrantCandidates(kingdom))
+                    {
+                        items.Add(new M2ChoiceItem(ClanPrefix + clan.StringId,
+                            Localizer.Get("fief_council_grant_to", clan.Name.ToString()), "免费分封", true, null,
+                            $"免费分给 {clan.Name}，不收第纳尔。"));
+                    }
+                }
+                else
+                {
+                    items.Add(new M2ChoiceItem("claim",
+                        Localizer.Get("fief_council_claim", ClaimInfluenceCost),
+                        $"付 {ClaimInfluenceCost} 影响力", true, null,
+                        $"付出 {ClaimInfluenceCost} 影响力向君主申领「{sName}」；获批与否看与君主的关系门槛，"
+                        + "被驳回会加一分不忠。"));
+                }
+
+                items.Add(new M2ChoiceItem("back", Localizer.Get("fief_council_back"), "返回重选", true, null,
+                    "返回第一级，重新挑一座城。"));
+
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("fief_council_title"),
+                    HeadLine = $"「{sName}」（评估价 {price}）——你要如何处置？",
+                    SubLine = Localizer.Get("ui_choice_hint_line"),
+                    FootNote = Localizer.Get("ui_choice_footnote"),
+                    Items = items,
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("fief_council_confirm"),
+                    CancelLabel = Localizer.Get("fief_council_cancel"),
+                    LogTag = "[分封]",
+                    OnConfirm = ids =>
+                    {
+                        try { Apply(kingdom, state, settlement, ids[0]); }
+                        catch (Exception ex)
+                        {
+                            RoundtableDiagnostics.LogError($"[分封] 御前会议处置异常：{ex.GetType().Name}: {ex.Message}");
+                        }
+                        finally
+                        {
+                            _showing = false;   // 无论成败都要放行，避免卡住入口
+                        }
+                    },
+                    OnCancel = Reset,
+                });
+                return;
+            }
 
             var options = new List<InquiryElement>();
 
@@ -140,14 +247,17 @@ namespace CalradiaRoundtable.UI
 
             var data = new MultiSelectionInquiryData(
                 Localizer.Get("fief_council_title"),
-                $"「{sName}」（评估价 {FiefAuctionEngine.EstimatePrice(settlement)}）——你要如何处置？",
+                $"「{sName}」（评估价 {price}）——你要如何处置？",
                 options, true, 1, 1,
                 Localizer.Get("fief_council_confirm"), Localizer.Get("fief_council_cancel"),
                 (List<InquiryElement> sel) =>
                 {
                     try
                     {
-                        Apply(kingdom, state, settlement, sel);
+                        if (sel == null || sel.Count == 0) { Reset(); return; }
+                        var id = sel[0].Identifier;
+                        Apply(kingdom, state, settlement,
+                            id is Clan clan ? ClanPrefix + clan.StringId : id as string);
                     }
                     catch (Exception ex)
                     {
@@ -164,21 +274,23 @@ namespace CalradiaRoundtable.UI
             MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
         }
 
-        private static void Apply(Kingdom kingdom, KingdomState state, Settlement settlement,
-            List<InquiryElement> sel)
+        /// <summary>落定第二级的选择。标识有两类：`clan:` 前缀（指定受封家族）或字符串动作。</summary>
+        private static void Apply(Kingdom kingdom, KingdomState state, Settlement settlement, string id)
         {
-            if (sel == null || sel.Count == 0) { Reset(); return; }
-            var id = sel[0].Identifier;
+            if (string.IsNullOrEmpty(id)) { Reset(); return; }
 
-            // 选项标识有两类：Clan（直接指定受封家族）或字符串动作
-            if (id is Clan clan)
+            if (id.StartsWith(ClanPrefix, StringComparison.Ordinal))
             {
-                FiefAuctionEngine.GrantSettlementTo(kingdom, state, settlement, clan, "御前会议论功行赏");
+                var clan = Clan.All.FirstOrDefault(c => c.StringId == id.Substring(ClanPrefix.Length));
+                if (clan != null)
+                    FiefAuctionEngine.GrantSettlementTo(kingdom, state, settlement, clan, "御前会议论功行赏");
+                else
+                    RoundtableDiagnostics.LogError($"[分封] 受封家族不存在：{id}");
                 Reset();
                 return;
             }
 
-            switch (id as string)
+            switch (id)
             {
                 case "keep":
                     RoundtableDiagnostics.Notify(
@@ -214,7 +326,7 @@ namespace CalradiaRoundtable.UI
                 .ToList();
         }
 
-        /// <summary>受封候选：本国封臣里领地尚不算多者，按影响力排序，最多 8 个（避免问询框过长）。</summary>
+        /// <summary>受封候选：本国封臣里领地尚不算多者，按影响力排序，最多 8 个（避免列表过长）。</summary>
         private static List<Clan> GrantCandidates(Kingdom kingdom)
         {
             if (kingdom?.Clans == null) return new List<Clan>();

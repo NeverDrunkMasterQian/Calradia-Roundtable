@@ -7,6 +7,7 @@ using TaleWorlds.Core;      // InquiryElement
 using TaleWorlds.Library;   // MBInformationManager
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
+using CalradiaRoundtable.UI.Gauntlet;
 
 namespace CalradiaRoundtable.UI
 {
@@ -20,9 +21,20 @@ namespace CalradiaRoundtable.UI
     ///   · 荣誉型（超我主导）→ 不吃收买，但会给关系好的领跑者让位。
     ///
     /// 同样"挂起到下一帧再弹"，且一座城**只开一次会**。
+    ///
+    /// ⚠ 2026-09-12 全套 UI 重建：展示层换成自绘 <see cref="M2ChoiceScreen"/>（**多选**）。
+    /// 自绘路径把"一次收买提议"编码成字符串标识：
+    ///   · `buy:&lt;ClanId&gt;:&lt;价格&gt;`   —— 收买某对手退出；
+    ///   · `accept:&lt;价格&gt;`          —— 接受领跑者的收买、自己拿钱退出。
+    /// 处理顺序与原生一致（按列表顺序、遇到 `accept` 即 break）；
+    /// 领跑者在**确认时**重新解析（原生是弹窗时捕获——两者在一帧延迟内等价，且前者更稳）。
+    /// 原生路径保留作兜底。
     /// </summary>
     public static class FiefContestUI
     {
+        private const string IdAcceptPrefix = "accept:";
+        private const string IdBuyPrefix = "buy:";
+
         /// <summary>一次收买提议：钱从谁到谁、退出的是谁。</summary>
         private sealed class BuyoutOption
         {
@@ -67,22 +79,25 @@ namespace CalradiaRoundtable.UI
                 return;
             }
 
-            var sb = new StringBuilder();
-            sb.AppendLine($"「{auction.SettlementName}」评估价 {auction.BasePrice}。参与角逐的家族：");
-
+            // 竞争者清单（原生是一段多行正文；自绘改由详情带承载，故单独拼好）
+            var overview = new StringBuilder();
+            overview.Append("角逐者：");
+            bool first = true;
             foreach (var c in auction.Contestants)
             {
                 var clan = FindClan(c.ClanId);
                 if (clan == null) continue;
                 string status = c.Withdrawn ? $"已退出（{c.WithdrawReason}）"
-                              : c.BuyoutPrice > 0 ? $"可被收买（{c.BuyoutPrice} 第纳尔）"
-                              : "坚持不让（荣誉型，不吃收买）";
-                sb.AppendLine($"  · {clan.Name}{(clan == playerClan ? "（你）" : "")}：{status}");
+                              : c.BuyoutPrice > 0 ? $"可被收买 {c.BuyoutPrice}"
+                              : "坚持不让";
+                if (!first) overview.Append(" · ");
+                overview.Append(clan == playerClan ? $"你（{status}）" : $"{clan.Name}（{status}）");
+                first = false;
             }
-
-            var options = new List<InquiryElement>();
+            overview.Append("\n勾选要收买的对手（可多选），或接受领跑者的收买；什么都不做就按「不介入」，最终由君主定夺。");
 
             // 你能发起的收买：对手重实利，给钱就让位
+            var buyouts = new List<BuyoutOption>();
             foreach (var c in auction.Contestants)
             {
                 if (c.Withdrawn || c.BuyoutPrice <= 0) continue;
@@ -90,49 +105,108 @@ namespace CalradiaRoundtable.UI
                 if (clan == null || clan == playerClan) continue;
                 if (!FiefAuctionEngine.CanAfford(playerClan, c.BuyoutPrice)) continue;
 
-                options.Add(new InquiryElement(
-                    new BuyoutOption { ClanId = c.ClanId, Price = c.BuyoutPrice },
-                    Localizer.Get("fief_contest_buy", clan.Name.ToString(), c.BuyoutPrice), null, true,
-                    "对方重实利，给钱就让位。可多选。"));
+                buyouts.Add(new BuyoutOption { ClanId = c.ClanId, Price = c.BuyoutPrice });
             }
 
             // 领跑者想收买你：拿钱让位，还是硬争？
             var leader = auction.Contestants.FirstOrDefault(c => !c.Withdrawn);
             var leaderClan = leader != null ? FindClan(leader.ClanId) : null;
+            BuyoutOption acceptOption = null;
             if (leaderClan != null && leaderClan != playerClan)
             {
                 int price = FiefAuctionEngine.BuyoutPriceOf(playerClan, auction);
                 if (price > 0 && FiefAuctionEngine.CanAfford(leaderClan, price))
                 {
-                    options.Add(new InquiryElement(
-                        new BuyoutOption { ClanId = playerClan.StringId, Price = price, IsAccepting = true },
-                        Localizer.Get("fief_contest_accept", leaderClan.Name.ToString(), price), null, true,
-                        "拿钱让位——但你就与这座城无缘了。"));
-                    sb.AppendLine();
-                    sb.AppendLine($"{leaderClan.Name} 愿出 {price} 第纳尔请你退出角逐。");
+                    acceptOption = new BuyoutOption
+                    {
+                        ClanId = playerClan.StringId,
+                        Price = price,
+                        IsAccepting = true,
+                    };
+                    overview.Append($"\n{leaderClan.Name} 愿出 {price} 第纳尔请你退出角逐。");
                 }
             }
 
-            if (options.Count == 0)
+            if (buyouts.Count == 0 && acceptOption == null)
             {
                 // 无交易可做：直接交由君主定夺
                 FiefAuctionEngine.ResolveContest(kingdom, state, auction);
                 return;
             }
 
-            sb.AppendLine();
-            sb.AppendLine("你可以收买对手、接受收买，或什么都不做——最终都由君主定夺。");
+            if (M2Ui.Enabled)
+            {
+                var items = new List<M2ChoiceItem>();
+                foreach (var opt in buyouts)
+                {
+                    var clan = FindClan(opt.ClanId);
+                    if (clan == null) continue;
+                    items.Add(new M2ChoiceItem(
+                        $"{IdBuyPrefix}{opt.ClanId}:{opt.Price}",
+                        Localizer.Get("fief_contest_buy", clan.Name.ToString(), opt.Price),
+                        $"{opt.Price} 第纳尔", true, null,
+                        $"花 {opt.Price} 第纳尔收买 {clan.Name}，让它退出「{auction.SettlementName}」角逐"
+                        + "（对方重实利，给钱就让位）。"));
+                }
+
+                if (acceptOption != null)
+                {
+                    items.Add(new M2ChoiceItem(
+                        $"{IdAcceptPrefix}{acceptOption.Price}",
+                        Localizer.Get("fief_contest_accept", leaderClan.Name.ToString(), acceptOption.Price),
+                        $"拿 {acceptOption.Price} 第纳尔", true, null,
+                        $"接受 {leaderClan.Name} 的 {acceptOption.Price} 第纳尔、主动退出角逐"
+                        + "—— 拿钱让位，但你就与这座城无缘了。"));
+                }
+
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("fief_contest_title"),
+                    HeadLine = $"「{auction.SettlementName}」评估价 {auction.BasePrice}——利益要争取，也可交易。",
+                    SubLine = "可多选：收买多个对手，或接受领跑者的收买（自己拿钱退出）。",
+                    FootNote = overview.ToString(),
+                    Items = items,
+                    MultiSelect = true,
+                    PrimaryLabel = Localizer.Get("fief_contest_confirm"),
+                    CancelLabel = Localizer.Get("fief_contest_skip"),
+                    LogTag = "[分封]",
+                    OnConfirm = ids => OnConfirm(kingdom, state, auction, ids),
+                    OnCancel = () =>
+                    {
+                        auction.PlayerRequestAsked = true;
+                        FiefAuctionEngine.ResolveContest(kingdom, state, auction);
+                    },
+                });
+                return;
+            }
+
+            var options = new List<InquiryElement>();
+            foreach (var opt in buyouts)
+            {
+                var clan = FindClan(opt.ClanId);
+                if (clan == null) continue;
+                options.Add(new InquiryElement(opt,
+                    Localizer.Get("fief_contest_buy", clan.Name.ToString(), opt.Price), null, true,
+                    "对方重实利，给钱就让位。可多选。"));
+            }
+            if (acceptOption != null)
+            {
+                options.Add(new InquiryElement(acceptOption,
+                    Localizer.Get("fief_contest_accept", leaderClan.Name.ToString(), acceptOption.Price), null, true,
+                    "拿钱让位——但你就与这座城无缘了。"));
+            }
 
             var data = new MultiSelectionInquiryData(
                 Localizer.Get("fief_contest_title"),
-                sb.ToString(),
+                overview.ToString(),
                 options,
                 true,   // 允许"不介入"
                 0,      // 可以一项都不选（不做交易）
                 options.Count,
                 Localizer.Get("fief_contest_confirm"),
                 Localizer.Get("fief_contest_skip"),
-                (List<InquiryElement> sel) => OnConfirm(kingdom, state, auction, sel, leaderClan),
+                (List<InquiryElement> sel) =>
+                    OnConfirm(kingdom, state, auction, ToEncodedIds(sel)),
                 (List<InquiryElement> sel) =>
                 {
                     auction.PlayerRequestAsked = true;
@@ -143,55 +217,86 @@ namespace CalradiaRoundtable.UI
             MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
         }
 
+        /// <summary>原生勾选结果 → 编码标识（与自绘路径统一入参口径）。</summary>
+        private static List<string> ToEncodedIds(List<InquiryElement> selected)
+        {
+            var ids = new List<string>();
+            if (selected == null) return ids;
+            foreach (var e in selected)
+            {
+                if (!(e.Identifier is BuyoutOption opt)) continue;
+                ids.Add(opt.IsAccepting
+                    ? $"{IdAcceptPrefix}{opt.Price}"
+                    : $"{IdBuyPrefix}{opt.ClanId}:{opt.Price}");
+            }
+            return ids;
+        }
+
+        /// <summary>落定勾选的交易（字符串标识编码，处理顺序与原生一致：遇到 accept 即 break）。</summary>
         private static void OnConfirm(Kingdom kingdom, KingdomState state, FiefAuctionState auction,
-            List<InquiryElement> selected, Clan leaderClan)
+            List<string> ids)
         {
             var playerClan = Clan.PlayerClan;
             auction.PlayerRequestAsked = true;
 
-            if (selected != null)
+            if (ids != null)
             {
-                foreach (var e in selected)
+                foreach (var id in ids)
                 {
-                    if (!(e.Identifier is BuyoutOption opt)) continue;
+                    if (string.IsNullOrEmpty(id)) continue;
 
-                    if (opt.IsAccepting)
+                    if (id.StartsWith(IdAcceptPrefix, StringComparison.Ordinal))
                     {
+                        if (!int.TryParse(id.Substring(IdAcceptPrefix.Length), out int price)) continue;
+
+                        // 领跑者在确认时重新解析（原生是弹窗时捕获；一帧延迟内等价，且更稳）
+                        var leader = auction.Contestants.FirstOrDefault(c => !c.Withdrawn);
+                        var leaderClan = leader != null ? FindClan(leader.ClanId) : null;
+
                         // 玩家收钱退出
                         if (leaderClan?.Leader != null && playerClan?.Leader != null
-                            && FiefAuctionEngine.CanAfford(leaderClan, opt.Price))
+                            && FiefAuctionEngine.CanAfford(leaderClan, price))
                         {
-                            leaderClan.Leader.ChangeHeroGold(-opt.Price);
-                            playerClan.Leader.ChangeHeroGold(opt.Price);
+                            leaderClan.Leader.ChangeHeroGold(-price);
+                            playerClan.Leader.ChangeHeroGold(price);
 
                             var mine = auction.Contestants.FirstOrDefault(c => c.ClanId == playerClan.StringId);
                             if (mine != null)
                             {
                                 mine.Withdrawn = true;
-                                mine.WithdrawReason = $"接受了 {leaderClan.Name} 的 {opt.Price} 第纳尔，主动退出";
+                                mine.WithdrawReason = $"接受了 {leaderClan.Name} 的 {price} 第纳尔，主动退出";
                             }
                             RoundtableDiagnostics.Log(
-                                $"[分封] 你接受了 {leaderClan.Name} 的 {opt.Price} 第纳尔，退出「{auction.SettlementName}」角逐");
+                                $"[分封] 你接受了 {leaderClan.Name} 的 {price} 第纳尔，退出「{auction.SettlementName}」角逐");
                         }
                         break;
                     }
 
+                    if (!id.StartsWith(IdBuyPrefix, StringComparison.Ordinal)) continue;
+
+                    // buy:<ClanId>:<Price> —— 价格取最后一段，ClanId 取中间（StringId 不含冒号）
+                    string body = id.Substring(IdBuyPrefix.Length);
+                    int sep = body.LastIndexOf(':');
+                    if (sep <= 0) continue;
+                    string clanId = body.Substring(0, sep);
+                    if (!int.TryParse(body.Substring(sep + 1), out int buyPrice)) continue;
+
                     // 玩家收买对手
-                    var target = FindClan(opt.ClanId);
+                    var target = FindClan(clanId);
                     if (target?.Leader == null || playerClan?.Leader == null) continue;
-                    if (!FiefAuctionEngine.CanAfford(playerClan, opt.Price)) continue;
+                    if (!FiefAuctionEngine.CanAfford(playerClan, buyPrice)) continue;
 
-                    playerClan.Leader.ChangeHeroGold(-opt.Price);
-                    target.Leader.ChangeHeroGold(opt.Price);
+                    playerClan.Leader.ChangeHeroGold(-buyPrice);
+                    target.Leader.ChangeHeroGold(buyPrice);
 
-                    var tc = auction.Contestants.FirstOrDefault(c => c.ClanId == opt.ClanId);
+                    var tc = auction.Contestants.FirstOrDefault(c => c.ClanId == clanId);
                     if (tc != null)
                     {
                         tc.Withdrawn = true;
-                        tc.WithdrawReason = $"被你的家族以 {opt.Price} 第纳尔收买";
+                        tc.WithdrawReason = $"被你的家族以 {buyPrice} 第纳尔收买";
                     }
                     RoundtableDiagnostics.Log(
-                        $"[分封] 你以 {opt.Price} 第纳尔收买 {target.Name}，"
+                        $"[分封] 你以 {buyPrice} 第纳尔收买 {target.Name}，"
                         + $"后者退出「{auction.SettlementName}」角逐");
                 }
             }

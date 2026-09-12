@@ -7,6 +7,7 @@ using TaleWorlds.Core;          // MBInformationManager
 using TaleWorlds.Library;       // InquiryElement / MultiSelectionInquiryData
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
+using CalradiaRoundtable.UI.Gauntlet;
 
 namespace CalradiaRoundtable.UI
 {
@@ -17,6 +18,9 @@ namespace CalradiaRoundtable.UI
     /// 存在理由：城的归属悬而未决时，玩家只能眼看日子一天天过去却无从插手，
     /// 而"催办"本就是君主在御前会议上最自然的一项权力。
     /// 具体推进到哪一步由 <see cref="FiefAuctionEngine.Expedite"/> 按当前阶段决定，此处只负责选城。
+    ///
+    /// ⚠ 2026-09-12 全套 UI 重建：展示层换成自绘 <see cref="M2ChoiceScreen"/>；
+    /// 原生路径保留作兜底（MCM「新版自绘界面」关闭即回退）。
     /// </summary>
     public static class FiefExpediteUI
     {
@@ -64,6 +68,41 @@ namespace CalradiaRoundtable.UI
                 return;
             }
 
+            if (M2Ui.Enabled)
+            {
+                var items = pending.Select(a =>
+                {
+                    var s = Settlement.All.FirstOrDefault(x => x.StringId == a.SettlementId);
+                    string name = s != null ? s.Name.ToString() : a.SettlementName;
+                    return new M2ChoiceItem(a.SettlementId, name, StageText(a), true, null,
+                        $"评估价 {a.BasePrice}；当前：{StageText(a)}。催办会按当前阶段把归属流程推进到下一步。");
+                }).ToList();
+
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("privy_expedite_title"),
+                    HeadLine = Localizer.Get("privy_expedite_desc"),
+                    SubLine = Localizer.Get("ui_choice_hint_line"),
+                    FootNote = Localizer.Get("ui_choice_footnote"),
+                    Items = items,
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("privy_expedite_confirm"),
+                    CancelLabel = Localizer.Get("privy_agenda_cancel"),
+                    LogTag = "[分封]",
+                    OnConfirm = ids =>
+                    {
+                        try { Expedite(kingdom, state, ids[0]); }
+                        catch (Exception ex)
+                        {
+                            RoundtableDiagnostics.LogError($"[分封] 催办异常：{ex.GetType().Name}: {ex.Message}");
+                        }
+                        finally { Reset(); }
+                    },
+                    OnCancel = Reset,
+                });
+                return;
+            }
+
             var options = pending.Select(a =>
             {
                 var s = Settlement.All.FirstOrDefault(x => x.StringId == a.SettlementId);
@@ -82,13 +121,7 @@ namespace CalradiaRoundtable.UI
                     try
                     {
                         if (sel != null && sel.Count > 0 && sel[0].Identifier is FiefAuctionState a)
-                        {
-                            // 尚未定夺处置方式且玩家是君主 → 直接开分封圆桌（引擎层不碰 UI，故在此接管）
-                            if (!a.GrantDecided && RoundtableEngine.IsPlayerRuler(kingdom))
-                                FiefGrantUI.TryShow(kingdom, state, a);
-                            else
-                                FiefAuctionEngine.Expedite(kingdom, state, a);
-                        }
+                            ExpediteByState(kingdom, state, a);
                     }
                     catch (Exception ex)
                     {
@@ -100,6 +133,28 @@ namespace CalradiaRoundtable.UI
                 "", false);
 
             MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+        }
+
+        /// <summary>催办某城（自绘路径：按 SettlementId 找回状态对象）。</summary>
+        private static void Expedite(Kingdom kingdom, KingdomState state, string settlementId)
+        {
+            var a = (state.ActiveAuctions ?? new Dictionary<string, FiefAuctionState>())
+                .Values.FirstOrDefault(x => x != null && x.SettlementId == settlementId);
+            if (a == null)
+            {
+                RoundtableDiagnostics.LogError($"[分封] 催办失败：找不到 {settlementId} 的分封记录（可能已落定）");
+                return;
+            }
+            ExpediteByState(kingdom, state, a);
+        }
+
+        private static void ExpediteByState(Kingdom kingdom, KingdomState state, FiefAuctionState a)
+        {
+            // 尚未定夺处置方式且玩家是君主 → 直接开分封圆桌（引擎层不碰 UI，故在此接管）
+            if (!a.GrantDecided && RoundtableEngine.IsPlayerRuler(kingdom))
+                FiefGrantUI.TryShow(kingdom, state, a);
+            else
+                FiefAuctionEngine.Expedite(kingdom, state, a);
         }
 
         /// <summary>这座城当前卡在哪一步——先让看见，再谈催办。</summary>

@@ -6,6 +6,7 @@ using TaleWorlds.Core;          // MBInformationManager
 using TaleWorlds.Library;       // InquiryElement / MultiSelectionInquiryData
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
+using CalradiaRoundtable.UI.Gauntlet;
 
 namespace CalradiaRoundtable.UI
 {
@@ -19,6 +20,9 @@ namespace CalradiaRoundtable.UI
     ///   · 一次性付**影响力 + 第纳尔**（改制度要压得住场面、也要喂饱人）；
     ///   · 并触发**一轮不忠震荡**——换制度必有人失势，反对者尤其不满。
     /// 这条代价是刻意的：否则玩家可以每次开会都换一次政体、把制度当调参面板。
+    ///
+    /// ⚠ 2026-09-12 全套 UI 重建：展示层换成自绘 <see cref="M2ChoiceScreen"/>（两级列表）。
+    /// 代价口径、不忠震荡算法、引擎调用一字未改；原生路径保留作兜底。
     /// </summary>
     public static class GovernmentUI
     {
@@ -55,12 +59,64 @@ namespace CalradiaRoundtable.UI
 
         private static void Reset() { _showing = false; _pending = null; }
 
-        /// <summary>第一级：列出四种政体，标注当前所属。</summary>
+        /// <summary>第一级：列出四种政体，标注当前所属（现行政体不可选，点它只说明原因）。</summary>
         private static void ShowList(Kingdom kingdom)
         {
             var current = RoundtableEngine.GetGovernment(kingdom);
-            var options = new List<InquiryElement>();
+            string headLine = string.Format(Localizer.Get("gov_desc"),
+                kingdom.Name, current.Name, ReformInfluenceCost, ReformGoldCost);
 
+            if (M2Ui.Enabled)
+            {
+                var items = new List<M2ChoiceItem>();
+                foreach (var p in GovernmentTypes.All)
+                {
+                    bool isCurrent = p.Type == current.Type;
+                    items.Add(new M2ChoiceItem(
+                        p.Type.ToString(),
+                        $"{p.Name}（{p.NameEn}）" + (isCurrent ? " ← 现行" : ""),
+                        isCurrent ? "现行政体" : "可改为",
+                        !isCurrent,
+                        isCurrent ? "这就是本国现行政体，无需改革。" : null,
+                        p.Summary));
+                }
+
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("gov_title"),
+                    HeadLine = headLine,
+                    SubLine = Localizer.Get("ui_choice_hint_line"),
+                    FootNote = Localizer.Get("ui_choice_footnote"),
+                    Items = items,
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("gov_confirm"),
+                    CancelLabel = Localizer.Get("gov_cancel"),
+                    LogTag = "[政体]",
+                    OnConfirm = ids =>
+                    {
+                        try
+                        {
+                            if (!Enum.TryParse(ids[0], out GovernmentType target))
+                            {
+                                RoundtableDiagnostics.LogError($"[政体] 无法识别的政体标识：{ids[0]}");
+                                Reset();
+                                return;
+                            }
+                            Confirm(kingdom, target);
+                            return;   // 交接到第二级，本层不复位
+                        }
+                        catch (Exception ex)
+                        {
+                            RoundtableDiagnostics.LogError($"[政体] 选择异常：{ex.GetType().Name}: {ex.Message}");
+                        }
+                        Reset();
+                    },
+                    OnCancel = Reset,
+                });
+                return;
+            }
+
+            var options = new List<InquiryElement>();
             foreach (var p in GovernmentTypes.All)
             {
                 bool isCurrent = p.Type == current.Type;
@@ -70,8 +126,7 @@ namespace CalradiaRoundtable.UI
 
             var data = new MultiSelectionInquiryData(
                 Localizer.Get("gov_title"),
-                string.Format(Localizer.Get("gov_desc"),
-                    kingdom.Name, current.Name, ReformInfluenceCost, ReformGoldCost),
+                headLine,
                 options, true, 1, 1,
                 Localizer.Get("gov_confirm"), Localizer.Get("gov_cancel"),
                 (List<InquiryElement> sel) =>
@@ -102,15 +157,48 @@ namespace CalradiaRoundtable.UI
 
             var profile = GovernmentTypes.ByType(target);
             bool canAfford = playerClan.Influence >= ReformInfluenceCost && playerClan.Gold >= ReformGoldCost;
+            string affordDetail = canAfford
+                ? profile.Summary + " 改革会引发一轮不忠震荡（反对者尤甚）。"
+                : $"付不起：需 {ReformInfluenceCost} 影响力与 {ReformGoldCost} 第纳尔。";
+
+            if (M2Ui.Enabled)
+            {
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("gov_confirm_title"),
+                    HeadLine = string.Format(Localizer.Get("gov_confirm_desc"), profile.Name, profile.Summary),
+                    SubLine = Localizer.Get("ui_choice_hint_line"),
+                    FootNote = Localizer.Get("ui_choice_footnote"),
+                    Items = new List<M2ChoiceItem>
+                    {
+                        new M2ChoiceItem("ok",
+                            string.Format(Localizer.Get("gov_apply"), profile.Name),
+                            canAfford ? $"扣 {ReformInfluenceCost} 影响力 / {ReformGoldCost} 第纳尔" : "付不起",
+                            canAfford, canAfford ? null : affordDetail, affordDetail),
+                    },
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("gov_apply_yes"),
+                    CancelLabel = Localizer.Get("gov_cancel"),
+                    LogTag = "[政体]",
+                    OnConfirm = ids =>
+                    {
+                        try { Apply(kingdom, target); }
+                        catch (Exception ex)
+                        {
+                            RoundtableDiagnostics.LogError($"[政体] 改革异常：{ex.GetType().Name}: {ex.Message}");
+                        }
+                        finally { Reset(); }
+                    },
+                    OnCancel = Reset,
+                });
+                return;
+            }
 
             var options = new List<InquiryElement>
             {
                 new InquiryElement("ok",
                     string.Format(Localizer.Get("gov_apply"), profile.Name),
-                    null, canAfford,
-                    canAfford
-                        ? profile.Summary + " 改革会引发一轮不忠震荡（反对者尤甚）。"
-                        : $"付不起：需 {ReformInfluenceCost} 影响力与 {ReformGoldCost} 第纳尔。"),
+                    null, canAfford, affordDetail),
             };
 
             var data = new MultiSelectionInquiryData(

@@ -5,6 +5,7 @@ using TaleWorlds.CampaignSystem;
 using TaleWorlds.Core;
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
+using CalradiaRoundtable.UI.Gauntlet;
 
 namespace CalradiaRoundtable.UI
 {
@@ -15,9 +16,19 @@ namespace CalradiaRoundtable.UI
     /// 与 FiefAuctionUI 同样采用"挂起到下一帧再弹"：每日 tick 的回调里直接弹新框，
     /// 会被紧接着的"关闭旧框"动作一并关掉（项目既有教训，见 RoundtableUI）。
     /// 玩家不选（点"稍后决定"）则次日再问一次，绝不代玩家决策。
+    ///
+    /// ⚠ 2026-09-12 全套 UI 重建：展示层换成自绘 <see cref="M2ChoiceScreen"/>。
+    /// 自绘路径下"留下 / 拍卖 / 分给某家族"三种选择用**字符串标识**承载
+    /// （`keep` / `auction` / `clan:<StringId>`），引擎调用与候选排序一字未改；
+    /// 原生路径保留作兜底（MCM「新版自绘界面」关闭即回退）。
     /// </summary>
     public static class FiefGrantUI
     {
+        /// <summary>自绘路径的标识：留在王室 / 挂拍卖 / 分给某家族（后者带前缀）。</summary>
+        private const string IdKeep = "keep";
+        private const string IdAuction = "auction";
+        private const string ClanPrefix = "clan:";
+
         private static Action _pending;
 
         /// <summary>由 `RoundtableSubModule.OnApplicationTick` 每帧驱动（不受游戏暂停影响）。</summary>
@@ -36,6 +47,46 @@ namespace CalradiaRoundtable.UI
 
         private static void ShowGrantMenu(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
         {
+            if (M2Ui.Enabled)
+            {
+                var items = new List<M2ChoiceItem>
+                {
+                    new M2ChoiceItem(IdKeep, Localizer.Get("fief_grant_keep"), "留在王室", true, null,
+                        "城池留在统治家族名下；封臣日后可提出申领，由你定夺批不批。"),
+                    new M2ChoiceItem(IdAuction, Localizer.Get("fief_grant_auction"),
+                        $"{FiefAuctionEngine.AuctionDurationDays} 天后落槌", true, null,
+                        $"由封臣以第纳尔竞标，{FiefAuctionEngine.AuctionDurationDays} 天后价高者得"
+                        + $"（评估价 {auction.BasePrice}）。"),
+                };
+
+                foreach (var clan in CandidateClans(kingdom, auction))
+                {
+                    bool isTop = clan.StringId == auction.TopContributorClanId;
+                    int fiefs = clan.Fiefs != null ? clan.Fiefs.Count : 0;
+                    items.Add(new M2ChoiceItem(ClanPrefix + clan.StringId,
+                        Localizer.Get("fief_grant_to", clan.Name.ToString()),
+                        (isTop ? "战功第一 · " : "") + $"影响力 {clan.Influence:F0}", true, null,
+                        (isTop ? "战功第一 · " : "")
+                        + $"影响力 {clan.Influence:F0}、封地 {fiefs} 处 —— 免费分给该家族，不收第纳尔。"));
+                }
+
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("fief_grant_title"),
+                    HeadLine = Localizer.Get("fief_grant_desc", auction.SettlementName, auction.BasePrice),
+                    SubLine = Localizer.Get("ui_choice_hint_line"),
+                    FootNote = "点选一种处置方式（或某位受封者），按右下按钮确认；按「稍后决定」则明日再问一次。",
+                    Items = items,
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("fief_grant_confirm"),
+                    CancelLabel = Localizer.Get("fief_grant_later"),
+                    LogTag = "[分封]",
+                    OnConfirm = ids => OnChosen(kingdom, state, auction, ids[0]),
+                    OnCancel = () => { /* 稍后决定：不改状态，明日再问 */ },
+                });
+                return;
+            }
+
             var options = new List<InquiryElement>();
 
             options.Add(new InquiryElement(FiefGrantMode.KeepByRuler,
@@ -66,26 +117,52 @@ namespace CalradiaRoundtable.UI
                 1,      // 单选
                 Localizer.Get("fief_grant_confirm"),
                 Localizer.Get("fief_grant_later"),
-                (List<InquiryElement> sel) => OnChosen(kingdom, state, auction, sel),
+                (List<InquiryElement> sel) =>
+                {
+                    if (sel == null || sel.Count == 0) return;
+                    var id = sel[0].Identifier;
+                    OnChosen(kingdom, state, auction,
+                        id is Clan clan ? ClanPrefix + clan.StringId : id as string);
+                },
                 (List<InquiryElement> sel) => { /* 稍后决定：不改状态，明日再问 */ },
                 "", false);
 
             MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
         }
 
-        private static void OnChosen(Kingdom kingdom, KingdomState state, FiefAuctionState auction,
-            List<InquiryElement> selected)
+        /// <summary>落定选择：三种标识 —— `keep` / `auction` / `clan:&lt;StringId&gt;`。</summary>
+        private static void OnChosen(Kingdom kingdom, KingdomState state, FiefAuctionState auction, string id)
         {
-            if (selected == null || selected.Count == 0) return;
+            if (string.IsNullOrEmpty(id)) return;
 
-            // 选项标识有两类：处置方式枚举（留下 / 拍卖），或直接指定受封家族
-            if (selected[0].Identifier is FiefGrantMode mode)
-                FiefAuctionEngine.ApplyGrantMode(kingdom, state, auction, mode, null);
-            else if (selected[0].Identifier is Clan clan)
+            if (id == IdKeep)
+            {
+                FiefAuctionEngine.ApplyGrantMode(kingdom, state, auction, FiefGrantMode.KeepByRuler, null);
+                return;
+            }
+
+            if (id == IdAuction)
+            {
+                FiefAuctionEngine.ApplyGrantMode(kingdom, state, auction, FiefGrantMode.Auction, null);
+                return;
+            }
+
+            if (id.StartsWith(ClanPrefix, StringComparison.Ordinal))
+            {
+                var clan = Clan.All.FirstOrDefault(c => c.StringId == id.Substring(ClanPrefix.Length));
+                if (clan == null)
+                {
+                    RoundtableDiagnostics.LogError($"[分封] 受封家族不存在：{id}");
+                    return;
+                }
                 FiefAuctionEngine.ApplyGrantMode(kingdom, state, auction, FiefGrantMode.FreeGrant, clan);
+                return;
+            }
+
+            RoundtableDiagnostics.LogError($"[分封] 无法识别的分封选项：{id}");
         }
 
-        /// <summary>受封候选：战功排名靠前者优先，再按影响力补齐，最多 8 个（避免问询框过长）。</summary>
+        /// <summary>受封候选：战功排名靠前者优先，再按影响力补齐，最多 8 个（避免列表过长）。</summary>
         private static List<Clan> CandidateClans(Kingdom kingdom, FiefAuctionState auction)
         {
             var ruler = kingdom?.RulingClan;
