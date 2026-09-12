@@ -44,8 +44,13 @@ namespace CalradiaRoundtable.Core
             float avgRelation = sum / count;
             float baseId = Clamp0To100((avgRelation - RelationMin) / (RelationMax - RelationMin) * 100f);
             // 国民度（战略疲劳，变更案 §四）：外交敌意侵蚀本我——领主们觉得"到处是敌人"
-            float enmity = GetOrCreateState(kingdom).DiplomaticEnmity;
-            return Clamp0To100(baseId * (1f - enmity / 150f));
+            // 战争疲劳（2026-09-12 接线）：长期战争拖垮领主军心、内部日益离心——此前只累积+存档、
+            // 无任何消费点，是死指标；现作为本我的第二侵蚀项，让"长期战争"真正产生政治代价。
+            // 分母 200：战争疲劳累积缓慢（约每年 +2~+4），故用比外交敌意（150）更温和的系数。
+            var state = GetOrCreateState(kingdom);
+            float enmity = state.DiplomaticEnmity;
+            float fatigue = state.WarFatigue;
+            return Clamp0To100(baseId * (1f - enmity / 150f) * (1f - fatigue / 200f));
         }
 
         #endregion

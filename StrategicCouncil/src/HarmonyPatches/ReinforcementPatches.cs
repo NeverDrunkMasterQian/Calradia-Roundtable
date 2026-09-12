@@ -40,7 +40,9 @@ namespace CalradiaRoundtable.HarmonyPatches
                 if (intensity <= 0f) return;
                 float current = __result.ResultNumber;
                 if (current <= 0f) return;
-                __result.Add(current * (0.8f * intensity), new TextObject(RoundtableConstants.ModName));
+                // 2026-09-12 强化：大远征补员 +150%（总 2.5×），伤兵快速归队，
+                // 与"两年清空忠诚"的沉重代价对等——总动员的军队应当打不垮、补得上。
+                __result.Add(current * (1.5f * intensity), new TextObject(RoundtableConstants.ModName));
             }
             catch { /* 退回原版恢复量 */ }
         }
@@ -95,8 +97,8 @@ namespace CalradiaRoundtable.HarmonyPatches
 
                 float intensity = PatchHelpers.MobilizationIntensity(res.Level);
                 if (intensity <= 0f) return;
-                // 大远征约 4× 产出概率（刷新更快）、袭击约 2.4×、骚扰约 1.6×；概率封顶 1
-                __result = Math.Min(1f, __result * (1f + 3f * intensity));
+                // 2026-09-12 强化：大远征约 6× 产出概率（总动员后村镇兵源源源不断）；概率封顶 1
+                __result = Math.Min(1f, __result * (1f + 5f * intensity));
             }
             catch { /* 退回原版产出概率 */ }
         }
@@ -116,7 +118,7 @@ namespace CalradiaRoundtable.HarmonyPatches
 
                 float intensity = PatchHelpers.MobilizationIntensity(res.Level);
                 if (intensity <= 0f) return;
-                int bonus = (int)Math.Round(3f * intensity); // 大远征 +3、远征 +2、袭击 +1、骚扰 +1
+                int bonus = (int)Math.Round(4f * intensity); // 大远征 +4、远征 +3、袭击 +2、骚扰 +1
                 if (bonus <= 0) return;
 
                 // 2026-09-11 审核修正：空列表必须直接返回。

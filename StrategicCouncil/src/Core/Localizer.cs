@@ -21,7 +21,7 @@ namespace CalradiaRoundtable.Core
             ["loaded"] = "卡拉迪亚圆桌会议：已加载",
             ["identity_ruler"] = "你是君主：选定一项即为决议方向；若贵族支持不足，仍会被圆桌推翻。",
             // 和平期常设会议：必须讲清它不会替玩家宣战，否则玩家会误以为选了进攻档就该开战
-            ["note_peacetime"] = "当前没有战事，本次会议只定决议方向。即便选定进攻性战略，也只是备战（影响军备投入与扩张倾向），宣战仍需你亲自在外交中决定。",
+            ["note_peacetime"] = "当前没有战事，本次会议只定建设 / 防御方向；进攻性战略须待开战后再议（宣战与否仍由你亲自决定）。",
             ["identity_vassal"] = "你是封臣：可提出提案（押上家族影响力），但最终由君主裁定；不提案则附议。",
             // 提案影响力消耗（二次确认）
             ["proposal_cost_title"] = "提案影响力消耗",
@@ -139,7 +139,7 @@ namespace CalradiaRoundtable.Core
             ["loaded"] = "Calradia Roundtable loaded",
             ["identity_ruler"] = "You are the ruler: your pick sets the resolution; if nobles withhold support, the roundtable overrules you.",
             // Peacetime standing council: make clear it never declares war for the player
-            ["note_peacetime"] = "No war is being fought; this council only sets the resolution. Even an offensive stance is mere preparation (it shapes spending and expansion appetite) - declaring war remains your call in diplomacy.",
+            ["note_peacetime"] = "No war is being fought; this council may only set a build/defense direction. Offensive strategies must wait until war breaks out (declaring war remains your call).",
             ["identity_vassal"] = "You are a vassal: you may propose (staking your clan influence), but the ruler makes the final decision; otherwise you endorse it.",
             // Proposal influence cost (second confirmation)
             ["proposal_cost_title"] = "Proposal Influence Cost",

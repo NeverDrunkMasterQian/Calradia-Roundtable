@@ -30,18 +30,14 @@ namespace CalradiaRoundtable.Core.Settings
         /// <summary>
         /// 详细日志开关。
         ///
-        /// ⚠️ **联调期临时把默认值改为 true（2026-09-10）**——用户反馈"每次开游戏都要手动打开，很容易忘记"。
-        /// 之所以改默认值才有效：`SettingsPersistence.Load()` 虽在 `OnGameStart` 恢复了存档值，
-        /// 但 MCM 之后仍可能用**本默认值**再覆盖一次，故默认值才是最终说了算的那个；
-        /// 盘上 `settings.txt` 亦已为 True，两处一致才稳妥。
-        ///
-        /// **发布前必须改回 `false`**——否则每个玩家的磁盘都会持续写 council_debug.log。
-        /// 改回时同步把下方 HintText 的"默认开启"措辞一并改掉。
+        /// 2026-09-12 已改回**默认关闭**——不再默认写 council_debug.log，需排查问题时在 MCM 手动打开。
+        /// 注意：`SettingsPersistence.Load()` 虽在 `OnGameStart` 恢复了存档值，
+        /// 但 MCM 之后仍可能用**本默认值**再覆盖一次，故默认值才是最终说了算的那个。
         /// </summary>
         [SettingPropertyBool("详细日志", Order = 2, RequireRestart = false,
-            HintText = "将三角指数明细与事件写入 council_debug.log。当前为联调期，默认开启；正式发布前会改回默认关闭，需要排查问题时再手动打开。")]
+            HintText = "将三角指数明细与事件写入 council_debug.log。默认关闭，需要排查问题时再手动打开。")]
         [SettingPropertyGroup("通用")]
-        public bool VerboseLogging { get; set; } = true;
+        public bool VerboseLogging { get; set; } = false;
 
         /// <summary>
         /// 「启用政体」总开关（2026-09-11 政体重磅更新）。

@@ -1,5 +1,5 @@
 ============================================
- 国家战略评议会 (Strategic Council)  v1.0.0（公测）
+ 卡拉迪亚圆桌会议 (Calradia Roundtable)  v1.0.0
 ============================================
 
 一、这是什么
@@ -52,12 +52,12 @@
    ...\Steam\steamapps\common\Mount & Blade II Bannerlord\Modules\
    解压后应为：Modules\CalradiaRoundtable\SubModule.xml
    （模块目录名与 Id 均为 CalradiaRoundtable；更名前旧称 StrategicCouncil 已废弃）
-2. 启动骑砍2启动器，在 MOD 列表中勾选启用 StrategicCouncil。
+2. 启动骑砍2启动器，在 MOD 列表中勾选启用 CalradiaRoundtable。
 3. 进入游戏即可（无需开新档）。
 
 五、游戏内配置（MCM）
 --------------------------------------------
-进入游戏后按 ESC → Mod 选项 → "国家战略评议会"，可调整：
+进入游戏后按 ESC → Mod 选项 → "卡拉迪亚圆桌会议"，可调整：
   - 通用：启用模组 / 详细日志 / 和平期议会间隔（年）/ 界面语言（中文·English）
   - 阈值：叛国预警阈值 / 私人行为冲动阈值
   - 战略落实：AI 优先攻打决议目标 / 进攻专注度 / 动员代价强度 /
@@ -73,10 +73,10 @@
   - 本 MOD 采用**选择性持久化**：国民度四项、当前决议、开会计时、军功贷款、家族不忠记录会随存档保存
     （读档不清零，否则长期战争的代价可被反复读档洗掉）；进行中的竞标、战线偏好等运行期状态不保存。
     代价：MOD 停用后存档里这部分数据无法再反序列化，需彻底拔模时请趁仍启用另存一份干净存档。
-  - 本版为公测 v1.0.0。开发期存档记录的模组版本为 v1.1.0.0，与本版不一致
+  - 本版为正式 v1.0.0。开发期存档记录的模组版本为 v1.1.0.0，与本版不一致
     会在读档时提示"模组不匹配"；公测建议新开档。
   - 日志文件（如需排查）：
-    Modules\StrategicCouncil\bin\Win64_Shipping_Client\council_debug.log
+    Modules\CalradiaRoundtable\bin\Win64_Shipping_Client\council_debug.log
     （需在 MCM 中开启"详细日志"；council_observe.log 始终输出）
 
 ============================================

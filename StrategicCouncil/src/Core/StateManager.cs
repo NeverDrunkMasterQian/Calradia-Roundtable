@@ -60,15 +60,19 @@ namespace CalradiaRoundtable.Core
         // 设计要点：代价按动员强度（大远征=1.0 … 骚扰=0.2）线性缩放，且全部带下限保护。
         // 下限的意义：避免长期战争把全国一路压到 0 而直接爆发起义——
         // 我们追求的是"打得起但打不久"的节奏，而不是让高动员变成不可逆的毁灭按钮。
-        // 按游戏默认历法（每季 21 天、一年 84 天），大远征维持半年约 42 天，
-        // 下列每日益耗累积后约为：忠诚 -10、治安 -13、繁荣 -500、不忠 +2，军费则随家族规模累进。
+        // 按游戏默认历法（每季 21 天、一年 84 天）。2026-09-12 强化动员代价，
+        // 使大远征（强度 1.0）真正"伤筋动骨"而非走过场：
+        //   忠诚约两年清空（-0.60×168≈-100，止于下限 15）、治安约两年同步崩盘（-0.70×168≈-118）、
+        //   繁荣约一年 -5000（-60×84=-5040）；军费随家族规模累进，不忠见 MobilizationDisloyaltyPerDay。
+        // 代价大幅抬高的同时，征兵/补兵收益也同步调强（见 ReinforcementPatches / MobilizationPatches），
+        // 让大远征成为"倾国之力、孤注一掷"的爆发式选项，而非纯亏本买卖。
 
-        /// <summary>每日忠诚损耗（×强度）。</summary>
-        private const float LoyaltyDrainPerDay = 0.25f;
-        /// <summary>每日治安损耗（×强度）。</summary>
-        private const float SecurityDrainPerDay = 0.30f;
-        /// <summary>每日繁荣损耗（×强度），繁荣量级通常数千。</summary>
-        private const float ProsperityDrainPerDay = 12f;
+        /// <summary>每日忠诚损耗（×强度）。大远征 1.0 时约两年（168 天）把忠诚从 100 压到下限 15。</summary>
+        private const float LoyaltyDrainPerDay = 0.60f;
+        /// <summary>每日治安损耗（×强度），与忠诚同节奏崩盘。</summary>
+        private const float SecurityDrainPerDay = 0.70f;
+        /// <summary>每日繁荣损耗（×强度），大远征 1.0 时约一年（84 天）扣 5000 繁荣。</summary>
+        private const float ProsperityDrainPerDay = 60f;
         /// <summary>每日军费基数（×强度），再按家族等级累进。</summary>
         private const float GoldCostPerDayBase = 60f;
         /// <summary>军费按家族等级的累进系数。</summary>
@@ -114,6 +118,12 @@ namespace CalradiaRoundtable.Core
                 Kingdom enemy = offensive ? res.TargetKingdom : null;
                 bool atWar = enemy != null && enemy != kingdom && kingdom.IsAtWarWith(enemy);
 
+                // 动员代价单独用"是否处于任何战争状态"判定：防御档守土（无目标国，offensive=false）
+                // 也会使 atWar 恒为 false，若沿用该闸门，UI 承诺的 0.15 强度国耗将永远不扣，
+                // 与"守土同样要征兵、要付军饷"的设计意图矛盾。anyWar 与 atWar 语义分离：
+                // 不忠/冲动仍看"是否与决议目标国交战"，动员国耗只看"国家是否在打仗"。
+                bool anyWar = Kingdom.All.Any(k => k != kingdom && kingdom.IsAtWarWith(k));
+
                 foreach (var clan in kingdom.Clans)
                 {
                     if (clan == kingdom.RulingClan) continue; // 统治家族即国家本身，不参与不忠/私兵评估
@@ -124,7 +134,7 @@ namespace CalradiaRoundtable.Core
                     catch { /* 同上 */ }
                 }
 
-                ApplyMobilizationCost(kingdom, state, intensity, atWar);
+                ApplyMobilizationCost(kingdom, state, intensity, anyWar);
 
                 UpdateNationalFatigue(kingdom, state);
 
@@ -383,18 +393,16 @@ namespace CalradiaRoundtable.Core
         /// <summary>
         /// 每日动员代价（繁荣/忠诚/治安/金币/影响力）。
         ///
-        /// 2026-09-11 修正：新增 <paramref name="atWar"/> 闸门——**未与决议目标交战时一律不收**。
-        /// 起因：`DraftGenerator.IsFeasible` 恢复"和平期可选进攻档（备战）"后，玩家可在无战事时
-        /// 定下进攻决议；而本方法原先**只看档位强度、不问是否真在交战**，
-        /// 加之和平期不再判"目标失效"，该决议将**无限期每日照扣国力**——
-        /// 正是用户早先抱怨的"无战事还持续付进攻性动员代价"。
-        /// 语义上也更顺：**动员费是为"正在打的那一仗"付的**；备战不等于开战（蓝图 §一：MOD 不代行宣战）。
-        /// AI 不受影响：其和平期进攻档已被 <see cref="DraftGenerator.IsDefensiveMood"/> 挡在门外。
+        /// 2026-09-12 修正：<paramref name="atWar"/> 的语义从"是否与决议目标国交战"改为"本王国是否
+        /// 处于任何战争状态"（由 <see cref="DailyUpdate"/> 传入 anyWar）。修复此前防御档 bug——
+        /// 防御档无目标国（offensive=false → enemy=null → atWar 恒 false），导致其 0.15 强度的守土军饷
+        /// 从未扣除。新语义与"备战不等于开战"仍然自洽：和平期 anyWar=false 照旧不收；一旦国家真的
+        /// 卷入战争（无论进攻还是守土），动员代价即刻生效。
         /// </summary>
         private static void ApplyMobilizationCost(Kingdom kingdom, KingdomState state, float intensity, bool atWar)
         {
             if (intensity <= 0f) return;
-            // 备战（决议目标尚未与我交战）不产生动员代价——无仗可打，何来动员
+            // 和平期（未卷入任何战争）不产生动员代价——无仗可打，何来动员；守土（防御档）交战时同样生效
             if (!atWar) return;
 
             float scale = intensity * CostScale;
@@ -460,7 +468,7 @@ namespace CalradiaRoundtable.Core
 
             int gold = (int)(GoldCostPerDayBase * scale);
             float infl = InfluenceDrainPerDayBase * scale * InfluenceScale;
-            return $"每日 忠诚 -{LoyaltyDrainPerDay * scale:F2}"
+            return $"日耗 忠诚 -{LoyaltyDrainPerDay * scale:F2}"
                  + $"、治安 -{SecurityDrainPerDay * scale:F2}"
                  + $"、繁荣 -{ProsperityDrainPerDay * scale:F0}"
                  + $"、军费 -{gold} 起（按家族等级累进）"
@@ -494,7 +502,16 @@ namespace CalradiaRoundtable.Core
             WarCountCache[kingdom.StringId] = warCount;
             state.DiplomaticEnmity = Clamp(state.DiplomaticEnmity * 0.999f, 0f, 100f);
 
-            if (!atWar) return;
+            if (!atWar)
+            {
+                // 战争疲劳（2026-09-12 新增恢复）：和平期按日偿还"体力债"——
+                // 满值 100 约需 180 天（半年）清空，每日 −100/180 ≈ −0.556。
+                // 采用线性而非"外交敌意 *0.999"的指数式：停战后以可预期节奏恢复，
+                // 短期和平只能缓解、无法洗清长年征战的疲惫。
+                // 与外交敌意一致：自然恢复不乘 NationalFatigueScale（MCM 只缩放累积、不缩放恢复）。
+                state.WarFatigue = Clamp(state.WarFatigue - 100f / 180f, 0f, 100f);
+                return;
+            }
 
             // 战争疲劳：在战每日 +0.022（约每年 +2）；高烈度额外叠加
             state.WarFatigue = Clamp(state.WarFatigue + 0.022f * rateScale, 0f, 100f);

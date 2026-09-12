@@ -168,6 +168,8 @@ namespace CalradiaRoundtable.UI.Gauntlet
                 var card = _cards[i];
                 _viewModel.SetCardContent(i, card.Name, card.Vector, card.Fit,
                     card.Labels, card.Values, card.DefaultButtonLabel);
+                // 不可提交 / 付不起 → 整卡置灰（验收第 7、8 条：置灰但可点选查看原因，提交仍被拦截）。
+                _viewModel.SetCardDimmed(i, !card.Feasible || !card.Affordable);
             }
             UpdateDetail();
 
@@ -271,7 +273,9 @@ namespace CalradiaRoundtable.UI.Gauntlet
                     + "选定后按右下按钮继续。";
                 return;
             }
-            _viewModel.Detail = _cards[_selected].DetailText;
+            var card = _cards[_selected];
+            // 不可提交（和平期/战后无交战敌国的进攻档）→ ⑤ 改显示原因，而非正常支持明细（草稿 §六）
+            _viewModel.Detail = card.Feasible ? card.DetailText : Localizer.Get("note_peacetime");
         }
 
         // ———— 数据装配 ————
@@ -371,7 +375,7 @@ namespace CalradiaRoundtable.UI.Gauntlet
                     Fit = Norm01(fit / 0.6f),
                     Labels = rowLabels,
                     Values = rowValues,
-                    DefaultButtonLabel = feasible ? (affordable ? "选 择" : "付不起") : "不可提交",
+                    DefaultButtonLabel = feasible ? (affordable ? "选择" : "付不起") : "不可提交",
                     DetailText = detail.ToString(),
                     Feasible = feasible,
                     Affordable = affordable,
@@ -405,7 +409,7 @@ namespace CalradiaRoundtable.UI.Gauntlet
         }
 
         /// <summary>
-        /// 会议头第二段（左对齐）：政体 · 通过门槛；和平期另起一行提示。
+        /// 会议头第二段（左对齐）：政体 · 通过门槛。
         ///
         /// 2026-09-11 第七轮从届次行里拆出来：一个 TextWidget 只能有一种文本对齐，
         /// 而届次要居中、政体段要左对齐（参考图即如此），故必须拆成两个控件。
@@ -414,16 +418,15 @@ namespace CalradiaRoundtable.UI.Gauntlet
         /// 存进 <see cref="_govSummary"/> 交给底部提示行（M2Detail）承载。
         /// 理由：它是"背景说明"，与届次/门槛/国力/倾向同处会议头时四行视觉重量完全一致，
         /// 会议头没有主次（用户反馈"内容太杂、设计语言不统一"）。
+        ///
+        /// 2026-09-12 字符排查：和平期「只定建设/防御」提示不再放本行——它已由 ⑤ 在点开
+        /// 不可提交档时显示（草稿 §六「⑤ 位置改为 note_peacetime」），同一句放两处正是"内容太杂"。
         /// </summary>
         private static string BuildGovLine()
         {
             var gov = RoundtableEngine.GetGovernment(_kingdom);
             _govSummary = gov.Summary;
-            var sb = new StringBuilder();
-            sb.Append($"{Localizer.Get("gov_label")}{gov.Name}（通过门槛 {gov.PassThreshold:F0}）");
-            if (_state.RoundtableReason == RoundtableReason.Peacetime)
-                sb.Append("\n" + Localizer.Get("note_peacetime"));
-            return sb.ToString();
+            return $"{Localizer.Get("gov_label")}{gov.Name}（通过门槛 {gov.PassThreshold:F0}）";
         }
 
         private static string BuildSummary()

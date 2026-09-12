@@ -663,9 +663,9 @@ namespace CalradiaRoundtable.Core
         public static bool IsFeasible(Kingdom kingdom, KingdomState state, MobilizationLevel level)
         {
             if (!IsOffensive(level)) return true;
-            if (FindWeakestEnemy(kingdom, state) != null) return true;
-            // 和平期备战：只要还有别的王国可作矛头候选，就允许提交（与 GetTargetCandidates 同口径）
-            return kingdom != null && Kingdom.All.Any(k => k != null && k != kingdom);
+            // 和平期 / 战后无交战敌国（FindWeakestEnemy 第三遍返回 null）→ 进攻档不可提交。
+            // 与 Adjudicate 的「无交战国时进攻草案不可行」同口径；草稿 §六「和平期进攻档被剪掉」。
+            return FindWeakestEnemy(kingdom, state) != null;
         }
 
         /// <summary>取某等级对应的用兵目标；非进攻性等级返回 null。</summary>

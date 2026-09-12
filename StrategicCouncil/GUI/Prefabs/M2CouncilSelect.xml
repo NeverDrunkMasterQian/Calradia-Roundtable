@@ -524,6 +524,10 @@
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
+                    <!-- 置灰遮罩：不可提交/付不起时盖住整卡（仍可点选，点击由整卡按钮接收） -->
+                    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                            Sprite="BlankWhiteSquare_9" Color="#FFFFFFB3"
+                            IsVisible="@Card0Dimmed" DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
@@ -610,6 +614,10 @@
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
+                    <!-- 置灰遮罩：不可提交/付不起时盖住整卡（仍可点选，点击由整卡按钮接收） -->
+                    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                            Sprite="BlankWhiteSquare_9" Color="#FFFFFFB3"
+                            IsVisible="@Card1Dimmed" DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
@@ -696,6 +704,10 @@
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
+                    <!-- 置灰遮罩：不可提交/付不起时盖住整卡（仍可点选，点击由整卡按钮接收） -->
+                    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                            Sprite="BlankWhiteSquare_9" Color="#FFFFFFB3"
+                            IsVisible="@Card2Dimmed" DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
@@ -782,6 +794,10 @@
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
+                    <!-- 置灰遮罩：不可提交/付不起时盖住整卡（仍可点选，点击由整卡按钮接收） -->
+                    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                            Sprite="BlankWhiteSquare_9" Color="#FFFFFFB3"
+                            IsVisible="@Card3Dimmed" DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
@@ -868,6 +884,10 @@
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
+                    <!-- 置灰遮罩：不可提交/付不起时盖住整卡（仍可点选，点击由整卡按钮接收） -->
+                    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                            Sprite="BlankWhiteSquare_9" Color="#FFFFFFB3"
+                            IsVisible="@Card4Dimmed" DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 
@@ -954,6 +974,10 @@
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
+                    <!-- 置灰遮罩：不可提交/付不起时盖住整卡（仍可点选，点击由整卡按钮接收） -->
+                    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent"
+                            Sprite="BlankWhiteSquare_9" Color="#FFFFFFB3"
+                            IsVisible="@Card5Dimmed" DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 

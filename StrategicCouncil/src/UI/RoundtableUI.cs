@@ -247,7 +247,7 @@ namespace CalradiaRoundtable.UI
                 {
                     Title = Localizer.Get("substitute_title"),
                     HeadLine = $"提案「{DraftGenerator.NameOf(level)}」的基础代价：影响力 {baseInfluence}；"
-                             + $"本档最多可用第纳尔替代 {maxSubstitute} 点（1 点 = {perInfluence} 第纳尔）。"
+                             + $"本档最多可用第纳尔替代 {maxSubstitute} 点（1 点影响力 = {perInfluence} 第纳尔）。"
                              + (lobbyGold > 0 ? $" 另有游说费 {lobbyGold} 第纳尔（不可替代）。" : ""),
                     SubLine = "用右侧键盘输入要替代的点数；0 表示全部付影响力。",
                     FootNote = "输入替代点数后，下方会实时显示最终代价；按右下按钮继续。",
@@ -294,7 +294,7 @@ namespace CalradiaRoundtable.UI
             var sb = new StringBuilder();
             sb.AppendLine($"提案「{DraftGenerator.NameOf(level)}」的基础代价：影响力 {baseInfluence}。");
             sb.AppendLine($"本档最多可用第纳尔替代 {maxSubstitute} 点（1 点影响力 = {perInfluence} 第纳尔）。");
-            if (lobbyGold > 0) sb.AppendLine($"另有游说费用 {lobbyGold} 第纳尔（不可替代）。");
+            if (lobbyGold > 0) sb.AppendLine($"另有游说费 {lobbyGold} 第纳尔（不可替代）。");
             sb.AppendLine();
             sb.AppendLine($"请输入要替代的点数（0 ~ {maxSubstitute}；0 表示全部付影响力）：");
 
@@ -381,9 +381,9 @@ namespace CalradiaRoundtable.UI
             sb.AppendLine($"{Localizer.Get("gov_label")}{gov.Name}——{gov.Summary}");
 
             sb.AppendLine();
-            sb.AppendLine($"进攻 {Bar(state.IdIndex)} {state.IdIndex:F0}");
-            sb.AppendLine($"防御 {Bar(state.EgoIndex)} {state.EgoIndex:F0}");
-            sb.AppendLine($"建设 {Bar(state.SuperEgoIndex)} {state.SuperEgoIndex:F0}");
+            sb.AppendLine($"本我 {Bar(state.IdIndex)} {state.IdIndex:F0}");
+            sb.AppendLine($"自我 {Bar(state.EgoIndex)} {state.EgoIndex:F0}");
+            sb.AppendLine($"超我 {Bar(state.SuperEgoIndex)} {state.SuperEgoIndex:F0}");
             sb.AppendLine();
             sb.AppendLine($"{Localizer.Get("national_tendency")}{DraftGenerator.NameOf(DraftGenerator.GetNationalTendency(state))}");
             sb.AppendLine();
@@ -1009,7 +1009,7 @@ namespace CalradiaRoundtable.UI
         private static void OnAbstain(Kingdom kingdom, KingdomState state)
         {
             RoundtableDiagnostics.Log($"[附议] {kingdom.Name}：沿用议会裁定 {DraftGenerator.Describe(state.CurrentResolution)}");
-            RoundtableDiagnostics.Notify($"[圆桌会议] 决议：{DraftGenerator.Describe(state.CurrentResolution)}");
+            RoundtableDiagnostics.Notify($"[圆桌会议] 已交由议会裁定（沿用 {DraftGenerator.Describe(state.CurrentResolution)}），本次未扣费、未新增提案。");
         }
 
         // ———— M2 自绘界面的交接点（M2-设计简报.md §二"替换点"）————

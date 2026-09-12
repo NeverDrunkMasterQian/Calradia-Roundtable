@@ -243,6 +243,17 @@ namespace CalradiaRoundtable.UI.Gauntlet
         [DataSourceProperty] public string Card5Values { get => _card5Values; set { if (value == _card5Values) return; _card5Values = value; OnPropertyChangedWithValue(value, nameof(Card5Values)); } }
         [DataSourceProperty] public string Card5ButtonLabel { get => _card5ButtonLabel; set { if (value == _card5ButtonLabel) return; _card5ButtonLabel = value; OnPropertyChangedWithValue(value, nameof(Card5ButtonLabel)); } }
 
+        // —— 卡片置灰绑定：Card{n}Dimmed（bool，n = 0..5）——
+        // 不可提交 / 付不起的卡片「整卡降透明度」但仍可点选查看原因（验收第 7、8 条的三态视觉）。
+        // 只驱动 prefab 遮罩 Widget 的 IsVisible，不改按钮可用性（禁用了就点不进去看原因）。
+
+        [DataSourceProperty] public bool Card0Dimmed { get => _card0Dimmed; set { if (value == _card0Dimmed) return; _card0Dimmed = value; OnPropertyChangedWithValue(value, nameof(Card0Dimmed)); } }
+        [DataSourceProperty] public bool Card1Dimmed { get => _card1Dimmed; set { if (value == _card1Dimmed) return; _card1Dimmed = value; OnPropertyChangedWithValue(value, nameof(Card1Dimmed)); } }
+        [DataSourceProperty] public bool Card2Dimmed { get => _card2Dimmed; set { if (value == _card2Dimmed) return; _card2Dimmed = value; OnPropertyChangedWithValue(value, nameof(Card2Dimmed)); } }
+        [DataSourceProperty] public bool Card3Dimmed { get => _card3Dimmed; set { if (value == _card3Dimmed) return; _card3Dimmed = value; OnPropertyChangedWithValue(value, nameof(Card3Dimmed)); } }
+        [DataSourceProperty] public bool Card4Dimmed { get => _card4Dimmed; set { if (value == _card4Dimmed) return; _card4Dimmed = value; OnPropertyChangedWithValue(value, nameof(Card4Dimmed)); } }
+        [DataSourceProperty] public bool Card5Dimmed { get => _card5Dimmed; set { if (value == _card5Dimmed) return; _card5Dimmed = value; OnPropertyChangedWithValue(value, nameof(Card5Dimmed)); } }
+
         private string _card0Name = "", _card0Vector = "", _card0Labels = "", _card0Values = "", _card0ButtonLabel = "";
         private string _card1Name = "", _card1Vector = "", _card1Labels = "", _card1Values = "", _card1ButtonLabel = "";
         private string _card2Name = "", _card2Vector = "", _card2Labels = "", _card2Values = "", _card2ButtonLabel = "";
@@ -250,6 +261,7 @@ namespace CalradiaRoundtable.UI.Gauntlet
         private string _card4Name = "", _card4Vector = "", _card4Labels = "", _card4Values = "", _card4ButtonLabel = "";
         private string _card5Name = "", _card5Vector = "", _card5Labels = "", _card5Values = "", _card5ButtonLabel = "";
         private float _card0Fit, _card1Fit, _card2Fit, _card3Fit, _card4Fit, _card5Fit;
+        private bool _card0Dimmed, _card1Dimmed, _card2Dimmed, _card3Dimmed, _card4Dimmed, _card5Dimmed;
 
         /// <summary>
         /// 一次性写入某张卡的内容（开屏时调用，且必须在 LoadMovie 之前——Fit 是 FillBar 的初始值）。
@@ -266,6 +278,20 @@ namespace CalradiaRoundtable.UI.Gauntlet
                 case 3: Card3Name = name; Card3Vector = vector; Card3Fit = fit; Card3Labels = labels; Card3Values = values; Card3ButtonLabel = buttonLabel; break;
                 case 4: Card4Name = name; Card4Vector = vector; Card4Fit = fit; Card4Labels = labels; Card4Values = values; Card4ButtonLabel = buttonLabel; break;
                 case 5: Card5Name = name; Card5Vector = vector; Card5Fit = fit; Card5Labels = labels; Card5Values = values; Card5ButtonLabel = buttonLabel; break;
+            }
+        }
+
+        /// <summary>设置某张卡是否置灰（不可提交/付不起，整卡降透明度但仍可点选）。</summary>
+        public void SetCardDimmed(int index, bool dimmed)
+        {
+            switch (index)
+            {
+                case 0: Card0Dimmed = dimmed; break;
+                case 1: Card1Dimmed = dimmed; break;
+                case 2: Card2Dimmed = dimmed; break;
+                case 3: Card3Dimmed = dimmed; break;
+                case 4: Card4Dimmed = dimmed; break;
+                case 5: Card5Dimmed = dimmed; break;
             }
         }
 

@@ -118,10 +118,10 @@ namespace CalradiaRoundtable.UI.Gauntlet
         public bool MultiSelect;
 
         /// <summary>主按钮文案（确定 / 提出此提案 / 就该城拍板 …）。</summary>
-        public string PrimaryLabel = "确 定";
+        public string PrimaryLabel = "确定";
 
         /// <summary>次按钮文案（取消 / 稍后决定 / 不介入 …）。</summary>
-        public string CancelLabel = "取 消";
+        public string CancelLabel = "取消";
 
         /// <summary>
         /// 是否显示次按钮（默认显示）。纯"通知类"单按钮弹层（如"知道了"）设为 false——
