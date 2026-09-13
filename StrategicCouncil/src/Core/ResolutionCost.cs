@@ -338,9 +338,9 @@ namespace CalradiaRoundtable.Core
         /// <summary>代价的人类可读描述（界面与日志共用，避免两处各写一份）。</summary>
         public static string DescribeCost(int influence, int gold)
         {
-            if (influence <= 0 && gold <= 0) return "无代价";
-            if (influence > 0 && gold > 0) return $"影响力 {influence} ＋ 第纳尔 {gold}";
-            return gold > 0 ? $"第纳尔 {gold}" : $"影响力 {influence}";
+            if (influence <= 0 && gold <= 0) return Localizer.Get("cost_none");
+            if (influence > 0 && gold > 0) return Localizer.Get("cost_inf_gold", influence, gold);
+            return gold > 0 ? Localizer.Get("cost_gold", gold) : Localizer.Get("cost_inf", influence);
         }
     }
 }

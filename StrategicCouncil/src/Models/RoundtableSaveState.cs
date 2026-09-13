@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TaleWorlds.SaveSystem;
 
 namespace CalradiaRoundtable.Models
 {
@@ -18,32 +19,32 @@ namespace CalradiaRoundtable.Models
     /// </summary>
     public class RoundtableSaveState
     {
-        public string KingdomId { get; set; }
+        [SaveableProperty(1)] public string KingdomId { get; set; }
 
         // —— 国民度（变更案 §四）——
-        public float WarFatigue { get; set; }
-        public float DiplomaticEnmity { get; set; }
-        public float FiscalOverdraft { get; set; }
-        public float PublicWeariness { get; set; }
+        [SaveableProperty(2)] public float WarFatigue { get; set; }
+        [SaveableProperty(3)] public float DiplomaticEnmity { get; set; }
+        [SaveableProperty(4)] public float FiscalOverdraft { get; set; }
+        [SaveableProperty(5)] public float PublicWeariness { get; set; }
 
         // —— 当前决议（变更案 §7.1）——
-        public bool HasResolution { get; set; }
-        public int ResolutionLevel { get; set; }       // (int)MobilizationLevel
-        public string TargetKingdomId { get; set; }
-        public string TargetSettlementId { get; set; }
-        public int ResolutionStartDay { get; set; }    // 大远征三年上限的计时起点
-        public float ResolutionPassedScore { get; set; }
+        [SaveableProperty(6)] public bool HasResolution { get; set; }
+        [SaveableProperty(7)] public int ResolutionLevel { get; set; }       // (int)MobilizationLevel
+        [SaveableProperty(8)] public string TargetKingdomId { get; set; }
+        [SaveableProperty(9)] public string TargetSettlementId { get; set; }
+        [SaveableProperty(10)] public int ResolutionStartDay { get; set; }    // 大远征三年上限的计时起点
+        [SaveableProperty(11)] public float ResolutionPassedScore { get; set; }
 
         // —— 开会计时（变更案 §7.1 未列，但同理需要连续，否则计时基准丢失）——
         // 重开冷却与和平兜底间隔都以 CouncilDay 为计时起点；不持久化会让读档后
         // 「today - 0 >= 冷却」恒成立，导致一读档就立刻重开会（或立刻触发和平兜底会议）。
-        public int CouncilDay { get; set; }
+        [SaveableProperty(12)] public int CouncilDay { get; set; }
 
         // —— 军功贷款（变更案 §2、§7.1）——
-        public List<RoundtableLoanSnapshot> Loans { get; set; } = new List<RoundtableLoanSnapshot>();
+        [SaveableProperty(13)] public List<RoundtableLoanSnapshot> Loans { get; set; } = new List<RoundtableLoanSnapshot>();
 
         // —— 家族不忠记录（原设计即随存档，SaveDefiner 早已为其注册容器）——
-        public List<ClanObedienceRecord> ObedienceRecords { get; set; } = new List<ClanObedienceRecord>();
+        [SaveableProperty(14)] public List<ClanObedienceRecord> ObedienceRecords { get; set; } = new List<ClanObedienceRecord>();
     }
 
     /// <summary>
@@ -52,12 +53,12 @@ namespace CalradiaRoundtable.Models
     /// </summary>
     public class RoundtableLoanSnapshot
     {
-        public string ClanId { get; set; }
-        public string SettlementId { get; set; }
-        public int LoanAmount { get; set; }
-        public int RepaidAmount { get; set; }
-        public int StartDay { get; set; }
-        public int TermDays { get; set; }
-        public float InterestRate { get; set; }
+        [SaveableProperty(1)] public string ClanId { get; set; }
+        [SaveableProperty(2)] public string SettlementId { get; set; }
+        [SaveableProperty(3)] public int LoanAmount { get; set; }
+        [SaveableProperty(4)] public int RepaidAmount { get; set; }
+        [SaveableProperty(5)] public int StartDay { get; set; }
+        [SaveableProperty(6)] public int TermDays { get; set; }
+        [SaveableProperty(7)] public float InterestRate { get; set; }
     }
 }

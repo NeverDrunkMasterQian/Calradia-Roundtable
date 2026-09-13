@@ -41,8 +41,14 @@ namespace CalradiaRoundtable.Models
         public string Name { get; set; } = "";
         public string NameEn { get; set; } = "";
 
-        /// <summary>一句话要点，供会议正文与「议政体」界面显示。</summary>
+        /// <summary>一句话要点（中文），供会议正文与「议政体」界面显示。取用时经 Localizer.Pick 按语言二选一。</summary>
         public string Summary { get; set; } = "";
+
+        /// <summary>
+        /// 一句话要点（英文）。2026-09-13 批次 2a 补：此前只有中文，
+        /// 英文版下会议头与「议政体」界面直接显示中文摘要，等于没翻。
+        /// </summary>
+        public string SummaryEn { get; set; } = "";
 
         // —— 决策层 ——
 
@@ -103,6 +109,7 @@ namespace CalradiaRoundtable.Models
         {
             Type = GovernmentType.Autocracy, Name = "专制", NameEn = "Autocracy",
             Summary = "君主一言九鼎：提案者自持更高、门槛最低、代价最便宜；但封臣不满累积更快，叛国也更严酷。",
+            SummaryEn = "The ruler's word is law: the proposer's own backing is higher, the bar is lowest and the cost cheapest; but vassal resentment builds faster and treason is punished harder.",
             ProposerSupport = 130f,
             InfluencePower = 0.8f,
             PactBonus = 1.10f, FactionBonus = 1.15f,
@@ -117,6 +124,7 @@ namespace CalradiaRoundtable.Models
         {
             Type = GovernmentType.Oligarchy, Name = "寡头", NameEn = "Oligarchy",
             Summary = "军头与富商共治：大族影响力被放大、门槛偏高、提案更贵；惜战，愿意谈判。",
+            SummaryEn = "Warlords and rich merchants share power: the influence of great clans is magnified, the bar is higher and proposals cost more; it is reluctant to fight and willing to negotiate.",
             ProposerSupport = 120f,
             InfluencePower = 1.4f,
             PactBonus = 1.25f, FactionBonus = 1.30f,
@@ -131,6 +139,7 @@ namespace CalradiaRoundtable.Models
         {
             Type = GovernmentType.Senate, Name = "议院", NameEn = "Senate",
             Summary = "元老院议事：近乎一人一票，任何家族都能提案；门槛最高、最保守，执行也最拖沓。",
+            SummaryEn = "A senate deliberates: nearly one clan, one vote, and any clan may propose; the bar is highest, it is the most conservative, and it executes most sluggishly.",
             ProposerSupport = 100f,
             InfluencePower = 0.3f,
             PactBonus = 1.15f, FactionBonus = 1.20f,
@@ -145,6 +154,7 @@ namespace CalradiaRoundtable.Models
         {
             Type = GovernmentType.Federation, Name = "联邦", NameEn = "Federation",
             Summary = "城邦联邦：私盟与派系决定票数，未结盟者几乎说不上话；成员高度自治，中央号令最弱。",
+            SummaryEn = "A federation of city-states: private pacts and factions decide the votes, and the unaligned have almost no say; members are largely self-governing and the center's writ is weakest.",
             ProposerSupport = 110f,
             InfluencePower = 1.0f,
             PactBonus = 1.40f, FactionBonus = 1.50f,
@@ -161,6 +171,7 @@ namespace CalradiaRoundtable.Models
         {
             Type = GovernmentType.Autocracy, Name = "无（未启用）", NameEn = "None",
             Summary = "未启用政体系统：一切修正取中立值。",
+            SummaryEn = "The government system is disabled: all modifiers stay neutral.",
         };
 
         public static readonly List<GovernmentProfile> All =

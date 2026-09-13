@@ -48,6 +48,41 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
+        /// 全部模块加载完毕、主菜单出现之前调用一次。**这里是整条语言轨的关键时序点**：
+        ///
+        /// ① 先 <see cref="SettingsPersistence.Load"/>：把 MOD 自己存的语言**恢复到 MCM 下拉项**上。
+        ///    必须在这里做——MCM 对本 MOD 根本不落盘，且遗留的 settings.txt 只写类型名、存不下下拉值，
+        ///    而 OnGameStart 里的那次 Load 要等玩家进战役，主菜单阶段打开 MCM 面板时语言还是默认项。
+        /// ② 再按恢复后的语言覆盖 `crt_*` 文本（见 <see cref="GameTextOverride"/>）。
+        ///
+        /// **MCM 每次打开面板都会重新解析文案**（反编译实证：`SettingsVM.RefreshValues` 取标题时
+        /// 触发本 MOD 的 <see cref="GameTextOverride.Sync"/>，随后逐级刷新分组 / 条目 / 提示），
+        /// 故改旋钮后**重开一次面板即可生效，无需重启**；第 ② 步只是保证"主菜单阶段首次打开"就对。
+        /// 另：游戏 `ChangeLanguage` 会清空本地化表，覆盖器每次调用都自检并在被清空时补写
+        /// （见 GameTextOverride），这正是"切英文面板仍中文"曾经的真因。
+        /// 日志里三个值（存档 / MCM 下拉 / 最终语言）是排查语言问题的第一现场，勿删。
+        /// </summary>
+        protected override void OnBeforeInitialModuleScreenSetAsRoot()
+        {
+            base.OnBeforeInitialModuleScreenSetAsRoot();
+            try
+            {
+                SettingsPersistence.Load();
+                var settings = RoundtableSettings.Instance;
+                var dropdown = settings == null ? null : settings.ModLanguage;
+                var english = Localizer.IsEnglish;
+                GameTextOverride.Sync(english);
+                Log($"语言轨同步：存档={SettingsPersistence.PeekModLanguage()} / MCM下拉={(dropdown == null ? "(未就绪)" : dropdown.SelectedValue)}"
+                    + $" → 面板文案按（{(english ? "English" : "简体中文")}）覆盖");
+            }
+            catch (Exception ex)
+            {
+                // 面板文案同步失败只影响"面板语言"，绝不能拖累启动。
+                Log($"语言轨同步失败（面板将跟随游戏语言，其余功能不受影响）：{ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        /// <summary>
         /// 逐个尝试 Patch，精确定位哪个目标方法签名不匹配。
         ///
         /// 清单由反射扫描本程序集内全部带 [HarmonyPatch] 的类型得出，而非手写死——
@@ -86,6 +121,11 @@ namespace CalradiaRoundtable.Core
                 if (game.GameType is Campaign)
                 {
                     var starter = (CampaignGameStarter)gameStarter;
+
+                    // 语言：由 MCM 下拉项 RoundtableSettings.ModLanguage 单一控制，与游戏语言
+                    // 完全脱钩（见 Localizer.IsEnglish）。这里**无需**任何语言初始化——
+                    // 自绘输出在每次取值时实时读旋钮，改完立即生效。
+
                     // 组装根注入（2026-09-11 分层整理）：把表现层接到核心的 UI 端口上。
                     // 本类是全 MOD 唯一同时认识 Core 与 UI 的地方（组装根的正当职责）——
                     // 核心其余代码只通过 UiPort 发"请求展示"，不再认识任何具体弹窗类。
@@ -171,6 +211,10 @@ namespace CalradiaRoundtable.Core
             // 议政体（御前会议议题，仅君主可议）：两级问询——选政体，再确认代价与不忠震荡
             GovernmentUI.ProcessPending();
 
+            // 政治生态（御前会议议题，**不限君主**）：两级——一级看人脉全貌并选举措，
+            // 二级选定家族执行（结盟 / 结派 / 解盟）
+            PoliticalEcologyUI.ProcessPending();
+
             // 决议选择自绘界面：开屏与"交回后续流程"的交接都挂到下一帧执行
             //（交接会立刻驱动下一屏，与自绘屏同帧会互踩，见 M2CouncilSelectScreen.ProcessPendingHandoff）
             CalradiaRoundtable.UI.Gauntlet.M2CouncilSelectScreen.ProcessPending();
@@ -224,8 +268,19 @@ namespace CalradiaRoundtable.Core
             // ⚠ 方法论（本轮踩的坑）：**字面量在字符串堆里相邻 ≠ 调用顺序**。本轮先按堆偏移相邻
             //   误判成 `main_option_discussions_2`，实际 IL 里是 `_3`。**只有把方法 IL 的 ldstr 操作数
             //   按序解出来，才能还原真实的 (id, node, next, text) 四元组。**
-            string text = Localizer.Get("privycouncil_option");
-            AddPrivyLine(starter, "hero_main_options", text);
+            // 2026-09-13 二次修正：文案改回 **Localizer 词典**，但**不再固化**。
+            //
+            // 关键约束：`AddPlayerLine` 收的是**字符串**，且 `CampaignGameStarter` **没有**移除
+            // 对话行的 API（已反射确认），"改语言后重新注册"这条路走不通；若只注册一条并在此处
+            // 取一次 Localizer，语言就被钉死在进游戏那一刻（用户实测过的老毛病）。
+            //
+            // 解法：**注册中/英两条行**，用互斥条件按 `Localizer.IsEnglish` 二选一显示——
+            // 对话行的条件在**每次生成对话选项时**求值（不是启动时），故改旋钮后下次对话即为新语言，
+            // 天生实时，不需要任何重注册机制。两条行 id 必须不同，否则会被当作同一条互相覆盖。
+            AddPrivyLine(starter, "calradia_roundtable_privycouncil_zh", "hero_main_options",
+                Localizer.GetIn(false, "privycouncil_option"), english: false);
+            AddPrivyLine(starter, "calradia_roundtable_privycouncil_en", "hero_main_options",
+                Localizer.GetIn(true, "privycouncil_option"), english: true);
 
             // 注：议题（战略决议 / 分配城市等）不在对话里选，
             // 而在御前会议开议后的「议事单」上挑选——见 PrivyCouncilUI。
@@ -242,12 +297,15 @@ namespace CalradiaRoundtable.Core
         /// 根本看不到（实测就表现为"找不到召开选项，退出对话时反而弹出了议事单"——其实正是他点到了
         /// 最底下那一条）。用 200 排到**首位**：一眼可见，且不覆盖任何原生选项。
         /// </summary>
-        private static void AddPrivyLine(CampaignGameStarter starter, string token, string text)
+        private static void AddPrivyLine(CampaignGameStarter starter, string lineId, string token,
+            string text, bool english)
         {
+            // 语言条件放在**最前**：只有当前语言那一条会去跑 PrivyCouncilCondition，
+            // 否则两条行都会调用它，诊断日志会在同一时刻重复打两遍。
             starter.AddPlayerLine(
-                "calradia_roundtable_privycouncil",
+                lineId,
                 token, token, text,
-                () => PrivyCouncilCondition(token),
+                () => Localizer.IsEnglish == english && PrivyCouncilCondition(token),
                 PrivyCouncilConsequence, 200);
         }
 

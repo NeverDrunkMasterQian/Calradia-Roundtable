@@ -76,7 +76,7 @@ namespace CalradiaRoundtable.UI
                 M2ChoiceScreen.Request(new M2ChoiceRequest
                 {
                     Title = Localizer.Get("privy_agenda_title"),
-                    HeadLine = Localizer.Get("privy_agenda_desc") + "　点选一项，再按右下按钮开议。",
+                    HeadLine = Localizer.Get("privy_agenda_desc_full"),
                     SubLine = Localizer.Get("privy_agenda_hint_line"),
                     FootNote = Localizer.Get("privy_agenda_footnote"),
                     Items = items,
@@ -137,45 +137,56 @@ namespace CalradiaRoundtable.UI
             bool playerRuler = RoundtableEngine.IsPlayerRuler(kingdom);
             var items = new List<M2ChoiceItem>
             {
-                new M2ChoiceItem("strategy", Localizer.Get("privy_agenda_strategy"), "自绘 · 六档同屏",
-                    true, null,
-                    "重开圆桌会议，重新裁定本国的战略决议"
-                    + "（建设 / 防御 / 骚扰 / 袭击 / 远征 / 大远征）。"
-                    + "决议选择已是自绘界面：六档同屏横向对比、不滚动。"),
+                new M2ChoiceItem("strategy", Localizer.Get("privy_agenda_strategy"),
+                    Localizer.Get("privy_agenda_strategy_hint"), true, null,
+                    Localizer.Get("privy_agenda_strategy_detail")),
 
                 // 城池分配：君主是"处置"，封臣是"申领"——同一个议题，两种身份两种说法
                 new M2ChoiceItem("fief",
                     playerRuler ? Localizer.Get("privy_agenda_fief_ruler")
                                 : Localizer.Get("privy_agenda_fief_vassal"),
-                    playerRuler ? "留 / 拍 / 赏" : $"{FiefCouncilUI.ClaimInfluenceCost} 影响力",
+                    playerRuler ? Localizer.Get("privy_agenda_fief_ruler_hint")
+                                : Localizer.Get("fief_council_claim_hint", FiefCouncilUI.ClaimInfluenceCost),
                     true, null,
                     playerRuler
-                        ? "处置王室名下的城池：维持持有、挂出去拍卖，或论功行赏分给某位封臣。"
-                        : $"向统治者家族申领一座尚未分配的城，须付 {FiefCouncilUI.ClaimInfluenceCost} 影响力。"),
+                        ? Localizer.Get("privy_agenda_fief_ruler_detail")
+                        : Localizer.Get("privy_agenda_fief_vassal_detail", FiefCouncilUI.ClaimInfluenceCost)),
             };
 
             // 以下三项只有统治者家族（君主）可议——都要动用国力，封臣无权发起
             if (playerRuler)
             {
-                items.Add(new M2ChoiceItem("defense", Localizer.Get("privy_agenda_defense"), "调动守备",
-                    true, null,
-                    "主动为一座城调拨守备，不等敌军压境；代价由被协防地区的繁荣度承担，"
-                    + "城若属封臣领有则同时向其索取影响力。"));
+                items.Add(new M2ChoiceItem("defense", Localizer.Get("privy_agenda_defense"),
+                    Localizer.Get("privy_agenda_defense_hint"), true, null,
+                    Localizer.Get("privy_agenda_defense_detail")));
 
-                items.Add(new M2ChoiceItem("expedite", Localizer.Get("privy_agenda_expedite"), "推进归属",
-                    true, null,
-                    "把某座城的归属立刻推进：尚未定夺的现在定夺、竞标中的提前落槌、"
-                    + "王室持有的立刻受理申领。"));
+                items.Add(new M2ChoiceItem("expedite", Localizer.Get("privy_agenda_expedite"),
+                    Localizer.Get("privy_agenda_expedite_hint"), true, null,
+                    Localizer.Get("privy_agenda_expedite_detail")));
 
                 // 政体改革（2026-09-11 政体更新）：只有君主能改制度——
                 // 封臣的提案权本就是制度给的，谈不上改制度。
                 var gov = RoundtableEngine.GetGovernment(kingdom);
-                items.Add(new M2ChoiceItem("government", Localizer.Get("privy_agenda_government"), $"现为{gov.Name}",
+                items.Add(new M2ChoiceItem("government", Localizer.Get("privy_agenda_government"),
+                    string.Format(Localizer.Get("privy_agenda_gov_hint"), Localizer.Pick(gov.Name, gov.NameEn)),
                     true, null,
-                    $"本国现行政体：{gov.Name}。{gov.Summary}"
-                    + $"改为其他政体需 {GovernmentUI.ReformInfluenceCost} 影响力与 "
-                    + $"{GovernmentUI.ReformGoldCost} 第纳尔，并会引发一轮不忠震荡。"));
+                    string.Format(Localizer.Get("privy_agenda_gov_detail"),
+                        Localizer.Pick(gov.Name, gov.NameEn),
+                        Localizer.Pick(gov.Summary, gov.SummaryEn),
+                        GovernmentUI.ReformInfluenceCost,
+                        GovernmentUI.ReformGoldCost)));
             }
+
+            // 政治生态（2026-09-13）：**不限君主**——封臣同样身在朝中、同样要经营人脉；
+            // 而此前的私盟与派系对玩家完全不可见（只在详细日志里留痕），却实实在在影响投票背书与角逐让位。
+            // "看"与"做"都收在这一项里（看：全貌列表；做：结盟 / 结派 / 解盟）。
+            var polState = RoundtableEngine.GetState(kingdom);
+            int pactCount = RoundtableEngine.ActivePacts(polState).Count;
+            int factionCount = polState?.Factions?.Count ?? 0;
+            items.Add(new M2ChoiceItem("politics", Localizer.Get("privy_agenda_politics"),
+                Localizer.Get("privy_agenda_politics_hint", pactCount, factionCount),
+                true, null,
+                Localizer.Get("privy_agenda_politics_detail", pactCount, factionCount)));
 
             return items;
         }
@@ -222,6 +233,10 @@ namespace CalradiaRoundtable.UI
 
                 case "government":
                     GovernmentUI.Request(kingdom);      // 议政体：改制度（仅君主）
+                    return;
+
+                case "politics":
+                    PoliticalEcologyUI.Request(kingdom);   // 政治生态：看人脉全貌 + 亲自出手
                     return;
 
                 default:

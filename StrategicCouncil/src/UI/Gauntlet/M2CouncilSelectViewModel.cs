@@ -47,6 +47,10 @@ namespace CalradiaRoundtable.UI.Gauntlet
         private string _detail = "";
         private string _primaryLabel;
         private string _abstainLabel;
+        private string _bandIdLabel = Localizer.Get("m2_band_id");
+        private string _bandEgoLabel = Localizer.Get("m2_band_ego");
+        private string _bandSuperEgoLabel = Localizer.Get("m2_band_superego");
+        private string _cardRowHeader = Localizer.Get("m2_card_row_header");
 
         public M2CouncilSelectViewModel(
             string title, string govLine, string summary,
@@ -108,6 +112,41 @@ namespace CalradiaRoundtable.UI.Gauntlet
         {
             get => _abstainLabel;
             set { if (value == _abstainLabel) return; _abstainLabel = value; OnPropertyChangedWithValue(value, nameof(AbstainLabel)); }
+        }
+
+        // —— 静态标签（原写死在 M2CouncilSelect.xml 的 Text="" 里，2026-09-13 改由代码注入）——
+        // 解析时机与 _title 等同：VM 构造期（LoadMovie 之前），prefab 以 Text="@BandIdLabel" 消费。
+
+        /// <summary>国力带第一段标签（原 Text="本我"）。</summary>
+        [DataSourceProperty]
+        public string BandIdLabel
+        {
+            get => _bandIdLabel;
+            set { if (value == _bandIdLabel) return; _bandIdLabel = value; OnPropertyChangedWithValue(value, nameof(BandIdLabel)); }
+        }
+
+        /// <summary>国力带第二段标签（原 Text="自我"）。</summary>
+        [DataSourceProperty]
+        public string BandEgoLabel
+        {
+            get => _bandEgoLabel;
+            set { if (value == _bandEgoLabel) return; _bandEgoLabel = value; OnPropertyChangedWithValue(value, nameof(BandEgoLabel)); }
+        }
+
+        /// <summary>国力带第三段标签（原 Text="超我"）。</summary>
+        [DataSourceProperty]
+        public string BandSuperEgoLabel
+        {
+            get => _bandSuperEgoLabel;
+            set { if (value == _bandSuperEgoLabel) return; _bandSuperEgoLabel = value; OnPropertyChangedWithValue(value, nameof(BandSuperEgoLabel)); }
+        }
+
+        /// <summary>卡片「国情」列头（原 6 处 Text="国情"）。</summary>
+        [DataSourceProperty]
+        public string CardRowHeader
+        {
+            get => _cardRowHeader;
+            set { if (value == _cardRowHeader) return; _cardRowHeader = value; OnPropertyChangedWithValue(value, nameof(CardRowHeader)); }
         }
 
         // —— 国力带绑定：3 条(float，0~1) + 5 段文本 ——

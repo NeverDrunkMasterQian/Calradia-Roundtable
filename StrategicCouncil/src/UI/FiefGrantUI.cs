@@ -51,23 +51,27 @@ namespace CalradiaRoundtable.UI
             {
                 var items = new List<M2ChoiceItem>
                 {
-                    new M2ChoiceItem(IdKeep, Localizer.Get("fief_grant_keep"), "留在王室", true, null,
-                        "城池留在统治家族名下；封臣日后可提出申领，由你定夺批不批。"),
+                    new M2ChoiceItem(IdKeep, Localizer.Get("fief_grant_keep"),
+                        Localizer.Get("fief_grant_keep_hint"), true, null,
+                        Localizer.Get("fief_grant_keep_detail")),
                     new M2ChoiceItem(IdAuction, Localizer.Get("fief_grant_auction"),
-                        $"{FiefAuctionEngine.AuctionDurationDays} 天后落槌", true, null,
-                        $"由封臣以第纳尔竞标，{FiefAuctionEngine.AuctionDurationDays} 天后价高者得"
-                        + $"（评估价 {auction.BasePrice}）。"),
+                        string.Format(Localizer.Get("fief_grant_auction_hint"),
+                            FiefAuctionEngine.AuctionDurationDays), true, null,
+                        string.Format(Localizer.Get("fief_grant_auction_detail"),
+                            FiefAuctionEngine.AuctionDurationDays, auction.BasePrice)),
                 };
 
                 foreach (var clan in CandidateClans(kingdom, auction))
                 {
                     bool isTop = clan.StringId == auction.TopContributorClanId;
                     int fiefs = clan.Fiefs != null ? clan.Fiefs.Count : 0;
+                    string topMark = isTop ? Localizer.Get("fief_grant_top_mark") : "";
                     items.Add(new M2ChoiceItem(ClanPrefix + clan.StringId,
                         Localizer.Get("fief_grant_to", clan.Name.ToString()),
-                        (isTop ? "战功第一 · " : "") + $"影响力 {clan.Influence:F0}", true, null,
-                        (isTop ? "战功第一 · " : "")
-                        + $"影响力 {clan.Influence:F0}、封地 {fiefs} 处 —— 免费分给该家族，不收第纳尔。"));
+                        topMark + string.Format(Localizer.Get("fief_grant_clan_hint"), clan.Influence),
+                        true, null,
+                        topMark + string.Format(Localizer.Get("fief_grant_clan_detail"),
+                            clan.Influence, fiefs)));
                 }
 
                 M2ChoiceScreen.Request(new M2ChoiceRequest
@@ -75,7 +79,7 @@ namespace CalradiaRoundtable.UI
                     Title = Localizer.Get("fief_grant_title"),
                     HeadLine = Localizer.Get("fief_grant_desc", auction.SettlementName, auction.BasePrice),
                     SubLine = Localizer.Get("ui_choice_hint_line"),
-                    FootNote = "点选一种处置方式（或某位受封者），按右下按钮确认；按「稍后决定」则明日再问一次。",
+                    FootNote = Localizer.Get("fief_grant_footnote"),
                     Items = items,
                     MultiSelect = false,
                     PrimaryLabel = Localizer.Get("fief_grant_confirm"),
@@ -91,19 +95,20 @@ namespace CalradiaRoundtable.UI
 
             options.Add(new InquiryElement(FiefGrantMode.KeepByRuler,
                 Localizer.Get("fief_grant_keep"), null, true,
-                "城池留在统治家族名下；封臣日后可提出申领，由你定夺批不批。"));
+                Localizer.Get("fief_grant_keep_detail")));
 
             options.Add(new InquiryElement(FiefGrantMode.Auction,
                 Localizer.Get("fief_grant_auction"), null, true,
-                $"由封臣以第纳尔竞标，{FiefAuctionEngine.AuctionDurationDays} 天后价高者得"
-                + $"（评估价 {auction.BasePrice}）。"));
+                string.Format(Localizer.Get("fief_grant_auction_detail"),
+                    FiefAuctionEngine.AuctionDurationDays, auction.BasePrice)));
 
             foreach (var clan in CandidateClans(kingdom, auction))
             {
                 bool isTop = clan.StringId == auction.TopContributorClanId;
                 int fiefs = clan.Fiefs != null ? clan.Fiefs.Count : 0;
-                string hint = (isTop ? "战功第一 · " : "")
-                              + $"影响力 {clan.Influence:F0}、封地 {fiefs} 处";
+                string hint = (isTop ? Localizer.Get("fief_grant_top_mark") : "")
+                              + string.Format(Localizer.Get("fief_grant_clan_short"),
+                                  clan.Influence, fiefs);
                 options.Add(new InquiryElement(clan,
                     Localizer.Get("fief_grant_to", clan.Name.ToString()), null, true, hint));
             }

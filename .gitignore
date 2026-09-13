@@ -34,6 +34,7 @@ Directory.Build.targets
 # ---- 个人调试脚本（写死本机 Steam 路径，不入库；见 README「开发约定」） ----
 StrategicCouncil/probe_*.ps1
 StrategicCouncil/verify_*.ps1
+StrategicCouncil/_audit_*.ps1
 
 # ---- AI 协作工具的工作目录（与源码无关） ----
 .codebuddy/

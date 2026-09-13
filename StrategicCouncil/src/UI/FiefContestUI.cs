@@ -81,20 +81,24 @@ namespace CalradiaRoundtable.UI
 
             // 竞争者清单（原生是一段多行正文；自绘改由详情带承载，故单独拼好）
             var overview = new StringBuilder();
-            overview.Append("角逐者：");
+            overview.Append(Localizer.Get("fief_contest_overview_head"));
             bool first = true;
             foreach (var c in auction.Contestants)
             {
                 var clan = FindClan(c.ClanId);
                 if (clan == null) continue;
-                string status = c.Withdrawn ? $"已退出（{c.WithdrawReason}）"
-                              : c.BuyoutPrice > 0 ? $"可被收买 {c.BuyoutPrice}"
-                              : "坚持不让";
+                string status = c.Withdrawn
+                    ? string.Format(Localizer.Get("fief_contest_status_withdrawn"), c.WithdrawReason)
+                    : c.BuyoutPrice > 0
+                        ? string.Format(Localizer.Get("fief_contest_status_buyable"), c.BuyoutPrice)
+                        : Localizer.Get("fief_contest_status_firm");
                 if (!first) overview.Append(" · ");
-                overview.Append(clan == playerClan ? $"你（{status}）" : $"{clan.Name}（{status}）");
+                overview.Append(clan == playerClan
+                    ? string.Format(Localizer.Get("fief_contest_row_you"), status)
+                    : string.Format(Localizer.Get("fief_contest_row_clan"), clan.Name, status));
                 first = false;
             }
-            overview.Append("\n勾选要收买的对手（可多选），或接受领跑者的收买；什么都不做就按「不介入」，最终由君主定夺。");
+            overview.Append(Localizer.Get("fief_contest_overview_tail"));
 
             // 你能发起的收买：对手重实利，给钱就让位
             var buyouts = new List<BuyoutOption>();
@@ -123,7 +127,8 @@ namespace CalradiaRoundtable.UI
                         Price = price,
                         IsAccepting = true,
                     };
-                    overview.Append($"\n{leaderClan.Name} 愿出 {price} 第纳尔请你退出角逐。");
+                    overview.Append(string.Format(Localizer.Get("fief_contest_leader_offer"),
+                        leaderClan.Name, price));
                 }
             }
 
@@ -144,9 +149,9 @@ namespace CalradiaRoundtable.UI
                     items.Add(new M2ChoiceItem(
                         $"{IdBuyPrefix}{opt.ClanId}:{opt.Price}",
                         Localizer.Get("fief_contest_buy", clan.Name.ToString(), opt.Price),
-                        $"{opt.Price} 第纳尔", true, null,
-                        $"花 {opt.Price} 第纳尔收买 {clan.Name}，让它退出「{auction.SettlementName}」角逐"
-                        + "（对方重实利，给钱就让位）。"));
+                        string.Format(Localizer.Get("fief_contest_price_hint"), opt.Price), true, null,
+                        string.Format(Localizer.Get("fief_contest_buy_detail"),
+                            opt.Price, clan.Name, auction.SettlementName)));
                 }
 
                 if (acceptOption != null)
@@ -154,16 +159,18 @@ namespace CalradiaRoundtable.UI
                     items.Add(new M2ChoiceItem(
                         $"{IdAcceptPrefix}{acceptOption.Price}",
                         Localizer.Get("fief_contest_accept", leaderClan.Name.ToString(), acceptOption.Price),
-                        $"拿 {acceptOption.Price} 第纳尔", true, null,
-                        $"接受 {leaderClan.Name} 的 {acceptOption.Price} 第纳尔、主动退出角逐"
-                        + "—— 拿钱让位，但你就与这座城无缘了。"));
+                        string.Format(Localizer.Get("fief_contest_accept_hint"), acceptOption.Price),
+                        true, null,
+                        string.Format(Localizer.Get("fief_contest_accept_detail"),
+                            leaderClan.Name, acceptOption.Price)));
                 }
 
                 M2ChoiceScreen.Request(new M2ChoiceRequest
                 {
                     Title = Localizer.Get("fief_contest_title"),
-                    HeadLine = $"「{auction.SettlementName}」评估价 {auction.BasePrice}——利益要争取，也可交易。",
-                    SubLine = "可多选：收买多个对手，或接受领跑者的收买（自己拿钱退出）。",
+                    HeadLine = string.Format(Localizer.Get("fief_contest_headline"),
+                        auction.SettlementName, auction.BasePrice),
+                    SubLine = Localizer.Get("fief_contest_subline"),
                     FootNote = overview.ToString(),
                     Items = items,
                     MultiSelect = true,
@@ -187,13 +194,13 @@ namespace CalradiaRoundtable.UI
                 if (clan == null) continue;
                 options.Add(new InquiryElement(opt,
                     Localizer.Get("fief_contest_buy", clan.Name.ToString(), opt.Price), null, true,
-                    "对方重实利，给钱就让位。可多选。"));
+                    Localizer.Get("fief_contest_buy_native_detail")));
             }
             if (acceptOption != null)
             {
                 options.Add(new InquiryElement(acceptOption,
                     Localizer.Get("fief_contest_accept", leaderClan.Name.ToString(), acceptOption.Price), null, true,
-                    "拿钱让位——但你就与这座城无缘了。"));
+                    Localizer.Get("fief_contest_accept_native_detail")));
             }
 
             var data = new MultiSelectionInquiryData(
@@ -264,7 +271,8 @@ namespace CalradiaRoundtable.UI
                             if (mine != null)
                             {
                                 mine.Withdrawn = true;
-                                mine.WithdrawReason = $"接受了 {leaderClan.Name} 的 {price} 第纳尔，主动退出";
+                                mine.WithdrawReason = string.Format(
+                                    Localizer.Get("fief_contest_withdraw_took_bribe"), leaderClan.Name, price);
                             }
                             RoundtableDiagnostics.Log(
                                 $"[分封] 你接受了 {leaderClan.Name} 的 {price} 第纳尔，退出「{auction.SettlementName}」角逐");
@@ -293,7 +301,8 @@ namespace CalradiaRoundtable.UI
                     if (tc != null)
                     {
                         tc.Withdrawn = true;
-                        tc.WithdrawReason = $"被你的家族以 {buyPrice} 第纳尔收买";
+                        tc.WithdrawReason = string.Format(
+                            Localizer.Get("fief_contest_withdraw_bought"), buyPrice);
                     }
                     RoundtableDiagnostics.Log(
                         $"[分封] 你以 {buyPrice} 第纳尔收买 {target.Name}，"

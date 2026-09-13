@@ -3,6 +3,378 @@
 > 发版时向本节追加，append-only。版本号随 Phase 推进。
 > 2026-09-08 项目更名为「卡拉迪亚圆桌会议（Calradia Roundtable）」，Slogan「桌上的决议，桌下的利益」。
 
+> ⚠️ **未发版批次索引（2026-09-13 梳理补加，批次 2e 落地后更新为七个）**：本文 append-only，**同日多节并列**是"一天多次交付"的正常记录，**不是重复条目，勿合并、勿删改**。
+> 当前有**七个** `[Unreleased] - 2026-09-13` 批次（**最新在最上**）：
+>
+> | # | 批次 | 部署 DLL |
+> |---|---|---|
+> | 1 | 文本归一化 批次 2e：**语言轨四位一体**——MCM 面板也听 MOD 旋钮（`GameTextOverride`），**推翻**批次 2d 方案 B | **376832**（当前最新，`0B2A2B0F…`） |
+> | 2 | 文本归一化 批次 2d：MCM 面板**标题**改走游戏语言（**方案 B，已被 2e 推翻，只读存档**） | 372736（`CB4E1C9A…`） |
+> | 3 | 文本归一化 批次 2b 收尾：MCM 面板 `{=key}` 本地化 + 违规条目键化 + 死文件清理 | 372736（同尺寸、不同内容） |
+> | 4 | 文本归一化 批次 0–2a：立项 + `Localizer` 归一 + 模型层显示名双语化 | 306688 |
+> | 5 | 君主「只见不能做」补口：御下训示 + 结党归和平期 | 301056 |
+> | 6 | 玩家参与政治生态：私盟与派系「看得见、做得了」 | 287744 |
+> | 7 | 存档持久化失守修复 + 派系震荡修复 | 265728 |
+>
+> 对外版本号仍为 `v1.0.0.0`（`SubModule.xml` **刻意未动**，避免读档「模组不匹配」）；历史 `[1.0.0] - 2026-09-12` 等多节同理。
+>
+> **语言口径以最上方的批次 2e 为准**：MOD 输出语言（面板 / 自绘界面 / 对话 / 播报）**只看 `RoundtableSettings.ModLanguage` 旋钮**，与游戏语言无关。
+> 批次 2d 的"面板跟游戏语言"**已作废**，勿据此改码。
+
+## [1.0.0] - 2026-09-13（对外正式定版：语言轨四位一体 + MCM 分组顺序与语言解耦）
+
+> 本版为**对外正式定版**，涵盖上方七个 `[Unreleased] - 2026-09-13` 批次。
+> 依本文 append-only 约定，**下方各节标题仍保留 `[Unreleased]`（内容一字未改）**，仅在本节汇总对外口径。
+> 对外版本号 `v1.0.0.0`（`SubModule.xml` 未动，避免读档「模组不匹配」）。
+
+### 修复
+- **MCM 设置面板的分组顺序改为与语言无关**：三组 `[SettingPropertyGroup]` 原先均未指定 `GroupOrder`，
+  排序在 `Order` 层打平后落到**本地化显示名**，导致中文（战略落实 < 通用 < 阈值）与英文
+  （General < Strategy < Threshold）排布不同。现显式指定 `GroupOrder`——通用＝0、战略落实＝1、阈值＝2，
+  面板分组固定为 **通用 → 战略落实 → 阈值**（中英一致）。
+- **「战略落实」组内 `Order` 去重**：同组内 `Order` 重复时会在第二层（本地化名）分胜负，同样造成中英互换
+  （实测「国情参与定档 / 游说单票影响力」一对确实互换）。调整：国民度累积速度 8→11、
+  游说单票影响力 9→12、家族体量影响 10→13。
+- 仅改 `Order` / `GroupOrder` 特性参数，**未改任何属性名**，玩家已保存的配置值不受影响。
+
+### 依据（反编译实证）
+- MCM 分组排序链：`SettingPropertyGroupAttribute.GroupOrder`
+  → `PropertyGroupDefinitionWrapper.GroupOrder` → 分组定义 `Order`
+  → `MCM.UI.Utils.UISettingsUtils.SettingsPropertyGroupVMComparer`（默认组恒最后 → `Order` 升序 → 打平后按本地化名升序）。
+
+## [Unreleased] - 2026-09-13（文本归一化 批次 2e：语言轨四位一体 —— MCM 面板也听 MOD 旋钮，**推翻**批次 2d 的方案 B）
+
+> ⚠️ **本批推翻批次 2d 的「方案 B」**（方案 B = 面板跟游戏语言、自绘界面跟模组「界面语言」开关）。
+> 推翻缘由：两条语言轨机制不同、**必然割裂**——实测出现"**面板英文 / 界面中文**"（游戏语言为中文、玩家把 MOD 旋钮切到 English 时）。
+> **新定案（2026-09-13 二次定案）**：**单一旋钮全权控制**——`RoundtableSettings.ModLanguage` 下拉是 MOD 输出语言的**唯一**来源，
+> 「MCM 面板 / 自绘界面 / 对话 / 播报」**四位一体**、同看一个旋钮；与游戏语言**完全脱钩**。
+> **对外版本号仍为 `v1.0.0.0`，`SubModule.xml` 的 `<Version>` 刻意未动**（避免读档「模组不匹配」）。
+> 注：本节是**收工回填**（代码、构建、部署均已于 2026-09-13 13:06 完成并核对，此前只有代码注释留痕、四件套未同步）。
+
+### Added — `GameTextOverride`：运行时把 MCM 面板的 `crt_*` 键改写成旋钮语言
+- **为什么需要**：MCM 的设置名 / 提示 / 分组名只能写成编译期常量 `[SettingProperty*("{=键}中文兜底")]`，
+  而 `{=键}` 由**游戏本地化系统按游戏语言**解析——这正是"面板永远跟游戏语言"那条轨的成因。
+- **为什么不能正常登记**：`LocalizedTextManager` 的公开面只有 `GetTranslatedText` / `AddLocalizationXml`（按当前游戏语言加载）/
+  `ChangeLanguage`（整体换游戏语言），**没有**"运行时补一条指定语言的字符串"的公开 API（已反射确认）。
+- **做法**（`src/Core/GameTextOverride.cs`）：反射取 `LocalizedTextManager` 的静态表 `_gameTextDictionary`（`{=键}` 解析最终就查它），
+  把 `crt_*` 键按旋钮语言**写进去**。**只覆盖本 MOD 自己的键**（一律 `crt_` 前缀），游戏原生文案与其它 MOD **一个都不碰**。
+  文案仍只存一份：读的就是部署包里的两份 `ModuleData/Languages/{EN,CNs}/crt_strings.xml`（**单一数据源未变**）。
+- **调用点**（均可在热路径）：① `RoundtableSubModule.OnBeforeInitialModuleScreenSetAsRoot`（保证主菜单阶段首次打开面板就对）；
+  ② `Localizer.IsEnglish` 每次取值（顺带同步，于是"改旋钮"与"面板文案翻新"自然同时发生，无需额外变更通知）；
+  ③ `RoundtableSettings.DisplayName`（反编译实证：MCM 每次打开面板都会走到这里）。
+- **⚠️ 最大陷阱（曾致"切英文仍是中文"）**：游戏调用 `LocalizedTextManager.ChangeLanguage` 时会 `Clear()` **整张** `_gameTextDictionary`，
+  我们写进去的值**会被清空**。故**绝不能"写过一次就不再写"**——每次调用都先校验"哨兵值是否还在"，被清空就整体重写。
+- **兜底**：反射拿不到表（游戏版本变动 / 字段改名）时**静默降级**为原行为（面板跟随游戏语言），不抛异常、不影响 MOD 自绘输出。
+
+### Changed — 语言项改「下拉」+ 显示名**故意不占键**（安全出口）
+- `RoundtableSettings.ModLanguage` 由**滑条**改为**下拉**：滑条只看得出"第几格"、看不出是哪门语言，且存在"滑到中间值"的非法状态；
+  下拉直接列语言名（`简体中文` / `English`），无非法态。
+- **显示名固定为 `语言 / Language`，故意不写 `{=键}`**（选项值固定为语言自称）：若写成某一门语言的词，另一门语言的玩家就找不到"怎么改回来"。
+  **这是全 MOD 唯一不随旋钮变的文案**，属有意为之的安全出口，**别顺手"统一"掉**。提示（`HintText`）仍走 `{=键}`、随旋钮变。
+- 键名更动：`crt_hint_ui_language` → **`crt_hint_mod_language`**（文案重写为"本 MOD 面板 / 界面 / 对话 / 播报的语言；改完立即生效，MCM 面板条目在下次打开时刷新"）；
+  语言项显示名不再占键 → **键数 48 → 47**（EN / CNs **逐键对等**）。
+- 两份 `crt_strings.xml` 头注释重写：删掉"面板跟游戏语言"的旧口径，改说明**由 `GameTextOverride` 按旋钮覆盖**、生效时机为**打开面板那一刻**。
+- `RoundtableSettings` / `Localizer` / `RoundtableSubModule` 注释补"语言轨收敛史"（曾两套轨 → 一度全跟游戏语言 → 定案单旋钮），防后人重走弯路。
+
+### Verified — 编译 / 部署 / 全量核对（批次 7 收口）
+- `dotnet build -c Release`：**0 警告 0 错误**。
+- 部署到 `Modules\CalradiaRoundtable\`：`CalradiaRoundtable.dll`（**376832** B，2026-09-13 13:06:24，SHA256 `0B2A2B0F…850D`）、`CalradiaRoundtable.pdb`；
+  逐文件核对 **dev 产物 == 部署目录**（大小 / 时间 / SHA256 全一致）。
+- **键对齐脚本核对**：EN / CNs 各 **47 键**、集合**完全一致**；代码里 `{=键}` 引用集合 == 声明的 47 键（**无漏键、无死键**）。
+  `Localizer` 的 `Zh` / `En` 各 **522 键**、集合**逐键对等**；未发现"引用了但未定义"的键。
+  （脚本另报 24 个键"未被字面量引用"，逐一核实均为**三元 / 拼接键**——如 `unit_influence`、`violation_at_war`、`fief_reason_*`——**非死键**，不清理。）
+- **静态核对**（针对性检索玩家可见写入点 `TextObject(` / `Notify(` / `InquiryData` / `Title`·`HeadLine`·`SubLine`·`FootNote`·`Detail`·`Hint` 赋值）：
+  均**无中文字面量**；唯一的 `TextObject("{=crt_panel_title}卡拉迪亚圆桌会议")` 是**有意保留的兜底**，符合批次 2d 设计。
+- **部署核对**（逐文件比对仓库 vs 游戏模块目录）：`GUI/`、`ModuleData/`（含新增 `Languages/**`）**内容完全一致**；
+  已删的 `event_strings.xml` / `council_config.xml` 在部署目录**确已不存在**。
+  杂项：部署根目录仍残留 `src/`、`CalradiaRoundtable.csproj`、`probe_*.ps1`、`verify_*.ps1`（历史"整模块同步"留下的副本，其中 csproj 已与仓库不一致），
+  `bin/` 另有 `CalradiaRoundtable.dll.bak` 与两份运行期日志——**均不影响加载**，未在本次清理（留待需要时统一收秋）。
+  `bin/` **不含** `0Harmony.dll` 等：本 MOD 由 `SubModule.xml` 的 `<DependedModules>` 依赖 `Bannerlord.Harmony`，**不自行捆绑**（正确做法）。
+- **发布包同步（本批补做）**：`release\CalradiaRoundtable\` 原先停留在 **12:01**（批次 2b/2d 版），已同步批次 2e 的
+  `bin\...\CalradiaRoundtable.dll` / `.pdb`、`ModuleData\Languages\{EN,CNs}\crt_strings.xml` 与 `README.txt` 共 **5 个**文件；
+  复核后发布包与仓库**零差异**（发布包按设计**不含** `src/`、`probe_*.ps1`/`verify_*.ps1`、`csproj`、`.editorconfig` 与 Harmony 依赖，属正常）。
+- **未做（须人做）**：变更案 §七 验收标准 2 —— MCM 切 English 后**逐屏实机走查**。
+
+## [Unreleased] - 2026-09-13（文本归一化 批次 2d：MCM 面板**标题**改走游戏语言）
+
+> ⚠️ **订正注记（批次 2e 落地时追加）**：本节选定的**方案 B「面板（含标题）跟游戏语言」已被批次 2e 推翻**，
+> 现为"面板也跟 MOD 旋钮"。本节仅作前后对照与历史留痕，**语言口径以批次 2e 为准，勿据本节改码**。
+
+> 缘起：用户实机反馈"**游戏语言设成 English，MCM 里本 MOD 的设置条目却仍全是中文**（说明键没解析到、只显示了中文兜底）"。
+> 排查结论：**条目其实是跟游戏语言的**——EN 语言文件在面板打开前 26 秒就已加载就绪，看到中文的场景是**面板文案在"打开面板那一刻"取值并缓存**，
+> 切语言后不重开面板不刷新。但排查中查出一处**真不一致**：面板**标题**走 `Localizer`（跟模组内「界面语言」开关），与表内条目**不是一个语言源**。
+> 用户选定 **方案 B**：**面板（含标题）跟游戏语言**；MOD 自绘界面 / 提示保留独立「界面语言」开关（维持原设计）；只修掉标题不一致，
+> 并写明"**面板切换语言需重启游戏**"。**对外版本号仍为 `v1.0.0.0`，`SubModule.xml` 的 `<Version>` 刻意未动**。
+
+### Fixed — 面板标题跟随游戏语言（消掉"标题中文 / 条目英文"）
+- **根因（反编译 MCMv5 实证，非推断）**：标题与表内条目**两条解析路径不同**——
+  · 表内条目：`MCM.UI.GUI.ViewModels.SettingsPropertyVM.RefreshValues` 里
+    `Name = new TextObject(SettingPropertyDefinition.DisplayName, null).ToString()`，**MCM 替我们解析** `{=键}`；
+  · 面板标题：`MCM.UI.GUI.ViewModels.SettingsVM.RefreshValues` 里只有
+    `DisplayName = SettingsInstance?.DisplayName ?? "ERROR";`，**直接把 string 赋给 VM、根本不过 `TextObject`**。
+- **改法**：`RoundtableSettings.DisplayName` 由 `RoundtableConstants.ModName`（走 `Localizer`）改为
+  `new TextObject("{=crt_panel_title}卡拉迪亚圆桌会议", null).ToString()`——即**标题自己解析一次**，故跟游戏语言。
+  两份语言文件各新增 `crt_panel_title`（英 `Calradia Roundtable` / 中 `卡拉迪亚圆桌会议`），**键数 47 → 48**。
+- **订正批次 2b 的一处错判**：该节"收尾自查删掉一个假键"判定"面板标题是运行期属性，**用不上** `{=键}`"——**错在"用不上"三个字**。
+  `{=键}` 当然可用，只是**得自己跑一次 `TextObject`**。`crt_mod_name` 虽不复用（命名也不贴切），本批以语义明确的 `crt_panel_title` 落地；
+  该键**有 `DisplayName` 引用，不是死键**。
+- `RoundtableConstants.ModName` **保留**：仍供 Harmony 补丁的数值来源说明行使用（`new TextObject(RoundtableConstants.ModName)`），
+  那属于 MOD 自绘内容、跟「界面语言」开关。已在 `RoundtableConstants` 与 `Localizer` 注释标明"**面板标题不再走这里**"，防后人误解。
+
+### Changed — 「界面语言」提示与语言文件注释订正（写明生效时机）
+- `crt_hint_ui_language`（中英）改写：**MCM 面板（标题与表内条目）跟随游戏语言**、不受该项影响；
+  面板文案在**打开面板那一刻**取值，故**切换语言后需重开面板**、**改游戏语言本身则需重启游戏**。
+- 两份 `crt_strings.xml` 头注释重写：原文写"面板标题归 `Localizer`，不在本文件里"——**已过期**；
+  现说明本文件**含面板标题**，并标出"标题与表内条目是两条解析路径（**标题须自己过 `TextObject`**）"。
+- 发布包 `README.txt` 增补「语言说明（重要）」：面板跟游戏语言 / 重开面板 / 改游戏语言需重启 / 「界面语言」只管自绘界面。
+- 同步更新 `docs/代码规范.md` §七（语言分工定稿 + 两条解析路径 + "先反编译别推断"的教训）与 `docs/变更案-v1.2.0.md`（批次 2d 条目）。
+
+### Verified — 编译 / 部署 / 键对齐
+- `dotnet build -c Release`：**0 警告 0 错误**；部署前已确认游戏与启动器**未运行**（避免 DLL 被占用致"改了像没生效"）。
+- 已复制到 `Modules\CalradiaRoundtable\`：`CalradiaRoundtable.dll`（**372736** B，2026-09-13 12:01:45，`CB4E1C9A…`）、
+  `CalradiaRoundtable.pdb`、`ModuleData\Languages\{EN,CNs}\crt_strings.xml`——**部署时间戳均晚于构建**。
+- **键对齐脚本核对**：EN / CNs 各 **48 键**，**全部可在 DLL 内寻址**（UTF-8 特性 blob + UTF-16 用户串堆两路都查）——无漏键、无死键。
+
+## [Unreleased] - 2026-09-13（文本归一化 批次 2b 收尾：MCM 面板 `{=key}` 本地化 + 违规条目键化 + 死文件清理）
+
+> 用户点名四项决断（q-0…q-3），本批全部落地。**对外版本号仍为 `v1.0.0.0`，`SubModule.xml` 的 `<Version>` 刻意未动**（避免读档「模组不匹配」）。
+
+### Changed — MCM 面板改走游戏本地化（q-0）
+- `RoundtableSettings` 的**全部 47 处**设置名 / 提示 / 分组名由中文字面量改为 `"{=键}中文兜底"`；
+  新增 `ModuleData/Languages/{EN,CNs}/language_data.xml` + `crt_strings.xml`（中英**各 47 键、逐键对等**）。
+  自此 **MCM 面板跟随游戏语言**：英文游戏看到全英文面板，中文游戏看到中文面板。
+- **为什么用 `{=键}` 而不用 `Localizer`**：`[SettingProperty*]` 的 `Name` / `HintText` / `GroupName`
+  必须是**编译期常量**，用不了运行期字典；且 MCM 面板本就是原生界面的一部分，跟随游戏语言反而更一致。
+  `"{=键}"` 之后的中文是**兜底**，仅当当前游戏语言查不到该键时才显示。已在 `RoundtableSettings` 类注释写明机制。
+- 语言文件为 **UTF-8 无 BOM**（与游戏自带样本一致，防乱码）；`language_data.xml` 的 `id` 分别取
+  `English` / `简体中文`，`subtitle_extension` 取 `en-GB` / `zh-HANS`。
+
+### Fixed — 收尾自查删掉一个"假键"
+- 曾一并写入 `crt_mod_name`，但**面板标题走的是 `RoundtableSettings.DisplayName`（运行期属性）**，
+  用不上 `{=键}`，该键全仓零引用；为避免"假的单一数据源"，已从中英两文件删除。
+  现两文件**各 47 键、与代码 `{=键}` 一一对应，无死键、无漏键**（已脚本核对）。
+
+### Changed — MOD 显示名不再持有中文常量（q-1）
+- `RoundtableConstants.ModName`：`public const string = "卡拉迪亚圆桌会议"` → `public static string => Localizer.Get("mod_name")`
+  （`Localizer` 新增 `mod_name` 键：中「卡拉迪亚圆桌会议」/ 英「Calradia Roundtable」）。
+  `ModName` 是该类"只管程序用标识串、不持有展示文案"规则的**唯一例外**——它是玩家可见显示名
+  （MCM 面板标题 + Harmony 补丁的数值来源说明行），按单一数据源规则文字源必须归 `Localizer`，故这里只**转发**。
+  **不要改回 `const`**：属性形式才能随「界面语言」开关实时取串。
+- 由此形成的语言分工已写入代码注释与发布包 `README.txt`：**MCM 面板表内条目跟随游戏语言**；
+  **面板标题 + MOD 自绘界面 / 提示跟随模组内「界面语言」开关**。
+
+### Changed — 违规条目由"成品文案"改为"键 + 参数"（q-2）
+- `ViolationEntry` 新增 `[SaveableProperty(3)] ReasonKey` / `[SaveableProperty(4)] ReasonArgs`；
+  原 `Description`(1) / `Score`(2) 字段号**保持不变**（纯增量追加，属存档格式兼容约定）。
+- 新增静态工厂 `Text()` / `Key()` / `Government()` / `GovernmentNone()` / `Create()`；
+  `ResolveDescription()` / `ResolveArg()` 对**旧档**回落读 `Description`，新档一律走键 + 参数。
+- 5 个写入点改走工厂：`StateManager`（不忠预警 / 剥夺封地）、`GovernmentUI`（政体改革）、
+  `FiefAuctionEngine`（三种不忠理由 + 贷款逾期 + 分封）。
+- **两个坑（血泪）**：① `AddDisloyalty` 实际有**5 种**理由文案（不是最初以为的 3 种），
+  已补 `fief_reason_claim_rejected` / `fief_reason_loan_overdue` 中英键；
+  ② 政体改革条目**不能在事后**拿 `beforeProfile.Type` 反推旧政体——`Neutral` 与 `Autocracy` **共用同一档案**，
+  必须在改革**前**捕获 `state.Government`。政体"未启用"与 `Autocracy` 的歧义用 `GovernmentNone()`（`g:-1`）表示，
+  解析时映射回 `GovernmentTypes.Neutral`。
+- 参数编码：ASCII `0x1F`（单元分隔符）分隔，前缀 `t:` 字面文案 / `k:` 本地化键 / `g:` 政体枚举；
+  数字一律按 `CultureInfo.InvariantCulture` 格式化，避免存档里的数字被本地化。
+
+### Removed — 两个死文件（q-3）
+- `ModuleData/event_strings.xml`（仅 3 条占位串，且含**更名前**的旧名「国家战略评议会」，零引用）；
+- `ModuleData/council_config.xml`（MCM 接入前的静态阈值配置，已被 MCM 完全取代，零引用）。
+- **依据**：未在 `SubModule.xml` 的 `<Xmls>` 注册的 ModuleData XML **不会被引擎加载**，留着只会误导后人。
+
+### Fixed — `SubModule.xml` 的误导注释
+- 原注释称"本 MOD 的 XML 数据（配置/本地化）由引擎自动加载 ModuleData 下的文件"——**半错**：
+  只有 `ModuleData/Languages/**` 由游戏语言系统按 `language_data.xml` 自动发现，
+  其余 ModuleData XML **必须注册才会被读取**。注释已按事实重写。
+
+### 编译与部署（三层验证）
+- `dotnet build CalradiaRoundtable.csproj -c Release` → **0 警告 0 错误**。
+- 已复制到游戏目录 `Modules\CalradiaRoundtable\` 与发布包 `release/CalradiaRoundtable/`，
+  三处 SHA256 逐位一致：`D5AA203B30B991B3E870708ABAC0B86DB1347F2CBBC31C67DFD038BBFBAE0444`，
+  DLL **372736** B（2026-09-13 11:28:52），部署时无进程占用。
+- **发布包补齐两处**：① 新增 `ModuleData/Languages/**`（缺它英文玩家面板会显示成 `{=crt_set_xxx}` 原始键名）；
+  ② 补上 `GUI/Brushes/M2Roundtable.xml`（此前漏打——两个 prefab 共 3 处引用 `M2.Roundtable.TitleCrisp.Text`，
+  缺此文件标题画刷**静默失效**，属最难查的一类故障）。发布包 `README.txt` 已同步提醒。
+
+### 记档（未做，勿误判为已完成）
+- **游戏内实机验收未做**：需玩家进游戏确认 ① MCM 面板随游戏语言切换；② 旧档读档后违规条目回落显示正常。
+
+## [Unreleased] - 2026-09-13（文本归一化 批次 0–2a：立项 + `Localizer` 归一 + 模型层显示名双语化）
+
+> 用户点名：「游戏本身做了中英双语言版本，中文版本的文本风格也不统一，英文更别说了，现在要做文本的统一归一化处理及翻译，立个项然后开始做吧」。
+> 缘起：双语其实是**半成品**——`Localizer` 的 163 键中英齐备，但 **2026-09-10 之后新增的功能基本绕过它**写中文字面量；
+> 玩家把 MCM 切到 English，只有老界面变英文，议事单 / 分封 / 政治生态 / 过场字幕仍是中文，**一屏中英混排**。
+> 立项书与术语表见 `变更案-v1.2.0.md` / `文本规范.md`；本条只记已交付的 0–2a 三批。
+
+### Added — `Localizer` 新增 25 键（中英各一份，两侧 187 / 187 逐键对等）
+- 档位名 6（`level_build` … `level_great_expedition`）、档位战争欲望描述 6（`level_desire_*`）、
+  政体界面 11（`gov_current_mark` / `gov_state_current` / `gov_state_changeable` / `gov_current_reason` /
+  `gov_afford_fail` / `gov_reform_shock` / `gov_pay_line` / `gov_pay_short` / `gov_gate` / `gov_summary_sep` / `gov_reform_done`）、
+  御前会议政体行 2（`privy_agenda_gov_hint` / `privy_agenda_gov_detail`）。
+- 新增 `Localizer.IsEnglish` 与 `Localizer.Pick(zh, en)`：供**模型自带的双语字段**二选一（如 `GovernmentProfile.Summary` / `SummaryEn`），
+  **禁止**再用"中文（English）"并列的写法。
+
+### Fixed — 单一数据源：6 个档位名原来被写了两遍
+- `DraftGenerator.NameOf` 与 `RoundtableObserver.Describe` 各硬编码一份中文档位名（**改一处漏一处**）。
+  现两处统一取 `Localizer` 的 `level_*`，方法内只留枚举→键映射。
+
+### Changed — 模型层显示名双语化（去中英并列、补英文）
+- `DraftGenerator.WarDesireText` 6 条中文入表（`level_desire_*`）。**动机**：它与档位名在同一条界面提示里并排，
+  只改档位名会让英文版出现"英文档位名 + 中文收手倾向"。其中"不夺**重镇**不罢休"按术语表归一为"不夺**城镇**不罢休"。
+- `GovernmentProfile` 新增 `SummaryEn`，5 个政体（专制 / 寡头 / 议院 / 联邦 / 中立）英文摘要补齐。
+- `GovernmentUI`：删掉 `$"{p.Name}（{p.NameEn}）" + " ← 现行"` 这套"中英并列"，改 `Localizer.Pick`；
+  头部 / 两套列表 / 两套确认框共 5 处，以及 `RoundtableUI` 政体行、`PrivyCouncilUI`「议政体」行、`M2CouncilSelectScreen` 政体行，全部随语言二选一。
+  顺手清掉 4 条残留硬编码：`"扣 {0} 影响力 / {1} 第纳尔"`、`"付不起"`、`"改革会引发一轮不忠震荡（反对者尤甚）。"`、
+  改制完成通知 `"[政体] 本国政体已改为「{0}」…"`。英文版不再出现中文括号、` ← ` 与 `——`。
+
+### 编译与部署
+- `dotnet build CalradiaRoundtable.csproj -c Release` → **0 警告 0 错误**。
+- 已复制到 `Modules\CalradiaRoundtable\bin\Win64_Shipping_Client\`（`.dll` + `.pdb`），
+  两侧 SHA256 逐位一致：`BBDB35E1706F0EB9BA577E60B34533519C04F8BE8DE4A467ECCCD574A48C94D6`，DLL **306688** B（2026-09-13 10:44:30），部署时无进程占用。
+
+### 记档（未做，勿误判为已完成）
+- `DraftGenerator.TargetKindOf`（4 条目标类别文本）**刻意未翻**：它同时被 `RoundtableUI.cs:212` 拿去做**逻辑判断**（`kind == "国家"`），
+  直接翻译会让英文版判定恒假、大远征误走普通档提示分支。**批次 2b 须先改为按枚举 / 键比对**再双语化（详见 `变更案` §八）。
+- `ViolationEntry.Description`（`"政体改革（A → B）"`）全仓**只写不读**（无界面读取 `Violations`），暂不涉及玩家可见文本。
+
+### 待办（后续批次）
+- 2b：M2 系列 `hint` / `detail` 约 88 条 key 化；3：过场字幕；4：prefab 静态标签改代码注入；5：MCM 22 项双语（方案 A 中英并列）；6：残留清理；7：全量核对 + 部署。
+
+## [Unreleased] - 2026-09-13（君主「只见不能做」补口：御下训示 + 结党归和平期）
+
+> 用户点名：「开战就安心打战，结党营私等和平时期吧」＋「君主能看，能给派系老大建议就可以了」。
+> 缘起：玩家是君主时，界面三条政治动作**全部不可用**——缔结私盟要和平（他常年作战）、
+> 组建派系**永久不可**（君主不结党）、解除盟约要已有盟（他从未结成过）。**点开界面只能看，什么也做不了。**
+> 本版按用户两条决断落地：**决策①** 战时闸**一律不动**，结党营私留给和平期（本条只是确认，无代码改动）；
+> **决策②** 君主新增「御下训示」——自己不结党，但可以**看**、可以**给派系老大递句话**。
+
+### Added — 君主训示（引擎侧，`RoundtableEngine.ClanPolitics.cs` 新增 `#region 君主训示`）
+- **训示二式**：`主动出击`（高进攻/低规避）与 `固守本土`（低进攻/高规避），
+  对应玩家口中"你们这一派多拉些军团打一打"与"你这个派系应该多守守本土"。
+- **服从判定 = 关系门槛**：与派系**首领**关系 < `DirectiveObeyRelation(10)` 时**婉拒**，
+  训示**不生效**并如实告知"交情还不足以开这个口"。
+  这条把「君主能否号令朝堂」落回**平日人情经营**，而不是一个按下必成的按钮——训示是**建议**，不是命令。
+- **有效期 90 日**（`DirectiveDurationDays`）：到期**自然失效并留痕**，君主需重申，免得一次点击定终身。
+- **落地手法分两档**（关键设计，勿改）：
+  - **下达那一刻**：`ApplyDirective(..., issueOrders: true)` 真下**一次**行军令——
+    出击扑最近敌国城池（`SetMoveBesiegeSettlement`），固守收回自家最近封地（`SetMoveDefendSettlement`）；
+    但只在对方 `DefaultBehavior` 为 `None`/`Hold`（**手上没活**）时才下，免得把正围城/守城的队伍拽走。
+  - **每日维护**：`UpdateDirectives` 只做 `MobilePartyAi.SetInitiative` 这味**自带复位**的柔和倾向调剂，
+    **绝不碰行军**。理由：行军令会打断部队手上的事，日日重下＝日日打断——本国刚治过
+    "派系退出→加入"的日日空转（见下条 2026-09-12），**同类教训不犯第二次**。
+- **三处不碰**：玩家自己的队伍（不替玩家做主）、已在军团中的队伍（军团自有调度，插手只会拆散军团）、
+  没有族长带队的家族。
+- **收回**：`PlayerRevokeDirective` 可随时收回训示，任其自行其是。
+- **钩子**：`StateManager.DailyUpdate` 在 `UpdateFactions` 之后挂 `UpdateDirectives`（紧随其后，同源秩序）。
+- **存档**：`ClanFaction` 追加 `[SaveableProperty(4)] Directive` / `[SaveableProperty(5)] DirectiveDay`
+  （**新号追加，不动旧号**——编号一经写入存档即不可改）；新增枚举 `FactionDirective { None=0, Aggressive=1, Defensive=2 }`。
+
+### Added — 御前会议「政治生态」新增第四条动作「御下训示」（仅君主）
+- 一级总览动作行由**三条增为四条**（`act_directive`），仍固定排在最前、保证在第一页；
+  非君主或本国尚无派系时，**在这一级就置灰并写明原因**（沿用既有"动作闸"同源做法）。
+- **三级流程**：一级「御下训示」→ 二级选派系（列出各派首领 + 当前训示 + 剩余天数）→
+  三级选方针（主动出击 / 固守本土 / **收回训示**）。派系一项已有训示时，三级多出"收回"分支。
+- `ShowTargetPicker` 重构为共用壳 `ShowPicker(title, headLine, items, primaryLabel, onPick)`：
+  `onPick` 返回 true 表示**交接给下一层、不复位**；返回 false 表示留在本层。
+  训示的二、三级据此复用同一套自绘选择界面，**不新造组件**（界面指北扩散期纪律）。
+- 派系**只读现状行**补一句当前训示（`politics_row_faction_directive`），君主一眼看出哪派眼下奉着什么令。
+
+### Fixed — 补齐两处悬空本地化 key
+- `politics_break_hint` / `politics_break_detail` 被 `PoliticalEcologyUI` 引用，但 `Localizer` 词表**从未定义**
+  ——取不到 key 时界面**显示空白而不报错**，属既有隐患。本次中英两侧一并补齐。
+
+### 实机验收（2026-09-13）
+- **已通过**：服从判定**双侧均如实触发**——与派系首领关系达标者**领命**、关系不足者**婉拒**（玩家实测）。
+- **未实测且决定不等**：`DirectiveDurationDays(90)` 的**到期自动失效**。用户决定**不实机空等 90 天**，
+  改以「倒计时递减」做**等价验收**（见下方口径备忘）。**90 天为设计值，本次未做任何改动。**
+- **仍未覆盖**（勿误判为已验证）：被接受后派内部队是否真按令行军（`SetMoveBesiegeSettlement` /
+  `SetMoveDefendSettlement`）；派系只读现状行是否显示当前训示；`UpdateDirectives` 的
+  「过期 → 清标记 + 留痕」分支（约 5 行）。
+
+### 口径备忘（下次改这里前先读）
+- **90 天到期怎么验（勿当 bug）**：`DirectiveDay` 存的是 `CurrentDay = (int)CampaignTime.Now.ToDays`，
+  即**绝对纪元天**（见 `RoundtableBehavior.cs:551` 注释），**读档不清零**，倒计时因此可靠。
+  验收只看二级派系列表的「余 N 天」**逐日递减**（90→89→88…）——数字在走，即证明
+  **落盘 / 递增 / 判据**三段同源正确；"归零"只是同一个 `CurrentDay - DirectiveDay >= DirectiveDurationDays`
+  比较的终点，**不是**另一套逻辑。**不要**因"没等到 90 天"就判定此功能未验证，更不要为测试去改短天数。
+- **训示不参与"战时/平时"闸**：用户决策①明确"开战就安心打战"，故 `PlayerPactActionBlockReason` 等
+  战时闸**一条不动**；训示是**常设**的君主职权（打仗正是它该用的场合）。
+- 「组建派系」对君主仍是**永久禁用**——不是 bug，是设计（君主不结党）。
+  君主"做不了事"的感受，由本条「训示」补上出口，而不是给君主开结党的后门。
+
+## [Unreleased] - 2026-09-13（玩家参与政治生态：私盟与派系「看得见、做得了」）
+
+> 用户点名：「NPC 拉了私盟也看不出来，玩家也不参与这个模块的活动，让玩家也参与进去」。
+> 核查后确认这两句话**都是真的**：私盟/派系此前只在详细日志里留痕，却实实在在影响投票背书与角逐让位；
+> 玩家侧唯一的路径是自动结盟（关系够好就自动结上了），不但没得选、甚至事后才知道。本版一并补上"看得见"与"做得了"。
+
+### Added — 御前会议新议题「议人脉（私盟与派系）」，**不限君主**
+- 新增 `src/UI/PoliticalEcologyUI.cs`（两级自绘界面，复用 `M2ChoiceScreen`；原生弹窗作兜底）：
+  - **一级 · 政治生态**：前三条是玩家可亲自出手的举措，其后罗列本国当下人脉全貌——
+    每个派系（首领 + 成员）、每条未过期私盟（两家 + 剩余天数），**玩家参与的条目加「（你）」**。
+  - **二级 · 选定对象并执行**：结盟列出候选家族（关系 + 代价）；结派标明这一选是"结为新派"还是"入伙"。
+- 议题**不限君主**：封臣同样身在朝中、同样要经营人脉（放在 `PrivyCouncilUI.BuildAgenda` 君主专属块之外）。
+
+### Added — 玩家亲自出手的三个动作（引擎侧）
+- `PlayerForgePact`：付 **100 影响力 + 20000 第纳尔**，与本国某家缔结 90 天盟约。
+  **门槛刻意低于自动路径**（关系 ≥0 即可，自动路径要 ≥30）——自动路径只认"关系够好"，
+  玩家则可以用钱补上人情差额，这正是"玩家能动性"的落点；但再低不行：仇家不会因几万第纳尔就与你结盟，那是收买不是结盟。
+- `PlayerBreakPact`：撕毁自己名下的盟约。**不是免费的**——对方族长观感 -10；
+  否则玩家能把结盟解盟当调参面板用，"盟约"二字也就没了分量。
+- `PlayerForgeFaction`：与某家结为新派，或入伙它所在的派。**与自动路径同一把尺子**（关系 ≥40），
+  **不给付费折扣**——结派是政治认同，买来的派一遇风浪就散。君主不结党（与 AI 同规）。
+  首领仍按影响力最高者定，故玩家可能一进去就凭影响力当了首领。
+- 判据与执行**同源**：界面是否置灰、置灰理由，与真正执行时的拒绝理由取自**同一个方法**
+  （`PlayerPactBlockReason` / `PlayerFactionBlockReason`），不可能出现两套说法。
+
+### Changed — NPC 结盟 / 结派时**通知玩家**（原先只有详细日志知道）
+- 私盟：原本只在**涉玩家自家**时提示，现**本国范围内**任何盟约缔结都提示一行。
+- 派系：新增提示（"某家加入某派" / "某家结为新派"）——此前玩家侧完全静默。
+- 频率核对：盟约到期（90 天）后可再结，同一对家族约每 90 天提示一次；派系只在成派/入伙那一瞬提示一次。
+  5 家规模下本国约 10 对，属可接受量级，换来的是玩家对本国人脉变化的持续感知。
+
+### 界面口径备忘（下次改这里前先读）
+- **动作行固定在前三条**：`M2ChoiceScreen` 是单列表且会分页（7 项/页）；若把只读的现状行排前面，
+  动作行会被挤到第二页——入口找不到最恼人。
+- 只读行用 `Enabled=false`，点它只在详情带说明"这是现状"（不静默、不提交）；这是本项目一贯的"指示性"做法。
+- 二级不设"再确认一次"：代价已写进会议头与主按钮文案，再插一级等于两步变三步
+  （对比 `GovernmentUI` 之所以要第三级，是因为"改制引发不忠震荡"后果重得多，值得再拦一次）。
+
+## [Unreleased] - 2026-09-13（存档持久化失守修复 + 派系震荡修复）
+
+> 正式定版 v1.0.0 之后的联调修复，两处均为**逻辑根治**；不改存档 key、不改 `SubModule.xml` 版本号（避免读档「模组不匹配」）。
+> ⚠ 本版**补回了 SaveableProperty**：属性编号一经写入存档即不可再改（改号 ＝ 读档错位），日后新增字段只能**追加新号**。
+
+### Fixed — 存档持久化失守：模型属性漏标 `[SaveableProperty]`，读档即归零
+- 现象：读档后「政治生态」恢复数为 **0**——政体改革、私盟、派系、不忠记录、军功贷款**全部归零**；
+  而日志仍打印「已恢复 N 个王国的关键状态」，看上去一切正常，**掩盖了失守**。
+- 根因：`TaleWorlds.SaveSystem` **只序列化带 `[SaveableProperty(n)]` 的成员**。以下 5 个类的属性**全部漏标**：
+  `RoundtableSaveState`（含 `RoundtableLoanSnapshot`）、`KingdomSocialSnapshot`、
+  `ClanObedienceRecord`（含 `ViolationEntry`）、`ClanFaction`、`ClanPactRecord`。
+  于是 `SyncData` 读回的是"空壳"对象：字段全为默认值/空表，**反序列化不报错、静默丢失**。
+  写侧正常（内存对象有值），读侧才发现全空——这类 bug 不会抛异常，只会在某一刻"数值莫名归零"时暴露。
+- 修法：为上述 5 个类的每个属性补 `[SaveableProperty(n)]`（编号 1..n，**类内唯一**）。
+- 顺带修正日志口径：`ApplySnapshot` 改为**返回真正恢复的王国数**，日志据此打印
+  （原先打印的是"枚举到的快照数"，不是"成功挂上的王国数"——正是它让本 bug 潜伏至今）。
+- 归档后果：**修复之前存下的档**，这些字段**从未落盘**，读回也补不回来（信息不存在）；
+  要这些状态就需新开档，或回退到字段尚存的更早存档。修复后的档从此正常。
+
+### Fixed — 派系「退出→加入」日日空转（退出看领袖、加入看任一成员，两把尺子）
+- 现象：同一家族对**同一个派系领袖**反复"退出→加入"，逐日刷屏。
+  全日志 **3993 次"退出"**、8596 条派系日志；重灾区 `狄俄尼科斯→科雷尼俄斯` **617 次**、
+  `戴·洛塔德→戴·贡里克` 505 次、`法伦忒斯→俄斯提科斯` 415 次、`维特然尼斯→墨斯特里卡洛斯` 409 次；
+  按天：09-10 有 4580 条、09-11 有 2683 条。
+- 根因：`RoundtableEngine.UpdateFactions` 里**加入与退出用的不是同一把尺子**——
+  退出判据看**与领袖**的关系（`< FactionBreakRelation(15)` 即退），
+  加入判据却只看**与任一成员**的关系（`>= FactionRelation(40)` 即可入）。
+  于是"与领袖已反目(<15)、却与其他成员交好(≥40)"的家族，当天退出、当天又被同一派系吸回；
+  关系不动则日日空转——**无实害，但日志刷屏，且派系规模在震荡中失真**。
+- 修法：加入候选**补一道"与该派领袖未反目"前置过滤**（`relation(leader) >= FactionBreakRelation`），
+  使加入与退出**同看领袖关系**；保留"派内有人关系够好即可加入"的原设计，**阈值一律不改**。
+- 口径（**勿改回去**）：退出与加入**必须同看领袖关系**。日后若想让"成员人缘"也影响加入，
+  须**同时**把它接进退出判据，否则本次震荡立刻复现。
+
 ## [1.0.0] - 2026-09-12（正式定版）
 
 > 正式定版 V1.0.0（对外版本号 v1.0.0.0，`SubModule.xml` 未改，避免读档「模组不匹配」）。

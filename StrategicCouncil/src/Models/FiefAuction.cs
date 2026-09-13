@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TaleWorlds.SaveSystem;
 
 namespace CalradiaRoundtable.Models
 {
@@ -11,13 +12,40 @@ namespace CalradiaRoundtable.Models
     public class ClanFaction
     {
         /// <summary>派系领袖（派内影响力最高者）的家族 ID。</summary>
-        public string LeaderClanId { get; set; }
+        [SaveableProperty(1)] public string LeaderClanId { get; set; }
 
         /// <summary>成员家族 ID（含领袖）。</summary>
-        public List<string> MemberClanIds { get; set; } = new List<string>();
+        [SaveableProperty(2)] public List<string> MemberClanIds { get; set; } = new List<string>();
 
         /// <summary>结派的游戏内天数。</summary>
-        public int StartDay { get; set; }
+        [SaveableProperty(3)] public int StartDay { get; set; }
+
+        /// <summary>君主训示（<see cref="FactionDirective"/> 的取值；0 = 无训示）。</summary>
+        [SaveableProperty(4)] public int Directive { get; set; }
+
+        /// <summary>训示下达的游戏内天数（用于判到期、算剩余天数）。</summary>
+        [SaveableProperty(5)] public int DirectiveDay { get; set; }
+    }
+
+    /// <summary>
+    /// 君主对派系的训示（2026-09-13 新增）。
+    ///
+    /// 君主自己不结党（见 <c>RoundtableEngine.PlayerFactionActionBlockReason</c>），
+    /// 但**可以过问**朝中已有的派系——这才是君主该有的体面：
+    /// 他不必下场结党，却能在朝堂上给派系老大递句话。
+    ///
+    /// 递的话是「建议」不是「命令」，故首领可以不听（见 DirectiveObeyRelation）。
+    /// </summary>
+    public enum FactionDirective
+    {
+        /// <summary>无训示：派系按自己的性子行事。</summary>
+        None = 0,
+
+        /// <summary>主动出击：催其寻敌求战，多拉些军团打一打。</summary>
+        Aggressive = 1,
+
+        /// <summary>固守本土：令其把部队收回自家封地，先守好门户。</summary>
+        Defensive = 2,
     }
 
     /// <summary>
@@ -26,14 +54,14 @@ namespace CalradiaRoundtable.Models
     /// </summary>
     public class ClanPactRecord
     {
-        public string ClanAId { get; set; }
-        public string ClanBId { get; set; }
+        [SaveableProperty(1)] public string ClanAId { get; set; }
+        [SaveableProperty(2)] public string ClanBId { get; set; }
 
         /// <summary>结盟的游戏内天数。</summary>
-        public int StartDay { get; set; }
+        [SaveableProperty(3)] public int StartDay { get; set; }
 
         /// <summary>盟约有效天数（过期后自动失效，避免陈旧盟约永久生效）。</summary>
-        public int DurationDays { get; set; } = 60;
+        [SaveableProperty(4)] public int DurationDays { get; set; } = 60;
     }
 
     /// <summary>

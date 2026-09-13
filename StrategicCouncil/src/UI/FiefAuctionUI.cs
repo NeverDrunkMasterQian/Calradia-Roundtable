@@ -62,18 +62,20 @@ namespace CalradiaRoundtable.UI
                 {
                     ShowNextFrame(() => M2ChoiceScreen.Request(new M2ChoiceRequest
                     {
-                        Title = "分封圆桌",
-                        HeadLine = $"「{auction.SettlementName}」开始竞标（评估价 {auction.BasePrice}）。",
-                        SubLine = $"你现有封地 {fiefs} 处，已达 {FiefAuctionEngine.MaxFiefsForBid} 座门槛。",
-                        FootNote = "这是一条通知：依惯例你不参与本次竞标，无需做任何操作。",
+                        Title = Localizer.Get("fief_grant_title"),
+                        HeadLine = Localizer.Get("fief_auction_notice_head",
+                            auction.SettlementName, auction.BasePrice),
+                        SubLine = Localizer.Get("fief_auction_notice_sub",
+                            fiefs, FiefAuctionEngine.MaxFiefsForBid),
+                        FootNote = Localizer.Get("fief_auction_notice_foot"),
                         Items = new List<M2ChoiceItem>
                         {
-                            new M2ChoiceItem("ok", "知道了", "不参拍", true, null,
-                                $"你已拥有 {FiefAuctionEngine.MaxFiefsForBid} 座以上封地，依惯例不参与本次竞标"
-                                + "（与 AI 同一条规则，避免大贵族无限吞并）。"),
+                            new M2ChoiceItem("ok", Localizer.Get("fief_auction_ok"),
+                                Localizer.Get("fief_auction_not_bid"), true, null,
+                                Localizer.Get("fief_auction_not_bid_detail", FiefAuctionEngine.MaxFiefsForBid)),
                         },
                         MultiSelect = false,
-                        PrimaryLabel = "知道了",
+                        PrimaryLabel = Localizer.Get("fief_auction_ok"),
                         ShowCancel = false,
                         LogTag = "[分封]",
                         OnConfirm = ids => { },
@@ -82,10 +84,10 @@ namespace CalradiaRoundtable.UI
                 }
 
                 ShowNextFrame(() => InformationManager.ShowInquiry(new InquiryData(
-                    "分封圆桌",
-                    $"「{auction.SettlementName}」开始竞标（评估价 {auction.BasePrice}）。\n"
-                    + "你已拥有 5 座以上封地，依惯例不参与本次竞标。",
-                    true, false, "知道了", null, () => { }, null, ""), true, false));
+                    Localizer.Get("fief_grant_title"),
+                    Localizer.Get("fief_auction_notice_native",
+                        auction.SettlementName, auction.BasePrice, FiefAuctionEngine.MaxFiefsForBid),
+                    true, false, Localizer.Get("fief_auction_ok"), null, () => { }, null, ""), true, false));
                 return;
             }
 
@@ -107,31 +109,32 @@ namespace CalradiaRoundtable.UI
                 int minBid = auction.CurrentBid + 1;
                 M2ChoiceScreen.Request(new M2ChoiceRequest
                 {
-                    Title = "分封圆桌 · 出价",
-                    HeadLine = $"「{auction.SettlementName}」竞标，评估价 {auction.BasePrice} 第纳尔。"
-                             + $"当前最高 {auction.CurrentBid}（{ClanName(auction.CurrentBidderClanId)}）；你的财富 {wealth}。",
-                    SubLine = $"出价必须高于 {auction.CurrentBid}；钱不够可在确认后申请军功贷款。",
-                    FootNote = "用右侧键盘输入出价，按右下按钮提交；按「放弃」即退出本次竞标（不会替你自动出价）。",
+                    Title = Localizer.Get("fief_auction_bid_title"),
+                    HeadLine = Localizer.Get("fief_auction_bid_head",
+                        auction.SettlementName, auction.BasePrice, auction.CurrentBid,
+                        ClanName(auction.CurrentBidderClanId), wealth),
+                    SubLine = Localizer.Get("fief_auction_bid_sub", auction.CurrentBid),
+                    FootNote = Localizer.Get("fief_auction_bid_foot"),
                     MultiSelect = false,
-                    PrimaryLabel = "出价",
-                    CancelLabel = "放弃",
+                    PrimaryLabel = Localizer.Get("fief_auction_bid_confirm"),
+                    CancelLabel = Localizer.Get("fief_auction_bid_cancel"),
                     LogTag = "[分封]",
                     NumberInput = new M2NumberInputSpec
                     {
                         Min = minBid,
                         Max = 99999999,
                         Initial = minBid,
-                        UnitLabel = "第纳尔",
+                        UnitLabel = Localizer.Get("unit_denars"),
                         StepSmall = 100,
                         StepLarge = 1000,
                         Preview = v =>
                         {
                             int gap = v - wealth;
                             return gap <= 0
-                                ? $"出价 {v} 第纳尔 —— 在你的财富之内，可直接出价。"
-                                : $"出价 {v} 第纳尔 —— 差额 {gap}，确认后会询问是否申请军功贷款"
-                                  + $"（年利率 {FiefAuctionEngine.LoanInterestRate:P0}，"
-                                  + $"期限 {FiefAuctionEngine.LoanTermDays} 天）。";
+                                ? Localizer.Get("fief_auction_preview_ok", v)
+                                : Localizer.Get("fief_auction_preview_loan", v, gap,
+                                    FiefAuctionEngine.LoanInterestRate.ToString("P0"),
+                                    FiefAuctionEngine.LoanTermDays);
                         },
                         OnConfirm = v =>
                         {
@@ -139,7 +142,7 @@ namespace CalradiaRoundtable.UI
                             {
                                 FiefAuctionEngine.PlaceBid(auction, playerClan, v);
                                 InformationManager.DisplayMessage(new InformationMessage(
-                                    $"你对「{auction.SettlementName}」出价 {v} 第纳尔。"));
+                                    Localizer.Get("fief_auction_bid_done", auction.SettlementName, v)));
                                 return;
                             }
                             // 钱不够：问是否申请军功贷款补差额（与原生同一去向）
@@ -152,21 +155,17 @@ namespace CalradiaRoundtable.UI
                 return;
             }
 
-            var sb = new StringBuilder();
-            sb.AppendLine($"「{auction.SettlementName}」分封竞标，评估价 {auction.BasePrice} 第纳尔。");
-            sb.AppendLine($"当前最高：{auction.CurrentBid}（{ClanName(auction.CurrentBidderClanId)}）");
-            sb.AppendLine($"你的财富：{wealth} 第纳尔");
-            sb.AppendLine();
-            sb.AppendLine($"请输入出价（必须高于 {auction.CurrentBid}）。钱不够可先申请军功贷款。");
-            sb.AppendLine("留空或点「放弃」即退出本次竞标——不会替你自动出价。");
+            string bidBody = Localizer.Get("fief_auction_bid_native",
+                auction.SettlementName, auction.BasePrice, auction.CurrentBid,
+                ClanName(auction.CurrentBidderClanId), wealth);
 
             InformationManager.ShowTextInquiry(new TextInquiryData(
-                "分封圆桌 · 出价",
-                sb.ToString(),
+                Localizer.Get("fief_auction_bid_title"),
+                bidBody,
                 true,
                 true,
-                "出价",
-                "放弃",
+                Localizer.Get("fief_auction_bid_confirm"),
+                Localizer.Get("fief_auction_bid_cancel"),
                 input =>
                 {
                     int amount;
@@ -176,7 +175,7 @@ namespace CalradiaRoundtable.UI
                     {
                         FiefAuctionEngine.PlaceBid(auction, playerClan, amount);
                         InformationManager.DisplayMessage(new InformationMessage(
-                            $"你对「{auction.SettlementName}」出价 {amount} 第纳尔。"));
+                            Localizer.Get("fief_auction_bid_done", auction.SettlementName, amount)));
                         return;
                     }
 
@@ -200,19 +199,19 @@ namespace CalradiaRoundtable.UI
                 string rate = FiefAuctionEngine.LoanInterestRate.ToString("P0");
                 M2ChoiceScreen.Request(new M2ChoiceRequest
                 {
-                    Title = "分封圆桌 · 军功贷款",
-                    HeadLine = $"你的财富不足以支付 {targetBid} 第纳尔，差额 {gap}。",
-                    SubLine = $"年利率 {rate} · 期限 {loanDays} 天 · 逾期未还会加重封臣不满",
-                    FootNote = "申请贷款即可立即按你的出价参与竞标；按「算了」则放弃这次出价。",
+                    Title = Localizer.Get("fief_auction_loan_title"),
+                    HeadLine = Localizer.Get("fief_auction_loan_head", targetBid, gap),
+                    SubLine = Localizer.Get("fief_auction_loan_sub", rate, loanDays),
+                    FootNote = Localizer.Get("fief_auction_loan_foot"),
                     Items = new List<M2ChoiceItem>
                     {
-                        new M2ChoiceItem("ok", "申请军功贷款", $"借 {gap} 第纳尔", true, null,
-                            $"借 {gap} 第纳尔补足出价，年利率 {rate}、期限 {loanDays} 天；"
-                            + "逾期未还会加重封臣不满。获批后立即按出价参与竞标。"),
+                        new M2ChoiceItem("ok", Localizer.Get("fief_auction_loan_apply"),
+                            Localizer.Get("fief_auction_loan_hint", gap), true, null,
+                            Localizer.Get("fief_auction_loan_detail", gap, rate, loanDays)),
                     },
                     MultiSelect = false,
-                    PrimaryLabel = "申请贷款",
-                    CancelLabel = "算了",
+                    PrimaryLabel = Localizer.Get("fief_auction_loan_confirm"),
+                    CancelLabel = Localizer.Get("fief_auction_loan_cancel"),
                     LogTag = "[分封]",
                     OnConfirm = ids =>
                     {
@@ -225,11 +224,12 @@ namespace CalradiaRoundtable.UI
             }
 
             InformationManager.ShowInquiry(new InquiryData(
-                "分封圆桌 · 军功贷款",
-                $"你的财富不足以支付 {targetBid} 第纳尔，差额 {gap}。\n"
-                + $"是否申请军功贷款？年利率 {FiefAuctionEngine.LoanInterestRate:P0}，"
-                + $"期限 {FiefAuctionEngine.LoanTermDays} 天，逾期未还会加重封臣不满。",
-                true, true, "申请贷款", "算了",
+                Localizer.Get("fief_auction_loan_title"),
+                Localizer.Get("fief_auction_loan_native", targetBid, gap,
+                    FiefAuctionEngine.LoanInterestRate.ToString("P0"),
+                    FiefAuctionEngine.LoanTermDays),
+                true, true, Localizer.Get("fief_auction_loan_confirm"),
+                Localizer.Get("fief_auction_loan_cancel"),
                 () =>
                 {
                     if (FiefAuctionEngine.ApplyFiefLoan(state, playerClan, auction, gap))
@@ -241,7 +241,7 @@ namespace CalradiaRoundtable.UI
 
         private static string ClanName(string clanId)
         {
-            if (string.IsNullOrEmpty(clanId)) return "尚无出价";
+            if (string.IsNullOrEmpty(clanId)) return Localizer.Get("fief_auction_no_bid");
             var c = Clan.All.FirstOrDefault(x => x.StringId == clanId);
             return c != null ? c.Name.ToString() : clanId;
         }

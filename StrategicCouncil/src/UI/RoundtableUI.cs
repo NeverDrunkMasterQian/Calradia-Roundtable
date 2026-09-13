@@ -134,10 +134,8 @@ namespace CalradiaRoundtable.UI
         /// </summary>
         private static void NotifySubstituteShortfall(Clan playerClan, int influence, int gold)
         {
-            string lack = playerClan.Influence < influence ? "影响力" : "第纳尔";
-            RoundtableDiagnostics.Notify(
-                $"财力不足以支付（需 影响力 {influence} / 第纳尔 {gold}，缺{lack}）。"
-                + "可调替代点数（加大＝省影响力多花钱，减小＝省钱多花影响力），或返回改选更低档位。");
+            string lack = Localizer.Get(playerClan.Influence < influence ? "unit_influence" : "unit_denars");
+            RoundtableDiagnostics.Notify(Localizer.Get("substitute_shortfall", influence, gold, lack));
         }
 
         /// <summary>
@@ -202,17 +200,22 @@ namespace CalradiaRoundtable.UI
                 if (!DraftGenerator.IsFeasible(kingdom, state, level)) continue;
 
                 var target = DraftGenerator.GetTargetFor(kingdom, state, level);
-                string kind = DraftGenerator.TargetKindOf(level);
+                // kindId 只用于逻辑判断（语言无关标识，不随语言变）；显示一律取 kindLabel（本地化）。
+                // 两者分工见 DraftGenerator.TargetKindIdOf / TargetKindOf 的注释。
+                string kindId = DraftGenerator.TargetKindIdOf(level);
+                string kindLabel = DraftGenerator.TargetKindOf(level);
                 // 各挡位代价随动员强度递增：悬浮提示点明本档每日综合国耗，让玩家在决策时看清"有得必有失"。
                 string cost = StateManager.DescribeMobilizationCost(level);
                 // 战争欲望是战况驱动后挡位的核心语义：选挡位即等于定下"这仗打到什么程度才收手"，
                 // 必须在玩家做决定时就摊开讲明，而不是等他发现国家死活不肯议和。
                 string desire = DraftGenerator.WarDesireText(level);
                 // 进攻性提案补一句"下一步"提示：大远征是选国家，其余档是点名具体据点
-                string nextStep = kind == "国家" ? "下一步选定远征国家" : "下一步点名具体目标";
+                string nextStep = kindId == "kingdom"
+                    ? Localizer.Get("proposal_next_kingdom")
+                    : Localizer.Get("proposal_next_target");
                 string hint = target != null
-                    ? $"矛头：{kind}（{target.Name}）· 收手倾向：{desire} · 代价：{cost} · {nextStep}"
-                    : $"收手倾向：{desire} · 代价：{cost}";
+                    ? Localizer.Get("proposal_option_with_target", kindLabel, target.Name, desire, cost, nextStep)
+                    : Localizer.Get("proposal_option_no_target", desire, cost);
 
                 // 变更案 §6.3：拍板前就看清谁站哪边，而不是等落定日志才知道
                 string stance = DescribeSupportFor(kingdom, state, level);
@@ -246,11 +249,11 @@ namespace CalradiaRoundtable.UI
                 M2ChoiceScreen.Request(new M2ChoiceRequest
                 {
                     Title = Localizer.Get("substitute_title"),
-                    HeadLine = $"提案「{DraftGenerator.NameOf(level)}」的基础代价：影响力 {baseInfluence}；"
-                             + $"本档最多可用第纳尔替代 {maxSubstitute} 点（1 点影响力 = {perInfluence} 第纳尔）。"
-                             + (lobbyGold > 0 ? $" 另有游说费 {lobbyGold} 第纳尔（不可替代）。" : ""),
-                    SubLine = "用右侧键盘输入要替代的点数；0 表示全部付影响力。",
-                    FootNote = "输入替代点数后，下方会实时显示最终代价；按右下按钮继续。",
+                    HeadLine = Localizer.Get("substitute_head", DraftGenerator.NameOf(level),
+                        baseInfluence, maxSubstitute, perInfluence,
+                        lobbyGold > 0 ? Localizer.Get("substitute_lobby_note", lobbyGold) : ""),
+                    SubLine = Localizer.Get("substitute_subline"),
+                    FootNote = Localizer.Get("substitute_footnote"),
                     MultiSelect = false,
                     PrimaryLabel = Localizer.Get("substitute_confirm"),
                     CancelLabel = Localizer.Get("substitute_cancel"),
@@ -260,7 +263,7 @@ namespace CalradiaRoundtable.UI
                         Min = 0,
                         Max = maxSubstitute,
                         Initial = 0,
-                        UnitLabel = "点",
+                        UnitLabel = Localizer.Get("unit_points"),
                         StepSmall = 1,
                         StepLarge = 10,
                         // ⚠ Preview 必须是纯函数：ApplySubstitute 只做算术、无副作用（已核验源码）
@@ -269,8 +272,8 @@ namespace CalradiaRoundtable.UI
                             ResolutionCost.ApplySubstitute(state, playerClan, level, v, lobbyGold,
                                 out int inf, out int gold);
                             bool ok = ResolutionCost.CanAfford(playerClan, inf, gold);
-                            return $"替代 {v} 点 ⇒ 影响力 {inf} / 第纳尔 {gold}"
-                                 + (ok ? "" : "\n⚠ 财力不足：请减少替代点数，或返回改选更低档位。");
+                            return Localizer.Get("substitute_preview", v, inf, gold)
+                                 + (ok ? "" : Localizer.Get("substitute_preview_short"));
                         },
                         OnConfirm = v =>
                         {
@@ -292,11 +295,11 @@ namespace CalradiaRoundtable.UI
             }
 
             var sb = new StringBuilder();
-            sb.AppendLine($"提案「{DraftGenerator.NameOf(level)}」的基础代价：影响力 {baseInfluence}。");
-            sb.AppendLine($"本档最多可用第纳尔替代 {maxSubstitute} 点（1 点影响力 = {perInfluence} 第纳尔）。");
-            if (lobbyGold > 0) sb.AppendLine($"另有游说费 {lobbyGold} 第纳尔（不可替代）。");
+            sb.AppendLine(Localizer.Get("substitute_native_head", DraftGenerator.NameOf(level), baseInfluence));
+            sb.AppendLine(Localizer.Get("substitute_native_max", maxSubstitute, perInfluence));
+            if (lobbyGold > 0) sb.AppendLine(Localizer.Get("substitute_native_lobby", lobbyGold));
             sb.AppendLine();
-            sb.AppendLine($"请输入要替代的点数（0 ~ {maxSubstitute}；0 表示全部付影响力）：");
+            sb.AppendLine(Localizer.Get("substitute_native_prompt", maxSubstitute));
 
             ShowInquiryNextFrame(() => InformationManager.ShowTextInquiry(new TextInquiryData(
                 Localizer.Get("substitute_title"),
@@ -362,7 +365,8 @@ namespace CalradiaRoundtable.UI
             string termLabel = string.IsNullOrEmpty(state.CouncilTermLabel)
                 ? Localizer.Get("term_annual")
                 : state.CouncilTermLabel;
-            sb.AppendLine($"{kingdom.Name} · {state.CouncilYear}年 第{state.CouncilTerm}届 {termLabel}");
+            sb.AppendLine(Localizer.Get("council_term_line",
+                kingdom.Name, state.CouncilYear, state.CouncilTerm, termLabel));
 
             string reason = RoundtableEngine.ReasonPhrase(state.RoundtableReason, state);
             if (!string.IsNullOrEmpty(reason)) sb.AppendLine(reason.TrimEnd('，', '：'));
@@ -378,12 +382,13 @@ namespace CalradiaRoundtable.UI
             // 提案者权重、通过门槛、提案代价全都随政体变；不先亮制度，
             // 玩家随后看到的支持度与代价会显得莫名其妙（"为什么我的提案比别人贵"）。
             var gov = RoundtableEngine.GetGovernment(kingdom);
-            sb.AppendLine($"{Localizer.Get("gov_label")}{gov.Name}——{gov.Summary}");
+            sb.AppendLine($"{Localizer.Get("gov_label")}{Localizer.Pick(gov.Name, gov.NameEn)}"
+                          + $"{Localizer.Get("gov_summary_sep")}{Localizer.Pick(gov.Summary, gov.SummaryEn)}");
 
             sb.AppendLine();
-            sb.AppendLine($"本我 {Bar(state.IdIndex)} {state.IdIndex:F0}");
-            sb.AppendLine($"自我 {Bar(state.EgoIndex)} {state.EgoIndex:F0}");
-            sb.AppendLine($"超我 {Bar(state.SuperEgoIndex)} {state.SuperEgoIndex:F0}");
+            sb.AppendLine(Localizer.Get("council_index_id", Bar(state.IdIndex), state.IdIndex));
+            sb.AppendLine(Localizer.Get("council_index_ego", Bar(state.EgoIndex), state.EgoIndex));
+            sb.AppendLine(Localizer.Get("council_index_superego", Bar(state.SuperEgoIndex), state.SuperEgoIndex));
             sb.AppendLine();
             sb.AppendLine($"{Localizer.Get("national_tendency")}{DraftGenerator.NameOf(DraftGenerator.GetNationalTendency(state))}");
             sb.AppendLine();
@@ -457,11 +462,11 @@ namespace CalradiaRoundtable.UI
                 float support = DraftGenerator.CalculateClanSupportForDraft(state, c, level);
                 if (support >= SupportThreshold) continue;   // 已支持：无需游说
 
-                string stance = support > NeutralStanceThreshold ? "中立" : "反对";
-                string detail = $"当前立场：{stance}（支持度 {support:F0}）· 游说花费 {perVote} 第纳尔/票；"
-                              + "勾选后把该家族对此档的支持度拉满（等同押上影响力附议）。";
+                string stance = Localizer.Get(support > NeutralStanceThreshold
+                    ? "lobby_stance_neutral" : "lobby_stance_oppose");
+                string detail = Localizer.Get("lobby_detail", stance, support, perVote);
                 lobbyable.Add(new M2ChoiceItem(c.StringId, c.Name?.ToString() ?? c.StringId,
-                    $"{stance} · {support:F0}", true, null, detail));
+                    Localizer.Get("lobby_row_hint", stance, support), true, null, detail));
             }
 
             if (lobbyable.Count == 0)
@@ -477,10 +482,9 @@ namespace CalradiaRoundtable.UI
                 M2ChoiceScreen.Request(new M2ChoiceRequest
                 {
                     Title = Localizer.Get("lobby_title"),
-                    HeadLine = $"你提案「{DraftGenerator.NameOf(level)}」——可花钱游说其他家族，把它们的票拉到你这边："
-                             + $"每票 {perVote} 第纳尔（100% 可替代），已支持你的家族不在此列。",
-                    SubLine = $"提案本身代价：{ResolutionCost.DescribeCost(influenceCost, goldCost)}",
-                    FootNote = "勾选要游说的家族（可多选），按右下按钮一并付费；也可按「不游说，直接提案」跳过。",
+                    HeadLine = Localizer.Get("lobby_head", DraftGenerator.NameOf(level), perVote),
+                    SubLine = Localizer.Get("lobby_subline", ResolutionCost.DescribeCost(influenceCost, goldCost)),
+                    FootNote = Localizer.Get("lobby_footnote"),
                     Items = lobbyable,
                     MultiSelect = true,
                     PrimaryLabel = Localizer.Get("lobby_confirm"),
@@ -506,10 +510,10 @@ namespace CalradiaRoundtable.UI
             }
 
             var sb = new StringBuilder();
-            sb.AppendLine($"你提案「{DraftGenerator.NameOf(level)}」。可花钱游说其他家族，把它们的票拉到你这边：");
-            sb.AppendLine($"每票 {ResolutionCost.LobbyGoldCost(1)} 第纳尔（100% 可替代）；已支持你的家族不在此列。");
-            sb.AppendLine($"提案本身代价：{ResolutionCost.DescribeCost(influenceCost, goldCost)}");
-            sb.AppendLine("勾选要游说的家族（可多选），确认后一并付费；也可跳过直接提案。");
+            sb.AppendLine(Localizer.Get("lobby_native_head", DraftGenerator.NameOf(level)));
+            sb.AppendLine(Localizer.Get("lobby_native_price", ResolutionCost.LobbyGoldCost(1)));
+            sb.AppendLine(Localizer.Get("lobby_native_cost", ResolutionCost.DescribeCost(influenceCost, goldCost)));
+            sb.AppendLine(Localizer.Get("lobby_native_hint"));
 
             var data = new MultiSelectionInquiryData(
                 Localizer.Get("lobby_title"),
@@ -653,18 +657,19 @@ namespace CalradiaRoundtable.UI
             int lobbyGold = 0, int lobbyCount = 0, float? previewScore = null)
         {
             var sb = new StringBuilder();
-            sb.AppendLine($"你提案「{DraftGenerator.NameOf(level)}」，但以下领主不同意：");
+            sb.AppendLine(Localizer.Get("costconfirm_opposed_head", DraftGenerator.NameOf(level)));
             foreach (var c in opponents.Take(4))
             {
-                sb.AppendLine($"  · {c.Name}（主张「{DraftGenerator.NameOf(DraftGenerator.GetClanProposal(kingdom, c))}」）");
+                sb.AppendLine(Localizer.Get("costconfirm_opposed_row", c.Name,
+                    DraftGenerator.NameOf(DraftGenerator.GetClanProposal(kingdom, c))));
             }
             if (opponents.Count > 4)
-                sb.AppendLine($"  · …等共 {opponents.Count} 家反对");
+                sb.AppendLine(Localizer.Get("costconfirm_opposed_more", opponents.Count));
             if (lobbyCount > 0)
             {
-                sb.AppendLine($"游说拉票：买下 {lobbyCount} 票，花费 {lobbyGold} 第纳尔（100% 可替代）。");
+                sb.AppendLine(Localizer.Get("costconfirm_lobby_line", lobbyCount, lobbyGold));
                 if (previewScore.HasValue)
-                    sb.AppendLine($"游说后预计支持度：{previewScore.Value:F0}");
+                    sb.AppendLine(Localizer.Get("costconfirm_lobby_preview", previewScore.Value));
             }
             sb.AppendLine();
             // 代价文案由 ResolutionCost 统一给出（单一数据源），避免界面与实扣口径漂移。
@@ -672,11 +677,11 @@ namespace CalradiaRoundtable.UI
             // 付不起必须当场讲清：代价是约束而不是装饰——否则会出现"只有 4 万金币却推行了
             // 需要 19 万的决议"（扣费被 clamp 到 0，提案照样生效）。
             bool affordable = ResolutionCost.CanAfford(playerClan, influenceCost, totalGold);
-            sb.AppendLine($"总开销：{ResolutionCost.DescribeCost(influenceCost, totalGold)}");
-            sb.AppendLine($"当前财力：影响力 {playerClan.Influence:F0} / 第纳尔 {playerClan.Leader?.Gold ?? playerClan.Gold}");
+            sb.AppendLine(Localizer.Get("costconfirm_total", ResolutionCost.DescribeCost(influenceCost, totalGold)));
+            sb.AppendLine(Localizer.Get("costconfirm_wealth", playerClan.Influence, playerClan.Leader?.Gold ?? playerClan.Gold));
             sb.AppendLine(affordable
-                ? "是否提案？"
-                : "⚠ 财力不足，无法推行该提案——请改选更低烈度的档位，或减少游说的家族数。");
+                ? Localizer.Get("costconfirm_ask")
+                : Localizer.Get("costconfirm_unaffordable"));
 
             // —— 自绘路径（默认）：一行"确认并提案" + 会议头摊开反对派 + 详情带摊开总账 ——
             // ⚠ 文案要压进三层（会议头 2 行 / 信息行 1 行 / 详情带 ≈4 行），比原生 sb 紧：
@@ -684,36 +689,38 @@ namespace CalradiaRoundtable.UI
             //   故反对派只列前 4 家 + 计数（与原生同口径，只是更紧）。
             if (M2Ui.Enabled)
             {
-                string oppLine = "以下领主不同意："
-                    + string.Join("、", opponents.Take(4).Select(c => c.Name.ToString()))
-                    + (opponents.Count > 4 ? $" 等共 {opponents.Count} 家" : "");
+                string oppLine = Localizer.Get("costconfirm_opp_line",
+                    string.Join("、", opponents.Take(4).Select(c => c.Name.ToString()))
+                    + (opponents.Count > 4 ? Localizer.Get("costconfirm_opp_more", opponents.Count) : ""));
 
                 var detail = new StringBuilder();
-                detail.Append($"总开销：{ResolutionCost.DescribeCost(influenceCost, totalGold)}");
-                detail.Append($"\n当前财力：影响力 {playerClan.Influence:F0} / 第纳尔 {playerClan.Leader?.Gold ?? playerClan.Gold}");
+                detail.Append(Localizer.Get("costconfirm_total", ResolutionCost.DescribeCost(influenceCost, totalGold)));
+                detail.Append("\n" + Localizer.Get("costconfirm_wealth",
+                    playerClan.Influence, playerClan.Leader?.Gold ?? playerClan.Gold));
                 if (lobbyCount > 0)
-                    detail.Append($"\n游说：买下 {lobbyCount} 票 · {lobbyGold} 第纳尔"
-                        + (previewScore.HasValue ? $" · 预计支持度 {previewScore.Value:F0}" : ""));
+                    detail.Append("\n" + Localizer.Get("costconfirm_lobby_compact", lobbyCount, lobbyGold)
+                        + (previewScore.HasValue
+                            ? Localizer.Get("costconfirm_lobby_preview_inline", previewScore.Value) : ""));
                 detail.Append(affordable
-                    ? "\n确认后即按此代价推行该提案（代价在决议真正落定时才扣）。"
-                    : "\n⚠ 财力不足，无法推行该提案——请返回改选更低烈度的档位，或减少游说的家族数。");
+                    ? Localizer.Get("costconfirm_detail_confirm")
+                    : Localizer.Get("costconfirm_detail_unaffordable"));
 
                 M2ChoiceScreen.Request(new M2ChoiceRequest
                 {
                     Title = Localizer.Get("proposal_cost_title"),
-                    HeadLine = $"你提案「{DraftGenerator.NameOf(level)}」——{oppLine}",
-                    SubLine = $"总开销：{ResolutionCost.DescribeCost(influenceCost, totalGold)}"
-                              + (lobbyCount > 0 ? $"（含游说 {lobbyGold} 第纳尔）" : ""),
+                    HeadLine = Localizer.Get("costconfirm_head", DraftGenerator.NameOf(level), oppLine),
+                    SubLine = Localizer.Get("costconfirm_total", ResolutionCost.DescribeCost(influenceCost, totalGold))
+                              + (lobbyCount > 0 ? Localizer.Get("costconfirm_subline_lobby", lobbyGold) : ""),
                     FootNote = affordable
-                        ? "点击下方一行即选中，按右下按钮确认提案；按「返回」重选档位。"
-                        : "⚠ 财力不足：请按「返回」改选更低烈度的档位，或减少游说的家族数。",
+                        ? Localizer.Get("costconfirm_foot_ok")
+                        : Localizer.Get("costconfirm_foot_no"),
                     Items = new List<M2ChoiceItem>
                     {
                         new M2ChoiceItem("ok",
-                            affordable ? "确认并提案" : "财力不足，无法提案",
-                            affordable ? ResolutionCost.DescribeCost(influenceCost, totalGold) : "付不起",
+                            affordable ? Localizer.Get("costconfirm_item_ok") : Localizer.Get("costconfirm_item_no"),
+                            affordable ? ResolutionCost.DescribeCost(influenceCost, totalGold) : Localizer.Get("costconfirm_item_pay_no"),
                             affordable,
-                            "付不起：需 " + ResolutionCost.DescribeCost(influenceCost, totalGold),
+                            Localizer.Get("costconfirm_item_pay_no_detail", ResolutionCost.DescribeCost(influenceCost, totalGold)),
                             detail.ToString()),
                     },
                     MultiSelect = false,
@@ -810,16 +817,16 @@ namespace CalradiaRoundtable.UI
                     s.Name?.ToString() ?? "",
                     DraftGenerator.TargetKindOf(level),
                     true, null,
-                    $"{DraftGenerator.TargetKindOf(level)} · {s.MapFaction?.Name?.ToString() ?? ""}（{s.Name}）"
-                    + " —— 选中即把它定为主攻目标。")).ToList();
+                    Localizer.Get("target_item_hint", DraftGenerator.TargetKindOf(level),
+                        s.MapFaction?.Name?.ToString() ?? "", s.Name))).ToList();
 
                 M2ChoiceScreen.Request(new M2ChoiceRequest
                 {
                     Title = Localizer.Get("target_title"),
                     HeadLine = Localizer.Get("target_desc", DraftGenerator.NameOf(level),
                         DraftGenerator.TargetKindOf(level)),
-                    SubLine = $"候选按离我方疆域由近及远排序，最多列出 {MaxTargetOptions} 处。",
-                    FootNote = "点选一处作为主攻目标，再按右下按钮落定决议；按「返回」重选档位。",
+                    SubLine = Localizer.Get("target_subline", MaxTargetOptions),
+                    FootNote = Localizer.Get("target_footnote"),
                     Items = items,
                     MultiSelect = false,
                     PrimaryLabel = Localizer.Get("target_confirm"),
@@ -840,7 +847,7 @@ namespace CalradiaRoundtable.UI
             {
                 string owner = settlement.MapFaction?.Name?.ToString() ?? "";
                 // 悬浮提示补上所属国与类型，同名据点也能区分
-                string hint = $"{DraftGenerator.TargetKindOf(level)} · {owner}";
+                string hint = Localizer.Get("target_native_hint", DraftGenerator.TargetKindOf(level), owner);
                 options.Add(new InquiryElement(settlement, settlement.Name?.ToString() ?? "", null, true, hint));
             }
 
@@ -879,7 +886,8 @@ namespace CalradiaRoundtable.UI
 
             if (candidates.Count == 0)
             {
-                RoundtableDiagnostics.Notify(Localizer.Get("target_none", "国家"));
+                RoundtableDiagnostics.Notify(Localizer.Get("target_none",
+                    DraftGenerator.TargetKindOf(MobilizationLevel.GreatExpedition)));
                 FinalizeResolution(kingdom, state, playerClan, MobilizationLevel.GreatExpedition, null, true,
                     influenceCost, goldCost);
                 return;
@@ -891,18 +899,18 @@ namespace CalradiaRoundtable.UI
                 var items = candidates.Select(k =>
                 {
                     int fiefs = k.Fiefs != null ? k.Fiefs.Count : 0;
-                    return new M2ChoiceItem(k.StringId, k.Name?.ToString() ?? "", $"领地 {fiefs} 处",
+                    return new M2ChoiceItem(k.StringId, k.Name?.ToString() ?? "",
+                        Localizer.Get("target_kingdom_item_hint", fiefs),
                         true, null,
-                        $"远征目标国 · 领地 {fiefs} 处 —— 选中后决议锁该国的全国加成，"
-                        + "具体据点由 AI 在类型加成下自行挑选。");
+                        Localizer.Get("target_kingdom_item_detail", fiefs));
                 }).ToList();
 
                 M2ChoiceScreen.Request(new M2ChoiceRequest
                 {
                     Title = Localizer.Get("target_title"),
                     HeadLine = Localizer.Get("target_kingdom_desc"),
-                    SubLine = "多国交战时取其一为主攻国；这个选择决定全国加成落在谁头上。",
-                    FootNote = "点选一个国家作为远征主攻对象，再按右下按钮落定决议；按「返回」重选档位。",
+                    SubLine = Localizer.Get("target_kingdom_subline"),
+                    FootNote = Localizer.Get("target_kingdom_footnote"),
                     Items = items,
                     MultiSelect = false,
                     PrimaryLabel = Localizer.Get("target_confirm"),
@@ -923,7 +931,7 @@ namespace CalradiaRoundtable.UI
             foreach (var k in candidates)
             {
                 int fiefs = k.Fiefs != null ? k.Fiefs.Count : 0;
-                string hint = $"远征目标国 · 领地 {fiefs} 处";
+                string hint = Localizer.Get("target_kingdom_native_hint", fiefs);
                 options.Add(new InquiryElement(k, k.Name?.ToString() ?? "", null, true, hint));
             }
 
@@ -999,7 +1007,8 @@ namespace CalradiaRoundtable.UI
                 + (target != null ? $"，点名目标 {target.Name}" : "（未点名具体目标）")
                 + (lobbiedClans.Count > 0 ? $"，游说 {lobbiedClans.Count} 家" : "")
                 + $" → 决议 {DraftGenerator.Describe(state.CurrentResolution)}{supportLine}");
-            RoundtableDiagnostics.Notify($"[圆桌会议] 决议：{DraftGenerator.Describe(state.CurrentResolution)}");
+            RoundtableDiagnostics.Notify(Localizer.Get("notify_council_resolution",
+                DraftGenerator.Describe(state.CurrentResolution)));
             _lobbiedClans.Clear();
         }
 
@@ -1009,7 +1018,8 @@ namespace CalradiaRoundtable.UI
         private static void OnAbstain(Kingdom kingdom, KingdomState state)
         {
             RoundtableDiagnostics.Log($"[附议] {kingdom.Name}：沿用议会裁定 {DraftGenerator.Describe(state.CurrentResolution)}");
-            RoundtableDiagnostics.Notify($"[圆桌会议] 已交由议会裁定（沿用 {DraftGenerator.Describe(state.CurrentResolution)}），本次未扣费、未新增提案。");
+            RoundtableDiagnostics.Notify(Localizer.Get("notify_council_abstain",
+                DraftGenerator.Describe(state.CurrentResolution)));
         }
 
         // ———— M2 自绘界面的交接点（M2-设计简报.md §二"替换点"）————

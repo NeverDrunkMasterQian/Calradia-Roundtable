@@ -87,12 +87,13 @@ namespace CalradiaRoundtable.UI
         {
             var settlement = FindSettlement(req.SettlementId);
             var clan = FindClan(req.RequestingClanId);
-            string sName = settlement?.Name?.ToString() ?? "据点";
-            string cName = clan?.Name?.ToString() ?? "某家族";
+            string sName = settlement?.Name?.ToString() ?? Localizer.Get("defense_request_fallback_settlement");
+            string cName = clan?.Name?.ToString() ?? Localizer.Get("defense_request_fallback_clan");
 
             // 把"谁"说到人：只报家族名，玩家往往对不上号；附上族长姓名才认得出是谁在求援
             string lordName = clan?.Leader?.Name?.ToString();
-            if (!string.IsNullOrEmpty(lordName)) cName = $"{cName} 的 {lordName}";
+            if (!string.IsNullOrEmpty(lordName))
+                cName = Localizer.Get("defense_request_clan_with_lord", cName, lordName);
 
             // 协防 = 拆东墙补西墙：先算清"王室有多少兵可调"与"请求方付得起多少"，
             // 让玩家看到实际能派出多少，而不是一个拍脑袋的固定数字。
@@ -104,11 +105,9 @@ namespace CalradiaRoundtable.UI
             int willSend = Math.Min(Math.Min(need, affordable), myMilitia);
 
             string threat = DefenseRequestEngine.ThreatText(settlement, kingdom);
-            string approveDetail =
-                $"「{sName}」需求 {need} 名；自**你的**城池征调约 {willSend} 名（你可调动 {myMilitia} 名）。"
-                + $"{cName} 按 1 民兵 = {DefenseRequestEngine.DenarsPerMilitia} 第纳尔 混合支付，"
-                + $"你将获得约 {willSend * DefenseRequestEngine.DenarsPerMilitia} 第纳尔。"
-                + BuildCostNote(sName, willSend, cName);
+            string approveDetail = Localizer.Get("defense_request_approve_detail",
+                sName, need, willSend, myMilitia, cName, DefenseRequestEngine.DenarsPerMilitia,
+                willSend * DefenseRequestEngine.DenarsPerMilitia, BuildCostNote(sName, willSend, cName));
 
             if (M2Ui.Enabled)
             {
@@ -116,14 +115,15 @@ namespace CalradiaRoundtable.UI
                 {
                     Title = Localizer.Get("defense_request_title"),
                     HeadLine = Localizer.Get("defense_request_desc", cName, sName),
-                    SubLine = $"需求 {need} 名 · 你可调动 {myMilitia} 名 · 实派约 {willSend} 名",
-                    FootNote = $"【威胁来源】{threat}\n点选一行即选中，按右下按钮裁定；按「稍后再议」则次日再问。",
+                    SubLine = Localizer.Get("defense_request_subline", need, myMilitia, willSend),
+                    FootNote = Localizer.Get("defense_request_footnote", threat),
                     Items = new List<M2ChoiceItem>
                     {
                         new M2ChoiceItem("approve", Localizer.Get("defense_request_approve"),
-                            $"实派约 {willSend} 名", true, null, approveDetail),
-                        new M2ChoiceItem("deny", Localizer.Get("defense_request_deny"), "不相援", true, null,
-                            "据点须独自承压；请求方或感被弃，不忠微升。"),
+                            Localizer.Get("defense_request_approve_hint", willSend), true, null, approveDetail),
+                        new M2ChoiceItem("deny", Localizer.Get("defense_request_deny"),
+                            Localizer.Get("defense_request_deny_hint"), true, null,
+                            Localizer.Get("defense_request_deny_detail")),
                     },
                     MultiSelect = false,
                     PrimaryLabel = Localizer.Get("defense_request_confirm"),
@@ -166,13 +166,13 @@ namespace CalradiaRoundtable.UI
                     Localizer.Get("defense_request_approve"), null, true, approveDetail),
                 new InquiryElement("deny",
                     Localizer.Get("defense_request_deny"), null, true,
-                    "据点须独自承压；请求方或感被弃，不忠微升。"),
+                    Localizer.Get("defense_request_deny_detail")),
             };
 
             var data = new MultiSelectionInquiryData(
                 Localizer.Get("defense_request_title"),
                 Localizer.Get("defense_request_desc", cName, sName)
-                + $"\n\n【威胁来源】{threat}"
+                + Localizer.Get("defense_request_threat_line", threat)
                 + BuildCostNote(sName, willSend, cName),
                 options,
                 true,   // 允许"稍后再议"
@@ -216,11 +216,8 @@ namespace CalradiaRoundtable.UI
         /// 否则批准键就成了无脑按钮，也就谈不上有意义的政治决策。
         /// </summary>
         private static string BuildCostNote(string sName, int willSend, string cName)
-            => $"\n\n批准即自**你的**城池征调约 {willSend} 名民兵驰援「{sName}」；"
-               + $"{cName} 按 1 民兵 = {DefenseRequestEngine.DenarsPerMilitia} 第纳尔 "
-               + $"= {DefenseRequestEngine.InfluencePerMilitia} 影响力**混合支付给你**"
-               + "（先用其第纳尔，不足部分折算其影响力）。"
-               + "\n你的城池会相应空虚——协防是拆东墙补西墙，并非凭空增兵。";
+            => Localizer.Get("defense_cost_note", willSend, sName, cName,
+                DefenseRequestEngine.DenarsPerMilitia, DefenseRequestEngine.InfluencePerMilitia);
 
         /// <summary>
         /// 第二步：由玩家挑"从哪几块领地抽兵"（**可多选**）。
@@ -251,18 +248,19 @@ namespace CalradiaRoundtable.UI
                 var items = mine.Select(s =>
                 {
                     bool frontline = DefenseRequestEngine.IsSettlementThreatened(s, kingdom);
+                    string zone = Localizer.Get(frontline ? "defense_source_frontline" : "defense_source_rear");
+                    string note = frontline ? Localizer.Get("defense_source_frontline_note") : "";
                     return new M2ChoiceItem(s.StringId, s.Name.ToString(),
-                        $"民兵 {s.Militia:F0} · {(frontline ? "⚠ 前线" : "后方")}", true, null,
-                        $"现有民兵 {s.Militia:F0} · {(frontline ? "⚠ 前线" : "后方")}"
-                        + (frontline ? "（抽空恐被敌军趁虚而入）" : ""));
+                        Localizer.Get("defense_source_row_hint", s.Militia, zone), true, null,
+                        Localizer.Get("defense_source_row_detail", s.Militia, zone, note));
                 }).ToList();
 
                 M2ChoiceScreen.Request(new M2ChoiceRequest
                 {
                     Title = Localizer.Get("defense_source_title"),
                     HeadLine = Localizer.Get("defense_source_desc"),
-                    SubLine = "标 ⚠ 前线的领地正对敌军，抽空恐被趁虚而入；不勾选则不从该地抽兵。",
-                    FootNote = "勾选要从哪几块领地抽兵（可多选），按右下按钮出兵；按「取消」视同驳回。",
+                    SubLine = Localizer.Get("defense_source_subline"),
+                    FootNote = Localizer.Get("defense_source_footnote"),
                     Items = items,
                     MultiSelect = true,
                     PrimaryLabel = Localizer.Get("defense_source_confirm"),
@@ -297,9 +295,10 @@ namespace CalradiaRoundtable.UI
             var options = mine.Select(s =>
             {
                 bool frontline = DefenseRequestEngine.IsSettlementThreatened(s, kingdom);
+                string zone = Localizer.Get(frontline ? "defense_source_frontline" : "defense_source_rear");
+                string note = frontline ? Localizer.Get("defense_source_frontline_note") : "";
                 return new InquiryElement(s.StringId, s.Name.ToString(), null, true,
-                    $"现有民兵 {s.Militia:F0} · {(frontline ? "⚠ 前线" : "后方")}"
-                    + (frontline ? "（抽空恐被敌军趁虚而入）" : ""));
+                    Localizer.Get("defense_source_row_detail", s.Militia, zone, note));
             }).ToList();
 
             var data = new MultiSelectionInquiryData(

@@ -344,15 +344,15 @@ namespace CalradiaRoundtable.Core
             {
                 RoundtableDiagnostics.Log(
                     $"[分封] 玩家于御前会议申领「{settlement.Name}」获批（与君主关系 {rel}，门槛 {needed}）");
-                GrantSettlementTo(kingdom, state, settlement, playerClan, "批准了你家族的申领");
+                GrantSettlementTo(kingdom, state, settlement, playerClan, Localizer.Get("grant_reason_approved_claim"));
                 return true;
             }
 
-            AddDisloyalty(state, playerClan.StringId, 1f, "申领领地被君主驳回");
+            AddDisloyalty(state, playerClan.StringId, 1f, "fief_reason_claim_rejected");
             RoundtableDiagnostics.Log(
                 $"[分封] 玩家于御前会议申领「{settlement.Name}」被驳回（与君主关系 {rel}，需 {needed}）");
             RoundtableDiagnostics.Notify(
-                $"[分封] {ruler.Name} 驳回你对「{settlement.Name}」的申领（关系 {rel}，需 {needed}）。");
+                Localizer.Get("fief_notify_claim_rejected", ruler.Name, settlement.Name, rel, needed));
             return false;
         }
 
@@ -396,9 +396,10 @@ namespace CalradiaRoundtable.Core
         /// <summary>免费分封：不收钱，直接易主给目标家族（论功行赏，或批准封臣申领）。</summary>
         /// <paramref name="reason"/> 仅用于给玩家的提示文案，说明这座城是"为什么"到手的。
         public static void GrantFree(Kingdom kingdom, KingdomState state, FiefAuctionState auction, Clan target,
-            string reason = "论功行赏")
+            string reason = null)
         {
             if (auction == null || auction.Finalized) return;
+            reason ??= Localizer.Get("grant_reason_merit");
 
             var settlement = FindSettlement(auction.SettlementId);
             if (target?.Leader == null || settlement == null) return;
@@ -425,7 +426,7 @@ namespace CalradiaRoundtable.Core
             if (target == Clan.PlayerClan)
             {
                 RoundtableDiagnostics.Notify(
-                    $"[分封] {kingdom?.RulingClan?.Name} 将「{auction.SettlementName}」赐予你的家族（{reason}）。");
+                    Localizer.Get("fief_notify_granted_player", kingdom?.RulingClan?.Name, auction.SettlementName, reason));
             }
         }
 
@@ -468,11 +469,11 @@ namespace CalradiaRoundtable.Core
                 RoundtableDiagnostics.Log(
                     $"[分封] {applicant.Name} 申领「{auction.SettlementName}」获批"
                     + $"（与君主关系 {rel}，门槛 {needed}）");
-                GrantFree(kingdom, state, auction, applicant, "批准了你家族的申领");
+                GrantFree(kingdom, state, auction, applicant, Localizer.Get("grant_reason_approved_claim"));
             }
             else
             {
-                AddDisloyalty(state, applicant.StringId, 1f, "申领领地被君主驳回");
+                AddDisloyalty(state, applicant.StringId, 1f, "fief_reason_claim_rejected");
                 RoundtableDiagnostics.Log(
                     $"[分封] {applicant.Name} 申领「{auction.SettlementName}」被驳回"
                     + $"（与君主关系 {rel}，门槛 {needed}）—— 君主暂不松手");
@@ -572,7 +573,7 @@ namespace CalradiaRoundtable.Core
                     if (RoundtableEngine.SameFaction(state, clan, leaderClan))
                     {
                         c.Withdrawn = true;
-                        c.WithdrawReason = $"与 {leaderClan.Name} 同属一派，主动让位";
+                        c.WithdrawReason = Localizer.Get("fief_withdraw_same_faction", leaderClan.Name);
                         RoundtableDiagnostics.Log(
                             $"[分封] {clan.Name} 与 {leaderClan.Name} 同属一派，"
                             + $"主动退出「{auction.SettlementName}」角逐");
@@ -583,7 +584,7 @@ namespace CalradiaRoundtable.Core
                     if (rel >= YieldRelation)
                     {
                         c.Withdrawn = true;
-                        c.WithdrawReason = $"与 {leaderClan.Name} 关系甚好（{rel}），主动让位";
+                        c.WithdrawReason = Localizer.Get("fief_withdraw_relation", leaderClan.Name, rel);
                         RoundtableDiagnostics.Log(
                             $"[分封] {clan.Name} 与 {leaderClan.Name} 关系甚好（{rel}），"
                             + $"主动退出「{auction.SettlementName}」角逐");
@@ -599,7 +600,7 @@ namespace CalradiaRoundtable.Core
                         leaderClan.Leader.ChangeHeroGold(-c.BuyoutPrice);
                         clan.Leader.ChangeHeroGold(c.BuyoutPrice);
                         c.Withdrawn = true;
-                        c.WithdrawReason = $"被 {leaderClan.Name} 以 {c.BuyoutPrice} 第纳尔收买";
+                        c.WithdrawReason = Localizer.Get("fief_withdraw_buyout", leaderClan.Name, c.BuyoutPrice);
                         RoundtableDiagnostics.Log(
                             $"[分封] {leaderClan.Name} 以 {c.BuyoutPrice} 第纳尔收买 {clan.Name}，"
                             + $"后者退出「{auction.SettlementName}」角逐");
@@ -636,7 +637,7 @@ namespace CalradiaRoundtable.Core
             if (winner == null) winner = FindClan(auction.TopContributorClanId);
             if (winner == null) return;
 
-            GrantFree(kingdom, state, auction, winner, "角逐胜出");
+            GrantFree(kingdom, state, auction, winner, Localizer.Get("grant_reason_contest_win"));
         }
 
         /// <summary>该城是否已进入"可接受封臣申领"的时点（君主留下满 VassalRequestDelayDays 天）。</summary>
@@ -679,16 +680,15 @@ namespace CalradiaRoundtable.Core
             {
                 RoundtableDiagnostics.Log(
                     $"[分封] 玩家申领「{auction.SettlementName}」获批（与君主关系 {rel}，门槛 {needed}）");
-                GrantFree(kingdom, state, auction, playerClan, "批准了你家族的申领");
+                GrantFree(kingdom, state, auction, playerClan, Localizer.Get("grant_reason_approved_claim"));
             }
             else
             {
-                AddDisloyalty(state, playerClan.StringId, 1f, "申领领地被君主驳回");
+                AddDisloyalty(state, playerClan.StringId, 1f, "fief_reason_claim_rejected");
                 RoundtableDiagnostics.Log(
                     $"[分封] 玩家申领「{auction.SettlementName}」被驳回（与君主关系 {rel}，门槛 {needed}）");
                 RoundtableDiagnostics.Notify(
-                    $"[分封] {ruler.Name} 驳回你对「{auction.SettlementName}」的申领"
-                    + $"（与君主关系 {rel}，需 {needed}）。");
+                    Localizer.Get("fief_notify_claim_rejected", ruler.Name, auction.SettlementName, rel, needed));
             }
         }
 
@@ -844,16 +844,22 @@ namespace CalradiaRoundtable.Core
             var top = auction.TopContributors ?? new List<string>();
 
             if (!string.IsNullOrEmpty(auction.TopContributorClanId) && auction.TopContributorClanId != winnerId)
-                AddDisloyalty(state, auction.TopContributorClanId, 3f, "战功第一却未获城池");
+                AddDisloyalty(state, auction.TopContributorClanId, 3f, "fief_reason_top_contributor");
 
             foreach (var id in top.Skip(1).Take(2))
-                if (id != winnerId) AddDisloyalty(state, id, 1f, "战功前三却未获城池");
+                if (id != winnerId) AddDisloyalty(state, id, 1f, "fief_reason_top_three");
 
             if (!string.IsNullOrEmpty(winnerId) && !top.Contains(winnerId))
-                AddDisloyalty(state, winnerId, 2f, "未参战却拍得城池（战功者不满）");
+                AddDisloyalty(state, winnerId, 2f, "fief_reason_non_participant");
         }
 
-        private static void AddDisloyalty(KingdomState state, string clanId, float amount, string reason)
+        /// <summary>
+        /// 记一笔不忠。
+        /// **入参 `reasonKey` 是 Localizer 键**（2026-09-13 批次 2c 改造）：旧版传的是写死的中文，
+        /// 存进 `ViolationEntry.Description` 后语言即被固化，玩家事后切换语言会新旧不一致；
+        /// 现改为传键，渲染时才按当前语言取值。
+        /// </summary>
+        private static void AddDisloyalty(KingdomState state, string clanId, float amount, string reasonKey)
         {
             if (string.IsNullOrEmpty(clanId)) return;
             state.ObedienceRecords ??= new List<ClanObedienceRecord>();
@@ -864,7 +870,8 @@ namespace CalradiaRoundtable.Core
                 state.ObedienceRecords.Add(rec);
             }
             rec.DisloyaltyScore = Math.Min(10f, rec.DisloyaltyScore + amount);
-            rec.Violations.Add(new ViolationEntry { Description = $"分封：{reason}", Severity = amount });
+            rec.Violations.Add(ViolationEntry.Create(
+                "violation_fief_grant", amount, ViolationEntry.Key(reasonKey)));
         }
 
         /// <summary>每季检查贷款还款：从族长扣钱，还不清则加重不忠。</summary>
@@ -901,7 +908,7 @@ namespace CalradiaRoundtable.Core
                 else
                 {
                     // 还不上：记不忠，留待下季再试（不强制清算，避免把家族直接逼反）
-                    AddDisloyalty(state, loan.ClanId, 1f, "军功贷款逾期未还");
+                    AddDisloyalty(state, loan.ClanId, 1f, "fief_reason_loan_overdue");
                 }
 
                 loan.StartDay = today;   // 下一季再检查
@@ -924,7 +931,7 @@ namespace CalradiaRoundtable.Core
         private static string ClanName(string clanId)
         {
             var c = FindClan(clanId);
-            return c != null ? c.Name.ToString() : "无";
+            return c != null ? c.Name.ToString() : Localizer.Get("clan_name_unknown");
         }
     }
 }

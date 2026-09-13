@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TaleWorlds.SaveSystem;
 
 namespace CalradiaRoundtable.Models
 {
@@ -16,15 +17,15 @@ namespace CalradiaRoundtable.Models
     /// </summary>
     public class KingdomSocialSnapshot
     {
-        public string KingdomId { get; set; }
+        [SaveableProperty(1)] public string KingdomId { get; set; }
 
         /// <summary>改革后的政体；**-1 表示"未改革"**（此时按王国固定表取，见 GovernmentTypes.FixedTable）。</summary>
-        public int Government { get; set; } = -1;
+        [SaveableProperty(2)] public int Government { get; set; } = -1;
 
         /// <summary>本国私盟记录（含到期日，过期自动失效）。</summary>
-        public List<ClanPactRecord> Pacts { get; set; } = new List<ClanPactRecord>();
+        [SaveableProperty(3)] public List<ClanPactRecord> Pacts { get; set; } = new List<ClanPactRecord>();
 
         /// <summary>本国派系（领袖 + 成员）。</summary>
-        public List<ClanFaction> Factions { get; set; } = new List<ClanFaction>();
+        [SaveableProperty(4)] public List<ClanFaction> Factions { get; set; } = new List<ClanFaction>();
     }
 }

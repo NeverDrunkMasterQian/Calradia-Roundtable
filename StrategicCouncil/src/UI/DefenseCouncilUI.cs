@@ -113,11 +113,10 @@ namespace CalradiaRoundtable.UI
                 bool crownOwned = owner != null && owner == kingdom.RulingClan;
 
                 int myMilitia = DefenseRequestEngine.ClanMilitiaAvailable(Clan.PlayerClan, s);
-                string hint = $"领有：{ownerName}；你可调动民兵 {myMilitia} 名"
-                              + (crownOwned
-                                  ? "（本家领地，代价由自家承担）"
-                                  : $"；由 {ownerName} 按 1 民兵 = {DefenseRequestEngine.DenarsPerMilitia} 第纳尔 / "
-                                    + $"{DefenseRequestEngine.InfluencePerMilitia} 影响力混合支付给你");
+                string hint = crownOwned
+                    ? string.Format(Localizer.Get("privy_defense_own_detail"), ownerName, myMilitia)
+                    : string.Format(Localizer.Get("privy_defense_pay_detail"), ownerName, myMilitia,
+                        DefenseRequestEngine.DenarsPerMilitia, DefenseRequestEngine.InfluencePerMilitia);
 
                 return new InquiryElement(s, s.Name.ToString(), null, true, hint);
             }).ToList();
@@ -155,12 +154,11 @@ namespace CalradiaRoundtable.UI
             bool crownOwned = owner != null && owner == kingdom.RulingClan;
             int myMilitia = DefenseRequestEngine.ClanMilitiaAvailable(Clan.PlayerClan, s);
 
-            string hint = $"领有 {ownerName} · 可调 {myMilitia}";
+            string hint = string.Format(Localizer.Get("privy_defense_own_hint"), ownerName, myMilitia);
             string detail = crownOwned
-                ? $"领有：{ownerName}（本家领地，代价由自家承担）；你可调动民兵 {myMilitia} 名。"
-                : $"领有：{ownerName}；你可调动民兵 {myMilitia} 名；由 {ownerName} 按 "
-                  + $"1 民兵 = {DefenseRequestEngine.DenarsPerMilitia} 第纳尔 / "
-                  + $"{DefenseRequestEngine.InfluencePerMilitia} 影响力混合支付给你。";
+                ? string.Format(Localizer.Get("privy_defense_own_detail"), ownerName, myMilitia)
+                : string.Format(Localizer.Get("privy_defense_pay_detail"), ownerName, myMilitia,
+                    DefenseRequestEngine.DenarsPerMilitia, DefenseRequestEngine.InfluencePerMilitia);
 
             return new M2ChoiceItem(s.StringId, s.Name.ToString(), hint, true, null, detail);
         }

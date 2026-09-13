@@ -143,6 +143,10 @@ namespace CalradiaRoundtable.Core
                 // 派系的聚散：关系紧密的家族抱团结派，成员散尽的派系自行消散
                 RoundtableEngine.UpdateFactions(kingdom, state);
 
+                // 君主训示的日常维护（2026-09-13）：只调部队的攻守倾向、**不碰行军**——
+                // 行军令日日重下就是日日打断部队手上的事，正是 09-12 刚修掉的那类毛病
+                RoundtableEngine.UpdateDirectives(kingdom, state);
+
                 // 私盟的缔结（2026-09-11）：不再只等"私人冲动"随机触发——
                 // 关系够好的两家在和平期会主动结盟，联邦政体下门槛更低（结盟是其集结票数的主要手段）。
                 RoundtableEngine.TryFormPacts(kingdom, state);
@@ -203,11 +207,12 @@ namespace CalradiaRoundtable.Core
             float threshold = TreasonThreshold(state);
             if (prev < threshold && next >= threshold)
             {
-                rec.Violations.Add(new ViolationEntry
-                {
-                    Description = $"不忠值达 {next:F1}（与统治家族关系 {rel}，{(atWar ? "交战中" : "和平")}）",
-                    Severity = next,
-                });
+                rec.Violations.Add(ViolationEntry.Create(
+                    "violation_disloyalty",
+                    next,
+                    ViolationEntry.Text(next.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)),
+                    ViolationEntry.Text(rel.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                    ViolationEntry.Key(atWar ? "violation_at_war" : "violation_at_peace")));
                 RoundtableDiagnostics.Log($"[不忠] {kingdom.Name} 的 {clan.Name} 不忠值 {next:F1} → 叛国预警");
                 RoundtableEvents.RaiseTreasonDetected(kingdom, clan, next);
             }
@@ -256,11 +261,10 @@ namespace CalradiaRoundtable.Core
             }
 
             rec.DisloyaltyScore = System.Math.Max(0f, rec.DisloyaltyScore - ConfiscateRelief);
-            rec.Violations.Add(new ViolationEntry
-            {
-                Description = $"图谋不轨，被剥夺「{settlement.Name}」",
-                Severity = ConfiscateRelief,
-            });
+            rec.Violations.Add(ViolationEntry.Create(
+                "violation_confiscate",
+                ConfiscateRelief,
+                ViolationEntry.Text(settlement.Name?.ToString())));
 
             RoundtableDiagnostics.Log(
                 $"[叛国] {kingdom.Name} 的 {clan.Name} 不忠过甚，"
@@ -268,7 +272,7 @@ namespace CalradiaRoundtable.Core
 
             if (clan == Clan.PlayerClan)
                 RoundtableDiagnostics.Notify(
-                    $"[叛国] 你的「{settlement.Name}」被 {kingdom.RulingClan.Name} 剥夺——不忠过甚的代价。");
+                    Localizer.Get("notify_treason_confiscated", settlement.Name, kingdom.RulingClan.Name));
         }
 
         /// <summary>
@@ -461,19 +465,16 @@ namespace CalradiaRoundtable.Core
         public static string DescribeMobilizationCost(MobilizationLevel level)
         {
             float intensity = PatchHelpers.MobilizationIntensity(level);
-            if (intensity <= 0f) return "无额外国耗";
+            if (intensity <= 0f) return Localizer.Get("mobcost_none");
 
             float scale = intensity * CostScale;
-            if (scale <= 0f) return "无额外国耗（代价已在设置中关闭）";
+            if (scale <= 0f) return Localizer.Get("mobcost_none_disabled");
 
             int gold = (int)(GoldCostPerDayBase * scale);
             float infl = InfluenceDrainPerDayBase * scale * InfluenceScale;
-            return $"日耗 忠诚 -{LoyaltyDrainPerDay * scale:F2}"
-                 + $"、治安 -{SecurityDrainPerDay * scale:F2}"
-                 + $"、繁荣 -{ProsperityDrainPerDay * scale:F0}"
-                 + $"、军费 -{gold} 起（按家族等级累进）"
-                 + $"、家族影响力 -{infl:F2}"
-                 + $"、封臣不忠 +{MobilizationDisloyaltyPerDay * scale:F3}";
+            return Localizer.Get("mobcost_daily",
+                LoyaltyDrainPerDay * scale, SecurityDrainPerDay * scale, ProsperityDrainPerDay * scale,
+                gold, infl, MobilizationDisloyaltyPerDay * scale);
         }
 
         /// <summary>

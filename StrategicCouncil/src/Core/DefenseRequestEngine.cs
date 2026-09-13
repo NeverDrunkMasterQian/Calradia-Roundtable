@@ -225,7 +225,7 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public static string ThreatText(Settlement s, Kingdom k)
         {
-            if (s == null || k == null) return "威胁不明";
+            if (s == null || k == null) return Localizer.Get("dr_threat_unknown");
 
             var sp = s.GetPosition2D;
             MobileParty nearest = null;
@@ -243,10 +243,10 @@ namespace CalradiaRoundtable.Core
                 if (d <= ThreatRadius && d < best) { best = d; nearest = party; }
             }
 
-            if (nearest == null) return "暂无敌军军团在附近";
-            string who = nearest.LeaderHero?.Name?.ToString() ?? "某领主";
-            string faction = nearest.MapFaction?.Name?.ToString() ?? "敌国";
-            return $"{faction} 的 {who} 率军团逼近（约 {best:F0} 里）";
+            if (nearest == null) return Localizer.Get("dr_no_enemy_army");
+            string who = nearest.LeaderHero?.Name?.ToString() ?? Localizer.Get("dr_some_lord");
+            string faction = nearest.MapFaction?.Name?.ToString() ?? Localizer.Get("dr_enemy_realm");
+            return Localizer.Get("dr_threat_desc", faction, who, best);
         }
 
         /// <summary>
@@ -289,9 +289,9 @@ namespace CalradiaRoundtable.Core
             var settlement = FindSettlement(req.SettlementId);
             var clan = FindClan(req.RequestingClanId);
             var provider = FindClan(req.ProviderClanId);   // 被请求出兵的家族（非王室专属）
-            string sName = settlement?.Name?.ToString() ?? "据点";
-            string cName = clan?.Name?.ToString() ?? "某家族";
-            string pName = provider?.Name?.ToString() ?? "友邻家族";
+            string sName = settlement?.Name?.ToString() ?? Localizer.Get("dr_fallback_settlement");
+            string cName = clan?.Name?.ToString() ?? Localizer.Get("dr_fallback_clan");
+            string pName = provider?.Name?.ToString() ?? Localizer.Get("dr_fallback_provider");
 
             if (approve)
             {
@@ -300,7 +300,7 @@ namespace CalradiaRoundtable.Core
                 // 旧实现"凭空造兵"正是"一旦敌方协防基本打不进去"的根源，此处从根上改掉。
                 int sent = 0;
                 int sources = 0;
-                string costText = "无（王室无兵可调）";
+                string costText = Localizer.Get("dr_cost_no_royal_militia");
 
                 if (settlement != null)
                 {
@@ -312,7 +312,7 @@ namespace CalradiaRoundtable.Core
 
                     if (goal <= 0)
                     {
-                        costText = "无（请求方付不起）";
+                        costText = Localizer.Get("dr_cost_requester_cannot_pay");
                     }
                     else
                     {
@@ -342,7 +342,7 @@ namespace CalradiaRoundtable.Core
                             sent += take;
                             sources += n;
                             missing -= take;
-                            parts.Add($"{c.Name} 收 {PayMixed(clan, c, take)}");
+                            parts.Add(Localizer.Get("dr_part_line", c.Name, PayMixed(clan, c, take)));
 
                             if (manual) break;   // 指定兵源只此一家（玩家自己的领地）
                         }
@@ -350,7 +350,9 @@ namespace CalradiaRoundtable.Core
                         if (sent > 0)
                         {
                             settlement.Militia += sent;
-                            costText = parts.Count > 0 ? string.Join("；", parts) : "无（无人出兵）";
+                            costText = parts.Count > 0
+                                ? string.Join(Localizer.Get("dr_part_sep"), parts)
+                                : Localizer.Get("dr_cost_none_sent");
                         }
                     }
                 }
@@ -365,7 +367,7 @@ namespace CalradiaRoundtable.Core
                 // AI 之间只在玩家所属王国里给一行提示（否则全球几千条会淹没对话栏）
                 if (provider != Clan.PlayerClan && kingdom == Clan.PlayerClan?.Kingdom)
                     RoundtableDiagnostics.Notify(
-                        $"[协防] {pName} 出兵 {sent} 名驰援 {cName} 的「{sName}」（收 {costText}）。");
+                        Localizer.Get("dr_notify_reinforce", pName, sent, cName, sName, costText));
             }
             else
             {
@@ -386,7 +388,7 @@ namespace CalradiaRoundtable.Core
 
                 if (provider == Clan.PlayerClan)
                     RoundtableDiagnostics.Notify(
-                        $"你驳回了 {cName} 对「{sName}」的协防请求；与对方关系 -{DenyRelationPenalty}。");
+                        Localizer.Get("dr_notify_deny_player", cName, sName, DenyRelationPenalty));
             }
         }
 
@@ -437,14 +439,13 @@ namespace CalradiaRoundtable.Core
             var owner = settlement.OwnerClan;
             string costText = (owner != null && owner != provider)
                 ? PayMixed(owner, provider, sent)
-                : "无（本家领地，代价由自家承担）";
+                : Localizer.Get("dr_cost_own_land");
 
             RoundtableDiagnostics.Log(
                 $"[协防] {kingdom.Name} 主动为「{settlement.Name}」调拨守备"
                 + $"（自 {sources} 座王室城池征调民兵 {sent} 名；{costText}）");
             RoundtableDiagnostics.Notify(
-                $"你为「{settlement.Name}」调拨了守备：自 {sources} 座王室城池征调 {sent} 名民兵；"
-                + $"代价：{costText}。");
+                Localizer.Get("dr_notify_proactive", settlement.Name, sources, sent, costText));
         }
 
         /// <summary>
@@ -488,7 +489,7 @@ namespace CalradiaRoundtable.Core
         private static string PayMixed(Clan payer, Clan payee, int militia)
         {
             int totalDenars = militia * DenarsPerMilitia;
-            if (payer?.Leader == null || totalDenars <= 0) return "无（请求方无法支付）";
+            if (payer?.Leader == null || totalDenars <= 0) return Localizer.Get("dr_pay_unpayable");
 
             int gold = (int)Math.Min(totalDenars, Math.Max(0, payer.Gold));
             if (gold > 0)
@@ -514,7 +515,7 @@ namespace CalradiaRoundtable.Core
                 try { payee.Leader.ChangeHeroGold(gold); } catch { }
             }
 
-            return $"{gold} 第纳尔 + {influence} 影响力";
+            return Localizer.Get("dr_cost_pay_mixed", gold, influence);
         }
 
         /// <summary>某家族名下城镇/城堡当前可调出的民兵总数（**只读**，不改动任何数值）。</summary>

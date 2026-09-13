@@ -12,9 +12,11 @@ namespace CalradiaRoundtable.UI
     /// </summary>
     public static class RoundtableUIConstants
     {
-        public const string SupportPrefix = "支持：";
-        public const string OpposePrefix = "反对：";
-        public const string LobbiedMark = "已游说✓";
+        // 2026-09-13：三个格式件会随 MCM「界面语言」切换，故由 const 改为转发 Localizer 的静态属性。
+        // 引用处语法不变（RoundtableUIConstants.SupportPrefix）；阈值等真正与语言无关的常量仍是 const。
+        public static string SupportPrefix => CalradiaRoundtable.Core.Localizer.Get("support_prefix");
+        public static string OpposePrefix => CalradiaRoundtable.Core.Localizer.Get("oppose_prefix");
+        public static string LobbiedMark => CalradiaRoundtable.Core.Localizer.Get("lobbied_mark");
 
         /// <summary>
         /// 判定某家族对某草案"支持 / 反对"的支持度分界线（0-100）。

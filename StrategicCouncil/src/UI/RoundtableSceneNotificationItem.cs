@@ -30,14 +30,14 @@ namespace CalradiaRoundtable.UI
 
             // 标题："南帝国开启1088年春季5日的战略圆桌会议"
             var now = CampaignTime.Now;
-            _titleText = new TextObject("{KINGDOM}开启{YEAR}年{SEASON}{DAY}日的战略圆桌会议")
+            _titleText = new TextObject(CalradiaRoundtable.Core.Localizer.Get("scene_rt_title"))
                 .SetTextVariable("KINGDOM", kingdom.Name)
                 .SetTextVariable("YEAR", now.GetYear)
                 .SetTextVariable("SEASON", GetSeasonCn(now))
                 .SetTextVariable("DAY", now.GetDayOfSeason);
 
             // 确认按钮文字
-            _affirmativeText = new TextObject("点击继续");
+            _affirmativeText = new TextObject(CalradiaRoundtable.Core.Localizer.Get("scene_rt_continue"));
         }
 
         #region SceneNotificationData 属性（覆盖基类只读属性）
@@ -148,11 +148,11 @@ namespace CalradiaRoundtable.UI
             // 骑砍2 Seasons 枚举：Spring / Summer / Autumn / Winter
             switch (time.GetSeasonOfYear)
             {
-                case CampaignTime.Seasons.Spring: return "春季";
-                case CampaignTime.Seasons.Summer: return "夏季";
-                case CampaignTime.Seasons.Autumn: return "秋季";
-                case CampaignTime.Seasons.Winter: return "冬季";
-                default: return "春季";
+                case CampaignTime.Seasons.Spring: return CalradiaRoundtable.Core.Localizer.Get("season_spring");
+                case CampaignTime.Seasons.Summer: return CalradiaRoundtable.Core.Localizer.Get("season_summer");
+                case CampaignTime.Seasons.Autumn: return CalradiaRoundtable.Core.Localizer.Get("season_autumn");
+                case CampaignTime.Seasons.Winter: return CalradiaRoundtable.Core.Localizer.Get("season_winter");
+                default: return CalradiaRoundtable.Core.Localizer.Get("season_spring");
             }
         }
 

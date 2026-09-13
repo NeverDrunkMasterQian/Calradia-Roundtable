@@ -173,9 +173,9 @@ namespace CalradiaRoundtable.UI.Gauntlet
             if (!item.Enabled)
             {
                 // 不可选项：不静默（原生会灰掉、玩家不知道为什么），点它只把原因写进详情带
-                string reason = string.IsNullOrEmpty(item.DisabledReason) ? "当前不可选" : item.DisabledReason;
+                string reason = string.IsNullOrEmpty(item.DisabledReason) ? Localizer.Get("m2_disabled_default") : item.DisabledReason;
                 _detailId = item.Id;
-                _vm.Detail = $"{item.Title}：{reason}";
+                _vm.Detail = Localizer.Get("m2_detail_disabled", item.Title, reason);
                 RoundtableDiagnostics.Log($"{_req.LogTag} 点击不可选项「{item.Title}」：{reason}");
                 return;
             }
@@ -213,8 +213,8 @@ namespace CalradiaRoundtable.UI.Gauntlet
 
             if (_selected.Count == 0)
             {
-                _vm.Detail = "请先在列表中选定一项（点击整行即选中），再按此按钮。";
-                RoundtableDiagnostics.Notify($"{_req.LogTag} 尚未选择任何项");
+                _vm.Detail = Localizer.Get("m2_detail_pick_first");
+                RoundtableDiagnostics.Notify(Localizer.Get("m2_notify_none_selected"));
                 return;
             }
 
@@ -283,11 +283,11 @@ namespace CalradiaRoundtable.UI.Gauntlet
 
         private static string BuildRangeHint(M2NumberInputSpec spec)
         {
-            string hint = $"可输入 {spec.Min} ~ {spec.Max}";
+            string hint = Localizer.Get("m2_range_hint", spec.Min, spec.Max);
             if (spec.StepSmall != 0 || spec.StepLarge != 0)
-                hint += $"；也可用档位键微调（{spec.StepSmall} / {spec.StepLarge}）";
+                hint += Localizer.Get("m2_range_step", spec.StepSmall, spec.StepLarge);
             // ⚠ 文案避开 ⌫ 之类的符号字形（简体中文映射到楷体，符号未必有字形 ⇒ 显示成方框）
-            return hint + "。按数字键输入；「退格」删一位、「清空」回到下限。";
+            return hint + Localizer.Get("m2_range_foot");
         }
 
         private static int Clamp(int v, int min, int max)
@@ -339,9 +339,9 @@ namespace CalradiaRoundtable.UI.Gauntlet
             }
 
             var sb = new StringBuilder();
-            if (pages > 1) sb.Append($"第 {_page + 1}/{pages} 页 · ");
-            sb.Append($"共 {total} 项");
-            if (_req.MultiSelect) sb.Append($" · 已选 {_selected.Count} 项");
+            if (pages > 1) sb.Append(Localizer.Get("m2_page_of", _page + 1, pages));
+            sb.Append(Localizer.Get("m2_total_items", total));
+            if (_req.MultiSelect) sb.Append(Localizer.Get("m2_selected_count", _selected.Count));
             _vm.SubRight = sb.ToString();
 
             _vm.Detail = BuildDetail();

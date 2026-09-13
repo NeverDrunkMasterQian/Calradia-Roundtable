@@ -417,12 +417,13 @@ namespace CalradiaRoundtable.Core
                 string strategyText;
                 if (fr.Level >= MobilizationLevel.Harass && fr.TargetKingdom != null)
                 {
-                    string kind = DraftGenerator.TargetKindOf(fr.Level);
-                    strategyText = $"决议「{DraftGenerator.NameOf(fr.Level)}」，以{kind}为矛头直指 {fr.TargetKingdom.Name}";
+                    strategyText = Localizer.Get("foreign_strategy_with_target",
+                        DraftGenerator.NameOf(fr.Level), DraftGenerator.TargetKindOf(fr.Level),
+                        fr.TargetKingdom.Name);
                 }
                 else
                 {
-                    strategyText = $"决议「{DraftGenerator.NameOf(fr.Level)}」";
+                    strategyText = Localizer.Get("foreign_strategy", DraftGenerator.NameOf(fr.Level));
                 }
                 // 他国决议播报改为「强提示」（toast，带君主头像，观感类似"关系提升"），
                 // 而非左下角普通消息：圆桌会议是国之大政，值得玩家一眼看到。
@@ -430,7 +431,8 @@ namespace CalradiaRoundtable.Core
                 if (notify)
                 {
                     RoundtableDiagnostics.StrongNotify(
-                        $"{kingdom.Name} 召开{state.CouncilTermLabel}：{ReasonPhrase(reason, state)}{strategyText}。",
+                        Localizer.Get("notify_foreign_council", kingdom.Name, state.CouncilTermLabel,
+                            ReasonPhrase(reason, state), strategyText),
                         kingdom.Leader?.CharacterObject);
                 }
 
@@ -487,20 +489,22 @@ namespace CalradiaRoundtable.Core
                     // 点名是跟谁打起来的：这一场会议正是为它而开
                     // 战线偏好存的是 StringId（P4：List<Kingdom> 缺容器定义会导致反序列化死循环）
                     var foe = DraftGenerator.FindKingdom(state.PreferredTargetIds.FirstOrDefault());
-                    return foe != null ? $"因与{foe.Name}开战，" : "因战事再起，";
+                    return foe != null
+                        ? Localizer.Get("reason_war_opened_foe", foe.Name)
+                        : Localizer.Get("reason_war_opened");
 
                 case RoundtableReason.TargetLost:
                     // 上一场的目标已经议和，决议落空，重定方针
-                    return "战事已了，重定方针：";
+                    return Localizer.Get("reason_target_lost");
 
                 case RoundtableReason.Peacetime:
-                    return "承平已久，";
+                    return Localizer.Get("reason_peacetime");
 
                 case RoundtableReason.GreatExpeditionExpired:
-                    return "大远征已持续三年，";
+                    return Localizer.Get("reason_great_expedition_expired");
 
                 case RoundtableReason.Manual:
-                    return "应召御前会议，";
+                    return Localizer.Get("reason_manual");
 
                 default:
                     return "";

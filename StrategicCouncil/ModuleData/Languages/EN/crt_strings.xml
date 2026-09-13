@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'
+      xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/BUTR/Bannerlord.XmlSchemas/master/ModuleLanguage.xsd" >
+  <tags>
+    <tag language="English" />
+  </tags>
+  <strings>
+    <!--
+      Calradia Roundtable - MCM panel title / settings labels / hints / group names.
+      These are consumed through the "{=key}" syntax, but along two different paths:
+        - setting labels / hints / group names: the [SettingProperty*] attributes of
+          src/Core/Settings/RoundtableSettings.cs (MCM resolves those itself);
+        - the panel title: RoundtableSettings.DisplayName, which must resolve the key manually,
+          because MCM assigns that string straight to its view-model without a TextObject pass
+          (so a raw "{=key}" there would be shown literally).
+      The Chinese text that follows each "{=key}" in the sources is only a fallback, shown when
+      the active game language has no entry for the key.
+
+      NOTE: WHICH language is used is decided by the mod's own setting "Language / Language"
+      (the MCM dropdown), NOT by the game language. At startup the mod pushes the keys of this file
+      into the game localization table according to that dropdown (see src/Core/GameTextOverride.cs),
+      so the panel speaks the same language as the mod's custom screens, dialogue and notifications.
+      The text is taken once, when the MCM panel is opened: after changing the dropdown, reopen the
+      panel. If the override is unavailable (game version drift) it silently falls back to following
+      the game language, and nothing else is affected.
+      This file is ONLY about the MCM panel. The mod's own custom screens, dialogue and
+      notifications do NOT use these keys: they are localized by src/Core/Localizer.cs and follow
+      the very same dropdown.
+    -->
+    <!-- panel title -->
+    <string id="crt_panel_title" text="Calradia Roundtable" />
+
+    <!-- group names -->
+    <string id="crt_grp_general" text="General" />
+    <string id="crt_grp_threshold" text="Thresholds" />
+    <string id="crt_grp_strategy" text="Strategy Execution" />
+
+    <!-- General -->
+    <string id="crt_set_mod_enabled" text="Enable Mod" />
+    <string id="crt_hint_mod_enabled" text="When off, the mod no longer runs the roundtable or the daily state management." />
+
+    <string id="crt_hint_mod_language" text="Language of this mod's panel, screens, dialogue and notifications. Applies immediately; MCM panel entries refresh the next time the panel is opened." />
+
+    <string id="crt_set_verbose_log" text="Verbose Logging" />
+    <string id="crt_hint_verbose_log" text="Writes triangle-index details and events to council_debug.log. Off by default; turn it on only when you need to troubleshoot." />
+
+    <string id="crt_set_enable_gov" text="Enable Governments" />
+    <string id="crt_hint_enable_gov" text="When on, each realm deliberates and acts according to its government type (Autocracy / Oligarchy / Senate / Federation): proposer weight, support aggregation, passing threshold, proposal cost, disloyalty tolerance, army execution strength and triangle-index weights all differ; a monarch can also reform the government through the council. When off, neutral values are used everywhere (as before the government system existed), which makes it easy to compare the difference." />
+
+    <string id="crt_set_m2_ui" text="Custom UI Screens" />
+    <string id="crt_hint_m2_ui" text="When on, the roundtable agenda and similar screens use the mod's own custom UI (single screen, no scrolling); when off, they fall back to the native popups (the old look). If the custom screens ever misbehave, use this to compare with one click - no need to reinstall the mod." />
+
+    <string id="crt_set_peace_interval" text="Peacetime Council Interval (years)" />
+    <string id="crt_hint_peace_interval" text="The roundtable is driven by the war situation (it convenes when war is declared, on either side). This value is a fallback: when no war has happened for a long time, a standing council is still held every this many years so the strategy can be adjusted. A standing council only sets the direction of a resolution and never declares war on its own - whether to fight is always up to you or to diplomacy." />
+
+    <!-- Thresholds -->
+    <string id="crt_set_treason_threshold" text="Treason Warning Threshold" />
+    <string id="crt_hint_treason_threshold" text="A clan's disloyalty reaching this value triggers a treason warning (0-10)." />
+
+    <string id="crt_set_impulse_threshold" text="Private Action Impulse Threshold" />
+    <string id="crt_hint_impulse_threshold" text="A private-war impulse reaching this value may trigger village raiding, ambushes or private alliances (0-10)." />
+
+    <!-- Strategy Execution -->
+    <string id="crt_set_ai_targeting" text="AI Prioritizes Resolution Targets" />
+    <string id="crt_hint_ai_targeting" text="When on, a kingdom holding an offensive resolution concentrates its parties on the settlement type the resolution points at (village / castle / town / enemy realm), making its strategy more purposeful; when off, the native AI's average offensive behaviour returns." />
+
+    <string id="crt_set_target_boost" text="Attack Focus" />
+    <string id="crt_hint_target_boost" text="Higher: parties stick harder to the settlement named by the resolution (more decisive, faster to take the objective), but too high may neglect home defence and logistics. Lower: closer to the native AI's dispersed warfare, better balanced. 1 = close to native, 20 = extremely focused." />
+
+    <string id="crt_set_mobilization_cost" text="Mobilization Cost Scale" />
+    <string id="crt_hint_mobilization_cost" text="War-cost strength as a percentage of each tier: everything except construction is charged (it starts at Defence and grows with the tier). Every day it erodes town prosperity, loyalty and security, drains each clan's war funds and accelerates vassal discontent. 100 = standard, 0 = no cost. Player and AI realms are treated alike." />
+
+    <string id="crt_set_influence_drain" text="Influence Drain Scale" />
+    <string id="crt_hint_influence_drain" text="Strength of the extra clan-influence drain at each tier, as a percentage: everything except construction is charged (it starts at Defence and grows with the tier). Every day it erodes clan influence, so warmongering also costs political capital - once influence runs out it is hard to recruit lords or push council proposals. 100 = standard, 0 = no drain. Player and AI realms are treated alike." />
+
+    <string id="crt_set_influence_cost" text="Proposal Influence Scale" />
+    <string id="crt_hint_influence_cost" text="Overall scaling of the tier-fixed proposal influence cost: Harass 30 / Raid 50 / Expedition 80 / Grand Expedition 150 (Construction and Defence are 0). 100 = standard, 0 = proposal influence cost fully waived, 200 = doubled. Lower = forcing resolutions through is cheaper; higher = more expensive." />
+
+    <string id="crt_set_divergence_cost" text="Against-Currents Proposal Cost" />
+    <string id="crt_hint_divergence_cost" text="Makes the proposal cost float with national fit: going with the national condition (e.g. proposing construction while weary of war) is cheaper, going against it (e.g. a grand expedition while weary of war) is more expensive; the lower the national spirit, the more extreme the spread. 0 = off (back to tier-fixed prices), 100 = standard, 200 = doubled." />
+
+    <string id="crt_set_ai_spread" text="AI Decision Spread" />
+    <string id="crt_hint_ai_spread" text="How far the AI's personality preferences and national-condition leanings are pulled apart: 0-50 = no amplification (very moderate, almost only construction), 100 = x2 (default), 200 = x4 (realms dare to propose expeditions and grand expeditions, with clear strategic characters). Only affects AI decisions and proposals, not proposal pricing." />
+
+    <string id="crt_set_national_fit" text="National Fit Influence" />
+    <string id="crt_hint_national_fit" text="How far the national condition (id / ego / superego) may decide which tier is set. It drives two channels at once: (1) it changes each clan's support leaning; (2) it amplifies the weight of the national condition in the final scoring. 0 = off (the largest clan's personality decides alone and expeditions or grand expeditions almost never appear); 200 = default (both expedition and grand expedition have a chance); 300-400 = the national condition is nearly absolute (leaning to the most extreme tier). Higher = the AI follows the national condition more." />
+
+    <string id="crt_set_gold_substitute" text="Allow Gold Instead of Influence" />
+    <string id="crt_hint_gold_substitute" text="When on, an Expedition may pay 50% and a Grand Expedition 100% of its influence cost in denars; Harass and Raid cannot be substituted. When off, influence only." />
+
+    <string id="crt_set_gold_per_influence" text="Gold per Influence" />
+    <string id="crt_hint_gold_per_influence" text="Denars needed to replace 1 point of influence. Default 1000 (1000 denars = 1 influence). Lower = substituting with gold is more worthwhile (clans rich in gold but poor in influence can force resolutions through more easily); higher = substitution is more expensive." />
+
+    <string id="crt_set_national_fatigue" text="National Fatigue Rate" />
+    <string id="crt_hint_national_fatigue" text="Overall scaling of the daily accumulation rate of the four national-fatigue metrics: war fatigue, diplomatic hostility, fiscal overspend and public war-weariness. 100 = the standard rate of the amendment; 0 = no fatigue accumulation (national fatigue stays at 0 and war has no long-term cost); 200 = doubled (war drags a realm down faster). Only accumulation is scaled; natural decay is unaffected." />
+
+    <string id="crt_set_lobby_influence" text="Influence per Lobbied Vote" />
+    <string id="crt_hint_lobby_influence" text="How much clan influence each lobbied vote costs (default 20). This influence can be 100% substituted with denars at the Gold per Influence rate (default 1000), so one vote costs 20000 denars by default. Higher = lobbying is more expensive and restrained; 0 = lobbying is free (debugging only)." />
+
+    <string id="crt_set_clan_weight_cost" text="Clan Size Cost Scale" />
+    <string id="crt_hint_clan_weight_cost" text="How strongly the proposal cost grows with clan size: a clan with more influence and more fiefs pays more to push a resolution. 0 = no amplification (back to tier-fixed values); 100 = standard (about +1x per 400 influence, capped at 6x); 200 = doubled. Higher = great clans dare less warmongering, but your own clan also pays more once it is large." />
+
+    <string id="crt_set_council_cutscene" text="Council Cutscene" />
+    <string id="crt_hint_council_cutscene" text="Plays the founding-council real-time cutscene (nobles deliberating around a table) when a player roundtable is triggered; when off it is skipped and the resolution screen opens directly." />
+  </strings>
+</base>

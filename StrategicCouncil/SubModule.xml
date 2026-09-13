@@ -37,6 +37,9 @@
     </SubModule>
   </SubModules>
   <Xmls>
-    <!-- 本 MOD 的 XML 数据（配置/本地化）由引擎自动加载 ModuleData 下的文件 -->
+    <!-- 本 MOD 无需要在此注册的数据 XML（曾有的 event_strings.xml、council_config.xml
+         均已废弃删除）。本地化字符串（ModuleData/Languages/**）由游戏语言系统
+         按 language_data.xml 自动发现加载，无需写入此处；其余 ModuleData XML
+         必须在此注册才会被读取，不注册等于死文件。 -->
   </Xmls>
 </Module>

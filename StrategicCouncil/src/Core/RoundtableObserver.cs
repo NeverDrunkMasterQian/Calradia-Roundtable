@@ -135,14 +135,18 @@ namespace CalradiaRoundtable.Core
             RoundtableDiagnostics.LogObserve(sb.ToString());
         }
 
+        /// <summary>
+        /// 档位显示名。2026-09-13 批次 2a：此前与 <see cref="DraftGenerator.NameOf"/> 各硬编码一份中文档位名
+        /// （改一处漏一处，违反"单一数据源"）；现统一取 <see cref="Localizer"/> 的 `level_*` 键，本方法只做枚举→键映射。
+        /// </summary>
         private static string Describe(MobilizationLevel l) => l switch
         {
-            MobilizationLevel.Build => "建设",
-            MobilizationLevel.Defend => "防御",
-            MobilizationLevel.Harass => "骚扰",
-            MobilizationLevel.Raid => "袭击",
-            MobilizationLevel.Expedition => "远征",
-            MobilizationLevel.GreatExpedition => "大远征",
+            MobilizationLevel.Build => Localizer.Get("level_build"),
+            MobilizationLevel.Defend => Localizer.Get("level_defend"),
+            MobilizationLevel.Harass => Localizer.Get("level_harass"),
+            MobilizationLevel.Raid => Localizer.Get("level_raid"),
+            MobilizationLevel.Expedition => Localizer.Get("level_expedition"),
+            MobilizationLevel.GreatExpedition => Localizer.Get("level_great_expedition"),
             _ => l.ToString()
         };
     }

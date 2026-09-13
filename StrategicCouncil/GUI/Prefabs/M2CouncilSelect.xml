@@ -276,7 +276,7 @@
               <Children>
 
                 <!-- 本我 -->
-                <TextWidget Text="本我" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                <TextWidget Text="@BandIdLabel" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                             Brush.TextHorizontalAlignment="Left"
                             WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
                             HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="60"
@@ -317,7 +317,7 @@
                             DoNotAcceptEvents="true" />
 
                 <!-- 自我 -->
-                <TextWidget Text="自我" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                <TextWidget Text="@BandEgoLabel" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                             Brush.TextHorizontalAlignment="Left"
                             WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
                             HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="300"
@@ -358,7 +358,7 @@
                             DoNotAcceptEvents="true" />
 
                 <!-- 超我 -->
-                <TextWidget Text="超我" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                <TextWidget Text="@BandSuperEgoLabel" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                             Brush.TextHorizontalAlignment="Left"
                             WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
                             HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="540"
@@ -460,7 +460,7 @@
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="国情" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@CardRowHeader" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
@@ -553,7 +553,7 @@
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="国情" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@CardRowHeader" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
@@ -643,7 +643,7 @@
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="国情" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@CardRowHeader" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
@@ -733,7 +733,7 @@
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="国情" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@CardRowHeader" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
@@ -823,7 +823,7 @@
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="国情" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@CardRowHeader" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
@@ -913,7 +913,7 @@
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="国情" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@CardRowHeader" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"

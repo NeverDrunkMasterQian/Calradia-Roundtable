@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/BUTR/Bannerlord.XmlSchemas/master/ModuleLanguage.xsd">
+  <tags>
+    <tag language="简体中文"/>
+  </tags>
+  <strings>
+    <!--
+      卡拉迪亚圆桌会议（Calradia Roundtable）—— MCM 面板标题 / 设置名 / 提示 / 分组名。
+      这些文案以 "{=键}" 语法被引用，但分两条不同的路：
+        · 设置名 / 提示 / 分组名：src/Core/Settings/RoundtableSettings.cs 的 [SettingProperty*] 特性（MCM 自己解析）；
+        · 面板标题：RoundtableSettings.DisplayName 里**必须自己解析**——因为 MCM 把该字符串
+          直接赋给视图模型、不过 TextObject，写成 "{=键}" 会原样显示花括号。
+      代码里 "{=键}" 后面的中文只是**兜底**，仅在当前游戏语言查不到该键时才会显示。
+
+      注意：取哪门语言的文案，由 MOD 的设置项「语言 / Language」决定——MOD 启动时会用
+      src/Core/GameTextOverride.cs 把本文件的键按旋钮语言覆盖进游戏本地化表，故面板语言与
+      MOD 自绘界面 / 对话 / 播报**同看一个旋钮**，不再跟游戏语言。取值发生在**打开 MCM 面板
+      的那一刻**：改完旋钮后**重开面板**即刷新；若覆盖不可用（游戏版本变动），
+      会静默退回"跟随游戏语言"，不影响其它功能。
+      本文件**只管 MCM 面板**。MOD 自绘界面 / 对话 / 播报**不使用**这些键，它们由
+      src/Core/Localizer.cs 提供，跟的也是同一个旋钮。
+    -->
+    <!-- 面板标题 -->
+    <string id="crt_panel_title" text="卡拉迪亚圆桌会议" />
+
+    <!-- 分组名 -->
+    <string id="crt_grp_general" text="通用" />
+    <string id="crt_grp_threshold" text="阈值" />
+    <string id="crt_grp_strategy" text="战略落实" />
+
+    <!-- 通用 -->
+    <string id="crt_set_mod_enabled" text="启用模组" />
+    <string id="crt_hint_mod_enabled" text="关闭后 MOD 不再运行圆桌会议与每日状态管理。" />
+
+    <string id="crt_hint_mod_language" text="本 MOD 面板 / 界面 / 对话 / 播报的语言；改完立即生效，MCM 面板条目在下次打开时刷新。" />
+
+    <string id="crt_set_verbose_log" text="详细日志" />
+    <string id="crt_hint_verbose_log" text="将三角指数明细与事件写入 council_debug.log。默认关闭，需要排查问题时再手动打开。" />
+
+    <string id="crt_set_enable_gov" text="启用国家政体" />
+    <string id="crt_hint_enable_gov" text="开启后，各国按其政体（专制 / 寡头 / 议院 / 联邦）议事与执行：提案者权重、支持度聚合、通过门槛、提案代价、不忠容忍、军队执行强度、三角指数权重都会不同；君主还可通过御前会议改革政体。关闭则一律取中立值（与加入政体系统前一致），便于对比差异。" />
+
+    <string id="crt_set_m2_ui" text="新版自绘界面" />
+    <string id="crt_hint_m2_ui" text="开启后，御前会议议事单等界面改用 MOD 自绘界面（单屏显示、不滚动）；关闭则回退原生弹窗（旧版观感）。若自绘界面出现异常，可用它一键对照，无需重装模组。" />
+
+    <string id="crt_set_peace_interval" text="和平期议会间隔（年）" />
+    <string id="crt_hint_peace_interval" text="圆桌会议由战况驱动（宣战或被宣战后召开）。此值用于兜底：长期没有战事时，每隔这么多年仍召开一次常设会议，以免战略长期无法调整。常设会议只定决议方向，不会自动宣战——打不打始终由你或外交决定。" />
+
+    <!-- 阈值 -->
+    <string id="crt_set_treason_threshold" text="叛国预警阈值" />
+    <string id="crt_hint_treason_threshold" text="家族不忠值达到此值触发叛国预警（0-10）。" />
+
+    <string id="crt_set_impulse_threshold" text="私人行为冲动阈值" />
+    <string id="crt_hint_impulse_threshold" text="私人战争冲动值达到此值可能触发烧村/伏击/私盟（0-10）。" />
+
+    <!-- 战略落实 -->
+    <string id="crt_set_ai_targeting" text="AI 优先攻打决议目标" />
+    <string id="crt_hint_ai_targeting" text="开启后，持有进攻性决议的王国会让部队集中攻打决议指向的据点类型（村镇/城堡/城市/敌国），战略目的性更明确；关闭则恢复原生 AI 的平均进攻行为。" />
+
+    <string id="crt_set_target_boost" text="进攻专注度" />
+    <string id="crt_hint_target_boost" text="调高：部队更死磕决议指定的据点（进攻更果断、更快拿下目标），但过高可能忽视本土防御与后勤；调低：越接近原生 AI 的分散作战，攻防更均衡。1＝接近原生，20＝极度专注。" />
+
+    <string id="crt_set_mobilization_cost" text="动员代价强度" />
+    <string id="crt_hint_mobilization_cost" text="各档位的国耗强度百分比：**除建设外都收**（防御起即有，随档位递增），每日侵蚀城镇繁荣、忠诚与治安，并消耗各家族军费、加速封臣不满。100＝标准强度，0＝关闭代价。玩家与 AI 王国一视同仁。" />
+
+    <string id="crt_set_influence_drain" text="影响力损耗强度" />
+    <string id="crt_hint_influence_drain" text="各档位额外消耗各家族影响力的强度百分比：**除建设外都收**（防御起即有，随档位递增），每日侵蚀家族影响力，让穷兵黩武也付出政治资本——影响力耗尽将难以招募领主、推动议会议题。100＝标准强度，0＝关闭影响力损耗。玩家与 AI 王国一视同仁。" />
+
+    <string id="crt_set_influence_cost" text="提案影响力强度" />
+    <string id="crt_hint_influence_cost" text="按档位固定的提案影响力代价的整体缩放：骚扰 30 / 袭击 50 / 远征 80 / 大远征 150（建设与防御为 0）。100＝标准，0＝完全免除提案影响力代价，200＝加倍。调低＝强行推进决议更便宜；调高＝更贵。" />
+
+    <string id="crt_set_divergence_cost" text="逆势提案代价" />
+    <string id="crt_hint_divergence_cost" text="让提案代价随「国情契合度」浮动：顺着国情（如厌战时提建设）更便宜，逆着国情（如厌战时提大远征）更贵；国家精神越低，这个价差越极端。0＝关闭（回到按档位固定价），100＝标准，200＝加倍。" />
+
+    <string id="crt_set_ai_spread" text="AI 决策极端度" />
+    <string id="crt_hint_ai_spread" text="把 AI 的性格偏好与国情倾向拉开多少倍：0~50＝不放大（很中庸，几乎只提建设），100＝×2（默认），200＝×4（各国敢提远征/大远征，战略性格分明）。仅影响 AI 的决策与提案，不影响提案代价的定价。" />
+
+    <string id="crt_set_national_fit" text="国情参与定档" />
+    <string id="crt_hint_national_fit" text="国情（本我/自我/超我）能在多大程度上左右「定哪一档」。同时作用于两条通道：①改变各家族的支持倾向 ②放大国情在最终裁定打分中的权重。0＝关闭（决议实由势力最大那家的性格独断，远征/大远征几乎不会出现）；200＝默认（远征与大远征都有机会）；300~400＝国情近乎独断（会偏向最极端的那一档）。调高＝AI 更听国情。" />
+
+    <string id="crt_set_gold_substitute" text="允许用钱替代影响力" />
+    <string id="crt_hint_gold_substitute" text="开启后，远征可将 50%、大远征可将 100% 的影响力代价改用第纳尔支付；骚扰与袭击不可替代。关闭则一律只收影响力。" />
+
+    <string id="crt_set_gold_per_influence" text="影响力兑金比率" />
+    <string id="crt_hint_gold_per_influence" text="用第纳尔替代 1 点影响力所需的金额。默认 1000（即 1000 第纳尔 = 1 影响力）。调低＝用钱替代更划算（钱多影响力少的家族更容易强推决议）；调高＝替代更贵。" />
+
+    <string id="crt_set_national_fatigue" text="国民度累积速度" />
+    <string id="crt_hint_national_fatigue" text="国民度（战略疲劳）四项指标的每日累积速度整体缩放：战争疲劳、外交敌意、财政透支、民众厌战。100＝变更案 §四的标准速度；0＝关闭疲劳累积（国民度恒为 0，战争毫无长期代价）；200＝加倍（战争更快拖垮国家）。该缩放只作用于累积速率，自然衰减不受其影响。" />
+
+    <string id="crt_set_lobby_influence" text="游说单票影响力" />
+    <string id="crt_hint_lobby_influence" text="游说拉票时每拉一票消耗多少家族影响力（默认 20）。该影响力 100% 可用第纳尔替代，单价＝「影响力兑金比率」（默认 1000），故单票默认 20000 第纳尔。调高＝游说更贵、更克制；调 0＝游说免费（仅作调试）。" />
+
+    <string id="crt_set_clan_weight_cost" text="家族体量影响" />
+    <string id="crt_hint_clan_weight_cost" text="提案代价随家族体量放大的强度：影响力越高、封地越多的家族，推动一次决议要付出越多。0＝不放大（回到按档位固定值）；100＝标准强度（约每 400 点影响力 +1 倍，封顶 6 倍）；200＝加倍。调高＝大族更不敢穷兵黩武，但你的家族体量大时同样更贵。" />
+
+    <string id="crt_set_council_cutscene" text="圆桌会议过场演出" />
+    <string id="crt_hint_council_cutscene" text="触发玩家圆桌会议时播放“建国议事”即时演算过场（贵族围桌议事）；关闭则不再播放，直接进入决议界面。" />
+  </strings>
+</base>

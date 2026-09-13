@@ -115,8 +115,8 @@ namespace CalradiaRoundtable.Core
                     dataStore.SyncData(SaveKey, ref loaded);
                     if (loaded != null && loaded.Count > 0)
                     {
-                        ApplySnapshot(loaded);
-                        RoundtableDiagnostics.LogError($"[存档] 已恢复 {loaded.Count} 个王国的关键状态");
+                        int restored = ApplySnapshot(loaded);
+                        RoundtableDiagnostics.LogError($"[存档] 已恢复 {restored} 个王国的关键状态");
                     }
 
                     // 国家精神（累积型）：与决议快照分开存。旧存档无此 key ⇒ 空表 ⇒ 由初始化兜底算出。
@@ -200,8 +200,9 @@ namespace CalradiaRoundtable.Core
         /// 对象还原之后才被调用，故解析是可行的；解析不到的（王国已覆灭、据点已易主）置 null，
         /// 由下游判定的空值分支自然处理，不留悬空引用。
         /// </summary>
-        private static void ApplySnapshot(List<RoundtableSaveState> loaded)
+        private static int ApplySnapshot(List<RoundtableSaveState> loaded)
         {
+            int n = 0;
             foreach (var snap in loaded)
             {
                 if (snap == null || string.IsNullOrEmpty(snap.KingdomId)) continue;
@@ -210,6 +211,7 @@ namespace CalradiaRoundtable.Core
                 if (kingdom == null) continue;   // 王国已不存在：该快照无对象可依附，跳过
 
                 var state = RoundtableEngine.GetOrCreateState(kingdom);
+                n++;
                 state.WarFatigue = snap.WarFatigue;
                 state.DiplomaticEnmity = snap.DiplomaticEnmity;
                 state.FiscalOverdraft = snap.FiscalOverdraft;
@@ -253,6 +255,8 @@ namespace CalradiaRoundtable.Core
                 // 标记已恢复：读档首帧据此跳过静默重算，否则恢复的决议会被立刻覆盖
                 state.ResolutionRestored = true;
             }
+
+            return n;
         }
 
         /// <summary>

@@ -75,7 +75,8 @@ namespace CalradiaRoundtable.UI
                     var s = Settlement.All.FirstOrDefault(x => x.StringId == a.SettlementId);
                     string name = s != null ? s.Name.ToString() : a.SettlementName;
                     return new M2ChoiceItem(a.SettlementId, name, StageText(a), true, null,
-                        $"评估价 {a.BasePrice}；当前：{StageText(a)}。催办会按当前阶段把归属流程推进到下一步。");
+                        string.Format(Localizer.Get("privy_expedite_item_detail"),
+                            a.BasePrice, StageText(a)));
                 }).ToList();
 
                 M2ChoiceScreen.Request(new M2ChoiceRequest
@@ -108,7 +109,8 @@ namespace CalradiaRoundtable.UI
                 var s = Settlement.All.FirstOrDefault(x => x.StringId == a.SettlementId);
                 string name = s != null ? s.Name.ToString() : a.SettlementName;
                 return new InquiryElement(a, name, null, true,
-                    $"评估价 {a.BasePrice}；当前：{StageText(a)}");
+                    string.Format(Localizer.Get("privy_expedite_item_hint"),
+                        a.BasePrice, StageText(a)));
             }).ToList();
 
             var data = new MultiSelectionInquiryData(
@@ -160,11 +162,13 @@ namespace CalradiaRoundtable.UI
         /// <summary>这座城当前卡在哪一步——先让看见，再谈催办。</summary>
         private static string StageText(FiefAuctionState a)
         {
-            if (!a.GrantDecided) return "尚未定夺处置方式";
-            if (a.GrantMode == FiefGrantMode.Auction) return "竞标中";
+            if (!a.GrantDecided) return Localizer.Get("privy_expedite_stage_undecided");
+            if (a.GrantMode == FiefGrantMode.Auction) return Localizer.Get("privy_expedite_stage_auction");
             if (a.GrantMode == FiefGrantMode.KeepByRuler)
-                return FiefAuctionEngine.IsRequestOpen(a) ? "王室持有，可接受申领" : "王室持有（未到申领期）";
-            return "待落定";
+                return FiefAuctionEngine.IsRequestOpen(a)
+                    ? Localizer.Get("privy_expedite_stage_keep_open")
+                    : Localizer.Get("privy_expedite_stage_keep_closed");
+            return Localizer.Get("privy_expedite_stage_pending");
         }
     }
 }

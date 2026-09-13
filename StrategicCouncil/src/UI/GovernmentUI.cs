@@ -64,7 +64,7 @@ namespace CalradiaRoundtable.UI
         {
             var current = RoundtableEngine.GetGovernment(kingdom);
             string headLine = string.Format(Localizer.Get("gov_desc"),
-                kingdom.Name, current.Name, ReformInfluenceCost, ReformGoldCost);
+                kingdom.Name, Localizer.Pick(current.Name, current.NameEn), ReformInfluenceCost, ReformGoldCost);
 
             if (M2Ui.Enabled)
             {
@@ -74,11 +74,11 @@ namespace CalradiaRoundtable.UI
                     bool isCurrent = p.Type == current.Type;
                     items.Add(new M2ChoiceItem(
                         p.Type.ToString(),
-                        $"{p.Name}（{p.NameEn}）" + (isCurrent ? " ← 现行" : ""),
-                        isCurrent ? "现行政体" : "可改为",
+                        Localizer.Pick(p.Name, p.NameEn) + (isCurrent ? Localizer.Get("gov_current_mark") : ""),
+                        isCurrent ? Localizer.Get("gov_state_current") : Localizer.Get("gov_state_changeable"),
                         !isCurrent,
-                        isCurrent ? "这就是本国现行政体，无需改革。" : null,
-                        p.Summary));
+                        isCurrent ? Localizer.Get("gov_current_reason") : null,
+                        Localizer.Pick(p.Summary, p.SummaryEn)));
                 }
 
                 M2ChoiceScreen.Request(new M2ChoiceRequest
@@ -120,8 +120,9 @@ namespace CalradiaRoundtable.UI
             foreach (var p in GovernmentTypes.All)
             {
                 bool isCurrent = p.Type == current.Type;
-                options.Add(new InquiryElement(p.Type, $"{p.Name}（{p.NameEn}）" + (isCurrent ? " ← 现行" : ""),
-                    null, !isCurrent, p.Summary));
+                options.Add(new InquiryElement(p.Type,
+                    Localizer.Pick(p.Name, p.NameEn) + (isCurrent ? Localizer.Get("gov_current_mark") : ""),
+                    null, !isCurrent, Localizer.Pick(p.Summary, p.SummaryEn)));
             }
 
             var data = new MultiSelectionInquiryData(
@@ -158,22 +159,26 @@ namespace CalradiaRoundtable.UI
             var profile = GovernmentTypes.ByType(target);
             bool canAfford = playerClan.Influence >= ReformInfluenceCost && playerClan.Gold >= ReformGoldCost;
             string affordDetail = canAfford
-                ? profile.Summary + " 改革会引发一轮不忠震荡（反对者尤甚）。"
-                : $"付不起：需 {ReformInfluenceCost} 影响力与 {ReformGoldCost} 第纳尔。";
+                ? Localizer.Pick(profile.Summary, profile.SummaryEn) + " " + Localizer.Get("gov_reform_shock")
+                : string.Format(Localizer.Get("gov_afford_fail"), ReformInfluenceCost, ReformGoldCost);
 
             if (M2Ui.Enabled)
             {
                 M2ChoiceScreen.Request(new M2ChoiceRequest
                 {
                     Title = Localizer.Get("gov_confirm_title"),
-                    HeadLine = string.Format(Localizer.Get("gov_confirm_desc"), profile.Name, profile.Summary),
+                    HeadLine = string.Format(Localizer.Get("gov_confirm_desc"),
+                        Localizer.Pick(profile.Name, profile.NameEn),
+                        Localizer.Pick(profile.Summary, profile.SummaryEn)),
                     SubLine = Localizer.Get("ui_choice_hint_line"),
                     FootNote = Localizer.Get("ui_choice_footnote"),
                     Items = new List<M2ChoiceItem>
                     {
                         new M2ChoiceItem("ok",
-                            string.Format(Localizer.Get("gov_apply"), profile.Name),
-                            canAfford ? $"扣 {ReformInfluenceCost} 影响力 / {ReformGoldCost} 第纳尔" : "付不起",
+                            string.Format(Localizer.Get("gov_apply"), Localizer.Pick(profile.Name, profile.NameEn)),
+                            canAfford
+                                ? string.Format(Localizer.Get("gov_pay_line"), ReformInfluenceCost, ReformGoldCost)
+                                : Localizer.Get("gov_pay_short"),
                             canAfford, canAfford ? null : affordDetail, affordDetail),
                     },
                     MultiSelect = false,
@@ -197,13 +202,15 @@ namespace CalradiaRoundtable.UI
             var options = new List<InquiryElement>
             {
                 new InquiryElement("ok",
-                    string.Format(Localizer.Get("gov_apply"), profile.Name),
+                    string.Format(Localizer.Get("gov_apply"), Localizer.Pick(profile.Name, profile.NameEn)),
                     null, canAfford, affordDetail),
             };
 
             var data = new MultiSelectionInquiryData(
                 Localizer.Get("gov_confirm_title"),
-                string.Format(Localizer.Get("gov_confirm_desc"), profile.Name, profile.Summary),
+                string.Format(Localizer.Get("gov_confirm_desc"),
+                    Localizer.Pick(profile.Name, profile.NameEn),
+                    Localizer.Pick(profile.Summary, profile.SummaryEn)),
                 options, true, 1, 1,
                 Localizer.Get("gov_apply_yes"), Localizer.Get("gov_cancel"),
                 (List<InquiryElement> sel) =>
@@ -238,7 +245,12 @@ namespace CalradiaRoundtable.UI
             }
 
             var state = RoundtableEngine.GetOrCreateState(kingdom);
-            var before = RoundtableEngine.GetGovernment(kingdom).Name;
+            var beforeProfile = RoundtableEngine.GetGovernment(kingdom);
+            var before = beforeProfile.Name;
+            // 改革前的政体枚举。必须是 state.Government 而非 beforeProfile.Type：
+            // 从未启用政体时 `GetGovernment` 返回 Neutral，而 Neutral.Type 复用 Autocracy，
+            // 靠 Type 会把"未启用"错判成"专制"。
+            var beforeType = state.Government;
             var after = GovernmentTypes.ByType(target);
 
             playerClan.Leader.ChangeHeroGold(-ReformGoldCost);
@@ -260,18 +272,20 @@ namespace CalradiaRoundtable.UI
                 int rel = kingdom.RulingClan != null ? clan.GetRelationWithClan(kingdom.RulingClan) : 0;
                 float shock = rel < 0 ? ReformShockDisliked : ReformShockNeutral;
                 rec.DisloyaltyScore = Math.Min(10f, rec.DisloyaltyScore + shock);
-                rec.Violations.Add(new ViolationEntry
-                {
-                    Description = $"政体改革（{before} → {after.Name}）",
-                    Severity = shock,
-                });
+                rec.Violations.Add(ViolationEntry.Create(
+                    "violation_reform",
+                    shock,
+                    beforeType.HasValue
+                        ? ViolationEntry.Government(beforeType.Value)
+                        : ViolationEntry.GovernmentNone(),
+                    ViolationEntry.Government(target)));
             }
 
             RoundtableDiagnostics.Log(
                 $"[政体] {kingdom.Name} 的政体由「{before}」改为「{after.Name}」"
                 + $"（代价：影响力 {ReformInfluenceCost}、{ReformGoldCost} 第纳尔；引发一轮不忠震荡）");
             RoundtableDiagnostics.Notify(
-                $"[政体] 本国政体已改为「{after.Name}」——下一场圆桌会议起按新制度议事。");
+                string.Format(Localizer.Get("gov_reform_done"), Localizer.Pick(after.Name, after.NameEn)));
         }
     }
 }

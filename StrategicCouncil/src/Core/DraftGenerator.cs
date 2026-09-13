@@ -836,7 +836,7 @@ namespace CalradiaRoundtable.Core
         /// <summary>决议的人类可读摘要，用于游戏内提示与日志。</summary>
         public static string Describe(StrategicResolution resolution)
         {
-            if (resolution == null) return "无决议";
+            if (resolution == null) return Localizer.Get("resolution_none");
             string level = NameOf(resolution.Level);
             // 进攻性决议点明矛头类型（城堡/村镇/城市/国家），让 AI 目的更直观
             if (resolution.Level >= MobilizationLevel.Harass && resolution.TargetKingdom != null)
@@ -844,28 +844,44 @@ namespace CalradiaRoundtable.Core
                 string kind = TargetKindOf(resolution.Level);
                 // 玩家点名了具体据点时点出据点名，否则只说类型（由 AI 自行挑选）
                 if (resolution.TargetSettlement != null)
-                    return $"{level}（以{kind}为矛头，主攻 {resolution.TargetSettlement.Name}"
-                         + $"（{resolution.TargetKingdom.Name}），支持度 {resolution.PassedScore:F0}）";
-                return $"{level}（以{kind}为矛头，指向 {resolution.TargetKingdom.Name}，支持度 {resolution.PassedScore:F0}）";
+                    return Localizer.Get("resolution_desc_with_target", level, kind,
+                        resolution.TargetSettlement.Name, resolution.TargetKingdom.Name, resolution.PassedScore);
+                return Localizer.Get("resolution_desc_kingdom", level, kind,
+                    resolution.TargetKingdom.Name, resolution.PassedScore);
             }
-            return $"{level}（支持度 {resolution.PassedScore:F0}）";
+            return Localizer.Get("resolution_desc_plain", level, resolution.PassedScore);
         }
 
-        /// <summary>各进攻挡位对应的用兵矛头类型（用于界面、播报与底层进攻目标选取）。
+        /// <summary>
+        /// 各进攻挡位矛头类型的**逻辑标识**（2026-09-13，变更案 §八）：与语言无关，只供代码判断用
+        /// （例如 RoundtableUI 判断"是否为大远征/选国家"）。界面、播报的显示文本一律取
+        /// <see cref="TargetKindOf"/>，二者分离以免"改显示名连带改坏逻辑"。
+        /// 骚扰→village、袭击→castle、远征→city、大远征→kingdom；非进攻挡位返回空串。
+        /// </summary>
+        public static string TargetKindIdOf(MobilizationLevel level) => level switch
+        {
+            MobilizationLevel.Harass => "village",
+            MobilizationLevel.Raid => "castle",
+            MobilizationLevel.Expedition => "city",
+            MobilizationLevel.GreatExpedition => "kingdom",
+            _ => ""
+        };
+
+        /// <summary>各进攻挡位对应的用兵矛头类型**显示名**（随语言切换，用于界面与播报）。
         /// 骚扰→村镇、袭击→城堡、远征→城市、大远征→国家；非进攻挡位返回空串。</summary>
         public static string TargetKindOf(MobilizationLevel level) => level switch
         {
-            MobilizationLevel.Harass => "村镇",
-            MobilizationLevel.Raid => "城堡",
-            MobilizationLevel.Expedition => "城市",
-            MobilizationLevel.GreatExpedition => "国家",
+            MobilizationLevel.Harass => Localizer.Get("target_kind_village"),
+            MobilizationLevel.Raid => Localizer.Get("target_kind_castle"),
+            MobilizationLevel.Expedition => Localizer.Get("target_kind_city"),
+            MobilizationLevel.GreatExpedition => Localizer.Get("target_kind_kingdom"),
             _ => ""
         };
 
         /// <summary>提案的人类可读摘要。</summary>
         public static string Describe(RoundtableProposal proposal)
         {
-            if (proposal == null) return "无提案";
+            if (proposal == null) return Localizer.Get("resolution_proposal_none");
             string target = proposal.TargetKingdom != null ? proposal.TargetKingdom.Name.ToString() : "";
             return string.IsNullOrEmpty(target) ? NameOf(proposal.Level) : $"{NameOf(proposal.Level)}({target})";
         }
@@ -898,32 +914,39 @@ namespace CalradiaRoundtable.Core
                 _ => 0f,
             };
 
-        /// <summary>各挡位战争欲望的人类可读描述（界面与日志用），须与 PeaceBias 的取值口径一致。</summary>
+        /// <summary>
+        /// 各挡位战争欲望的人类可读描述（界面与日志用），须与 PeaceBias 的取值口径一致。
+        ///
+        /// 2026-09-13 批次 2a：文案移入 <see cref="Localizer"/>（`level_desire_*`），本方法只做枚举→键映射，
+        /// 与 <see cref="NameOf"/> 同属档位显示文案族——原先硬编码中文会让英文版出现"英文档位名 + 中文收手倾向"。
+        /// </summary>
         public static string WarDesireText(MobilizationLevel level)
             => level switch
             {
-                MobilizationLevel.Build => "急于脱战",
-                MobilizationLevel.Defend => "愿守不攻",
-                MobilizationLevel.Harass => "见好就收",
-                MobilizationLevel.Raid => "略有战果即可收手",
-                MobilizationLevel.Expedition => "不夺重镇不罢休",
-                MobilizationLevel.GreatExpedition => "死战不议和",
+                MobilizationLevel.Build => Localizer.Get("level_desire_build"),
+                MobilizationLevel.Defend => Localizer.Get("level_desire_defend"),
+                MobilizationLevel.Harass => Localizer.Get("level_desire_harass"),
+                MobilizationLevel.Raid => Localizer.Get("level_desire_raid"),
+                MobilizationLevel.Expedition => Localizer.Get("level_desire_expedition"),
+                MobilizationLevel.GreatExpedition => Localizer.Get("level_desire_great_expedition"),
                 _ => ""
             };
 
-        /// <summary>动员等级的中文名。</summary>
-        public static string NameOf(MobilizationLevel level)
+        /// <summary>
+        /// 动员等级的显示名（随 MCM 语言切换）。
+        ///
+        /// 2026-09-13 批次 2a：此前档位名在此与 <see cref="RoundtableObserver.Describe"/> 各硬编码一份中文，
+        /// 违反"单一数据源"；现统一取 <see cref="Localizer"/> 的 `level_*` 键（中英齐备，照 `文本规范.md` §2.3）。
+        /// </summary>
+        public static string NameOf(MobilizationLevel level) => level switch
         {
-            switch (level)
-            {
-                case MobilizationLevel.Build: return "建设";
-                case MobilizationLevel.Defend: return "防御";
-                case MobilizationLevel.Harass: return "骚扰";
-                case MobilizationLevel.Raid: return "袭击";
-                case MobilizationLevel.Expedition: return "远征";
-                case MobilizationLevel.GreatExpedition: return "大远征";
-                default: return level.ToString();
-            }
-        }
+            MobilizationLevel.Build => Localizer.Get("level_build"),
+            MobilizationLevel.Defend => Localizer.Get("level_defend"),
+            MobilizationLevel.Harass => Localizer.Get("level_harass"),
+            MobilizationLevel.Raid => Localizer.Get("level_raid"),
+            MobilizationLevel.Expedition => Localizer.Get("level_expedition"),
+            MobilizationLevel.GreatExpedition => Localizer.Get("level_great_expedition"),
+            _ => level.ToString()
+        };
     }
 }

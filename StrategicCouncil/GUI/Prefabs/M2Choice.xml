@@ -543,7 +543,7 @@
                   <Children>
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="160" SuggestedHeight="94" HorizontalAlignment="Center" VerticalAlignment="Center" Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="152" SuggestedHeight="86" HorizontalAlignment="Center" VerticalAlignment="Center" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="退格" Brush="Popup.Button.Text" Brush.FontColor="#644644FF" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="50" HorizontalAlignment="Center" VerticalAlignment="Center" DoNotAcceptEvents="true" />
+                    <TextWidget Text="@BackspaceLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="50" HorizontalAlignment="Center" VerticalAlignment="Center" DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
                 <ButtonWidget Id="M2Key0" Brush="WideButton.Flat" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
@@ -563,7 +563,7 @@
                   <Children>
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="160" SuggestedHeight="94" HorizontalAlignment="Center" VerticalAlignment="Center" Sprite="rounded_frame_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="152" SuggestedHeight="86" HorizontalAlignment="Center" VerticalAlignment="Center" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="清空" Brush="Popup.Button.Text" Brush.FontColor="#644644FF" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="50" HorizontalAlignment="Center" VerticalAlignment="Center" DoNotAcceptEvents="true" />
+                    <TextWidget Text="@ClearLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="50" HorizontalAlignment="Center" VerticalAlignment="Center" DoNotAcceptEvents="true" />
                   </Children>
                 </ButtonWidget>
 

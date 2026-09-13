@@ -110,6 +110,22 @@ namespace CalradiaRoundtable.UI.Gauntlet
             set { if (value == _nextPageLabel) return; _nextPageLabel = value; OnPropertyChangedWithValue(value, nameof(NextPageLabel)); }
         }
 
+        /// <summary>数字键盘：退格键标签（原写死在 M2Choice.xml 的 Text="退格"，2026-09-13 改代码注入）。</summary>
+        [DataSourceProperty]
+        public string BackspaceLabel
+        {
+            get => _backspaceLabel;
+            set { if (value == _backspaceLabel) return; _backspaceLabel = value; OnPropertyChangedWithValue(value, nameof(BackspaceLabel)); }
+        }
+
+        /// <summary>数字键盘：清空键标签（原写死在 M2Choice.xml 的 Text="清空"，2026-09-13 改代码注入）。</summary>
+        [DataSourceProperty]
+        public string ClearLabel
+        {
+            get => _clearLabel;
+            set { if (value == _clearLabel) return; _clearLabel = value; OnPropertyChangedWithValue(value, nameof(ClearLabel)); }
+        }
+
         /// <summary>分页牌匾整体可见性（只有一页时整块不出现）。</summary>
         [DataSourceProperty]
         public bool PagerVisible
@@ -182,8 +198,12 @@ namespace CalradiaRoundtable.UI.Gauntlet
         private string _detail = "";
         private string _primaryLabel = "";
         private string _cancelLabel = "";
-        private string _prevPageLabel = "上一页";
-        private string _nextPageLabel = "下一页";
+        private string _prevPageLabel = CalradiaRoundtable.Core.Localizer.Get("m2_prev_page");
+        private string _nextPageLabel = CalradiaRoundtable.Core.Localizer.Get("m2_next_page");
+        // 键盘标签：与 _prevPageLabel/_nextPageLabel 同规格——构造期（LoadMovie 之前）就解析好，
+        // prefab 里以 Text="@BackspaceLabel" / Text="@ClearLabel" 消费。
+        private string _backspaceLabel = CalradiaRoundtable.Core.Localizer.Get("m2_keypad_backspace");
+        private string _clearLabel = CalradiaRoundtable.Core.Localizer.Get("m2_keypad_clear");
         private bool _pagerVisible;
         private bool _cancelVisible = true;
 

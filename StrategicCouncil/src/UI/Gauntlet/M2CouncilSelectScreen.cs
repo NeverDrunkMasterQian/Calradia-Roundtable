@@ -221,20 +221,20 @@ namespace CalradiaRoundtable.UI.Gauntlet
         {
             if (_selected < 0)
             {
-                RoundtableDiagnostics.Notify("[M2 原型] 请先在六张卡片中选定一档");
+                RoundtableDiagnostics.Notify(Localizer.Get("m2_select_pick_first"));
                 return;
             }
 
             var card = _cards[_selected];
             if (!card.Feasible)
             {
-                RoundtableDiagnostics.Notify($"[M2 原型] 「{DraftGenerator.NameOf(card.Level)}」当前不可提交");
+                RoundtableDiagnostics.Notify(Localizer.Get("m2_select_infeasible", DraftGenerator.NameOf(card.Level)));
                 return;
             }
             if (!card.Affordable)
             {
                 RoundtableDiagnostics.Notify(
-                    $"[M2 原型] 财力不足：需 影响力 {card.InfluenceCost} / 第纳尔 {card.GoldCost}（正式拦截在原生代价确认环节）");
+                    Localizer.Get("m2_select_unaffordable", card.InfluenceCost, card.GoldCost));
                 return;
             }
 
@@ -259,7 +259,7 @@ namespace CalradiaRoundtable.UI.Gauntlet
         private static void SetButtonLabels()
         {
             for (int i = 0; i < _cards.Count; i++)
-                _viewModel.SetCardButtonLabel(i, i == _selected ? "已选中" : _cards[i].DefaultButtonLabel);
+                _viewModel.SetCardButtonLabel(i, i == _selected ? Localizer.Get("m2_select_selected") : _cards[i].DefaultButtonLabel);
         }
 
         private static void UpdateDetail()
@@ -269,8 +269,7 @@ namespace CalradiaRoundtable.UI.Gauntlet
                 // 2026-09-12 设计语言统一轮：政体说明从会议头政体行移到提示行首行——
                 // 它是"背景说明"而非"本次会议的数据"，占会议头一整行会把四行都拉成同一重量。
                 _viewModel.Detail = _govSummary + "\n"
-                    + "点击卡片任意位置选中该档；「不可提交 / 付不起」的档位同样可以点开看原因。"
-                    + "选定后按右下按钮继续。";
+                    + Localizer.Get("m2_select_hint_line");
                 return;
             }
             var card = _cards[_selected];
@@ -334,13 +333,15 @@ namespace CalradiaRoundtable.UI.Gauntlet
                 // 卡片正文宽 196px、一行约 11 个汉字：所有行**手动拆行**、不许自动折行——
                 // 长行自动折行会把版面挤糊（2026-09-11 实测：整卡文字糊成一团）。
                 string spearhead = string.IsNullOrEmpty(kind)
-                    ? "矛头 —"
-                    : (target != null ? $"矛头 {kind}（{target.Name}）" : $"矛头 {kind}");
+                    ? Localizer.Get("m2_card_spearhead_none")
+                    : (target != null
+                        ? Localizer.Get("m2_card_spearhead_target", kind, target.Name)
+                        : Localizer.Get("m2_card_spearhead", kind));
                 string vector = spearhead + "\n" + DraftGenerator.WarDesireText(level);
 
                 // 卡内五行的两列（第七轮）：左列标签、右列数值，两列**同序同行数**；
                 // 行数一变，prefab 里那对 120 高的两列控件就会错位，增删行务必同步。
-                const string rowLabels = "影响力\n第纳尔\n支持\n通过\n日耗";
+                string rowLabels = Localizer.Get("m2_card_row_labels");
                 string rowValues = string.Join("\n", new[]
                 {
                     $"{influenceCost}",
@@ -360,11 +361,11 @@ namespace CalradiaRoundtable.UI.Gauntlet
                     else opp.Add($"{clan.Name} {s:F0}");
                 }
                 detail.AppendLine(
-                    $"{RoundtableUIConstants.SupportPrefix}{string.Join("、", sup)}"
-                    + (opp.Count > 0 ? $"    {RoundtableUIConstants.OpposePrefix}{string.Join("、", opp)}" : ""));
+                    $"{RoundtableUIConstants.SupportPrefix}{string.Join(Localizer.Get("m2_list_sep"), sup)}"
+                    + (opp.Count > 0 ? $"    {RoundtableUIConstants.OpposePrefix}{string.Join(Localizer.Get("m2_list_sep"), opp)}" : ""));
                 // 2026-09-12 设计语言统一轮：删掉「（当前财力：…）」——会议头国力带已有一份，
                 // 同一条信息出现两处正是用户反馈的"内容太杂"。口径：一条信息只出现一次。
-                detail.AppendLine($"代价：{ResolutionCost.DescribeCost(influenceCost, goldCost)}");
+                detail.AppendLine(Localizer.Get("m2_card_cost_line", ResolutionCost.DescribeCost(influenceCost, goldCost)));
                 detail.Append(StateManager.DescribeMobilizationCost(level));
 
                 cards.Add(new CardData
@@ -375,7 +376,9 @@ namespace CalradiaRoundtable.UI.Gauntlet
                     Fit = Norm01(fit / 0.6f),
                     Labels = rowLabels,
                     Values = rowValues,
-                    DefaultButtonLabel = feasible ? (affordable ? "选择" : "付不起") : "不可提交",
+                    DefaultButtonLabel = feasible
+                        ? (affordable ? Localizer.Get("m2_card_btn_select") : Localizer.Get("m2_card_btn_unaffordable"))
+                        : Localizer.Get("m2_card_btn_infeasible"),
                     DetailText = detail.ToString(),
                     Feasible = feasible,
                     Affordable = affordable,
@@ -403,8 +406,8 @@ namespace CalradiaRoundtable.UI.Gauntlet
             string reason = RoundtableEngine.ReasonPhrase(_state.RoundtableReason, _state);
 
             var sb = new StringBuilder();
-            sb.Append($"{_kingdom.Name} · {_state.CouncilYear}年 第{_state.CouncilTerm}届 {termLabel}");
-            if (!string.IsNullOrEmpty(reason)) sb.Append($" · {reason.TrimEnd('，', '：')}");
+            sb.Append(Localizer.Get("m2_session_line", _kingdom.Name, _state.CouncilYear, _state.CouncilTerm, termLabel));
+            if (!string.IsNullOrEmpty(reason)) sb.Append($" · {reason.TrimEnd('，', '：', '。', ',', ':', '.')}");
             return sb.ToString();
         }
 
@@ -425,8 +428,10 @@ namespace CalradiaRoundtable.UI.Gauntlet
         private static string BuildGovLine()
         {
             var gov = RoundtableEngine.GetGovernment(_kingdom);
-            _govSummary = gov.Summary;
-            return $"{Localizer.Get("gov_label")}{gov.Name}（通过门槛 {gov.PassThreshold:F0}）";
+            _govSummary = Localizer.Pick(gov.Summary, gov.SummaryEn);
+            return Localizer.Get("gov_label")
+                   + string.Format(Localizer.Get("gov_gate"),
+                       Localizer.Pick(gov.Name, gov.NameEn), gov.PassThreshold);
         }
 
         private static string BuildSummary()
@@ -470,11 +475,11 @@ namespace CalradiaRoundtable.UI.Gauntlet
             switch (level)
             {
                 case MobilizationLevel.Build:
-                case MobilizationLevel.Defend: return "无";
-                case MobilizationLevel.Harass: return "低";
-                case MobilizationLevel.Raid: return "中";
-                case MobilizationLevel.Expedition: return "高";
-                case MobilizationLevel.GreatExpedition: return "极高";
+                case MobilizationLevel.Defend: return Localizer.Get("m2_daily_none");
+                case MobilizationLevel.Harass: return Localizer.Get("m2_daily_low");
+                case MobilizationLevel.Raid: return Localizer.Get("m2_daily_mid");
+                case MobilizationLevel.Expedition: return Localizer.Get("m2_daily_high");
+                case MobilizationLevel.GreatExpedition: return Localizer.Get("m2_daily_very_high");
                 default: return "—";
             }
         }
