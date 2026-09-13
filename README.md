@@ -145,6 +145,8 @@ StrategicCouncil/
 - `蓝图.md` —— 设计总纲（索引）
 - `蓝图-详版.md` —— 完整蓝图：架构、数据模型、核心模块、技术栈
 - `变更案-v1.1.0.md` —— v1.1.0 需求来源
+- `变更案-v1.2.0.md` —— v1.2.0 需求来源
+- `文本规范.md` —— 文本与本地化规范
 - `代码规范.md` —— 编码约定
 - `CHANGELOG.md` —— 版本变更
 - `M2-设计简报.md` / `M2-界面草稿.md` —— 自绘界面重建期的设计过程存档（已成文归档）
@@ -163,3 +165,173 @@ MIT，见 `LICENSE`。
 ## 致谢
 
 基于 Bannerlord.Harmony、Bannerlord.ButterLib、Bannerlord.UIExtenderEx、MCM v5 构建。
+
+---
+
+# Calradia Roundtable (English)
+
+> **Deals on the table, interests under it.**
+
+A noble-politics mod for *Mount & Blade II: Bannerlord*. It **adds no new buttons**; it rewrites the logic behind them. A kingdom's strategic course is no longer decided by the ruler alone — lords propose according to their own personality and the state of the realm, the realm votes by weighted influence, and the native AI carries it out.
+
+- **On the table**: the round table convenes as the war situation changes and openly decides "how hard to fight this war". Resolutions, fief grants, mutual defence and government reform are all handled openly, by procedure.
+- **Under the table**: private pacts trading endorsements, factions banding together, lobbying to buy votes, interest-swapping during contests — each of them can change the vote count at the table.
+
+Legitimate in the open, human in the dark.
+
+## Basics
+
+| Item | Value |
+|---|---|
+| Module ID | `CalradiaRoundtable` |
+| Version | v1.0.0.0 |
+| Game version | Mount & Blade II: Bannerlord v1.5.2 |
+| Requirements | Bannerlord.Harmony, Bannerlord.ButterLib, Bannerlord.UIExtenderEx, Mod Configuration Menu v5 (the "four prerequisites") |
+
+## Features
+
+**Deals on the table**
+
+- Round table: convenes when the war situation changes; lords propose weighted by personality, and vote weighted by influence.
+- Triad Index: every kingdom computes Id (loyalty to the ruler), Ego (power and interest) and Superego (legitimacy and popular will), which drive its resolution tendencies.
+- Government types: autocracy, oligarchy, assembly and confederation, each setting the rules of procedure, execution efficiency and proposal cost. The ruler can reform it in the Royal Council.
+- National strategic culture: nine kingdoms with their own behavioural tendencies (Khuzait autumn raids, Battanian defence of home soil, …). They only apply weights; they never make diplomatic decisions themselves.
+- National condition: war fatigue, diplomatic hostility, fiscal overstretch and public war-weariness accumulate and feed back into the index.
+- Royal Council: the single entry point for the player to meddle in state affairs — strategy, fief distribution, mutual defence, pressing land grants, government reform, and **networking**.
+
+**Interests under the table**
+
+- Private pacts: two houses agree to endorse each other at council and to yield to each other in contests, for 90 days, expiring automatically.
+- Factions: several houses form a bloc, endorsing collectively when voting and yielding to each other in contests. Rulers do not form factions — and cannot buy one either; only personal ties count.
+- Lobbying: after the tier is set and before paying, spend denars to pull other houses' votes to your side.
+- Fief auctions: captured towns belong to the crown first, then the ruler grants them, vassals claim, or the fief is auctioned; competitors can negotiate a price to stand down.
+- Royal directives: you form no factions of your own, but you may send a word to a faction leader — "attack" or "hold the home front". **It is advice, not an order**: leaders obey only if their relation with you is high enough, and otherwise politely decline. It lasts 90 days and expires on its own.
+- Defence requests: when an enemy army bears down, ask the realm for help; priced by militia and shared among houses; at most one request per house per town every 7 days.
+
+## Installation
+
+1. The game must be v1.5.2, with the four prerequisites subscribed on the Steam Workshop.
+2. Put the `CalradiaRoundtable` folder into `...\Mount & Blade II Bannerlord\Modules\`, with this structure:
+
+   ```
+   Modules\CalradiaRoundtable\
+     ├── SubModule.xml
+     ├── GUI\Prefabs\                custom-drawn UI prefabs
+     ├── ModuleData\                 configuration and localisation XML
+     └── bin\Win64_Shipping_Client\CalradiaRoundtable.dll
+   ```
+
+3. In the launcher, tick Calradia Roundtable and the four prerequisites; prerequisites must load first.
+4. A new campaign is recommended. Development saves recorded v1.1.0.0, so a mismatch will prompt a module mismatch on load.
+
+The module display name stays ASCII (`Calradia Roundtable`). The launcher cannot render non-ASCII module names — a limitation of the game itself. The Chinese name appears in game.
+
+> ⚠️ This mod writes to the save (selective persistence). Before disabling it for good, save a clean copy while the mod is still enabled — otherwise the `calradia_roundtable_*` keys in that save can no longer be deserialised.
+
+## Building
+
+Two directories at the top of `StrategicCouncil/CalradiaRoundtable.csproj` must be set for your machine:
+
+```xml
+<BannerlordDir>Bannerlord install directory</BannerlordDir>
+<WorkshopDir>steamapps\workshop\content\261550</WorkshopDir>
+```
+
+Rather than editing that file, create `Directory.Build.props` (already in `.gitignore`):
+
+```xml
+<Project><PropertyGroup>
+  <BannerlordDir>D:\Steam\steamapps\common\Mount &amp; Blade II Bannerlord</BannerlordDir>
+  <WorkshopDir>D:\Steam\steamapps\workshop\content\261550</WorkshopDir>
+</PropertyGroup></Project>
+```
+
+Then build:
+
+```powershell
+dotnet build "StrategicCouncil\CalradiaRoundtable.csproj" -c Debug --nologo
+```
+
+If the directories are misconfigured, the build tells you which one is missing instead of throwing a pile of `TaleWorlds.*` reference errors.
+
+### Deployment
+
+`bin\Win64_Shipping_Client\` is not a load point for the game; build output must be synced to the module directory. **It is not only the DLL** — `SubModule.xml`, `ModuleData/` and `GUI/` (custom UI prefabs) go too. Copying only the DLL produces "the code is there but the UI never appears":
+
+```powershell
+$src = "StrategicCouncil"
+$dst = "…\Mount & Blade II Bannerlord\Modules\CalradiaRoundtable"
+
+Copy-Item "$src\SubModule.xml" "$dst\" -Force
+Copy-Item "$src\ModuleData\*"  "$dst\ModuleData\" -Recurse -Force
+Copy-Item "$src\GUI\*"         "$dst\GUI\" -Recurse -Force
+Copy-Item "$src\bin\Win64_Shipping_Client\CalradiaRoundtable.dll" "$dst\bin\Win64_Shipping_Client\" -Force
+Copy-Item "$src\bin\Win64_Shipping_Client\CalradiaRoundtable.pdb" "$dst\bin\Win64_Shipping_Client\" -Force
+```
+
+The game or launcher holds the DLL exclusively while running, so fully exit both before deploying. When the DLL is locked the copy **fails silently** — always check the timestamp in the runtime directory.
+
+## Directory layout
+
+```
+StrategicCouncil/
+├── SubModule.xml
+├── CalradiaRoundtable.csproj
+├── GUI/Prefabs/               custom-drawn (Gauntlet) prefabs, auto-scanned, no registration needed
+├── ModuleData/                configuration and localisation XML
+└── src/
+    ├── Models/                  data models, no game-logic dependency
+    ├── Core/                    engine logic
+    │   ├── RoundtableEngine*.cs     partials: lifecycle and orchestration / target weighting / government / index / aristocracy
+    │   ├── DraftGenerator.cs        draft generation and adjudication scoring
+    │   ├── ResolutionCost.cs        the single source of proposal cost
+    │   ├── FiefAuctionEngine.cs     fief auctions
+    │   ├── DefenseRequestEngine.cs  mutual defence
+    │   ├── StateManager.cs          daily simulation: national condition / disloyalty / national spirit
+    │   ├── StrategicCulture.cs      nine-kingdom strategic culture
+    │   ├── UiPort.cs                UI request port
+    │   ├── Save/                    save definitions
+    │   └── Settings/                MCM configuration
+    ├── UI/                      presentation layer
+    └── HarmonyPatches/          hooks into native logic
+```
+
+`RoundtableEngine` used to be a single thousand-line class; it is now split into several `partial` files by responsibility.
+
+Layering is one-way: `Core` does not depend on `UI`. When the core needs a popup it calls a method on `UiPort`, implemented by `UI/UiPortHost.cs` and injected at `RoundtableSubModule` startup; only `RoundtableSubModule` references both sides.
+
+## Development conventions
+
+The full conventions live in `docs/代码规范.md`. Before changing code, note:
+
+1. Cost only via `ResolutionCost`, government only via `RoundtableEngine.GetGovernment`, text only via `Localizer`. Do not create a second copy.
+2. Keep the triad weights at their original values when used for pricing (`NationalAlignment`); only amplify the spread when used for decisions (adjudication, proposals, support).
+3. When adding state that must persist, open a new save key and type; do not add fields to an already-registered save type. **Not one member-level `[SaveableProperty]` may be missed** — a miss raises no error and silently zeroes on load.
+4. Compiling is not deploying; see above.
+
+Documents under `docs/`:
+
+- `项目报告.md` — current state, deployed version, TODO and open questions (read the "status at a glance" section first when taking over)
+- `蓝图.md` — design outline (index)
+- `蓝图-详版.md` — full blueprint: architecture, data model, core modules, tech stack
+- `变更案-v1.1.0.md` — requirements source for v1.1.0
+- `变更案-v1.2.0.md` — requirements source for v1.2.0
+- `文本规范.md` — text and localisation conventions
+- `代码规范.md` — coding conventions
+- `CHANGELOG.md` — version history
+- `M2-设计简报.md` / `M2-界面草稿.md` — archived design process of the custom-UI rebuild
+
+## Known issues
+
+- The engine uses static state (`RoundtableEngine._states` etc.), which hampers isolated testing — a known architectural debt.
+- The middle tier "Expedition" still appears very rarely in play (the two extremes dominate); it is a pending balance item, tunable via the MCM option on national-condition participation.
+- Lobbying does not check your balance: denars are deducted even when insufficient (`Hero.ChangeHeroGold` can go negative).
+- The MCM "Verbose Logging" switch may be left on during development; turn it off for long campaigns.
+
+## Licence
+
+MIT, see `LICENSE`.
+
+## Credits
+
+Built on Bannerlord.Harmony, Bannerlord.ButterLib, Bannerlord.UIExtenderEx and MCM v5.
