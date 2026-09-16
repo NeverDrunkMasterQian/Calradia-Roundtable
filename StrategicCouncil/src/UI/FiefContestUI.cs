@@ -59,7 +59,49 @@ namespace CalradiaRoundtable.UI
         public static void TryShow(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
             => _pending = () => Show(kingdom, state, auction);
 
-        private static void Show(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
+        /// <summary>
+        /// 桌下交易（变更案 v1.4.0 §五 的玩家确认端口）：玩家已在角逐场上时，
+        /// 把"桌上价格已定、只剩桌下交换"这一盘摆给玩家勾选确认。
+        ///
+        /// 与 <see cref="TryShow"/> 共用同一套界面与同一套编码协议（`buy:` / `accept:`），
+        /// 差别只在**价格来源**：展开角逐时按你的心理价位开价，桌下交易时给引擎
+        /// 压价→提价折算后的最终价（<see cref="FiefAuctionEngine.PlayerYieldOfferV2"/>）。
+        /// </summary>
+        public static void TryShowBackroom(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
+            => _pending = () => Show(kingdom, state, auction, backroom: true);
+
+        /// <summary>
+        /// 桌下交易的买方 ＝ 出价最高的在场角逐者（排除玩家自己）。
+        /// 与引擎 <see cref="FiefAuctionEngine.PlayerYieldOfferV2"/> 同口径——桌上出的价高，
+        /// 才有资格在桌下买人；否则界面显示 A 开价、引擎却按 B 结账。
+        /// </summary>
+        private static Clan BackroomBuyer(FiefAuctionState auction)
+        {
+            var playerClan = Clan.PlayerClan;
+            var c = (auction?.Contestants ?? new List<FiefContestant>())
+                .Where(x => !x.Withdrawn && x.ClanId != playerClan?.StringId)
+                .OrderByDescending(x => x.BidAmount)
+                .FirstOrDefault();
+            return c != null ? FindClan(c.ClanId) : null;
+        }
+
+        /// <summary>
+        /// 角逐收口的**单一入口**：按总开关分派到新轨 / 旧轨。
+        ///
+        /// 以前这里四处直接调 `ResolveContest`（旧轨：先跑 AI 单向收买、再 `GrantToBest` **当场落槌**）。
+        /// V2 只做"交易"、**不落槌**——落槌归 Decide 段（`FinalizeAuction`），
+        /// 否则桌下交易会绕过分封日程，在 Backroom 当天就把城发掉。
+        /// </summary>
+        private static void Resolve(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
+        {
+            if (FiefAuctionEngine.V2Enabled)
+                FiefAuctionEngine.ResolveBackroomV2(kingdom, state, auction);
+            else
+                FiefAuctionEngine.ResolveContest(kingdom, state, auction);
+        }
+
+        private static void Show(Kingdom kingdom, KingdomState state, FiefAuctionState auction,
+            bool backroom = false)
         {
             // 2026-09-11 审核修正：**进入本方法即置位**。
             // 此前只在玩家操作完的回调里置位，而每日 tick 以 `!PlayerRequestAsked` 判"还没问过"→
@@ -67,15 +109,18 @@ namespace CalradiaRoundtable.UI
             if (auction != null) auction.PlayerRequestAsked = true;
 
             var playerClan = Clan.PlayerClan;
-            if (playerClan?.Leader == null) { FiefAuctionEngine.ResolveContest(kingdom, state, auction); return; }
+            if (playerClan?.Leader == null) { Resolve(kingdom, state, auction); return; }
 
+            // V2 下竞争者名单已在密封轮由 `EnsureContestant` 建好（**且带着出价**），
+            // 此处若让它清空重建就会把出价全丢掉；该守卫已下沉到 `StartContest` 内部，
+            // 故这里不必分支，直接调即可。
             FiefAuctionEngine.StartContest(kingdom, auction);
 
             // 玩家压根不在这座城的竞争者里（例如封地已多）——不必开会，直接让他们争
             bool playerIn = auction.Contestants.Any(c => c.ClanId == playerClan.StringId && !c.Withdrawn);
             if (!playerIn)
             {
-                FiefAuctionEngine.ResolveContest(kingdom, state, auction);
+                Resolve(kingdom, state, auction);
                 return;
             }
 
@@ -113,12 +158,16 @@ namespace CalradiaRoundtable.UI
             }
 
             // 领跑者想收买你：拿钱让位，还是硬争？
-            var leader = auction.Contestants.FirstOrDefault(c => !c.Withdrawn);
-            var leaderClan = leader != null ? FindClan(leader.ClanId) : null;
+            // 桌下阶段（V2）买方改按**出价**最高者（而不是名单顺序），价格改成引擎提价后的最终价——
+            // 玩家看到的数字必须就是点头后真能拿到的钱。
+            var leader = backroom ? null : auction.Contestants.FirstOrDefault(c => !c.Withdrawn);
+            var leaderClan = backroom ? BackroomBuyer(auction) : (leader != null ? FindClan(leader.ClanId) : null);
             BuyoutOption acceptOption = null;
             if (leaderClan != null && leaderClan != playerClan)
             {
-                int price = FiefAuctionEngine.BuyoutPriceOf(playerClan, auction);
+                int price = backroom
+                    ? FiefAuctionEngine.PlayerYieldOfferV2(auction)
+                    : FiefAuctionEngine.BuyoutPriceOf(playerClan, auction);
                 if (price > 0 && FiefAuctionEngine.CanAfford(leaderClan, price))
                 {
                     acceptOption = new BuyoutOption
@@ -135,7 +184,7 @@ namespace CalradiaRoundtable.UI
             if (buyouts.Count == 0 && acceptOption == null)
             {
                 // 无交易可做：直接交由君主定夺
-                FiefAuctionEngine.ResolveContest(kingdom, state, auction);
+                Resolve(kingdom, state, auction);
                 return;
             }
 
@@ -177,11 +226,11 @@ namespace CalradiaRoundtable.UI
                     PrimaryLabel = Localizer.Get("fief_contest_confirm"),
                     CancelLabel = Localizer.Get("fief_contest_skip"),
                     LogTag = "[分封]",
-                    OnConfirm = ids => OnConfirm(kingdom, state, auction, ids),
+                    OnConfirm = ids => OnConfirm(kingdom, state, auction, ids, backroom),
                     OnCancel = () =>
                     {
                         auction.PlayerRequestAsked = true;
-                        FiefAuctionEngine.ResolveContest(kingdom, state, auction);
+                        Resolve(kingdom, state, auction);
                     },
                 });
                 return;
@@ -213,11 +262,11 @@ namespace CalradiaRoundtable.UI
                 Localizer.Get("fief_contest_confirm"),
                 Localizer.Get("fief_contest_skip"),
                 (List<InquiryElement> sel) =>
-                    OnConfirm(kingdom, state, auction, ToEncodedIds(sel)),
+                    OnConfirm(kingdom, state, auction, ToEncodedIds(sel), backroom),
                 (List<InquiryElement> sel) =>
                 {
                     auction.PlayerRequestAsked = true;
-                    FiefAuctionEngine.ResolveContest(kingdom, state, auction);
+                    Resolve(kingdom, state, auction);
                 },
                 "", false);
 
@@ -241,7 +290,7 @@ namespace CalradiaRoundtable.UI
 
         /// <summary>落定勾选的交易（字符串标识编码，处理顺序与原生一致：遇到 accept 即 break）。</summary>
         private static void OnConfirm(Kingdom kingdom, KingdomState state, FiefAuctionState auction,
-            List<string> ids)
+            List<string> ids, bool backroom = false)
         {
             var playerClan = Clan.PlayerClan;
             auction.PlayerRequestAsked = true;
@@ -256,9 +305,11 @@ namespace CalradiaRoundtable.UI
                     {
                         if (!int.TryParse(id.Substring(IdAcceptPrefix.Length), out int price)) continue;
 
-                        // 领跑者在确认时重新解析（原生是弹窗时捕获；一帧延迟内等价，且更稳）
-                        var leader = auction.Contestants.FirstOrDefault(c => !c.Withdrawn);
-                        var leaderClan = leader != null ? FindClan(leader.ClanId) : null;
+                        // 买方在确认时重新解析（原生是弹窗时捕获；一帧延迟内等价，且更稳）。
+                        // 口径必须与弹窗时一致：桌下按出价最高者，展开角逐时按名单首位。
+                        var leaderClan = backroom
+                            ? BackroomBuyer(auction)
+                            : FindClan(auction.Contestants.FirstOrDefault(c => !c.Withdrawn)?.ClanId);
 
                         // 玩家收钱退出
                         if (leaderClan?.Leader != null && playerClan?.Leader != null
@@ -310,7 +361,7 @@ namespace CalradiaRoundtable.UI
                 }
             }
 
-            FiefAuctionEngine.ResolveContest(kingdom, state, auction);
+            Resolve(kingdom, state, auction);
         }
 
         private static Clan FindClan(string clanId)

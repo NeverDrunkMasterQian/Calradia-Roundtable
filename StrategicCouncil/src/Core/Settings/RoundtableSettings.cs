@@ -213,6 +213,22 @@ namespace CalradiaRoundtable.Core.Settings
         [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
         public int NationalFitInfluence { get; set; } = 200;
 
+        /// <summary>
+        /// 「决策模块（实验）」（变更案 v1.3.0）：让协防批准与「荣誉型」判定改走统一的决策模块，
+        /// 从而**随性格分化**——超我（荣誉/仁慈/慷慨）主导者更重道义，自我（算计）主导者更精算。
+        ///
+        /// 为什么需要它：旧实现里协防批准写死 `rel >= -20`，所有 AI 君主共用同一条线，
+        /// 仁君与暴君在协防上表现**完全一致**——这正是反馈中「国家行为没有区别」的成因之一。
+        ///
+        /// **默认关闭**（代码规范 §九：新增设置项的默认值必须保持既有行为）。
+        /// 测试时请手动开启，并对照各王国的协防批准率：预期离散度上升、且与君主性格相关。
+        /// 开关**只影响这两处有行为变化的判定**；家族提案/国情倾向等处的收拢是等价重构，与本开关无关。
+        /// </summary>
+        [SettingPropertyBool("{=crt_set_decision_module}决策模块（实验）", Order = 14, RequireRestart = false,
+            HintText = "{=crt_hint_decision_module}开启后，协防批准与「荣誉型」判定改走统一的决策模块：AI 会按家族性格区别对待（重道义者更愿驰援、精算计者更会算账），不再所有王国共用同一条写死的线。关闭＝保持既有行为（默认关闭，便于对照）。")]
+        [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
+        public bool DecisionModuleEnabled { get; set; } = false;
+
         [SettingPropertyBool("{=crt_set_gold_substitute}允许用钱替代影响力", Order = 6, RequireRestart = false,
             HintText = "{=crt_hint_gold_substitute}开启后，远征可将 50%、大远征可将 100% 的影响力代价改用第纳尔支付；骚扰与袭击不可替代。关闭则一律只收影响力。")]
         [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
@@ -242,5 +258,20 @@ namespace CalradiaRoundtable.Core.Settings
             HintText = "{=crt_hint_council_cutscene}触发玩家圆桌会议时播放“建国议事”即时演算过场（贵族围桌议事）；关闭则不再播放，直接进入决议界面。")]
         [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
         public bool CouncilCutsceneEnabled { get; set; } = true;
+
+        [SettingPropertyBool("{=crt_set_fief_auction_v2}分封角逐重构（实验）", Order = 15, RequireRestart = false,
+            HintText = "{=crt_hint_fief_auction_v2}开启后，分封拍卖改走「桌上密封出价 + 桌下双向收买/私盟让位 + 君主决断」的新流程：各家按家族资金的 10% 各写各的报价（不再互相覆盖），中标款进君主口袋（不再蒸发），盟约与派系在桌下真的能换来让位。关闭＝保持既有行为（默认关闭，便于对照）。")]
+        [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
+        public bool FiefAuctionV2Enabled { get; set; } = false;
+
+        [SettingPropertyInteger("{=crt_set_fief_bid_wealth}密封出价占家族资金（%）", 1, 50, "F0", Order = 16, RequireRestart = false,
+            HintText = "{=crt_hint_fief_bid_wealth}仅「分封角逐重构」开启时生效。密封出价＝家族资金 × 该比例（默认 10，即一成家底），各家各写各的、互不覆盖。调高＝出价更贵、城池更易流向富家。")]
+        [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
+        public int FiefBidWealthPercent { get; set; } = 10;
+
+        [SettingPropertyInteger("{=crt_set_fief_bid_min}参拍资格线（第纳尔）", 0, 1000000, "F0", Order = 17, RequireRestart = false,
+            HintText = "{=crt_hint_fief_bid_min}仅「分封角逐重构」开启时生效。绝对金额线，0＝不设线（人人可参拍）。自有出价（资金×一成）够不着这条线时：不愿背债的（荣誉型）弃权，愿背债的申请军功贷款把出价补到线上。此处必须是绝对金额——若写成「资金的百分比」会退化成常量比较（出价本身就是资金的一成），与贫富无关。建议实测本国各家族资金分布后再填。")]
+        [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
+        public int FiefBidMinGold { get; set; } = 0;
     }
 }

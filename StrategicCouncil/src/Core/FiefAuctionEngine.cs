@@ -5,6 +5,7 @@ using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Settlements;
 using CalradiaRoundtable.Models;
+using CalradiaRoundtable.Core.Settings;   // 决策模块开关（变更案 v1.3.0）
 
 namespace CalradiaRoundtable.Core
 {
@@ -47,6 +48,13 @@ namespace CalradiaRoundtable.Core
         /// 改一处就会口径漂移——收敛为单一常量。
         /// </summary>
         public const int MaxFiefsForBid = 5;
+
+        /// <summary>
+        /// 战功第一在分封落定时的**额外**不忠回落（2026-09-16 新增）。
+        /// 攻城参战时的 −1 已由 <see cref="WarMeritTracker"/> 给过，此处再加 −2，合计 −3
+        /// （与玩家裁定的"参战 −1 / 攻城第一 −3"一致）。
+        /// </summary>
+        private const float MeritTopRelief = 2f;
 
         // 易主快照：settlementId -> 所属 MapFaction 的 StringId
         private static readonly Dictionary<string, string> OwnerSnapshot = new Dictionary<string, string>();
@@ -127,7 +135,8 @@ namespace CalradiaRoundtable.Core
             }
 
             int price = EstimatePrice(settlement);
-            var contributors = RankContributors(kingdom);
+            bool byMerit = WarMeritTracker.RankByMerit(kingdom, settlement).Count > 0;
+            var contributors = RankContributors(kingdom, settlement);
             int today = RoundtableEngine.CurrentDay;
 
             state.ActiveAuctions[settlement.StringId] = new FiefAuctionState
@@ -146,7 +155,8 @@ namespace CalradiaRoundtable.Core
 
             RoundtableDiagnostics.Log(
                 $"[分封] {kingdom.Name} 攻下「{settlement.Name}」，先收归王室（{ClanName(ruler?.StringId)}），"
-                + $"{AuctionDelayDays} 天后召开分封圆桌（评估价 {price}，战功第一：{ClanName(contributors.FirstOrDefault())}）");
+                + $"{AuctionDelayDays} 天后召开分封圆桌（评估价 {price}，战功第一：{ClanName(contributors.FirstOrDefault())}，"
+                + $"依据：{(byMerit ? "实战贡献" : "影响力·无战斗记录")}）");
         }
 
         /// <summary>
@@ -219,8 +229,29 @@ namespace CalradiaRoundtable.Core
             switch (mode)
             {
                 case FiefGrantMode.FreeGrant:
-                    // 论功行赏：优先战功第一；没有战功数据时退回"影响力最大者"的口径
-                    GrantFree(kingdom, state, auction, grantTo ?? FindClan(auction.TopContributorClanId));
+                    // 论功行赏：优先战功第一，**不忠者剔除出候选**（2026-09-16 裁定）——
+                    // 战功第一若不忠则顺延给第二、第三……，不再出现"赏给一个明天就要被抄家的人"。
+                    var beneficiary = grantTo ?? FirstLoyalCandidate(kingdom, state, auction);
+
+                    // 唯一例外：君主**主动指定**了某个不忠者（UI 里点名的）。恩赐可以，但只能给最低标准，
+                    // 否则"失格"就只是文字——照旧拿到好城、次日再被抄走（旧循环原样复活）。
+                    if (beneficiary?.Leader != null && StateManager.IsDisloyalToClaim(state, beneficiary))
+                    {
+                        GrantLowestFiefTo(kingdom, state, auction, beneficiary, Localizer.Get("grant_reason_merit"));
+                        break;
+                    }
+
+                    if (beneficiary?.Leader == null)
+                    {
+                        // 战功前列全是不忠者：无人堪赏，改由王室暂持（城绝不能静默悬空）
+                        auction.GrantMode = FiefGrantMode.KeepByRuler;
+                        RoundtableDiagnostics.Log(
+                            $"[分封] 「{auction.SettlementName}」论功行赏无合格受赏者"
+                            + "（战功前列均不忠越线），改由王室暂持");
+                        break;
+                    }
+
+                    GrantFree(kingdom, state, auction, beneficiary);
                     break;
 
                 case FiefGrantMode.Auction:
@@ -252,7 +283,7 @@ namespace CalradiaRoundtable.Core
             if (state.ActiveAuctions.ContainsKey(settlement.StringId)) return;
 
             int today = RoundtableEngine.CurrentDay;
-            var contributors = RankContributors(kingdom);
+            var contributors = RankContributors(kingdom, settlement);
 
             state.ActiveAuctions[settlement.StringId] = new FiefAuctionState
             {
@@ -304,6 +335,13 @@ namespace CalradiaRoundtable.Core
                 };
             }
 
+            // 不忠越线者：君主恩赐是唯一的来地渠道，且只能拿"最低标准"（2026-09-16 裁定）。
+            if (StateManager.IsDisloyalToClaim(state, target))
+            {
+                GrantLowestFiefTo(kingdom, state, auction, target, reason);
+                return;
+            }
+
             GrantFree(kingdom, state, auction, target, reason);
 
             // 落定即撤下，免得每日 tick 再拿它问一遍。
@@ -311,6 +349,118 @@ namespace CalradiaRoundtable.Core
             // 此时若照样撤下，这座城的归属就被静默丢弃、无人再接续（2026-09-11 审核修正）。
             if (auction.Finalized) state.ActiveAuctions.Remove(settlement.StringId);
             else RoundtableDiagnostics.Log($"[分封] 「{settlement.Name}」本次未落定（易主失败），保留待下次重试");
+        }
+
+        /// <summary>
+        /// 论功行赏的受赏者：战功榜上第一个**未失申领资格**的家族（不忠者剔除，2026-09-16 裁定）。
+        ///
+        /// 战功第一若不忠则顺延给第二、第三……；全部不忠时返回 null，由调用方改判王室暂持。
+        /// 这样就不会再出现"把城赏给一个明天就要被抄家的人"——旧循环的第一环正是它。
+        /// </summary>
+        private static Clan FirstLoyalCandidate(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
+        {
+            if (auction == null) return null;
+
+            var order = new List<string>();
+            if (!string.IsNullOrEmpty(auction.TopContributorClanId)) order.Add(auction.TopContributorClanId);
+            if (auction.TopContributors != null) order.AddRange(auction.TopContributors);
+
+            foreach (var id in order.Distinct())
+            {
+                var clan = FindClan(id);
+                if (clan?.Leader == null || clan == kingdom?.RulingClan) continue;
+                if (kingdom?.Clans != null && !kingdom.Clans.Contains(clan)) continue;
+
+                if (StateManager.IsDisloyalToClaim(state, clan))
+                {
+                    RoundtableDiagnostics.Log($"[分封] {clan.Name} 不忠越线，论功行赏剔除，顺延下一位");
+                    continue;
+                }
+                return clan;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// **君主恩赐不忠者**的唯一通道（2026-09-16 裁定）：不忠者不能申领、也不进论功行赏候选，
+        /// 只有君主主动分赐才拿得到地——而且只能是**王室名下评估价最低的一座**。
+        ///
+        /// 为什么不直接把君主点名的那座给他：不忠不该因为"君主心软"就换来好城，
+        /// 否则"失格"纯属文字，旧循环（申领到手 → 次日被褫夺 → 城回王室 → 再申领）原样复活。
+        ///
+        /// 原城若被换掉，处置权交还王室（<see cref="FiefGrantMode.KeepByRuler"/>）：
+        /// 既不悬空、也没把好城白送出去，日后仍可再处置或由他人申领。
+        /// </summary>
+        private static void GrantLowestFiefTo(Kingdom kingdom, KingdomState state, FiefAuctionState auction,
+            Clan target, string reason)
+        {
+            var ruler = kingdom?.RulingClan;
+            if (ruler?.Fiefs == null || target?.Leader == null) return;
+
+            var lowest = ruler.Fiefs
+                .Select(f => f?.Settlement)
+                .Where(s => s != null && (s.IsTown || s.IsCastle))
+                .OrderBy(s => EstimatePrice(s))
+                .FirstOrDefault();
+
+            if (lowest == null)
+            {
+                RoundtableDiagnostics.Log(
+                    $"[分封] {target.Name} 不忠越线，且王室名下已无地可赐——本次不予分封");
+                if (target == Clan.PlayerClan)
+                    RoundtableDiagnostics.Notify(Localizer.Get("fief_notify_grant_no_land_disloyal", ruler.Name));
+                return;
+            }
+
+            var current = auction != null ? FindSettlement(auction.SettlementId) : null;
+
+            // 君主点名的恰好就是最低那一座：直接落定，不必绕路
+            if (current != null && current == lowest)
+            {
+                GrantFree(kingdom, state, auction, target, reason);
+                if (auction.Finalized) state.ActiveAuctions?.Remove(lowest.StringId);
+                return;
+            }
+
+            // 换城：原城交还王室暂持
+            if (auction != null && current != null)
+            {
+                auction.GrantMode = FiefGrantMode.KeepByRuler;
+                auction.GrantDecided = true;
+                auction.GrantDecidedDay = RoundtableEngine.CurrentDay;
+            }
+
+            state.ActiveAuctions ??= new Dictionary<string, FiefAuctionState>();
+            if (!state.ActiveAuctions.TryGetValue(lowest.StringId, out var carrier))
+            {
+                // 载体刻意不继承原城的战功榜：这次恩赐与战功无关，
+                // 否则会顺手给原战功第一记一笔"未获城"的不忠，账就乱了。
+                carrier = new FiefAuctionState
+                {
+                    SettlementId = lowest.StringId,
+                    SettlementName = lowest.Name.ToString(),
+                    BasePrice = EstimatePrice(lowest),
+                    GrantMode = FiefGrantMode.FreeGrant,
+                    GrantDecided = true,
+                    GrantDecidedDay = RoundtableEngine.CurrentDay,
+                    AuctionStartDay = RoundtableEngine.CurrentDay,
+                    AuctionEndDay = RoundtableEngine.CurrentDay,
+                    TopContributorClanId = target.StringId,
+                };
+                state.ActiveAuctions[lowest.StringId] = carrier;
+            }
+
+            GrantFree(kingdom, state, carrier, target, reason);
+            if (carrier.Finalized) state.ActiveAuctions.Remove(lowest.StringId);
+
+            string keptName = current?.Name.ToString() ?? auction?.SettlementName;
+            RoundtableDiagnostics.Log(
+                $"[分封] {target.Name} 不忠越线，本不得受封「{keptName}」；"
+                + $"君主恩赐改为王室评估价最低的「{lowest.Name}」（评估价 {EstimatePrice(lowest)}）");
+
+            if (target == Clan.PlayerClan)
+                RoundtableDiagnostics.Notify(
+                    Localizer.Get("fief_notify_grant_lowest_disloyal", ruler.Name, lowest.Name.ToString(), keptName));
         }
 
         /// <summary>
@@ -324,6 +474,19 @@ namespace CalradiaRoundtable.Core
             var playerClan = Clan.PlayerClan;
             if (kingdom?.RulingClan?.Leader == null || state == null
                 || settlement == null || playerClan?.Leader == null) return false;
+
+            // 不忠越线即先失申领资格，**必须在扣影响力之前拦**：
+            // 否则玩家白付影响力还拿不到城——比直接拒绝更伤人（2026-09-16 裁定）。
+            if (StateManager.IsDisloyalToClaim(state, playerClan))
+            {
+                float disloyalty = StateManager.GetDisloyalty(state, playerClan);
+                RoundtableDiagnostics.Log(
+                    $"[分封] 玩家于御前会议申领「{settlement.Name}」被拒：不忠 {disloyalty:0.0}"
+                    + $" ≥ {StateManager.DisloyaltyFiefThreshold:0.0}，已失申领资格（未扣影响力）");
+                RoundtableDiagnostics.Notify(Localizer.Get("fief_notify_claim_blocked_disloyal",
+                    disloyalty.ToString("0.0")));
+                return false;
+            }
 
             if (influenceCost > 0)
             {
@@ -354,6 +517,269 @@ namespace CalradiaRoundtable.Core
             RoundtableDiagnostics.Notify(
                 Localizer.Get("fief_notify_claim_rejected", ruler.Name, settlement.Name, rel, needed));
             return false;
+        }
+
+        // ── 变更案 v1.4.0：分封角逐六段状态机 ────────────────────────────────────
+
+        /// <summary>V2 角逐总天数：Bidding 2 天 / Reveal 1 / Backroom 2 / Present 1 / Decide 1。</summary>
+        public const int V2AuctionDurationDays = 5;
+
+        /// <summary>V2 阶段分界（相对锚点日的偏移）。</summary>
+        private const int V2RevealDay = 2;
+        private const int V2BackroomEndDay = 3;
+        private const int V2PresentDay = 4;
+
+        // ── 变更案 v1.4.0 §4.4：桌下交易（P2）──────────────────────────────────
+
+        /// <summary>收买提价的最大轮数：买方首次出价被拒后，最多再提价这么多次。</summary>
+        private const int MaxRaiseRounds = 2;
+
+        /// <summary>每轮提价的倍数（§4.4 定的 1.5，逐轮相乘）。</summary>
+        private const float RaiseStepRatio = 1.5f;
+
+        /// <summary>
+        /// 买方**压价开局**的比例：首次出价 ＝ 心理价位 × 该值，故必然被拒——
+        /// 这正是"提价"这个自由变量的来源
+        /// （§4.4 只写了"首次出价被拒时提价"，未写谁先拒、为何拒，此处取"买方开局压价"这一解）。
+        /// </summary>
+        private const float BribeOpenRatio = 0.5f;
+
+        /// <summary>收买可动用的资金上限比例：可动用 ＝（资金 − 自己那笔出价）× 该值。</summary>
+        private const float MaxBribeShareRatio = 0.8f;
+
+        /// <summary>
+        /// 「分封角逐重构」总开关（**单一来源**）。
+        ///
+        /// 各处一律读这里，不要再各自写一遍 `RoundtableSettings.Instance?.FiefAuctionV2Enabled == true`：
+        /// 口径分散是这套双轨最容易出事的地方——改一处漏一处，行为就静默分叉了。
+        /// </summary>
+        public static bool V2Enabled => RoundtableSettings.Instance?.FiefAuctionV2Enabled == true;
+
+        /// <summary>密封出价占家族资金的比例（MCM，默认一成）。</summary>
+        public static float BidWealthRatio => (RoundtableSettings.Instance?.FiefBidWealthPercent ?? 10) / 100f;
+
+        /// <summary>
+        /// 参拍资格线（**绝对值 · 第纳尔**，MCM，默认 0＝不设线）。
+        ///
+        /// 为什么是绝对金额、而不是"资金的百分比"：出价本身就＝资金 × 一成，
+        /// 若门槛也锚在资金上，判定会退化成常量比较（一成 ≥ X%），与家族贫富无关——
+        /// 要么全体通过要么全体不通过，起不到"咬住穷家"的作用。
+        ///
+        /// 为什么不再锚 `BasePrice`（P1 曾用「评估价 × 50%」）：评估价只有 3,000 量级，
+        /// 而家族资金在数十万量级，门槛 1,500 对谁都不构成门槛
+        /// ⇒「贷款下沉」与「荣誉型弃权」两条路径**永不触发**（2026-09-16 量纲核算，见变更案 §9.2-a）。
+        /// </summary>
+        public static int BidMinGold => RoundtableSettings.Instance?.FiefBidMinGold ?? 0;
+
+        /// <summary>
+        /// 当前所处阶段（**纯函数 · 派生值**，变更案 v1.4.0）。
+        ///
+        /// 不把 Phase 存进 <see cref="FiefAuctionState"/> 的理由：该状态刻意不进存档，
+        /// 而"阶段"完全能从"距锚点日的天数 + GrantMode"推出——存下来只会多一个
+        /// 可能与天数不同步、进而卡死的字段。
+        ///
+        /// 锚点取 <c>max(AuctionStartDay, GrantDecidedDay)</c>：AI 君主在 AuctionStartDay 当天即拍板，
+        /// 两者相等；玩家君主可能晚几天拍板，此时以拍板日起算，避免开局就被判定成 Reveal。
+        ///
+        /// 只有 **拍卖** 分支会走完整六段；免费分封 / 君主留下在 Propose 定完即分流，
+        /// 本函数对它们一律返回 Propose（由各自既有分支处理）。
+        /// </summary>
+        public static FiefAuctionPhase PhaseOf(FiefAuctionState auction, int today)
+        {
+            if (auction == null || today < auction.AuctionStartDay) return FiefAuctionPhase.Scheduled;
+            if (!auction.GrantDecided) return FiefAuctionPhase.Propose;
+            if (auction.GrantMode != FiefGrantMode.Auction) return FiefAuctionPhase.Propose;
+
+            int anchor = Math.Max(auction.AuctionStartDay, auction.GrantDecidedDay);
+            int d = today - anchor;
+
+            // 天数表（变更案 v1.4.0 §4.1，偏移均相对锚点 `d`）：
+            //   d 0~1 密封｜2 公开｜3 桌下｜4 呈递｜≥5 落槌
+            // 注意 §4.1 把桌下写作"2~3"：2 日已被 Reveal 占用，故桌下实际只落在 3 日。
+            if (d >= V2AuctionDurationDays) return FiefAuctionPhase.Decide;
+            if (d == V2PresentDay) return FiefAuctionPhase.Present;
+            if (d == V2BackroomEndDay) return FiefAuctionPhase.Backroom;
+            if (d == V2RevealDay) return FiefAuctionPhase.Reveal;
+            return FiefAuctionPhase.Bidding;
+        }
+
+        /// <summary>
+        /// V2 角逐的每日推进（变更案 v1.4.0）：按 <see cref="PhaseOf"/> 分派。
+        ///
+        /// **P0 阶段说明**：本方法目前把各阶段**原样委派给旧实现**
+        /// （Bidding→RunBidding/NotifyFiefAuction、Decide→FinalizeAuction、非拍卖分支→既有逻辑），
+        /// 故开关打开后的行为与旧版**等价**；P1~P4 会逐段替换为
+        /// 密封出价 / 桌下交易 / 君主决断 / 城堡充数的正式实现。
+        /// 开关关闭时本方法根本不会被调用（见 <c>RoundtableBehavior.TickFiefAuctionsForKingdom</c>）。
+        /// </summary>
+        public static void TickAuctionV2(Kingdom kingdom, KingdomState state, FiefAuctionState auction, int today)
+        {
+            if (kingdom == null || state == null || auction == null || auction.Finalized) return;
+
+            switch (PhaseOf(auction, today))
+            {
+                case FiefAuctionPhase.Scheduled:
+                    return;
+
+                case FiefAuctionPhase.Propose:
+                    if (!auction.GrantDecided)
+                    {
+                        // 玩家君主：交给玩家拍板；AI 君主：按既有偏好直接裁定
+                        if (RoundtableEngine.IsPlayerRuler(kingdom))
+                            UiPort.RequestFiefGrant(kingdom, state, auction);
+                        else
+                            DecideGrantMode(kingdom, state, auction);
+                        return;
+                    }
+
+                    // 已拍板：免费分封在 ApplyGrantMode 里即已落定，走到这里只剩"君主留下"的申领期
+                    if (auction.GrantMode == FiefGrantMode.KeepByRuler
+                        && !auction.RequestHandled && IsRequestOpen(auction))
+                    {
+                        bool playerIsVassal = !RoundtableEngine.IsPlayerRuler(kingdom)
+                                              && Clan.PlayerClan != null
+                                              && Clan.PlayerClan.Kingdom == kingdom;
+                        if (playerIsVassal && !auction.PlayerRequestAsked)
+                            UiPort.RequestFiefContest(kingdom, state, auction);
+                        else
+                            ResolveContest(kingdom, state, auction);
+                    }
+                    return;
+
+                case FiefAuctionPhase.Bidding:
+                    // P1：密封一轮——各家按「资金 × 10%」各写各的，一次收齐
+                    if (!auction.BiddingDone)
+                    {
+                        AuctionAI.RunSealedBidding(kingdom, state, auction);
+                        auction.BiddingDone = true;
+                        if (!auction.PlayerNotified)
+                            UiPort.NotifyFiefAuction(kingdom, state, auction);
+                    }
+                    return;
+
+                case FiefAuctionPhase.Reveal:
+                    // P1：把各家报价摊开写日志（只写一遍）
+                    if (!auction.RevealLogged)
+                    {
+                        RevealBids(auction);
+                        auction.RevealLogged = true;
+                    }
+                    return;
+
+                case FiefAuctionPhase.Backroom:
+                    // P2：桌下交易——双向收买 + 私盟让位 + 提价（§4.4）
+                    if (!auction.BackroomDone)
+                    {
+                        // 玩家在场上 ⇒ 先把桌下这盘摆给玩家（§五 的玩家确认端口）；
+                        // 玩家确认或放弃后回调 ResolveBackroomV2，再把 AI 之间的交易跑完。
+                        if (PlayerInAuctionV2(auction) && !auction.PlayerRequestAsked)
+                            UiPort.RequestFiefBackroom(kingdom, state, auction);
+                        else
+                            ResolveBackroomV2(kingdom, state, auction);
+                    }
+                    return;
+
+                case FiefAuctionPhase.Present:
+                    // 兜底：角逐会议若因故没弹出来（异常被吞），也不能把桌下这段漏掉——
+                    // 否则被买走的领跑者照样会把城拿走，整段交易白做。
+                    if (!auction.BackroomDone) ResolveBackroomV2(kingdom, state, auction);
+                    // P3 填充：呈递方案（把剩余角逐者与得分摆给君主）
+                    return;
+
+                default:
+                    // Decide：P0 沿用旧落槌（P3/P4 改为君主决断 + 付款入库 + 充数判定）
+                    FinalizeAuction(kingdom, state, auction);
+                    return;
+            }
+        }
+
+        // ── 变更案 v1.4.0 · 密封出价 ────────────────────────────────────────────
+
+        /// <summary>
+        /// 密封出价：把某一家的报价写下来。
+        ///
+        /// 与旧 <c>PlaceBid</c> 的关键差别——**不做"必须高于当前最高价"的校验**：
+        /// 各家在密封轮里各写各的，报价可以低于别人（甚至可以很低），
+        /// 高低只在 Reveal 之后才见分晓。这正是"密封一轮"的全部含义，
+        /// 也是旧版"后出者永远压过先出者"单线加价的解药。
+        /// </summary>
+        public static bool PlaceSealedBid(FiefAuctionState auction, Clan clan, int amount, bool fromLoan)
+        {
+            if (auction == null || clan == null || auction.Finalized || amount <= 0) return false;
+
+            var contestant = EnsureContestant(auction, clan);
+            contestant.BidAmount = amount;
+            contestant.BidFromLoan = fromLoan;
+
+            auction.BidHistory = auction.BidHistory ?? new List<FiefBidEntry>();
+            auction.BidHistory.Add(new FiefBidEntry { ClanId = clan.StringId, BidAmount = amount });
+
+            // CurrentBid 在 V2 里只作"当前最高有效出价"的展示与落槌依据；
+            // **AI 不再读它**——故它不会像旧版那样把博弈牵回单线加价。
+            if (amount > auction.CurrentBid)
+            {
+                auction.CurrentBid = amount;
+                auction.CurrentBidderClanId = clan.StringId;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// 取（或补建）某家族在本场角逐中的席位。
+        /// V2 的**拍卖**路径此前并不使用 Contestants（只有"君主留下"的申领路径用），
+        /// 故这里按需补建；旧数据里若已有同名席位则复用。
+        /// </summary>
+        private static FiefContestant EnsureContestant(FiefAuctionState auction, Clan clan)
+        {
+            auction.Contestants = auction.Contestants ?? new List<FiefContestant>();
+            var found = auction.Contestants.FirstOrDefault(c => c.ClanId == clan.StringId);
+            if (found == null)
+            {
+                found = new FiefContestant
+                {
+                    ClanId = clan.StringId,
+                    Weight = clan.Influence,
+                    // V2 走密封竞价路径、不经过 `StartContest`，故让位心理价位必须在这里补上——
+                    // 少了这一句，桌下交易会因为"心理价位 ＝ 0"被 `TryBribeV2` 直接判死。
+                    BuyoutPrice = BuyoutPriceOf(clan, auction),
+                };
+                auction.Contestants.Add(found);
+            }
+            // 复用到的旧席位可能建自 `StartContest`（那时还没有出价），心理价位照样要补齐，
+            // 否则中途切换开关的存档会带着 0 价席位进桌下。
+            if (found.BuyoutPrice <= 0) found.BuyoutPrice = BuyoutPriceOf(clan, auction);
+            return found;
+        }
+
+        /// <summary>
+        /// 公开出价（Reveal）：一次性把各家密封报价摊开写进日志，
+        /// 附「诚意倍数 ＝ 出价 / 评估价」——这是君主最终打分的主项，得让人看得见。
+        /// 只写一遍（由 <c>auction.RevealLogged</c> 守卫），避免每日重刷。
+        /// </summary>
+        public static void RevealBids(FiefAuctionState auction)
+        {
+            if (auction == null) return;
+
+            var ordered = (auction.Contestants ?? new List<FiefContestant>())
+                .Where(c => !c.Withdrawn && c.BidAmount > 0)
+                .OrderByDescending(c => c.BidAmount)
+                .ToList();
+
+            if (ordered.Count == 0)
+            {
+                RoundtableDiagnostics.Log($"[分封·开价] 「{auction.SettlementName}」评估价 {auction.BasePrice}：无人出价（本场将退回战功第一）");
+                return;
+            }
+
+            var parts = ordered.Select(c =>
+            {
+                var clan = FindClan(c.ClanId);
+                string name = clan?.Name?.ToString() ?? c.ClanId;
+                float ratio = auction.BasePrice > 0 ? (float)c.BidAmount / auction.BasePrice : 0f;
+                return $"{name} {c.BidAmount}（诚意 {ratio:0.00}{(c.BidFromLoan ? "·贷款" : "")}）";
+            });
+
+            RoundtableDiagnostics.Log($"[分封·开价] 「{auction.SettlementName}」评估价 {auction.BasePrice}｜" + string.Join("｜", parts));
         }
 
         /// <summary>
@@ -445,10 +871,20 @@ namespace CalradiaRoundtable.Core
             if (RoundtableEngine.CurrentDay - auction.GrantDecidedDay < VassalRequestDelayDays) return;
 
             var ruler = kingdom.RulingClan;
-            var candidates = kingdom.Clans
+            // 不忠越线者**不进申领候选**（2026-09-16 裁定）：他们会因同样的门槛被褫夺，
+            // 让其申领只会"获批→次日抄走→再申领"空转。仍可由君主主动恩赐（见 GrantSettlementTo）。
+            var wants = kingdom.Clans
                 .Where(c => c?.Leader != null && c != ruler && WantsMoreLand(c))
                 .ToList();
-            if (candidates.Count == 0) return;
+            var candidates = wants.Where(c => !StateManager.IsDisloyalToClaim(state, c)).ToList();
+            if (candidates.Count == 0)
+            {
+                if (wants.Count > 0)
+                    RoundtableDiagnostics.Log(
+                        $"[分封] 「{auction.SettlementName}」无人可申领："
+                        + $"{wants.Count} 家有意向者均已不忠越线");
+                return;
+            }
 
             // 申领排序：战功第一优先（论功行赏），其次才是影响力
             var applicant = candidates
@@ -489,11 +925,41 @@ namespace CalradiaRoundtable.Core
         /// <summary>角逐者人数上限：再多会议界面就翻不完了。</summary>
         private const int MaxContestants = 5;
 
+        /// <summary>
+        /// "荣誉型"的立场画像（变更案 v1.3.0）：重名节、轻算计。
+        /// 超我 0.60 / 本我 0.25 / 自我 0.15，参数顺序同 IndexWeights.Normalize：(本我, 自我, 超我)。
+        /// </summary>
+        private static readonly IndexWeights HonorStance = IndexWeights.Normalize(0.25f, 0.15f, 0.60f);
+
         /// <summary>该家族是否"荣誉型"（超我主导）：不吃收买，但会给关系好的领跑者让位。</summary>
         public static bool IsHonorable(Clan clan)
         {
             if (clan == null) return false;
             var traits = RoundtableEngine.GetClanTraitWeights(clan);
+
+            // ── 决策模块轨（变更案 v1.3.0，双轨并行 · 实验轨）────────────────────────
+            // 旧轨是一条裸比较 `Super > Ego`：与家族提案、国情倾向的口径不统一，
+            //   也没有走决策侧的离差放大，所以"量纲补偿是否到位"会直接影响该判定的准头。
+            // 新轨改用统一的决策模块：与"荣誉立场"的契合度高于中性线即为荣誉型，
+            //   超我量纲由同一套 Spread 统一处理，不再各处各写一条裸比较。
+            if (RoundtableSettings.Instance?.DecisionModuleEnabled == true)
+            {
+                float affinity = DecisionModule.Score(
+                    traits.Spread(DraftGenerator.DecisionSpreadFactor), HonorStance);
+                bool honorable = affinity > DecisionModule.NeutralBase;
+
+                // 埋点（2026-09-15 补）：同协防——写出契合度与新旧轨各自的结论，
+                // 供 `grep "决策·荣誉"` 统计"新轨把多少家族的荣誉型判定改掉了"。
+                RoundtableDiagnostics.LogDecisionModuleSwitchOnce();
+                RoundtableDiagnostics.Log(
+                    $"[决策·荣誉] {clan.Name}性格{traits} 契合={affinity:F4}"
+                    + $" → 新轨={(honorable ? "荣誉型" : "非荣誉型")}"
+                    + $"（旧轨={(traits.Super > traits.Ego ? "荣誉型" : "非荣誉型")}）");
+
+                return honorable;
+            }
+
+            // 旧轨：不改动
             return traits.Super > traits.Ego;
         }
 
@@ -517,6 +983,11 @@ namespace CalradiaRoundtable.Core
         public static void StartContest(Kingdom kingdom, FiefAuctionState auction)
         {
             if (kingdom?.RulingClan == null || auction == null || auction.ContestStarted) return;
+
+            // V2：密封轮已用 `EnsureContestant` 建好**带出价**的名单，此处若继续往下走会
+            // `Contestants.Clear()` 重建、把已投的密封报价全部丢掉（角逐会议那条路也会调到这里）。
+            // 判据取"是否已有出价"而非开关——这样中途切换开关的存档也安全。
+            if (auction.Contestants != null && auction.Contestants.Any(c => c.BidAmount > 0)) return;
 
             auction.ContestStarted = true;
             auction.Contestants ??= new List<FiefContestant>();
@@ -611,6 +1082,221 @@ namespace CalradiaRoundtable.Core
             GrantToBest(kingdom, state, auction);
         }
 
+        // ── 变更案 v1.4.0 §4.4：桌下交易（P2 · 双向收买 + 私盟让位 + 提价）─────────
+
+        /// <summary>
+        /// 玩家（家族）是不是本场角逐的**在场角逐者**：有席位、未退出、且真的出过价。
+        /// 桌上没出价＝没上桌，谈不上桌下让位——故与 <see cref="ResolveBackroomV2"/> 的在场口径一致。
+        /// </summary>
+        public static bool PlayerInAuctionV2(FiefAuctionState auction)
+        {
+            var playerClan = Clan.PlayerClan;
+            if (auction?.Contestants == null || playerClan == null) return false;
+            return auction.Contestants.Any(c => c.ClanId == playerClan.StringId
+                                                && !c.Withdrawn && c.BidAmount > 0);
+        }
+
+        /// <summary>
+        /// 桌下交易收口（变更案 v1.4.0 §4.4 · P2）：**双向收买 + 私盟让位 + 提价**。
+        ///
+        /// 与旧 <see cref="ResolveContest"/> 的差别（病灶 3 / 4 的药）：
+        ///   · 排序口径由 `Weight`（影响力）换成 `BidAmount`（真金白银）——桌上出的价才是实力；
+        ///   · 交易不再只由领跑者单向收买：**任一出价更高者都可向任一更低者出价**（外层＝让位者、
+        ///     内层遍历所有比他高的人，故"第 3 名收买第 4 名"这类组合自然成立）；
+        ///   · 新增「私盟让位」（`HasPact`）与「提价」自由变量（见 <see cref="TryBribeV2"/>）；
+        ///   · **不落槌**——落槌归 Decide 段 <see cref="FinalizeAuction"/>，桌下只做交易。
+        ///
+        /// 幂等：进入即置 `BackroomDone`，故"每日 tick 直接跑完"与"先弹角逐会议、玩家回调"
+        /// 两条路径都**恰好收口一次**。
+        /// </summary>
+        public static void ResolveBackroomV2(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
+        {
+            if (kingdom?.RulingClan == null || state == null || auction == null) return;
+            if (auction.Finalized || auction.BackroomDone) return;
+
+            auction.BackroomDone = true;
+
+            var playerClan = Clan.PlayerClan;
+
+            // 只在**有出价的在场上**之间交易：没出价的人根本没上桌。
+            var active = (auction.Contestants ?? new List<FiefContestant>())
+                .Where(c => !c.Withdrawn && c.BidAmount > 0)
+                .OrderByDescending(c => c.BidAmount)
+                .ToList();
+            if (active.Count < 2) return;
+
+            for (int i = 1; i < active.Count; i++)
+            {
+                var seller = active[i];
+                if (seller.Withdrawn) continue;
+
+                var sellerClan = FindClan(seller.ClanId);
+                if (sellerClan?.Leader == null) continue;
+
+                // 玩家由角逐会议自己取舍（§九-4：Reveal 后不给追加出价，玩家在会议里已表态）
+                if (sellerClan.StringId == playerClan?.StringId) continue;
+
+                for (int j = 0; j < i; j++)
+                {
+                    var buyer = active[j];
+                    if (buyer.Withdrawn) continue;
+
+                    var buyerClan = FindClan(buyer.ClanId);
+                    if (buyerClan?.Leader == null) continue;
+
+                    // 玩家做买方时**绝不代他出钱**（与"不代玩家出价"同一原则）：玩家买谁，
+                    // 只认角逐会议里他自己勾的那几笔（那些已在 OnConfirm 里执行过）。
+                    // 少了这道守卫，引擎会替玩家掏钱买下他没点过的人——花的是玩家的钱。
+                    if (buyerClan.StringId == playerClan?.StringId) continue;
+
+                    // 命中即短路：同一个让位者只可能被"一家"买走
+                    if (TryYieldingV2(state, auction, buyer, buyerClan, seller, sellerClan)) break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 让某一对（买方出价更高）成交。规则表见 §4.4，按序短路：
+        ///   同派系 → 免费让位｜私盟 → 免费让位｜死对头 → 不让｜荣誉型且关系够好 → 人情让位｜其余 → 收买。
+        /// </summary>
+        private static bool TryYieldingV2(KingdomState state, FiefAuctionState auction,
+            FiefContestant buyer, Clan buyerClan, FiefContestant seller, Clan sellerClan)
+        {
+            // ① 同派系：集团利益优先于个人得失
+            if (RoundtableEngine.SameFaction(state, sellerClan, buyerClan))
+                return WithdrawV2(auction, seller, sellerClan,
+                    Localizer.Get("fief_withdraw_same_faction", buyerClan.Name), $"与 {buyerClan.Name} 同属一派");
+
+            // ② 私盟：一纸盟约换一次让位（§4.4 新增，修病灶 4 的私盟部分）
+            if (RoundtableEngine.HasPact(state, sellerClan, buyerClan))
+                return WithdrawV2(auction, seller, sellerClan,
+                    Localizer.Get("fief_withdraw_pact", buyerClan.Name), $"与 {buyerClan.Name} 有私盟");
+
+            // ③ 死对头：给多少钱都不让——私人恩怨高于利益
+            if (RoundtableEngine.AreRivals(sellerClan, buyerClan)) return false;
+
+            // ④ 荣誉型且与买方关系够好：先讲人情
+            int rel = sellerClan.Leader.GetRelation(buyerClan.Leader);
+            if (IsHonorable(sellerClan) && rel >= YieldRelation)
+                return WithdrawV2(auction, seller, sellerClan,
+                    Localizer.Get("fief_withdraw_relation", buyerClan.Name, rel),
+                    $"与 {buyerClan.Name} 关系甚好（{rel}）");
+
+            // ⑤ 其余（狡诈型）：给钱就退
+            return TryBribeV2(auction, buyer, buyerClan, seller, sellerClan);
+        }
+
+        /// <summary>记一次让位并写日志（两个免费让位分支共用）。</summary>
+        private static bool WithdrawV2(FiefAuctionState auction, FiefContestant c, Clan clan,
+            string reason, string logWord)
+        {
+            c.Withdrawn = true;
+            c.WithdrawReason = reason;
+            RoundtableDiagnostics.Log(
+                $"[分封·桌下] {clan.Name} {logWord}，退出「{auction.SettlementName}」角逐");
+            return true;
+        }
+
+        /// <summary>
+        /// 收买（§4.4，**提价自由变量所在**）：
+        ///   开局**压价**（心理价位 × <see cref="BribeOpenRatio"/>，低于心理价位 ⇒ 必被拒），
+        ///   其后每轮 × <see cref="RaiseStepRatio"/>，最多提价 <see cref="MaxRaiseRounds"/> 次；
+        ///   全程受买方**自己的钱包**硬约束——可动用 ＝（资金 − 自己那笔出价）× <see cref="MaxBribeShareRatio"/>，
+        ///   因为出价那笔钱是要交给君主的，不能挪去收买。
+        ///
+        /// 逐轮写日志（验收口径 5：`offer` 递增且每次 ≤ 可动用上限，可 grep 复核）。
+        /// </summary>
+        private static bool TryBribeV2(FiefAuctionState auction, FiefContestant buyer, Clan buyerClan,
+            FiefContestant seller, Clan sellerClan)
+        {
+            int ask = seller.BuyoutPrice;   // 心理价位；0 ＝ 不可收买（荣誉型已在 ④ 分流，其余是死对头）
+            if (ask <= 0) return false;
+
+            int budget = BribeBudgetV2(buyerClan, buyer);
+            if (budget <= 0) return false;
+
+            int offer = Math.Max(1, (int)(ask * BribeOpenRatio));
+            for (int round = 0; round <= MaxRaiseRounds; round++)
+            {
+                if (round > 0) offer = Math.Max(1, (int)(offer * RaiseStepRatio));
+                if (offer > budget) offer = budget;   // 钱包硬约束：出不起就到此为止
+
+                if (offer >= ask)
+                {
+                    buyerClan.Leader.ChangeHeroGold(-offer);
+                    sellerClan.Leader.ChangeHeroGold(offer);
+                    seller.Withdrawn = true;
+                    seller.YieldOffer = offer;
+                    seller.WithdrawReason = Localizer.Get("fief_withdraw_buyout", buyerClan.Name, offer);
+                    RoundtableDiagnostics.Log(
+                        $"[分封·桌下] {buyerClan.Name} 提价至 {offer} 第纳尔收买 {sellerClan.Name}"
+                        + $"（提价 {round} 轮，可动用上限 {budget}），后者退出「{auction.SettlementName}」角逐");
+                    return true;
+                }
+
+                RoundtableDiagnostics.Log(
+                    $"[分封·桌下] {buyerClan.Name} 向 {sellerClan.Name} 出价 {offer}"
+                    + $"（心理价位 {ask}，可动用上限 {budget}）被拒"
+                    + (round < MaxRaiseRounds ? "——提价再试" : "——谈崩，不再提价"));
+
+                if (offer >= budget) break;   // 已顶到钱包上限，再提也无钱可付
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 买方可动用的收买资金 ＝（家族资金 − 自己那笔出价）× <see cref="MaxBribeShareRatio"/>。
+        /// 抽成独立函数是为了让"玩家侧看到的价格"与"AI 实际能出的钱"**同一口径**，
+        /// 否则界面报得出的数、引擎付不出，玩家会觉得被骗。
+        /// </summary>
+        public static int BribeBudgetV2(Clan clan, FiefContestant buyer)
+            => clan == null ? 0 : (int)Math.Max(0, (clan.Gold - (buyer?.BidAmount ?? 0)) * MaxBribeShareRatio);
+
+        /// <summary>
+        /// 玩家作为让位者时，买方（出价最高的非玩家角逐者）**经提价后愿付的最终让位费**；
+        /// 0 ＝ 谈不成（对方付不出 / 玩家不可被收买 / 玩家没上桌）。
+        ///
+        /// 为什么给"最终价"而不是"首轮压价"：玩家侧一次勾选即成交、没有逐轮讨价还价的交互
+        /// （§九-4：Reveal 后不给玩家追加出价机会），故须把引擎侧的提价过程折算成一个确定数字——
+        /// 玩家看到的才是"点头就能拿到的钱"。口径与 AI 侧的 <see cref="TryBribeV2"/> 共用常量，
+        /// 不会出现"界面一套、引擎另一套"。
+        /// </summary>
+        public static int PlayerYieldOfferV2(FiefAuctionState auction)
+        {
+            var playerClan = Clan.PlayerClan;
+            if (auction == null || playerClan?.Leader == null) return 0;
+
+            var mine = auction.Contestants?.FirstOrDefault(c => c.ClanId == playerClan.StringId);
+            if (mine == null || mine.Withdrawn || mine.BidAmount <= 0) return 0;
+
+            // 买方 ＝ 出价最高的在场上：桌上出的价高，才有资格在桌下买人
+            var buyer = (auction.Contestants ?? new List<FiefContestant>())
+                .Where(c => !c.Withdrawn && c.BidAmount > mine.BidAmount)
+                .OrderByDescending(c => c.BidAmount)
+                .FirstOrDefault();
+            var buyerClan = buyer != null ? FindClan(buyer.ClanId) : null;
+            if (buyerClan?.Leader == null) return 0;
+
+            // 死对头：给多少钱都不让（与 AI 侧同一口径）
+            if (RoundtableEngine.AreRivals(playerClan, buyerClan)) return 0;
+
+            int ask = BuyoutPriceOf(playerClan, auction, buyerClan);
+            if (ask <= 0) return 0;
+
+            int budget = BribeBudgetV2(buyerClan, buyer);
+            if (budget <= 0) return 0;
+
+            int offer = Math.Max(1, (int)(ask * BribeOpenRatio));
+            for (int round = 0; round <= MaxRaiseRounds; round++)
+            {
+                if (round > 0) offer = Math.Max(1, (int)(offer * RaiseStepRatio));
+                if (offer > budget) offer = budget;
+                if (offer >= ask) return offer;
+                if (offer >= budget) return 0;
+            }
+            return 0;
+        }
+
         /// <summary>
         /// 君主在剩下的竞争者里定夺：以竞争力（战功 + 影响力）为主，与自己的关系作加成。
         /// 无人竞争时退回战功第一（论功行赏），保证城不悬空。
@@ -618,10 +1304,11 @@ namespace CalradiaRoundtable.Core
         private static void GrantToBest(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
         {
             var ruler = kingdom.RulingClan;
+            // 不忠越线者不进候选（2026-09-16 裁定）：他们拿到的城次日就会被同一门槛褫夺，纯属白忙
             var remaining = auction.Contestants
                 .Where(c => !c.Withdrawn)
                 .Select(c => new { Contestant = c, Clan = FindClan(c.ClanId) })
-                .Where(x => x.Clan?.Leader != null)
+                .Where(x => x.Clan?.Leader != null && !StateManager.IsDisloyalToClaim(state, x.Clan))
                 .ToList();
 
             Clan winner = null;
@@ -634,8 +1321,14 @@ namespace CalradiaRoundtable.Core
                 winner = best.Clan;
             }
 
-            if (winner == null) winner = FindClan(auction.TopContributorClanId);
-            if (winner == null) return;
+            // 兜底也走"忠诚候选"：否则不忠者照样能顺着这条后门把城拿走
+            if (winner == null) winner = FirstLoyalCandidate(kingdom, state, auction);
+            if (winner == null)
+            {
+                RoundtableDiagnostics.Log(
+                    $"[分封] 「{auction.SettlementName}」无可受封者（角逐者均不忠越线），由王室暂持");
+                return;
+            }
 
             GrantFree(kingdom, state, auction, winner, Localizer.Get("grant_reason_contest_win"));
         }
@@ -669,6 +1362,20 @@ namespace CalradiaRoundtable.Core
 
             auction.RequestHandled = true;
             auction.PlayerRequestAsked = true;
+
+            // 不忠越线：君主不再受理申领。先置 RequestHandled 再拒绝——
+            // 否则每日 tick 会把同一条提示反复糊到玩家脸上。
+            // 此处**不再加不忠**：资格都不给了，再记一笔只是把人往死里推。
+            if (StateManager.IsDisloyalToClaim(state, playerClan))
+            {
+                float disloyalty = StateManager.GetDisloyalty(state, playerClan);
+                RoundtableDiagnostics.Log(
+                    $"[分封] 玩家申领「{auction.SettlementName}」被拒：不忠 {disloyalty:0.0}"
+                    + $" ≥ {StateManager.DisloyaltyFiefThreshold:0.0}，已失申领资格");
+                RoundtableDiagnostics.Notify(Localizer.Get("fief_notify_claim_blocked_disloyal",
+                    disloyalty.ToString("0.0")));
+                return;
+            }
 
             var ruler = kingdom.RulingClan;
             int rel = playerClan.Leader.GetRelation(ruler.Leader);
@@ -721,16 +1428,33 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
-        /// 战功排名。**当前用家族影响力近似**——真实战功需挂原生战斗事件统计（P2 后续可换）。
-        /// 近似口径已写入注释，避免后人误以为这是精确战功。
+        /// 战功排名（2026-09-16 改为**真实战功**）。
+        ///
+        /// 旧口径是「家族影响力排序」，注释里自认"真实战功需挂原生战斗事件统计（P2 后续可换）"。
+        /// 后果是**"参战"这个行为在系统里根本不存在**：榜单只看 `Clan.Influence`，
+        /// 影响力最高的君主永远是"战功第一"——实测日志里各国皆是
+        /// （`战功第一：珀特洛斯`/`戴·梅罗克`/`科穆诺斯`，全是君主）。
+        /// 玩家"带军团攻城"打生打死，论功行赏却永远轮不到他。
+        ///
+        /// 现优先取 <see cref="WarMeritTracker"/> 记下的**该城上一场据点战的真实贡献**；
+        /// 只有查无战功时才回落到影响力——"外交移交 / 叛变 / 读档丢失"这些非战斗易主本就没有战功，
+        /// 此时用影响力兜底，避免分封因榜单为空而卡死。
         /// </summary>
-        public static List<string> RankContributors(Kingdom kingdom)
-            => kingdom.Clans
+        public static List<string> RankContributors(Kingdom kingdom, Settlement settlement)
+        {
+            if (kingdom == null) return new List<string>();
+
+            var byMerit = WarMeritTracker.RankByMerit(kingdom, settlement);
+            if (byMerit.Count > 0) return byMerit;
+
+            // 兜底：非战斗易主（无战功可查）→ 沿用影响力口径
+            return kingdom.Clans
                 .Where(c => c?.Leader != null)
                 .OrderByDescending(c => c.Influence)
                 .Take(5)
                 .Select(c => c.StringId)
                 .ToList();
+        }
 
         /// <summary>是否负担得起（Clan.Gold 只读，扣款走 Hero.ChangeHeroGold）。</summary>
         public static bool CanAfford(Clan clan, int amount)
@@ -833,24 +1557,60 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
-        /// 分封结果对不忠值的影响（变更案 §2.4）：
-        ///   战功第一未获城 +3；战功第二/三未获城 +1；未参战却拍得城池 +2。
+        /// 分封结果对不忠值的影响（变更案 §2.4，2026-09-16 修订）：
+        ///   ① **立功降不忠**：战功第一额外 −2（参战时的 −1 已在 <see cref="WarMeritTracker"/> 给过，合计 −3）；
+        ///   ② 战功第一未获城 +3；战功第二/三未获城 +1；未参战却拍得城池 +2。
+        ///
+        /// **2026-09-16 两处修正（玩家反馈"死亡循环"）**：
+        ///   · **失格者不再叠加"未获城"**。不忠越线者已被排除在分封候选之外（见 `IsDisloyalToClaim` 的资格收口），
+        ///     此时再记一笔"战功第一却未获城"，等于"因失格而落选、又因落选而加罪"——
+        ///     与被褫夺封地的 −3 恰好抵消（−3 +3 = 净 0），分数被**永久锁死在门槛上**：
+        ///     每轮抄家后立刻回弹，正是玩家实测的"一周被抄一次、永不脱身"。
+        ///   · **君主不记**。他把城留下本就天经地义，此前会被自己的分封规则记一笔不忠。
         /// </summary>
         public static void ApplyFiefAuctionConsequences(
             Kingdom kingdom, KingdomState state, FiefAuctionState auction, Clan winner)
         {
             if (state == null || auction == null) return;
             string winnerId = winner?.StringId;
+            string rulingId = kingdom?.RulingClan?.StringId;
             var top = auction.TopContributors ?? new List<string>();
 
-            if (!string.IsNullOrEmpty(auction.TopContributorClanId) && auction.TopContributorClanId != winnerId)
+            // ① 立功降不忠：战功第一再 −2。与"是否拿到城"无关——他确实出了力，就该被记这一笔。
+            if (!string.IsNullOrEmpty(auction.TopContributorClanId))
+            {
+                var topClan = FindClan(auction.TopContributorClanId);
+                if (topClan != null)
+                    StateManager.ReduceDisloyalty(state, topClan, MeritTopRelief,
+                        "violation_merit_top", auction.SettlementName);
+            }
+
+            // ② 未获城的不满——只对**仍有申领资格**的家族记，君主不记（见方法注释）
+            if (CountsAsResentment(state, auction.TopContributorClanId, winnerId, rulingId))
                 AddDisloyalty(state, auction.TopContributorClanId, 3f, "fief_reason_top_contributor");
 
             foreach (var id in top.Skip(1).Take(2))
-                if (id != winnerId) AddDisloyalty(state, id, 1f, "fief_reason_top_three");
+                if (CountsAsResentment(state, id, winnerId, rulingId))
+                    AddDisloyalty(state, id, 1f, "fief_reason_top_three");
 
-            if (!string.IsNullOrEmpty(winnerId) && !top.Contains(winnerId))
+            if (!string.IsNullOrEmpty(winnerId) && !top.Contains(winnerId) && winnerId != rulingId)
                 AddDisloyalty(state, winnerId, 2f, "fief_reason_non_participant");
+        }
+
+        /// <summary>
+        /// 该家族是否会因"没分到城"而记一笔不忠。
+        ///
+        /// 三个否：君主（留下天经地义）、得主（本就拿到了）、**已失格者**（不忠已越线，
+        /// 这轮根本没资格进候选，再记一笔等于把分数锁死在门槛上永不回落——见调用处注释）。
+        /// </summary>
+        private static bool CountsAsResentment(KingdomState state, string clanId, string winnerId, string rulingId)
+        {
+            if (string.IsNullOrEmpty(clanId)) return false;
+            if (clanId == winnerId || clanId == rulingId) return false;
+
+            var clan = FindClan(clanId);
+            if (clan == null) return false;
+            return !StateManager.IsDisloyalToClaim(state, clan);
         }
 
         /// <summary>

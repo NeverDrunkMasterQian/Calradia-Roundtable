@@ -85,6 +85,17 @@
     <string id="crt_set_national_fit" text="National Fit Influence" />
     <string id="crt_hint_national_fit" text="How far the national condition (id / ego / superego) may decide which tier is set. It drives two channels at once: (1) it changes each clan's support leaning; (2) it amplifies the weight of the national condition in the final scoring. 0 = off (the largest clan's personality decides alone and expeditions or grand expeditions almost never appear); 200 = default (both expedition and grand expedition have a chance); 300-400 = the national condition is nearly absolute (leaning to the most extreme tier). Higher = the AI follows the national condition more." />
 
+    <string id="crt_set_decision_module" text="Decision Module (Experimental)" />
+    <string id="crt_hint_decision_module" text="When on, defense-request approval and the 'honorable clan' test both go through one unified decision module: clans react according to their own personality (the honour-driven answer the call more readily, the calculating ones weigh the cost first), instead of every kingdom sharing a single hard-coded line. Off = keep existing behaviour (the default, so the two can be compared)." />
+
+    <string id="crt_set_fief_auction_v2" text="Fief Auction Overhaul (Experimental)" />
+    <string id="crt_hint_fief_auction_v2" text="When on, fief auctions move to a new flow: sealed bids at the table, two-way buyouts and pact-based yielding behind the scenes, and a final call by the ruler. Each clan bids 10% of its own treasury as an independent sealed offer (no more overwriting one another), the winning payment goes into the ruler's purse instead of vanishing, and pacts or shared factions can genuinely buy a withdrawal off the table. Off = keep existing behaviour (the default, so the two can be compared)." />
+
+    <string id="crt_set_fief_bid_wealth" text="Sealed Bid as Share of Clan Treasury (%)" />
+    <string id="crt_hint_fief_bid_wealth" text="Only applies while 'Fief Auction Overhaul' is on. A sealed bid equals clan treasury x this share (default 10, i.e. one tenth of the family fortune). Each clan writes its own offer; nothing overwrites anyone else's. Higher = bids get pricier and fiefs flow more readily to the rich." />
+    <string id="crt_set_fief_bid_min" text="Eligibility Floor (Denars)" />
+    <string id="crt_hint_fief_bid_min" text="Only applies while 'Fief Auction Overhaul' is on. An absolute sum; 0 = no floor (anyone may bid). When a clan's own sealed bid (treasury x one tenth) falls short of this floor, those unwilling to take on debt abstain (honour-bound), while those willing borrow a war-credit loan to top the bid up to the floor. This must be an absolute sum: written as a share of treasury it degenerates into a constant comparison (a bid already IS one tenth of the treasury) and would be blind to wealth. Best filled in after measuring your kingdom's clan treasuries." />
+
     <string id="crt_set_gold_substitute" text="Allow Gold Instead of Influence" />
     <string id="crt_hint_gold_substitute" text="When on, an Expedition may pay 50% and a Grand Expedition 100% of its influence cost in denars; Harass and Raid cannot be substituted. When off, influence only." />
 

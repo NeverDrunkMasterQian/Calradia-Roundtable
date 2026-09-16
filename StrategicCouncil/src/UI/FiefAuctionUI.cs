@@ -5,6 +5,7 @@ using System.Text;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.Library;
 using CalradiaRoundtable.Core;
+using CalradiaRoundtable.Core.Settings;   // 分封角逐重构开关（变更案 v1.4.0）
 using CalradiaRoundtable.Models;
 using CalradiaRoundtable.UI.Gauntlet;
 
@@ -101,12 +102,32 @@ namespace CalradiaRoundtable.UI
         /// </summary>
         public static void ShowBidding(Kingdom kingdom, KingdomState state, FiefAuctionState auction, Clan playerClan)
         {
+            // 不忠越线者没有竞标资格（2026-09-16 裁定）：与申领、论功行赏同一门槛——
+            // 争到手也是次日被褫夺，白白掏一笔钱。这里直接不弹框，并说明原因。
+            if (StateManager.IsDisloyalToClaim(state, playerClan))
+            {
+                float disloyalty = StateManager.GetDisloyalty(state, playerClan);
+                RoundtableDiagnostics.Log(
+                    $"[分封] 玩家竞标「{auction.SettlementName}」被拒：不忠 {disloyalty:0.0}"
+                    + $" ≥ {StateManager.DisloyaltyFiefThreshold:0.0}，已失竞标资格");
+                InformationManager.DisplayMessage(new InformationMessage(
+                    Localizer.Get("fief_notify_bid_blocked_disloyal", disloyalty.ToString("0.0"))));
+                return;
+            }
+
             int wealth = playerClan.Gold;
 
             // —— 自绘路径（默认）：通用界面的**数字键盘模式**（第二套组件）——
             if (M2Ui.Enabled)
             {
-                int minBid = auction.CurrentBid + 1;
+                // 变更案 v1.4.0：重构开启后是**密封一轮**——出价不必高于他人（旧版"必须压过当前最高价"的
+                // 约束在密封制下不成立），默认值改为"一成家底"，玩家可自行上调或下调；报多少只在开价时才见分晓。
+                bool sealedBid = FiefAuctionEngine.V2Enabled;   // 口径单一来源，勿再直读设置
+                int minBid = sealedBid ? 1 : auction.CurrentBid + 1;
+                int initialBid = sealedBid
+                    ? Math.Max(1, (int)(wealth * FiefAuctionEngine.BidWealthRatio))
+                    : minBid;
+
                 M2ChoiceScreen.Request(new M2ChoiceRequest
                 {
                     Title = Localizer.Get("fief_auction_bid_title"),
@@ -123,7 +144,7 @@ namespace CalradiaRoundtable.UI
                     {
                         Min = minBid,
                         Max = 99999999,
-                        Initial = minBid,
+                        Initial = initialBid,
                         UnitLabel = Localizer.Get("unit_denars"),
                         StepSmall = 100,
                         StepLarge = 1000,
@@ -140,7 +161,7 @@ namespace CalradiaRoundtable.UI
                         {
                             if (FiefAuctionEngine.CanAfford(playerClan, v))
                             {
-                                FiefAuctionEngine.PlaceBid(auction, playerClan, v);
+                                PlacePlayerBid(auction, playerClan, v);
                                 InformationManager.DisplayMessage(new InformationMessage(
                                     Localizer.Get("fief_auction_bid_done", auction.SettlementName, v)));
                                 return;
@@ -169,11 +190,13 @@ namespace CalradiaRoundtable.UI
                 input =>
                 {
                     int amount;
-                    if (!int.TryParse(input?.Trim(), out amount) || amount <= auction.CurrentBid) return;
+                    bool sealedNative = FiefAuctionEngine.V2Enabled;   // 口径单一来源，勿再直读设置
+                    if (!int.TryParse(input?.Trim(), out amount)) return;
+                    if (sealedNative ? amount <= 0 : amount <= auction.CurrentBid) return;
 
                     if (FiefAuctionEngine.CanAfford(playerClan, amount))
                     {
-                        FiefAuctionEngine.PlaceBid(auction, playerClan, amount);
+                        PlacePlayerBid(auction, playerClan, amount);
                         InformationManager.DisplayMessage(new InformationMessage(
                             Localizer.Get("fief_auction_bid_done", auction.SettlementName, amount)));
                         return;
@@ -191,7 +214,7 @@ namespace CalradiaRoundtable.UI
             Kingdom kingdom, KingdomState state, FiefAuctionState auction, Clan playerClan, int targetBid)
         {
             int gap = targetBid - playerClan.Gold;
-            if (gap <= 0) { FiefAuctionEngine.PlaceBid(auction, playerClan, targetBid); return; }
+            if (gap <= 0) { PlacePlayerBid(auction, playerClan, targetBid); return; }
 
             if (M2Ui.Enabled)
             {
@@ -216,7 +239,7 @@ namespace CalradiaRoundtable.UI
                     OnConfirm = ids =>
                     {
                         if (FiefAuctionEngine.ApplyFiefLoan(state, playerClan, auction, gap))
-                            FiefAuctionEngine.PlaceBid(auction, playerClan, targetBid);
+                            PlacePlayerBid(auction, playerClan, targetBid);
                     },
                     OnCancel = () => { },
                 });
@@ -233,10 +256,22 @@ namespace CalradiaRoundtable.UI
                 () =>
                 {
                     if (FiefAuctionEngine.ApplyFiefLoan(state, playerClan, auction, gap))
-                        FiefAuctionEngine.PlaceBid(auction, playerClan, targetBid);
+                        PlacePlayerBid(auction, playerClan, targetBid);
                 },
                 () => { },
                 ""), true, false);
+        }
+
+        /// <summary>
+        /// 玩家出价落库：按开关分派到**密封制**（<c>PlaceSealedBid</c>，不校验高低）
+        /// 或旧的"必须压过当前最高价"制（<c>PlaceBid</c>）。
+        /// </summary>
+        private static void PlacePlayerBid(FiefAuctionState auction, Clan clan, int amount)
+        {
+            if (FiefAuctionEngine.V2Enabled)
+                FiefAuctionEngine.PlaceSealedBid(auction, clan, amount, false);
+            else
+                FiefAuctionEngine.PlaceBid(auction, clan, amount);
         }
 
         private static string ClanName(string clanId)

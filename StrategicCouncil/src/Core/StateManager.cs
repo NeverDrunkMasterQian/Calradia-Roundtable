@@ -171,6 +171,56 @@ namespace CalradiaRoundtable.Core
             return rec;
         }
 
+        /// <summary>该家族当前不忠值（无记录视为 0）。只读查询，不产生副作用。</summary>
+        public static float GetDisloyalty(KingdomState state, Clan clan)
+        {
+            if (state?.ObedienceRecords == null || clan == null) return 0f;
+            var rec = state.ObedienceRecords.FirstOrDefault(r => r.ClanId == clan.StringId);
+            return rec?.DisloyaltyScore ?? 0f;
+        }
+
+        /// <summary>
+        /// 是否因不忠而**失去申领封地的资格**（门槛＝<see cref="DisloyaltyFiefThreshold"/>，与褫夺同源）。
+        ///
+        /// 失格者不是"永远没地"：君主仍可主动恩赐，但只能给"最低标准"的那份
+        /// （见 <c>FiefAuctionEngine.GrantSettlementTo</c>）。判断口径只此一处，
+        /// 申领三入口（御前会议 / 玩家申领 / AI 封臣申领）与分封候选全部读它。
+        /// </summary>
+        public static bool IsDisloyalToClaim(KingdomState state, Clan clan)
+            => GetDisloyalty(state, clan) >= DisloyaltyFiefThreshold;
+
+        /// <summary>
+        /// 因**立功**而下调不忠（2026-09-16 新增）。
+        ///
+        /// 补的正是这个缺口：此前不忠只有两个下降通道——每日自然恢复 −0.01、被褫夺封地 −3（惩罚），
+        /// **没有任何一条是为"立功"准备的**。于是公式里只剩"国家动员"这类**与个人无关**的量在推高不忠
+        /// （大远征期 全体封臣 +0.05/天，净 +0.04/天，200 天必到 8），玩家连年参战也改不动分数，
+        /// 只能眼看它爬到 8 被抄家。这就是"我全程参战却莫名其妙不忠"的死结——
+        /// 不是判定错了，而是**"参战"这个行为在公式里根本没有位置**。
+        ///
+        /// 与 <c>FiefAuctionEngine.AddDisloyalty</c> 相对：那条记的是**过失**，这条记的是**功劳**；
+        /// 两者都落进 <see cref="ClanObedienceRecord.Violations"/>，事后可追溯分数的来龙去脉。
+        /// </summary>
+        public static void ReduceDisloyalty(KingdomState state, Clan clan, float amount,
+            string reasonKey, string settlementName)
+        {
+            if (state == null || clan == null || amount <= 0f) return;
+
+            var rec = GetOrCreateRecord(state, clan);
+            float prev = rec.DisloyaltyScore;
+            if (prev <= 0f) return;                        // 本就清白，不必记流水
+
+            float next = Clamp(prev - amount, 0f, 10f);
+            rec.DisloyaltyScore = next;
+
+            rec.Violations.Add(ViolationEntry.Create(
+                reasonKey, amount, ViolationEntry.Text(settlementName ?? "")));
+
+            RoundtableDiagnostics.Log(
+                $"[战功] {clan.Kingdom?.Name} 的 {clan.Name} 于「{settlementName}」立功，"
+                + $"不忠 {prev:F1} → {next:F1}");
+        }
+
         /// <summary>
         /// 不忠值：与统治家族关系差、小家族、低阶、战争损耗 → 上升；和平与好关系 → 回落。
         /// 上穿 5 时广播 OnTreasonDetected（每次越过仅一次，避免重复预警）。
@@ -186,15 +236,29 @@ namespace CalradiaRoundtable.Core
             float delta = (0f - rel) * 0.0006f;                          // 关系差→升；好→降
             if (clan.IsMinorFaction) delta += 0.01f;
             delta += System.Math.Max(0, 4 - clan.Tier) * 0.004f;         // 低阶更易不满
-            if (atWar) delta += 0.03f * intensity;                      // 高动员战争损耗加压
+            // ── 国家层面的加压：与"你个人出没出力"无关的那一部分（2026-09-16 重构）──
+            //
             // 高动员本身即令封臣不满（征兵、征税、军役），不限于交战中——
             // 此前仅由 atWar 触发，导致"决议已下但尚未开战"的空窗期毫无政治代价
             // 国家行为规则（变更案 §5）：不忠累积速率按战略文化缩放（如巴旦尼亚 0.8——封臣更能忍）
             // 政体（2026-09-11）：不忠累积速率 ÷ 政体系数——专制 ×1.15（高压政治，不满积累更快）、
             // 联邦 ×0.70（中央本就管不细，离心的日常表现不被记为不忠）。
-            delta += MobilizationDisloyaltyPerDay * intensity * CostScale
-                     * StrategicCultureFactory.Get(kingdom).DisloyaltyAccumulationRate
-                     * RoundtableEngine.GetGovernment(kingdom).DisloyaltyScale;
+            //
+            // 之所以把它抽成独立一项再判断豁免：这两项先前是**无条件**加在每个人头上的
+            // （战争期合计 +0.08/天），而个人项只有"与君主关系 / 小家族 / 低阶"。
+            // 结果是**连年征战者与在家躺着的人在分数上完全一样**——玩家"我全程带军团，
+            // 却越来越不忠"的死结正在这里：不是判定错了，而是他出的力**在公式里没有任何位置**。
+            float nationalPressure = MobilizationDisloyaltyPerDay * intensity * CostScale
+                                     * StrategicCultureFactory.Get(kingdom).DisloyaltyAccumulationRate
+                                     * RoundtableEngine.GetGovernment(kingdom).DisloyaltyScale;
+            if (atWar) nationalPressure += 0.03f * intensity;            // 高动员战争损耗加压
+
+            // 近期参过战的人免缴这份"与己无关"的税：他已经在为这场战争流血了。
+            // 只免**国家层面**——"与君主关系差""小家族""低阶"这些**个人**因素照算，
+            // 否则就成了"打过仗就永远不会不忠"。窗口见 WarMeritTracker.LoyaltyCreditDays。
+            if (WarMeritTracker.HasActiveLoyaltyCredit(clan)) nationalPressure = 0f;
+
+            delta += nationalPressure;
             delta -= 0.01f;                                              // 自然恢复（和平/好关系时净回落）
 
             // 国家精神低落时封臣更易离心：只放大不忠的**上升**部分
@@ -221,11 +285,20 @@ namespace CalradiaRoundtable.Core
             // 旧实现把它放在上面那个 if 里：可越线那一刻分数刚过阈值，远达不到 ConfiscateThreshold(8)，
             // 而越线后条件不再成立 → **整条"剥夺封地"永远不会触发**（死代码）。
             // 现改为每次结算后检查：达 8 即剥夺一处封地，剥夺后分数回落 3，自然形成冷却。
-            if (next >= ConfiscateThreshold) ApplyTreasonConsequence(kingdom, state, clan, rec);
+            if (next >= DisloyaltyFiefThreshold) ApplyTreasonConsequence(kingdom, state, clan, rec);
         }
 
-        /// <summary>不忠达到此值（0-10）时，君主将剥夺其封地。</summary>
-        private const float ConfiscateThreshold = 8f;
+        /// <summary>
+        /// 不忠越线值（0-10）：达到此值，家族**既被君主褫夺一处封地、也失去申领封地的资格**。
+        ///
+        /// 两个后果刻意共用同一门槛（2026-09-16 玩家反馈裁定）：会被抄家的家族，
+        /// 本就不该还能张口要城——此前申领不看不忠，导致"申领获批 → 次日被褫夺 → 城回王室 →
+        /// 再申领同一座 → 再被夺"的空转（实测 07:11 获批、07:12 就被抄走）。
+        ///
+        /// 申领侧一律走 <see cref="IsDisloyalToClaim"/>，褫夺侧见 <see cref="ApplyTreasonConsequence"/>；
+        /// 改这里即两处同时生效，不要再各写一份 8。
+        /// </summary>
+        public const float DisloyaltyFiefThreshold = 8f;
 
         /// <summary>每次剥夺后不忠回落多少——既是惩罚，也避免一天抄一次家。</summary>
         private const float ConfiscateRelief = 3f;
@@ -243,7 +316,7 @@ namespace CalradiaRoundtable.Core
             ClanObedienceRecord rec)
         {
             if (state == null || clan == null || rec == null) return;
-            if (rec.DisloyaltyScore < ConfiscateThreshold) return;
+            if (rec.DisloyaltyScore < DisloyaltyFiefThreshold) return;
             if (kingdom?.RulingClan?.Leader == null || clan == kingdom.RulingClan) return;   // 君主不抄自己
 
             var fief = clan.Fiefs != null && clan.Fiefs.Count > 0 ? clan.Fiefs[0] : null;

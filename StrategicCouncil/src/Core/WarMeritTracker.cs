@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.MapEvents;
+using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.CampaignSystem.Settlements;
+
+namespace CalradiaRoundtable.Core
+{
+    /// <summary>
+    /// 战功账本（2026-09-16 新增）：**真实战功**，来源是原生 `MapEvent` 结算。
+    ///
+    /// **为什么必须要有它**：此前 <c>FiefAuctionEngine.RankContributors</c> 用「家族影响力」近似战功
+    /// （原注释自认"真实战功需挂原生战斗事件统计（P2 后续可换）"）。后果是**"参战"这个行为在系统里
+    /// 根本不存在**——榜单只看 <c>Clan.Influence</c>，影响力最高的君主永远是"战功第一"
+    /// （实测日志：`战功第一：珀特洛斯`/`戴·梅罗克`/`科穆诺斯` 全是各国君主）。
+    /// 玩家反馈"全程带军团攻城，君主就是不给城"即源于此：他把仗打完了，系统却从未看见。
+    ///
+    /// **本类做三件事**：
+    ///   1. 如实记下「谁在哪场据点战出了多少力」（取原生 `ContributionToBattle`），
+    ///      供分封排序消费——论功行赏从此有据；
+    ///   2. 参战即降不忠（<see cref="SiegeParticipationRelief"/>）——出力有了政治回报。
+    ///      此前不忠只有两个下降通道：每日自然恢复 −0.01、被褫夺封地 −3（惩罚），
+    ///      **没有任何一条是为"立功"准备的**，这正是玩家"越打越不忠"的死结；
+    ///   3. 记「参战信用」（<see cref="HasActiveLoyaltyCredit"/>）——出过力的人在一段时间内
+    ///      免缴每日的**国家层面**不忠加压（动员/交战两项）。只有第 2 条仍不够：
+    ///      那两项战争期合计 +0.08/天，一次 −1 只抵得上十几天，连年征战照样被推到越线。
+    ///
+    /// **刻意不进存档**：与 `FiefAuctionState` 同一取舍（变更案 §7.1）。读档后未结算的战功丢失，
+    /// 分封排序回落到影响力口径（见 `RankContributors` 的兜底分支）。相比"读档卡死"，
+    /// 宁可丢一次战功——这与本仓库既有的持久化纪律一致。
+    /// </summary>
+    internal static class WarMeritTracker
+    {
+        /// <summary>据点战参战的不忠回落（每场）。连打数城可把越线的不忠拉回线下。</summary>
+        private const float SiegeParticipationRelief = 1f;
+
+        /// <summary>参战记功的下限门槛：贡献或投入兵力为 0 的"挂名部队"不计。</summary>
+        private const int MinParticipatingTroops = 1;
+
+        /// <summary>
+        /// 「参战信用」的有效天数（2026-09-16）：这期间该家族免缴每日的**国家层面加压**
+        /// （动员 + 交战两项，见 <c>StateManager.UpdateClanLoyalty</c>）。
+        ///
+        /// 为什么非要有它：那两项在战争期合计 +0.08/天，且**与"谁出了力"毫无关系**——
+        /// 个人项只有"与君主关系 / 小家族 / 低阶"。连年征战者与在家躺着的人在分数上完全一样，
+        /// 于是"打生打死"反而纯亏：你打你的，分数照涨，到头来照样被抄家。
+        /// 让出过力的人在这段时间里免缴，才谈得上"出力有回报"。
+        /// </summary>
+        private const int LoyaltyCreditDays = 60;
+
+        /// <summary>settlementId → (clanId → 战功权重)。同城再战即覆盖，只留最近一场。</summary>
+        private static readonly Dictionary<string, Dictionary<string, int>> SiegeMerits
+            = new Dictionary<string, Dictionary<string, int>>();
+
+        /// <summary>clanId → 最近一次参战的地图日（<see cref="HasActiveLoyaltyCredit"/> 的判据）。</summary>
+        private static readonly Dictionary<string, int> LastFoughtDay = new Dictionary<string, int>();
+
+        /// <summary>清空账本（开局/读档时调用，避免上一战局的战功残留）。</summary>
+        public static void Reset()
+        {
+            SiegeMerits.Clear();
+            LastFoughtDay.Clear();
+        }
+
+        /// <summary>
+        /// 该家族是否持有**参战信用**：近期上过据点战场，则在 <see cref="LoyaltyCreditDays"/>
+        /// 天内免缴国家层面的每日不忠加压（"与君主关系差"这类个人因素照算，不在豁免之列）。
+        /// </summary>
+        public static bool HasActiveLoyaltyCredit(Clan clan)
+        {
+            if (clan == null) return false;
+            if (!LastFoughtDay.TryGetValue(clan.StringId, out int day)) return false;
+            return RoundtableEngine.CurrentDay - day <= LoyaltyCreditDays;
+        }
+
+        /// <summary>
+        /// 战斗结束挂点（订阅 <c>CampaignEvents.MapEventEnded</c>）。
+        /// 全程 try/catch 兜底：观测类逻辑异常绝不允许从事件链里抛出而波及原生结算。
+        /// </summary>
+        public static void OnMapEventEnded(MapEvent mapEvent)
+        {
+            try
+            {
+                HandleMapEventEnded(mapEvent);
+            }
+            catch (Exception ex)
+            {
+                RoundtableDiagnostics.LogError($"[战功] 结算异常：{ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 取一座城最近一场据点战的战功榜（`clanId` 按战功降序）。
+        /// 只保留仍属该王国的家族——攻城后到分封间隔数日，期间可能有家族易主，
+        /// 不存在的成员不该出现在候选里。
+        /// </summary>
+        public static List<string> RankByMerit(Kingdom kingdom, Settlement settlement)
+        {
+            var result = new List<string>();
+            if (kingdom == null || settlement == null) return result;
+            if (!SiegeMerits.TryGetValue(settlement.StringId, out var merits) || merits.Count == 0) return result;
+
+            var valid = new HashSet<string>(
+                kingdom.Clans.Where(c => c?.Leader != null).Select(c => c.StringId));
+
+            return merits
+                .Where(kv => kv.Value > 0 && valid.Contains(kv.Key))
+                .OrderByDescending(kv => kv.Value)
+                .Select(kv => kv.Key)
+                .Take(5)
+                .ToList();
+        }
+
+        private static void HandleMapEventEnded(MapEvent e)
+        {
+            var settlement = e?.MapEventSettlement;
+            if (settlement == null) return;   // 只记据点战（攻城/突围/守城）；野战不计功
+
+            var clans = new Dictionary<string, Clan>();
+            var attackerMerits = new Dictionary<string, int>();
+
+            CollectSide(e?.AttackerSide, clans, attackerMerits);   // 攻方：既记功也降不忠
+            CollectSide(e?.DefenderSide, clans, null);             // 守方：只降不忠
+
+            if (clans.Count == 0) return;
+
+            // 战功榜**只收攻方**：城池易主只可能由攻方拿下，分封排序要的正是这份名单。
+            if (attackerMerits.Count > 0)
+                SiegeMerits[settlement.StringId] = attackerMerits;
+
+            // 不忠回落则对**攻守双方**都生效——守土同样是忠。
+            // 只认攻方是先前版本的漏项：玩家派兵守住自己的城，同样出了力，却拿不到任何回报，
+            // 与"我打生打死系统看不见"是同一个病。
+            string name = settlement.Name?.ToString() ?? settlement.StringId;
+            int today = RoundtableEngine.CurrentDay;
+            foreach (var clan in clans.Values)
+            {
+                if (clan == clan.Kingdom?.RulingClan) continue;   // 君主不记（其不忠无意义）
+                LastFoughtDay[clan.StringId] = today;             // 记下参战信用，供每日不忠结算豁免加压
+                var state = RoundtableEngine.GetState(clan.Kingdom);
+                StateManager.ReduceDisloyalty(
+                    state, clan, SiegeParticipationRelief, "violation_merit_siege", name);
+            }
+        }
+
+        /// <summary>
+        /// 收拢一方的参战家族。<paramref name="merits"/> 非空时同时登记战功权重
+        /// （实打实的贡献为主、投入兵力为次，保证纯围城这种贡献为 0 的情形也有次序）。
+        /// </summary>
+        private static void CollectSide(MapEventSide side, Dictionary<string, Clan> clans,
+            Dictionary<string, int> merits)
+        {
+            if (side?.Parties == null) return;
+
+            foreach (var eventParty in side.Parties)
+            {
+                var clan = ResolveClan(eventParty?.Party);
+                if (clan?.Kingdom == null) continue;
+
+                int contribution = eventParty.ContributionToBattle;
+                int troops = eventParty.ParticipatingTroopCount;
+
+                // 把部队拉到城下的就算参战（贡献可能因自动结算而为 0），
+                // 但"一个人头都没出"的挂名部队不算。
+                if (contribution <= 0 && troops < MinParticipatingTroops) continue;
+
+                clans[clan.StringId] = clan;
+
+                if (merits == null) continue;
+                int weight = Math.Max(contribution, 0) * 1000 + Math.Max(troops, 0);
+                merits[clan.StringId] = merits.TryGetValue(clan.StringId, out var prev)
+                    ? prev + weight
+                    : weight;
+            }
+        }
+
+        /// <summary>
+        /// 从原生 party 解析所属家族。两条路都试：正规军走 <c>MobileParty.ActualClan</c>，
+        /// 据点/其他类型的 party（无 MobileParty）回落到 <c>Owner</c> 英雄的家族。
+        /// </summary>
+        private static Clan ResolveClan(PartyBase party)
+        {
+            if (party == null) return null;
+            var mobile = party.MobileParty;
+            if (mobile?.ActualClan != null) return mobile.ActualClan;
+            return party.Owner?.Clan;
+        }
+    }
+}

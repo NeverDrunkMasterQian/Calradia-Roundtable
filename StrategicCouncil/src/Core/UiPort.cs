@@ -32,6 +32,16 @@ namespace CalradiaRoundtable.Core
         /// <summary>请求弹出封臣角逐界面（玩家参与申领）。</summary>
         void RequestFiefContest(Kingdom kingdom, KingdomState state, FiefAuctionState auction);
 
+        /// <summary>
+        /// 请求玩家就**桌下交易**表态（变更案 v1.4.0 §五「新端口」）：
+        /// 玩家在角逐场上时，收谁的钱、买谁退出，由玩家自己在界面里勾选确认。
+        ///
+        /// 与 <see cref="RequestFiefContest"/> 分开，是因为两者语义不同：后者是"展开角逐"，
+        /// 本节是"桌上价格已定、只剩桌下交换"——共用一个端口会让"角逐是否已展开"无从判断，
+        /// 而 V2 桌下**只做交易、不落槌**，必须能单独识别。
+        /// </summary>
+        void RequestFiefBackroom(Kingdom kingdom, KingdomState state, FiefAuctionState auction);
+
         /// <summary>通知玩家"某城开始竞标"（每场只通知一次，绝不代玩家出价）。</summary>
         void NotifyFiefAuction(Kingdom kingdom, KingdomState state, FiefAuctionState auction);
 
@@ -68,6 +78,9 @@ namespace CalradiaRoundtable.Core
 
         public static void RequestFiefContest(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
             => _port?.RequestFiefContest(kingdom, state, auction);
+
+        public static void RequestFiefBackroom(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
+            => _port?.RequestFiefBackroom(kingdom, state, auction);
 
         public static void NotifyFiefAuction(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
             => _port?.NotifyFiefAuction(kingdom, state, auction);

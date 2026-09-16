@@ -86,6 +86,51 @@ namespace CalradiaRoundtable.Models
 
         /// <summary>可被收买的"心理价位"；荣誉型不吃这套，记为 0 表示不可收买。</summary>
         public int BuyoutPrice { get; set; }
+
+        // ── 变更案 v1.4.0（密封出价 · 桌下交易）────────────────────────────────
+        // 以下字段随 FiefAuctionState 一起**不进存档**（见 FiefAuctionState 类注释）。
+
+        /// <summary>本家的密封出价（家族资金 × 10%）。各写各的，不再互相覆盖。</summary>
+        public int BidAmount { get; set; }
+
+        /// <summary>该出价是否动用了军功贷款（仅用于展示与日志）。</summary>
+        public bool BidFromLoan { get; set; }
+
+        /// <summary>别人为我（让位者）开出的最高让位费。</summary>
+        public int YieldOffer { get; set; }
+    }
+
+    /// <summary>
+    /// 分封角逐的阶段（变更案 v1.4.0）。
+    ///
+    /// **刻意不作为存档字段**：其取值完全由"距 AuctionStartDay 的天数 + GrantMode"推出
+    /// （见 <c>FiefAuctionEngine.PhaseOf</c>），是**派生值**——
+    /// 与 FiefAuctionState 不进存档的取舍一脉相承，也顺带消灭了"阶段没推进"这类卡死 bug。
+    ///
+    /// 只有**拍卖**分支会走完整六段；免费分封 / 君主留下两条路径在 Propose 定完即分流。
+    /// </summary>
+    public enum FiefAuctionPhase
+    {
+        /// <summary>已排期，未到分封圆桌日。</summary>
+        Scheduled = 0,
+
+        /// <summary>分封圆桌：君主定处置方式（免费 / 拍卖 / 留下）。</summary>
+        Propose = 1,
+
+        /// <summary>密封出价（一轮）：各家各写各的，互不覆盖。</summary>
+        Bidding = 2,
+
+        /// <summary>公开出价：把各家报价摊开（写日志、可展示）。</summary>
+        Reveal = 3,
+
+        /// <summary>桌下交易：双向收买 + 私盟让位 + 提价。</summary>
+        Backroom = 4,
+
+        /// <summary>呈递方案：把剩余角逐者与得分摆给君主。</summary>
+        Present = 5,
+
+        /// <summary>君主决断：定得主、付款、关系奖惩、充数判定。</summary>
+        Decide = 6,
     }
 
     /// <summary>
@@ -164,6 +209,28 @@ namespace CalradiaRoundtable.Models
 
         /// <summary>是否已向玩家弹过出价界面——避免同一场竞标反复弹窗。</summary>
         public bool PlayerNotified { get; set; }
+
+        // ── 变更案 v1.4.0：六段状态机的一次性动作守卫 ──────────────────────────
+        // 阶段本身是**派生值**（见 FiefAuctionEngine.PhaseOf），不落盘；
+        // 下面这些标志只负责"某个阶段的一次性动作是否已做过"，同样**不进存档**。
+
+        /// <summary>密封出价是否已收集完毕（Bidding → Reveal 的门）。</summary>
+        public bool BiddingDone { get; set; }
+
+        /// <summary>出价是否已公开写日志（避免每日重写 Reveal 日志）。</summary>
+        public bool RevealLogged { get; set; }
+
+        /// <summary>呈递方案是否已生成（避免每日重算 Present）。</summary>
+        public bool ProposalBuilt { get; set; }
+
+        /// <summary>
+        /// 桌下交易是否已收口（Backroom 的一次性动作守卫）。
+        ///
+        /// 与 `BiddingDone` 分开记：这一段既可能由每日 tick 直接跑完（玩家没参拍），
+        /// 也可能先把角逐会议弹给玩家、等其回调再跑（见 `FiefAuctionEngine.ResolveBackroomV2`），
+        /// 两条路径都必须**恰好收口一次**。
+        /// </summary>
+        public bool BackroomDone { get; set; }
     }
 
     /// <summary>一次出价记录。</summary>

@@ -556,6 +556,13 @@ namespace CalradiaRoundtable.Core
             // —— 分封引擎：玩家提示 / 受封缘由 / 退赛缘由（2026-09-13 批次 2b）——
             // 受封缘由（grant_reason_*）由调用方解析后作为"显示文案"传入 GrantFree，
             // 御前会议 UI 侧亦沿用同一语义（传 fief_council_grant_source 的解析结果）。
+            // —— 不忠越线：失申领 / 失竞标资格（2026-09-16 裁定，门槛与褫夺同源）——
+            ["fief_notify_claim_blocked_disloyal"] = "[分封] 你的家族不忠已达 {0}，君主不再受理申领。封地此后只能由君主恩赐。",
+            ["fief_notify_bid_blocked_disloyal"] = "[分封] 你的家族不忠已达 {0}，已无竞标资格。",
+            ["fief_notify_grant_no_land_disloyal"] = "[分封] 你的家族不忠越线，而 {0} 名下已无地可赐，本次不予分封。",
+            ["fief_notify_grant_lowest_disloyal"] = "[分封] 因你的家族不忠，{0} 未赐「{2}」，改赐王室评估价最低的「{1}」。",
+            ["fief_council_claim_blocked_hint"] = "不忠 {0}：无权申领",
+            ["fief_council_claim_blocked_detail"] = "你的家族不忠已达 {0}（门槛 {1}），君主不再受理申领；封地此后只能由君主恩赐，且只给王室评估价最低的一座。",
             ["fief_notify_claim_rejected"] = "[分封] {0} 驳回你对「{1}」的申领（与君主关系 {2}，需 {3}）。",
             ["fief_notify_granted_player"] = "[分封] {0} 将「{1}」赐予你的家族（{2}）。",
             ["grant_reason_merit"] = "论功行赏",
@@ -564,6 +571,7 @@ namespace CalradiaRoundtable.Core
             ["fief_withdraw_same_faction"] = "与 {0} 同属一派，主动让位",
             ["fief_withdraw_relation"] = "与 {0} 关系甚好（{1}），主动让位",
             ["fief_withdraw_buyout"] = "被 {0} 以 {1} 第纳尔收买",
+            ["fief_withdraw_pact"] = "与 {0} 有私盟，私盟让位",
             // —— 叛国处置（StateManager）：玩家被封地时的播报（2026-09-13 批次 2b）——
             ["notify_treason_confiscated"] = "[叛国] 你的「{0}」被 {1} 剥夺——不忠过甚的代价。",
             // —— prefab 静态标签（原写死在 GUI/Prefabs/*.xml 的 Text="" 里，改由代码注入）——
@@ -586,6 +594,10 @@ namespace CalradiaRoundtable.Core
             ["violation_at_war"] = "交战中",
             ["violation_at_peace"] = "和平",
             ["violation_confiscate"] = "图谋不轨，被剥夺「{0}」",
+            // 立功减项（2026-09-16）：与上面几条"过失加分"相对，这两条是**扣分**，
+            // 让"参战出力"在明细里看得见——此前它根本不存在。
+            ["violation_merit_siege"] = "参战攻城「{0}」，忠勤抵过",
+            ["violation_merit_top"] = "攻城战功第一「{0}」，忠勤抵过",
             ["violation_reform"] = "政体改革（{0} → {1}）",
             // 品牌名：MOD 自绘内容的署名（Harmony 补丁说明行经 RoundtableConstants.ModName 转发）。
             // 注意：MCM 面板标题**不**走这里——它走游戏本地化键 crt_panel_title（见 RoundtableSettings）。
@@ -1119,6 +1131,13 @@ namespace CalradiaRoundtable.Core
             ["dr_cost_pay_mixed"] = "{0} denars + {1} influence",
             ["dr_pay_unpayable"] = "none (the requester cannot pay)",
             // —— Fief engine: player notices / grant reasons / withdrawal reasons (2026-09-13, batch 2b) ——
+            // —— Past the disloyalty line: no claim / no bidding (2026-09-16 ruling, same threshold as confiscation) ——
+            ["fief_notify_claim_blocked_disloyal"] = "[Fief] Your clan's disloyalty has reached {0}; the ruler no longer accepts claims. Holdings can only come from the ruler's grace.",
+            ["fief_notify_bid_blocked_disloyal"] = "[Fief] Your clan's disloyalty has reached {0}; you are no longer eligible to bid.",
+            ["fief_notify_grant_no_land_disloyal"] = "[Fief] Your clan is past the disloyalty line and {0} has no land left to bestow; no grant this time.",
+            ["fief_notify_grant_lowest_disloyal"] = "[Fief] Because your clan is disloyal, {0} did not bestow \"{2}\" and instead granted the least valuable crown holding, \"{1}\".",
+            ["fief_council_claim_blocked_hint"] = "Disloyalty {0}: not eligible",
+            ["fief_council_claim_blocked_detail"] = "Your clan's disloyalty has reached {0} (threshold {1}); the ruler no longer accepts claims. Holdings can only come from the ruler's grace, and only the least valuable crown holding.",
             ["fief_notify_claim_rejected"] = "[Fief] {0} has rejected your claim to \"{1}\" (relation with the ruler {2}, needs {3}).",
             ["fief_notify_granted_player"] = "[Fief] {0} has granted \"{1}\" to your clan ({2}).",
             ["grant_reason_merit"] = "reward for merit",
@@ -1127,6 +1146,7 @@ namespace CalradiaRoundtable.Core
             ["fief_withdraw_same_faction"] = "in the same faction as {0}; yields the seat",
             ["fief_withdraw_relation"] = "on good terms with {0} ({1}); yields the seat",
             ["fief_withdraw_buyout"] = "bought off by {0} for {1} denars",
+            ["fief_withdraw_pact"] = "holds a private pact with {0}; yields the seat",
             // —— Treason handling (StateManager): notice when the player is stripped (2026-09-13, batch 2b) ——
             ["notify_treason_confiscated"] = "[Treason] Your \"{0}\" has been stripped by {1} - the price of disloyalty.",
             // —— Static labels that used to live in GUI/Prefabs/*.xml Text="" (now injected from code) ——
@@ -1149,6 +1169,10 @@ namespace CalradiaRoundtable.Core
             ["violation_at_war"] = "at war",
             ["violation_at_peace"] = "at peace",
             ["violation_confiscate"] = "Plotting against the realm - \"{0}\" was stripped",
+            // Merit offsets (2026-09-16): the two below are the only *credit* entries -
+            // they exist so that "I fought" finally shows up in the ledger.
+            ["violation_merit_siege"] = "Loyal service at the siege of \"{0}\"",
+            ["violation_merit_top"] = "Ranked first in war merit at \"{0}\"",
             ["violation_reform"] = "Government reform ({0} -> {1})",
             // Mod brand name: the mod's own self-attribution (Harmony patch explanation lines forward it
             // through RoundtableConstants.ModName). The MCM panel title does NOT use this - see the

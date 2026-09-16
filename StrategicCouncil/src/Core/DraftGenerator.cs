@@ -241,13 +241,9 @@ namespace CalradiaRoundtable.Core
             {
                 var w = RoundtableEngine.GetClanTraitWeights(clan).Spread(DecisionSpreadFactor);
 
-                MobilizationLevel best = MobilizationLevel.Build;
-                float bestFit = -1f;
-                foreach (var p in DraftProfiles)
-                {
-                    float fit = w.Dot(p.Value);
-                    if (fit > bestFit) { bestFit = fit; best = p.Key; }
-                }
+                // 决策模块（变更案 v1.3.0）：与家族提案、国情倾向同口径
+                var best = DecisionModule.PickBest(w, DraftProfiles.Keys, k => DraftProfiles[k],
+                    MobilizationLevel.Build, out _);
 
                 counts.TryGetValue(best, out int c);
                 counts[best] = c + 1;
@@ -434,20 +430,12 @@ namespace CalradiaRoundtable.Core
             // 提案被静默忽略、且因"未采纳"不收费，表现为**"提了等于没提"**（对玩家尤其困惑）。
             var available = kingdom != null ? GetAvailableResolutions(kingdom) : null;
 
-            MobilizationLevel best = MobilizationLevel.Build;
-            float bestFit = -1f;
-            foreach (var profile in DraftProfiles)
-            {
-                if (defensive && IsOffensive(profile.Key)) continue;
-                if (available != null && !available.Contains(profile.Key)) continue;
-                float fit = weights.Dot(profile.Value);
-                if (fit > bestFit)
-                {
-                    bestFit = fit;
-                    best = profile.Key;
-                }
-            }
-            return best;
+            // 候选过滤是**业务规则**（战后只守不攻 / 本国战略文化不可选），故留在调用方；
+            // 打分与选取交给决策模块（变更案 v1.3.0），与国情倾向、族性诊断同口径。
+            var candidates = DraftProfiles.Keys.Where(k =>
+                !(defensive && IsOffensive(k)) && (available == null || available.Contains(k)));
+            return DecisionModule.PickBest(weights, candidates, k => DraftProfiles[k],
+                MobilizationLevel.Build, out _);
         }
 
         /// <summary>
@@ -611,7 +599,7 @@ namespace CalradiaRoundtable.Core
         /// **不用于** <see cref="NationalAlignment"/>。后者是给「逆势提案代价」定价的**度量**，
         /// 度量应保持真实；若一并放大，就会与代价乘子的强度重复叠加、双双顶到钳位，玩家只看到"一律最贵"。
         /// </summary>
-        private static float DecisionSpreadFactor
+        internal static float DecisionSpreadFactor
         {
             get
             {
@@ -818,19 +806,10 @@ namespace CalradiaRoundtable.Core
             // 和平期 / 战后：国情倾向同样收敛到建设与防御
             bool defensive = IsDefensiveMood(FindKingdom(state?.KingdomId), state);
 
-            MobilizationLevel best = MobilizationLevel.Build;
-            float bestFit = -1f;
-            foreach (var profile in DraftProfiles)
-            {
-                if (defensive && IsOffensive(profile.Key)) continue;
-                float fit = weights.Dot(profile.Value);
-                if (fit > bestFit)
-                {
-                    bestFit = fit;
-                    best = profile.Key;
-                }
-            }
-            return best;
+            // 决策模块（变更案 v1.3.0）：与家族提案、族性诊断同口径
+            var candidates = DraftProfiles.Keys.Where(k => !(defensive && IsOffensive(k)));
+            return DecisionModule.PickBest(weights, candidates, k => DraftProfiles[k],
+                MobilizationLevel.Build, out _);
         }
 
         /// <summary>决议的人类可读摘要，用于游戏内提示与日志。</summary>

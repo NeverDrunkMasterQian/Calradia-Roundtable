@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.MapEvents;      // MapEvent：战功账本订阅据点战结算
 using TaleWorlds.CampaignSystem.Settlements;   // Settlement：读档恢复决议时按 StringId 解析目标据点
 using TaleWorlds.SaveSystem;                   // IDataStore：选择性持久化
 using CalradiaRoundtable.Core.Settings;
@@ -60,6 +61,13 @@ namespace CalradiaRoundtable.Core
         public override void RegisterEvents()
         {
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
+
+            // 战功账本（2026-09-16）：据点战一结束就记功，并据此下调参战家族的不忠。
+            //
+            // 挂在这里而非 RoundtableObserver：记功会**直接改不忠值**（参战 −1），
+            // 属于"状态变更"而不是"观测"，与 Observer 的只读职责分开——
+            // 免得后人以为观察者不该写状态，把这个订阅挪走而悄悄掐断战功来源。
+            CampaignEvents.MapEventEnded.AddNonSerializedListener(this, WarMeritTracker.OnMapEventEnded);
         }
 
         /// <summary>
@@ -489,6 +497,14 @@ namespace CalradiaRoundtable.Core
                     foreach (var auction in state.ActiveAuctions.Values.ToList())
                     {
                         if (auction.Finalized) continue;
+
+                        // 变更案 v1.4.0：开关打开时改走「六段状态机」（默认关闭，旧轨一行未删）
+                        if (FiefAuctionEngine.V2Enabled)
+                        {
+                            FiefAuctionEngine.TickAuctionV2(kingdom, state, auction, today);
+                            continue;
+                        }
+
                         if (today < auction.AuctionStartDay) continue;          // 尚未到分封圆桌日
 
                         // 第一步：召开分封圆桌，决定处置方式（免费分封 / 拍卖 / 君主留下）

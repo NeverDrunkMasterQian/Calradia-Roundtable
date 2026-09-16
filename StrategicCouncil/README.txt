@@ -1,5 +1,5 @@
 ============================================
- 卡拉迪亚圆桌会议 (Calradia Roundtable)  v1.0.0
+ 卡拉迪亚圆桌会议 (Calradia Roundtable)  v1.1.0
 ============================================
 
 一、这是什么
@@ -88,14 +88,14 @@
   - 本 MOD 采用选择性持久化：国民度四项、当前决议、开会计时、军功贷款、家族不忠记录会随存档保存
     （读档不清零，否则长期战争的代价可被反复读档洗掉）；进行中的竞标、战线偏好等运行期状态不保存。
     代价：MOD 停用后存档里这部分数据无法再反序列化，需彻底拔模时请趁仍启用另存一份干净存档。
-  - 本版为正式 v1.0.0。开发期存档记录的模组版本为 v1.1.0.0，与本版不一致
-    会在读档时提示"模组不匹配"；公测建议新开档。
+  - 本版为正式 v1.1.0。存档结构未变：记录 v1.0.0.0 的旧档仍可继续读入，
+    但读档时会弹一次"模组不匹配"提示，属预期行为，无需新开档。
   - 日志文件（如需排查）：
     Modules\CalradiaRoundtable\bin\Win64_Shipping_Client\council_debug.log
     （需在 MCM 中开启"详细日志"；council_observe.log 始终输出）
 
 ============================================
- English  |  Calradia Roundtable  v1.0.0
+ English  |  Calradia Roundtable  v1.1.0
 ============================================
 
 1. WHAT IS THIS
@@ -222,9 +222,9 @@ In game, press ESC -> Mod Options -> "Calradia Roundtable" to adjust:
     Trade-off: once the mod is disabled, that part of the save can no longer
     be deserialised - if you intend to remove the mod for good, save a clean
     copy while it is still enabled.
-  - This is the official v1.0.0 release. Development saves recorded module
-    version v1.1.0.0; the mismatch triggers a "module mismatch" prompt on
-    load, so a new campaign is recommended.
+  - This is the official v1.1.0 release. The save structure is unchanged:
+    saves recorded as v1.0.0.0 can still be loaded, but a "module mismatch"
+    prompt will appear once on load. That is expected; no new campaign needed.
   - Log files (for troubleshooting):
     Modules\CalradiaRoundtable\bin\Win64_Shipping_Client\council_debug.log
     (requires "Verbose Logging" in MCM; council_observe.log is always

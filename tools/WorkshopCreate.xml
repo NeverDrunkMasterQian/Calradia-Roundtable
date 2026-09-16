@@ -1,0 +1,102 @@
+<Tasks>
+  <CreateItem/>
+  <UpdateItem>
+    <ModuleFolder Value="D:\工作文件\05_游戏\国家战略评议会MOD\release\CalradiaRoundtable"/>
+    <!-- 上传源 = 干净发布目录（仅 dll + GUI + 语言文件，无源码/日志）。
+         切勿指向 Steam\...\Bannerlord\Modules\CalradiaRoundtable —— 那是开发目录，
+         内含 src\ 全部 C# 源码与 council_debug.log（2.9MB）、council_observe.log（1.3MB），
+         一旦上传等于把源码和日志公开发布，且不可逆。 -->
+
+    <ItemDescription Value="English below.
+【卡拉迪亚圆桌会议 Calradia Roundtable】v1.1.0
+
+不改动骑砍2的任何按钮，但重写每一个按钮背后的决策逻辑。
+为所有王国引入「战略评议会」制度，由三角指数（本我 / 自我 / 超我）驱动 AI 的宣战、议和、用兵与动员，让整个大陆的战略走向真正「有迹可循」。
+
+■ 核心玩法
+· 战况驱动开会：宣战或被宣战即触发评议会，裁决「这一仗打多狠、打到什么程度才收手」；长期无战事时按 MCM「和平期议会间隔」兜底召开。
+· 决议六档：建设 / 防御 / 骚扰 / 袭击 / 远征 / 大远征。
+· 决议真正落地：AI 部队优先攻打决议指向的据点类型（骚扰→村镇 / 袭击→城堡 / 远征→城市 / 大远征→全国）。
+· 大远征＝死战：决议期内绝不单方面议和，另设三年上限安全阀，满三年强制重开评议会重新定夺。
+· 烈度与代价成正比：动员档位越高，每日消耗繁荣 / 忠诚 / 治安 / 军费与家族影响力越多，不是无脑选最高档。
+· 全局动态：玩家评议会结束后一周内，AI 王国陆续召开自己的评议会；封臣不忠值、私人行为（烧村 / 伏击 / 私盟）、国家精神健康度每日更新，并向其他 MOD 广播事件。
+
+■ v1.1.0 新增
+· 分封圆桌：攻下城镇 / 城堡先归王室，第 3 天由君主决定「免费分封 / 拍卖 / 君主留下」，竞标者可申请军功贷款，结果反作用于封臣不忠值。
+· 论功行赏按真实战功：战场贡献（含守土）计入战功账本——参战即降不忠、近期参战者免缴国家层面加压。你带军团打下的城，功勋榜上终于是你。
+· 游说拉票：定档之后、落定之前，可花第纳尔把其他家族的票拉到你这边。
+· 国家政体与战略文化：8 国各有行为规则（只加权、不强制），玩家身为君主可主动改革政体。
+· 政治生态：私盟与派系「看得见、做得了」——可亲自缔结 / 撕毁私盟、组建 / 入伙派系。
+· 全新自绘界面：决议选择六卡同屏横向对比，另有议事单 / 分城 / 协防 / 政体等全套界面；原生弹窗保留，可在 MCM 一键回退。
+
+■ 前置要求（必装「四前置」，否则本 MOD 在启动器中灰选）
+· Harmony              https://steamcommunity.com/sharedfiles/filedetails/?id=2859188632
+· ButterLib            https://steamcommunity.com/sharedfiles/filedetails/?id=2859232415
+· UIExtenderEx         https://steamcommunity.com/sharedfiles/filedetails/?id=2859222409
+· MCM (MBOptionScreen) https://steamcommunity.com/sharedfiles/filedetails/?id=2859238197
+
+■ 游戏内配置
+ESC → Mod 选项 →「卡拉迪亚圆桌会议」。可调语言（中 / 英）、AI 是否优先攻打决议目标、进攻专注度、动员代价强度、影响力规则、各类阈值等。
+
+■ 兼容性
+· 目标游戏版本：v1.5.2
+· 采用选择性持久化：国民度四项、当前决议、开会计时、军功贷款、家族不忠记录、国家精神、政体 / 私盟 / 派系随存档保存（读档不清零）。
+· 重要：MOD 停用后，存档中这部分数据无法再反序列化；若要彻底拔模，请趁仍启用时另存一份干净存档。
+· 存档兼容：本版未改动存档结构——记录旧版本号（v1.0.0.0）的存档仍可继续读入，只会在读档时弹一次「模组不匹配」提示。
+
+【English】Calradia Roundtable v1.1.0
+
+A mid-sized feature mod for Mount &amp; Blade II: Bannerlord. It adds no new buttons, but rewrites the decision logic behind every button. Every kingdom gains a Strategic Council, where the Triad Index (Id / Ego / Superego) drives the AI&apos;s war declarations, peacemaking, offensives and mobilisation, so the strategic course of the whole continent becomes traceable.
+
+CORE FEATURES
+· A council meets as soon as the war situation changes - declaring war or being declared upon triggers it, deciding how hard to fight and at what point to stop. During long peace it convenes on the MCM fallback interval.
+· Six resolution tiers: Build / Defend / Harass / Raid / Expedition / Grand Expedition.
+· Resolutions actually take effect: AI parties prioritise the settlement type the resolution points at (Harass - villages / Raid - castles / Expedition - towns / Grand Expedition - the whole realm).
+· Grand Expedition is total war - no unilateral peace for the duration, with a three-year hard cap that forces a new council to re-decide.
+· Intensity and cost are proportional: higher tiers consume more prosperity / loyalty / security / wages and family influence every day.
+· Global dynamics: AI kingdoms convene their own councils within a week; vassal disloyalty, private acts and national spirit update daily and are broadcast as events to other mods.
+
+NEW IN v1.1.0
+· Fief roundtable: a captured town or castle first reverts to the crown; on day 3 the ruler chooses to grant it, auction it or keep it. Bidders may take war loans, and the outcome feeds vassal disloyalty.
+· Merit by real battle contribution: battlefield contribution (defence included) feeds a merit ledger - fighting lowers disloyalty, and recent combatants are exempt from kingdom-level pressure. The town you took with your own army finally shows on the merit roll.
+· Lobbying: after the tier is decided and before it is paid for, spend denars to pull other clans&apos; votes your way.
+· Government types and strategic cultures: each of the eight kingdoms has its own behaviour rules (weighting only, never forcing); a player ruler may reform the government.
+· Political ecology: pacts and factions you can actually see and act on.
+· All-new hand-drawn Gauntlet UI: six resolution cards compared side by side, plus agenda / fief / defence / government screens. Native dialogs are kept as a one-click MCM fallback.
+
+REQUIREMENTS - all four must be subscribed and enabled, otherwise this mod is greyed out in the launcher
+· Harmony              https://steamcommunity.com/sharedfiles/filedetails/?id=2859188632
+· ButterLib            https://steamcommunity.com/sharedfiles/filedetails/?id=2859232415
+· UIExtenderEx         https://steamcommunity.com/sharedfiles/filedetails/?id=2859222409
+· MCM (MBOptionScreen) https://steamcommunity.com/sharedfiles/filedetails/?id=2859238197
+
+IN-GAME CONFIG
+ESC -&gt; Mod Options -&gt; Calradia Roundtable. Includes a language switch (Simplified Chinese / English), AI target priority, offensive focus, mobilisation cost strength, influence rules and thresholds.
+
+COMPATIBILITY
+· Target game version: v1.5.2
+· Selective persistence: national condition values, current resolution, council timers, war loans, family disloyalty records, national spirit and government / pacts / factions are saved with the campaign.
+· IMPORTANT: once the mod is disabled, that part of the save can no longer be deserialised. If you intend to remove the mod for good, save a clean copy while it is still enabled.
+· Save compatible: the save format is unchanged - saves recorded under the previous version (v1.0.0.0) still load, with a one-time "module mismatch" prompt."/>
+
+    <Tags>
+      <Tag Value="Utility"/>
+      <Tag Value="Native"/>
+      <Tag Value="Singleplayer"/>
+      <Tag Value="v1.5.2"/>
+    </Tags>
+
+    <Image Value="D:\工作文件\05_游戏\国家战略评议会MOD\release\WorkshopCover_centered.jpg"/>
+    <!-- 封面图（已生成多版本备选，都 <1MB）：
+         · WorkshopCover_centered.jpg  329KB  ← 推荐：原图满宽居中，上下 20px 暗边，构图完整
+         · WorkshopCover_fullbleed.jpg 343KB  备选：原图重采样到 1280x720 满铺
+         · WorkshopCover_stretched.jpg 343KB  同 fullbleed（同尺寸，无视差异）
+         · WorkshopCover_banner.jpg    330KB  备选：横幅风格，原图贴在中央
+         · WorkshopCover.png           原图 2047x1088 PNG(3.7MB) 超 1MB 工坊拒绝
+         如要换版本，改 Value 即可，路径必须能被 TaleWorlds.MountAndBlade.SteamWorkshop.exe 进程读。 -->
+
+    <Visibility Value="Private"/>
+    <!-- 首传先 Private（仅自己可见）→ 上传后到工坊页面核对标题/介绍/封面无误 → 再到 Steam 网页 Owner Controls 改成 Public 正式公开。
+         如想直接公开，把 Value 改成 Public 即可。 -->
+  </UpdateItem>
+</Tasks>

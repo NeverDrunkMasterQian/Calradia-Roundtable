@@ -25,6 +25,9 @@ namespace CalradiaRoundtable.UI
         public void RequestFiefContest(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
             => FiefContestUI.TryShow(kingdom, state, auction);
 
+        public void RequestFiefBackroom(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
+            => FiefContestUI.TryShowBackroom(kingdom, state, auction);
+
         public void NotifyFiefAuction(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
             => FiefAuctionUI.TryNotifyPlayer(kingdom, state, auction);
 

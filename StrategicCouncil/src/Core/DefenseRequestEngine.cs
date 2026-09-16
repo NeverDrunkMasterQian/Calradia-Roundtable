@@ -6,6 +6,7 @@ using TaleWorlds.CampaignSystem.Actions;   // ChangeClanInfluenceAction：扣请
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
 using CalradiaRoundtable.Models;
+using CalradiaRoundtable.Core.Settings;   // 决策模块开关（变更案 v1.3.0）
 
 namespace CalradiaRoundtable.Core
 {
@@ -255,6 +256,75 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public static bool IsSettlementThreatened(Settlement s, Kingdom k) => IsThreatened(s, k);
 
+        /// <summary>既有的协防批准关系门槛（**旧轨数值，勿动**；新轨以它为中性基准）。</summary>
+        private const int BaseApproveRelation = -20;
+
+        /// <summary>
+        /// 决策模块轨：性格对"忍耐下限"的影响幅度（关系点数）。
+        /// affinity 每偏离中性 1/3 一个单位，门槛随之浮动这么多点；取 60 时性格极端者的门槛
+        /// 约落在 −32 ~ −8 之间（基准 −20）——拉得开差别，又不至于荒谬。
+        /// </summary>
+        private const float RelationToleranceScale = 60f;
+
+        /// <summary>
+        /// 协防的立场画像（变更案 v1.3.0）：被请求出兵方"愿不愿意帮"的性格取向。
+        ///   超我 0.50 —— 荣誉/仁慈/慷慨：盟约就是盟约，见死不救有损名节；
+        ///   本我 0.32 —— 勇武与私交：想打，也看在旧情上；
+        ///   自我 0.18 —— 算计：这一步纯是成本，故权重最低（但不为零——精算者并非铁石心肠）。
+        /// 参数顺序与 IndexWeights.Normalize 一致：(本我, 自我, 超我)。
+        /// </summary>
+        private static readonly IndexWeights DefenseStance = IndexWeights.Normalize(0.32f, 0.18f, 0.50f);
+
+        /// <summary>
+        /// 协防的"意愿 → 数量"增益（变更案 v1.3.0 第二轮）。
+        ///
+        /// 由来：门槛路线已被**实测证伪**——关系值落在浮动门槛带 [−21,−13] 内的仅 1%，
+        /// 把 <see cref="RelationToleranceScale"/> 拉到 360（门槛带 −61 ~ +18，已属荒谬）
+        /// 分歧率也只有 7.2%。天花板太低，不是参数没调好，是"批不批"这个二元结果本身
+        /// 没有分化空间（389 条样本里 98% 都落在批准侧）。
+        /// 故把性格接到**真正有量纲的地方**：驰援规模。同一条关系值下，仁君与算计者
+        /// 给出的兵数终于不同——这是二元判定永远给不了的观感。
+        ///
+        /// 这一层**刻意不放进 DecisionModule**：那里只管"权重 → 选项打分"（离散选择），
+        /// 援兵数是连续量，语义不同（见 <see cref="DecisionModule"/> 类注释的边界声明）。
+        ///
+        /// 取 180 时，实测契合度区间 [0.2271, 0.4482]（相对 <see cref="DefenseStance"/>）
+        /// 对应倍数约 [0.81, 1.21]：超我主导者多派约两成、自我主导者少派约两成。
+        /// </summary>
+        private const float DefenseWillingnessGain = 180f;
+
+        /// <summary>
+        /// 意愿倍数的**安全边界**。这不是装饰：契合度的理论下界是 <see cref="DefenseStance"/>
+        /// 的自我分量 0.18，未钳位时倍数为 1 + (0.18 − 1/3) × 180 ≈ −26.6，
+        /// `goal * scale` 随之为负、判定直接倒向"派不出兵"——一个性格极端的新家族
+        /// 就能让协防静默失效。实测区间不会触及边界，但**边界必须由代码守住**，
+        /// 不能靠"样本里没出现"。
+        /// </summary>
+        private const float MinWillingness = 0.6f;
+        private const float MaxWillingness = 1.4f;
+
+        /// <summary>
+        /// 协防性格契合度（决策模块轨）：被请求方性格与 <see cref="DefenseStance"/> 的归一化点积。
+        /// **门槛与派兵量共用此值**——同一份性格只算一次，两处口径由结构保证一致（红线：单一数据源）。
+        /// </summary>
+        private static float DefenseAffinity(IndexWeights traits)
+            => DecisionModule.Score(traits.Spread(DraftGenerator.DecisionSpreadFactor), DefenseStance);
+
+        /// <summary>
+        /// 被请求出兵方的驰援意愿倍数（1.0 = 按需足额，即旧行为）。钳位见 <see cref="MinWillingness"/>。
+        /// 开关关闭或家族缺失时返回 1.0，逐字保持旧行为。
+        /// </summary>
+        private static float ReliefWillingnessScale(Clan provider)
+        {
+            if (RoundtableSettings.Instance?.DecisionModuleEnabled != true || provider == null) return 1f;
+
+            float scale = 1f + (DefenseAffinity(RoundtableEngine.GetClanTraitWeights(provider))
+                                - DecisionModule.NeutralBase) * DefenseWillingnessGain;
+            if (scale < MinWillingness) return MinWillingness;
+            if (scale > MaxWillingness) return MaxWillingness;
+            return scale;
+        }
+
         /// <summary>AI 君主是否批准：与请求方关系尚可且国库付得起即批准。</summary>
         private static bool AutoApprove(Kingdom kingdom, DefenseRequest req)
         {
@@ -270,7 +340,35 @@ namespace CalradiaRoundtable.Core
             if (ClanMilitiaAvailable(provider, settlement) <= 0) return false;
 
             int rel = kingdom.RulingClan != null ? clan.GetRelationWithClan(kingdom.RulingClan) : 0;
-            return rel >= -20;
+
+            // ── 决策模块轨（变更案 v1.3.0，双轨并行 · 实验轨）────────────────────────
+            // 旧轨：所有 AI 君主共用下面这条写死的线，与性格/国情/政体全无关系 →
+            //       仁君与暴君在协防上表现完全一致，正是"国家行为没有区别"的成因之一。
+            // 新轨：让"多差的关系还愿意忍"随性格浮动——超我主导者重道义，门槛更松；
+            //       自我主导者精算成本，门槛更严；性格恰为等权者门槛仍等于基准（与旧轨一致）。
+            // 开关默认关闭（代码规范 §九），**测试时请手动开启**。
+            if (RoundtableSettings.Instance?.DecisionModuleEnabled == true && provider != null)
+            {
+                var traits = RoundtableEngine.GetClanTraitWeights(provider);
+                float affinity = DefenseAffinity(traits);   // 与派兵量同源，只算一次
+                float threshold = BaseApproveRelation
+                                  + (DecisionModule.NeutralBase - affinity) * RelationToleranceScale;
+                bool approve = rel >= threshold;
+
+                // 埋点（2026-09-15 补）：新轨此前零日志 ⇒ 开关已开也无法验收。
+                // 逐条写出性格、契合度、浮动门槛、关系值，以及新旧两轨各自的结论，
+                // 便于 `grep "决策·协防"` 直接核对公式与分化程度（旧轨结论用于算分歧率）。
+                RoundtableDiagnostics.LogDecisionModuleSwitchOnce();
+                RoundtableDiagnostics.Log(
+                    $"[决策·协防] 提供方={provider.Name}性格{traits} 契合={affinity:F4} 门槛={threshold:F1}"
+                    + $" 关系={rel} → 新轨={(approve ? "批准" : "驳回")}"
+                    + $"（旧轨={(rel >= BaseApproveRelation ? "批准" : "驳回")}）");
+
+                return approve;
+            }
+
+            // 旧轨：不改动，仅把魔法数 −20 提取为具名常量（取值不变）
+            return rel >= BaseApproveRelation;
         }
 
         /// <summary>裁定协防请求：落定效果并标记已裁决（重复裁定由 req.Resolved 守卫）。</summary>
@@ -301,14 +399,32 @@ namespace CalradiaRoundtable.Core
                 int sent = 0;
                 int sources = 0;
                 string costText = Localizer.Get("dr_cost_no_royal_militia");
+                string willText = string.Empty;   // 决策模块轨的意愿信息；关开关时为空，日志逐字同旧
 
                 if (settlement != null)
                 {
+                    bool manual = sourceIds != null && sourceIds.Count > 0;
+
                     // 需求量按据点规模算：城市 300 + 属村 80/座，城堡 200 + 属村 80/座
                     int need = RequiredMilitia(settlement);
                     // 派得出多少，还受"请求方付得起多少"限制（1 民兵 = 10 第纳尔 = 1 影响力）
                     int affordable = AffordableMilitia(clan);
                     int goal = Math.Min(need, affordable);
+
+                    // ── 决策模块轨（变更案 v1.3.0 第二轮）：意愿 → 数量 ──────────────────
+                    // 门槛路线已证伪（见 DefenseWillingnessGain），改让**驰援规模**随性格浮动。
+                    // **夹回 affordable**：多派的兵仍要请求方掏钱，他付不起就多给不了。
+                    // 手动兵源（玩家在自家领地上指定抽兵）不受影响——那是玩家说了算，与 AI 性格无关。
+                    // 口径：日志打出"意愿 ×K"与调整后的目标，验收时直接按 K 分组比对"目标/需求"。
+                    if (goal > 0 && !manual)
+                    {
+                        float willingness = ReliefWillingnessScale(provider);
+                        if (willingness != 1f)
+                        {
+                            goal = Math.Min((int)(goal * willingness), affordable);
+                            willText = $"意愿 ×{willingness:F2}，目标 {goal} 名；";
+                        }
+                    }
 
                     if (goal <= 0)
                     {
@@ -319,7 +435,6 @@ namespace CalradiaRoundtable.Core
                         int missing = goal;
                         var parts = new List<string>();
 
-                        bool manual = sourceIds != null && sourceIds.Count > 0;
                         // 2026-09-11 审核修正：手动兵源路径必须过滤 null。
                         // provider 由 FindClan(ProviderClanId) 解析而来，家族灭亡/读档失效时会是 null，
                         // 而下面 `c.Name` / `PayMixed(clan, c, ...)` 会直接 NRE。
@@ -362,7 +477,7 @@ namespace CalradiaRoundtable.Core
 
                 RoundtableDiagnostics.Log(
                     $"[协防] {kingdom.Name}：应 {cName} 之请驰援「{sName}」，需求 {RequiredMilitia(settlement)} 名，"
-                    + $"实到 {sent} 名（动用 {sources} 座城池，起于 {pName}）；请求方付出 {costText}");
+                    + $"实到 {sent} 名（{willText}动用 {sources} 座城池，起于 {pName}）；请求方付出 {costText}");
 
                 // AI 之间只在玩家所属王国里给一行提示（否则全球几千条会淹没对话栏）
                 if (provider != Clan.PlayerClan && kingdom == Clan.PlayerClan?.Kingdom)

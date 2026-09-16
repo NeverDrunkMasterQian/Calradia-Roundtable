@@ -32,6 +32,8 @@ namespace CalradiaRoundtable.Core
             {
                 if (auction.Finalized) break;
                 if (clan?.Leader == null) continue;
+                // 不忠越线者不出价（2026-09-16 裁定）：与申领、论功行赏同一门槛，同一后果
+                if (StateManager.IsDisloyalToClaim(state, clan)) continue;
                 try { ConsiderBid(state, auction, clan, topClan); }
                 catch { /* 单个家族出价失败不影响其余家族 */ }
             }
@@ -99,6 +101,64 @@ namespace CalradiaRoundtable.Core
             if (amount <= auction.CurrentBid) return;
             if (!FiefAuctionEngine.CanAfford(clan, amount)) return;
             FiefAuctionEngine.PlaceBid(auction, clan, amount);
+        }
+
+        // ── 变更案 v1.4.0 · 密封出价（各家独立报价，一轮定）─────────────────────
+        // 与旧 RunBidding 的关系：**旧轨一行不删**，由 MCM 开关决定走哪一条
+        //（分派点见 FiefAuctionEngine.TickAuctionV2 / RoundtableBehavior.TickFiefAuctionsForKingdom）。
+
+        /// <summary>密封一轮：每个家族各写各的报价，互不覆盖。</summary>
+        public static void RunSealedBidding(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
+        {
+            if (kingdom == null || state == null || auction == null || auction.Finalized) return;
+
+            foreach (var clan in kingdom.Clans)
+            {
+                if (auction.Finalized) break;
+                if (clan?.Leader == null) continue;
+                if (clan == kingdom.RulingClan) continue;   // 君主不下场跟自己的封臣抢城
+                // 不忠越线者不出价（2026-09-16 裁定）：与申领、论功行赏同一门槛，同一后果
+                if (StateManager.IsDisloyalToClaim(state, clan)) continue;
+                try { ConsiderSealedBid(state, auction, clan); }
+                catch { /* 单家出价失败不影响其余家族 */ }
+            }
+        }
+
+        /// <summary>
+        /// 单家密封报价（口径 4：出价 ＝ 家族资金 × 一成，**无自由变量**）。
+        ///
+        /// 门槛只决定"有没有资格"，不决定出价高低：
+        ///   · 自有出价 ≥ 门槛  → 直接报自有出价；
+        ///   · 自有出价 &lt; 门槛 → 愿背债者（非荣誉型）申请军功贷款把差额补到门槛，出价＝门槛；
+        ///                        不愿背债者（荣誉型）弃权。
+        /// "愿不愿背债由性格决定"是本次给 <c>IsHonorable</c> 接的**第二个调用点**
+        /// （回应变更案 v1.3.0 待办：荣誉判定此前只在收买价里被用到）。
+        /// </summary>
+        private static void ConsiderSealedBid(KingdomState state, FiefAuctionState auction, Clan clan)
+        {
+            int fiefs = clan.Fiefs?.Count() ?? 0;
+            if (fiefs >= FiefAuctionEngine.MaxFiefsForBid) return;   // 大贵族不参拍
+
+            // 玩家家族不代出价：只弹一次界面，报不报、报多少由玩家在界面上定
+            if (clan == Clan.PlayerClan) return;
+
+            int own = (int)(clan.Gold * FiefAuctionEngine.BidWealthRatio);
+            int threshold = FiefAuctionEngine.BidMinGold;   // 绝对资格线；0＝不设线（判定恒成立）
+
+
+            if (own >= threshold)
+            {
+                FiefAuctionEngine.PlaceSealedBid(auction, clan, own, false);
+                return;
+            }
+
+            // 够不着门槛：重名节者不背债，认输弃权
+            if (FiefAuctionEngine.IsHonorable(clan)) return;
+
+            int gap = threshold - own;
+            if (gap <= 0) { FiefAuctionEngine.PlaceSealedBid(auction, clan, own, false); return; }
+            if (FiefAuctionEngine.ApplyFiefLoan(state, clan, auction, gap))
+                FiefAuctionEngine.PlaceSealedBid(auction, clan, threshold, true);
         }
     }
 }

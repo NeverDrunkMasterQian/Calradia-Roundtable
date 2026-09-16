@@ -185,12 +185,24 @@ namespace CalradiaRoundtable.UI
                 }
                 else
                 {
+                    // 不忠越线＝申领资格已失（2026-09-16 裁定）：此处直接置灰，
+                    // 别让玩家点了、白付影响力才在引擎里被驳回。
+                    var claimer = Clan.PlayerClan;
+                    float disloyalty = StateManager.GetDisloyalty(state, claimer);
+                    bool canClaim = !StateManager.IsDisloyalToClaim(state, claimer);
+
                     items.Add(new M2ChoiceItem("claim",
                         Localizer.Get("fief_council_claim", ClaimInfluenceCost),
-                        string.Format(Localizer.Get("fief_council_claim_hint"), ClaimInfluenceCost),
-                        true, null,
-                        string.Format(Localizer.Get("fief_council_claim_detail"),
-                            ClaimInfluenceCost, sName)));
+                        canClaim
+                            ? string.Format(Localizer.Get("fief_council_claim_hint"), ClaimInfluenceCost)
+                            : Localizer.Get("fief_council_claim_blocked_hint", disloyalty.ToString("0.0")),
+                        canClaim, null,
+                        canClaim
+                            ? string.Format(Localizer.Get("fief_council_claim_detail"),
+                                ClaimInfluenceCost, sName)
+                            : Localizer.Get("fief_council_claim_blocked_detail",
+                                disloyalty.ToString("0.0"),
+                                StateManager.DisloyaltyFiefThreshold.ToString("0.0"))));
                 }
 
                 items.Add(new M2ChoiceItem("back", Localizer.Get("fief_council_back"),
@@ -245,10 +257,20 @@ namespace CalradiaRoundtable.UI
             }
             else
             {
+                // 不忠越线＝申领资格已失（2026-09-16 裁定）：置灰并说明原因。
+                // 与自绘路径同一口径——两条路径只差呈现方式，判断只此一句。
+                var claimer = Clan.PlayerClan;
+                float disloyalty = StateManager.GetDisloyalty(state, claimer);
+                bool canClaim = !StateManager.IsDisloyalToClaim(state, claimer);
+
                 options.Add(new InquiryElement("claim",
-                    Localizer.Get("fief_council_claim", ClaimInfluenceCost), null, true,
-                    string.Format(Localizer.Get("fief_council_claim_detail"),
-                        ClaimInfluenceCost, sName)));
+                    Localizer.Get("fief_council_claim", ClaimInfluenceCost), null, canClaim,
+                    canClaim
+                        ? string.Format(Localizer.Get("fief_council_claim_detail"),
+                            ClaimInfluenceCost, sName)
+                        : Localizer.Get("fief_council_claim_blocked_detail",
+                            disloyalty.ToString("0.0"),
+                            StateManager.DisloyaltyFiefThreshold.ToString("0.0"))));
             }
 
             options.Add(new InquiryElement("back", Localizer.Get("fief_council_back"), null, true,

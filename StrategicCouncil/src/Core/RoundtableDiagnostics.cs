@@ -101,5 +101,24 @@ namespace CalradiaRoundtable.Core
             Log(message);
             Notify(message);
         }
+
+        /// <summary>
+        /// 决策模块开关状态通报（**每次运行只写一次**）。
+        /// 存在理由（2026-09-15 实测教训）：新轨此前**零埋点**——日志里搜不到任何痕迹，
+        /// 于是"开关到底开没开、新轨有没有在跑"无法从日志取证，实机对照整轮作废。
+        /// 这条一次性的开场行是"能不能验收"的前提，**不得为省一行日志而删**。
+        /// </summary>
+        private static bool _decisionSwitchLogged;
+
+        public static void LogDecisionModuleSwitchOnce()
+        {
+            if (_decisionSwitchLogged) return;
+            _decisionSwitchLogged = true;
+
+            bool on = RoundtableSettings.Instance?.DecisionModuleEnabled == true;
+            Log(on
+                ? "[决策模块] 开关=启用｜协防批准与荣誉判定走新轨：门槛随君主性格浮动（逐条依据见 [决策·协防] / [决策·荣誉]）"
+                : "[决策模块] 开关=停用｜协防批准与荣誉判定走旧轨：全部 AI 君主共用同一门槛，不随性格变化");
+        }
     }
 }

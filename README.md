@@ -14,7 +14,7 @@
 | 项 | 值 |
 |---|---|
 | 模块 ID | `CalradiaRoundtable` |
-| 版本 | v1.0.0.0 |
+| 版本 | v1.1.0.0 |
 | 游戏版本 | 骑马与砍杀2：霸主 v1.5.2 |
 | 前置 | Bannerlord.Harmony、Bannerlord.ButterLib、Bannerlord.UIExtenderEx、Mod Configuration Menu v5（下称"四前置"） |
 
@@ -52,7 +52,7 @@
    ```
 
 3. 启动器中勾选 Calradia Roundtable 与四个前置，前置需排在前面。
-4. 建议新开档。开发期存档记录的是 v1.1.0.0，与此版本不一致时读档会提示模组不匹配。
+4. 存档兼容：本版**未改存档结构**，记录 v1.0.0.0 的旧档仍可继续读入，但读档时会弹一次「模组不匹配」提示，属预期行为。
 
 模块显示名保持 ASCII（`Calradia Roundtable`）。启动器读不出中文模块名，这是游戏本身的限制；中文名在游戏内呈现。
 
@@ -184,7 +184,7 @@ Legitimate in the open, human in the dark.
 | Item | Value |
 |---|---|
 | Module ID | `CalradiaRoundtable` |
-| Version | v1.0.0.0 |
+| Version | v1.1.0.0 |
 | Game version | Mount & Blade II: Bannerlord v1.5.2 |
 | Requirements | Bannerlord.Harmony, Bannerlord.ButterLib, Bannerlord.UIExtenderEx, Mod Configuration Menu v5 (the "four prerequisites") |
 
@@ -222,7 +222,7 @@ Legitimate in the open, human in the dark.
    ```
 
 3. In the launcher, tick Calradia Roundtable and the four prerequisites; prerequisites must load first.
-4. A new campaign is recommended. Development saves recorded v1.1.0.0, so a mismatch will prompt a module mismatch on load.
+4. Save compatibility: this version does **not** change the save structure. Saves recorded as v1.0.0.0 can still be loaded, but a module-mismatch prompt will appear once on load — this is expected.
 
 The module display name stays ASCII (`Calradia Roundtable`). The launcher cannot render non-ASCII module names — a limitation of the game itself. The Chinese name appears in game.
 
