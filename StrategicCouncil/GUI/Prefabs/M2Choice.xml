@@ -39,6 +39,14 @@
     StdAssets\flat_panel_texture / GradientDivider_9 / SquareWRoundedCorners_9；
     Brush Kingdom.DecisionTitleMedium.Text（行标题）/ Kingdom.DecisionParagraph.Text（正文）/ 
     WideButton.Flat / Popup.Button.Text / M2.Roundtable.TitleCrisp.Text（牌匾）。
+
+  ⑤ 字号阶梯（2026-09-21 统一轮定版）——**权威定义在样板页头部 ⑬**，此处只列本页用到的三档：
+    28  标题档  牌匾 M2.Roundtable.TitleCrisp.Text / 行标题 · 数值牌大数 Kingdom.DecisionTitleMedium.Text
+    24  按钮档  一切按钮文字 Popup.Button.Text
+    20  正文档  会议头说明 / 信息行 / 行内提示 / 键位说明 / 详情带 Kingdom.DecisionParagraph.Text
+    ⚠ 本 MOD **零处显式 FontSize**，字号完全由画刷的隐式默认值决定 ⇒ **换画刷即换字号**。
+      所以"同一语义必须永远用同一画刷"，这是各页字号一致的唯一保证。
+      新文案先归位再落笔（别因为"想突出"就跳到标题档）；要改档先回样板页 ⑬ 改权威表。
 -->
 <Prefab>
   <Window>
@@ -570,15 +578,23 @@
               </Children>
             </Widget>
 
-            <!-- ③ 详情带：未选中时显示请求自带的操作提示，选中后显示该项详情（最多 4 行）。
-                 数字输入模式下它承载"这个数值意味着什么"的实时预览（由页面给的纯函数算）。 -->
+            <!-- ③ 详情带 y 612..730（见头部"布局基准"）：未选中时显示请求自带的操作提示，
+                 选中后显示该项详情（最多 4 行）。
+                 数字输入模式下它承载"这个数值意味着什么"的实时预览（由页面给的纯函数算）。
+
+                 ⚠ 对齐口径（2026-09-21 统一轮改为 Top）：**VerticalAlignment=Top + MarginTop=612**，
+                   与样板页 M2CouncilSelect 的 M2Detail 同款、也与头部布局基准写的 y 612..730 字面一致。
+                   原写法是 VerticalAlignment=Bottom + MarginBottom=90 —— 在面板高 820 下数值等价
+                   （底边 820-90=730、顶边 730-118=612），但**语义上脆弱**：Bottom 对齐时
+                   内容 1 行就贴底、4 行就向上撑满，**首行位置随行数漂移最多 88px**，
+                   这正是"同一个详情带在不同页面位置看着不一样"的直接来源。改 Top 后首行恒定。 -->
             <TextWidget Id="M2Detail"
                         Text="@Detail"
                         Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
                         Brush.TextHorizontalAlignment="Left"
                         WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="1280" SuggestedHeight="118"
-                        HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="90"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="612"
                         DoNotAcceptEvents="true" />
 
             <!-- ============ 四角包角 v5（7 件 ×4，照抄样板页定版；用原生贴图去锯齿）============

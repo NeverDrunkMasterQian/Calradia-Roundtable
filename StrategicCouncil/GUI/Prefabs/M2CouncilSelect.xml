@@ -106,6 +106,25 @@
   卡片内（y 为卡内坐标）：名 50 / 分隔 82 / 矛头行 88 / 国情行 134 / 国情条 158 / 两栏 178 / 按钮 324。
   资源名沿用 M1 已验证写法：Sprite BlankWhiteSquare_9、rounded_frame_9、Brush Kingdom.DecisionTitleMedium.Text /
   Kingdom.DecisionParagraph.Text / WideButton.Flat / Popup.Button.Text（写错资源名会静默不显示）。
+
+ ⑬ 字号阶梯（2026-09-21 统一轮定版）——**全 MOD UI 的唯一权威表**；M2Choice.xml 头部 ⑤ 指回此处。
+    背景：⑩ 轮已记下"全文件零处显式 FontSize"，但当时只处置了 ①层级缺失 ②信息重复，
+      没处置这一条：**字号完全由画刷的隐式默认值决定**。于是"字号看着统不统一"实际
+      由"各页面用了哪些画刷"决定——组合一变、观感就跟着变。这正是"每个页面字号都差一点"的根。
+    本节把字号**显式化**为唯一口径（三档，此后不再有第四档）：
+      28  标题档  牌匾 —— M2.Roundtable.TitleCrisp.Text（Galahad / 28 / **无特效**）
+                  行标题 · 卡名 · 数值牌大数 —— Kingdom.DecisionTitleMedium.Text（Galahad / 28）
+      24  按钮档  一切按钮文字 —— Popup.Button.Text（Galahad / 24）
+      20  正文档  会议头说明 / 信息行 / 行内提示 / 键位说明 / 详情带
+                  —— Kingdom.DecisionParagraph.Text（FiraSansExtraCondensed-Regular / 20）
+    规则：**同一语义永远同一档**；层级用留白与对齐表达，不许靠换档。
+      ⚠ 行标题画刷自带描边+光晕（原版为保复杂背景可读性），牌匾画刷无特效 ⇒ 同为 28 观感略异。
+        是否把行标题也统一到无特效画刷，属 M4 装饰层决策，**未定前不要单方面改**。
+      ⚠ 文案长短直接决定"这一块占几行"，会放大字号观感差异 —— 精简口径见 Localizer.cs 注释。
+
+  详情带对齐口径（2026-09-21 统一轮）：本页 M2Detail 与 M2Choice 的 M2Detail **同为
+    VerticalAlignment=Top + MarginTop=612**（面板 820 下即 y 612..730）。不许用 Bottom 对齐
+    ——Bottom 会让内容 1 行时贴底、4 行时向上撑，首行位置随行数漂移最多 88px。
 -->
 <Prefab>
   <!-- ============================================================
@@ -986,12 +1005,21 @@
 
             <!-- ⑤ 详情带（提示行）。2026-09-12 设计语言统一轮起：未选中档位时它的**首行**
                  承载从会议头政体行移出来的"政体说明"（见 M2CouncilSelectScreen.BuildGovLine）。 -->
+            <!-- ③ 详情带 y 612..730 —— 与 M2Choice.xml 的 M2Detail **逐字同口径**（2026-09-21 统一轮）：
+                 · 纵向：VerticalAlignment=Top + MarginTop=612（原为 Bottom + MarginBottom=90，
+                   面板 820 下数值等价，但 Bottom 会让 1 行内容贴底、多行向上撑，首行随行数漂移）。
+                 · 横向：必须显式写 Brush.TextHorizontalAlignment="Left"。**这是本页唯一的真差异**——
+                   画刷 Kingdom.DecisionParagraph.Text 自带 TextHorizontalAlignment="Center"，
+                   本页此前没覆盖 ⇒ 落到 Center，而 M2Choice 12 个页面全是 Left。
+                   同一块"详情带"两套口径，就是"同样是详情带、各页位置看着不一样"的直接来源。
+                   本带是多行段落（最多 4 行），居中的段落右缘参差，按左对齐为准。 -->
             <TextWidget Id="M2Detail"
                         Text="@Detail"
                         Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                        Brush.TextHorizontalAlignment="Left"
                         WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="1280" SuggestedHeight="118"
-                        HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="90"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="612"
                         DoNotAcceptEvents="true" />
 
             <!-- ============ 四角包角 v5（2026-09-12 第五轮：改用原生贴图去锯齿）============
