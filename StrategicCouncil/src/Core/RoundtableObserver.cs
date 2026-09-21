@@ -133,6 +133,12 @@ namespace CalradiaRoundtable.Core
             }
 
             RoundtableDiagnostics.LogObserve(sb.ToString());
+
+            // ㊲ 配套探针（2026-09-21）：每日顺带看一眼世界状态里还有没有
+            // 「队长为空」的领主队伍 / 军团 —— 那是百科英雄页崩溃
+            // （原版 HeroHelper.GetLastSeenText 空引用）的**根因状态**。
+            // 与上面的快照互相独立：只在缺口出现 / 消失时各留一行，不重复刷。
+            NullLeaderProbe.DailyScan();
         }
 
         /// <summary>

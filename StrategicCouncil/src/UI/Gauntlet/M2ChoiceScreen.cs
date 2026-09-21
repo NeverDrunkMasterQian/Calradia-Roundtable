@@ -52,8 +52,30 @@ namespace CalradiaRoundtable.UI.Gauntlet
         private static M2ChoiceRequest _pendingReq;
         private static Action _pendingHandoff;
 
+        /// <summary>
+        /// 帧号（2026-09-21 新增）：由 <see cref="BeginFrame"/> 每帧 +1，`RoundtableSubModule.OnApplicationTick`
+        /// **最开头**调用。仅用于 <see cref="_pendingFrame"/> 的"下一帧才落地"判定。
+        /// </summary>
+        private static int _frame;
+
+        /// <summary>
+        /// 本次登记**允许落地**的帧号（= 登记时的 <see cref="_frame"/> + 1）。
+        ///
+        /// 存在理由（2026-09-21 修 · 时序硬伤）：tick 里"先登记、后挂层"是**同一个 tick 内顺序执行**的
+        /// （`PrivyCouncilUI.ProcessPending` 在 tick 第 203 行登记，`M2ChoiceScreen.ProcessPending` 在
+        /// 第 226 行消费），于是"延后到下一帧"这句注释从来没真正成立过 —— 挂层与触发它的那一步同帧完成，
+        /// 正是本类注释开头警告的"同帧挂层会互踩"。钉住帧号后，同帧登记一律等到下一帧才挂层。
+        /// </summary>
+        private static int _pendingFrame;
+
         /// <summary>界面是否已挂上（供外部判断，如防止叠加弹窗）。</summary>
         public static bool IsOpen => Host.IsOpen;
+
+        /// <summary>
+        /// 由 `RoundtableSubModule.OnApplicationTick` **每帧最开头**调用：推进帧号。
+        /// 必须早于本 tick 内任何 <see cref="Request"/>，否则"下一帧"会被判成本帧。
+        /// </summary>
+        public static void BeginFrame() => _frame++;
 
         /// <summary>登记一次选择请求（下一帧落地）。已有界面打开或已有挂起请求时拒绝并留痕。</summary>
         public static void Request(M2ChoiceRequest request)
@@ -76,66 +98,98 @@ namespace CalradiaRoundtable.UI.Gauntlet
             }
             _pendingReq = request;
             _pendingOpen = true;
+            _pendingFrame = _frame + 1;   // 同帧登记 → 强制等到下一帧才挂层（见 _pendingFrame 注释）
+            RoundtableDiagnostics.Log(
+                $"{request.LogTag} 选择界面已登记（{request.Items?.Count ?? 0} 项），落地帧 {_pendingFrame}（当前 {_frame}）");
         }
 
-        /// <summary>由 `RoundtableSubModule.OnApplicationTick` 每帧驱动：落地开屏请求。</summary>
+        /// <summary>
+        /// 由 `RoundtableSubModule.OnApplicationTick` 每帧驱动：落地开屏请求。
+        ///
+        /// **2026-09-21 加固（本方法此前是整条 M2 链上唯一没有护栏的一环）**：
+        /// 它原本裸奔 —— `new M2ChoiceViewModel()` / `SetHeader` / `RenderPage` 任何一处抛出，
+        /// 都会冒泡进 `OnApplicationTick`，**中断该帧后续全部逻辑**（含 `SettingsPersistence.Tick()`），
+        /// 并且在 `council_debug.log` 里**一行痕迹都不留**（故障当次即表现为"日志断在上一行、界面没了"）。
+        /// 这与 `UiPort` 明示的"UI 异常一律不得中断推演"口径相违。现补齐：
+        ///   · 整段包 try/catch，异常必留痕（`LogError` 不受「详细日志」开关控制）；
+        ///   · 装配完成 / 即将挂层 处埋一条**关键分界日志**——崩在"装配完成"之前是虚拟机装配问题，
+        ///     在"装配完成"之后仍无"已挂层 / 挂层失败"，则崩在 `M2LayerHost.Open` 内部或其前置检查。
+        /// </summary>
         public static void ProcessPending()
         {
             if (!_pendingOpen) return;
+
+            // ⚠ 时序硬伤（2026-09-21 修）：登记与挂层可能落在**同一帧**（tick 内先 Request 后本方法），
+            //   与原注释"延后到下一帧执行"不符。未到允许落地的帧号就原样留着，等下一帧再来。
+            if (_frame < _pendingFrame) return;
+
             _pendingOpen = false;
 
             var req = _pendingReq;
             _pendingReq = null;
             if (req == null) return;
 
-            _req = req;
-            _selected.Clear();
-            _detailId = null;
-            _page = 0;
-            _number = req.NumberInput;
-            _value = 0;
-
-            int pages = PageCount(req);
-            _vm = new M2ChoiceViewModel();
-            // ⚠ 所有绑定必须在 LoadMovie 之前写入（与样板页同口径：装配时读一次）
-            _vm.SetHeader(req.Title, req.HeadLine, req.SubLine, "", req.FootNote,
-                req.PrimaryLabel, req.CancelLabel, pages > 1, req.ShowCancel);
-
-            if (_number != null)
+            try
             {
-                // —— 数字输入模式：隐藏七个选项行，显示数字键盘 ——
-                _value = Clamp(_number.Initial, _number.Min, _number.Max);
-                _vm.SetNumberMode(true, Format(_value), _number.UnitLabel, BuildRangeHint(_number));
-                for (int i = 0; i < SlotsPerPage; i++)
-                    _vm.SetSlot(i, "", " ", M2ChoicePalette.RowFill, false);
-                _vm.Detail = PreviewText();
+                _req = req;
+                _selected.Clear();
+                _detailId = null;
+                _page = 0;
+                _number = req.NumberInput;
+                _value = 0;
+
+                int pages = PageCount(req);
+                _vm = new M2ChoiceViewModel();
+                // ⚠ 所有绑定必须在 LoadMovie 之前写入（与样板页同口径：装配时读一次）
+                _vm.SetHeader(req.Title, req.HeadLine, req.SubLine, "", req.FootNote,
+                    req.PrimaryLabel, req.CancelLabel, pages > 1, req.ShowCancel);
+
+                if (_number != null)
+                {
+                    // —— 数字输入模式：隐藏七个选项行，显示数字键盘 ——
+                    _value = Clamp(_number.Initial, _number.Min, _number.Max);
+                    _vm.SetNumberMode(true, Format(_value), _number.UnitLabel, BuildRangeHint(_number));
+                    for (int i = 0; i < SlotsPerPage; i++)
+                        _vm.SetSlot(i, "", " ", M2ChoicePalette.RowFill, false);
+                    _vm.Detail = PreviewText();
+                }
+                else
+                {
+                    RenderPage();
+                }
+
+                // 关键分界：这行之后的失败只可能来自事件订阅或挂层本身（见方法注释）
+                RoundtableDiagnostics.LogError(
+                    $"{req.LogTag} 装配完成（{req.Items?.Count ?? 0} 项 / {pages} 页），即将挂层");
+
+                _vm.ChoiceRequested += OnChoiceRequested;
+                _vm.PrimaryRequested += OnPrimaryRequested;
+                _vm.CancelRequested += OnCancelRequested;
+                _vm.PrevPageRequested += OnPrevPageRequested;
+                _vm.NextPageRequested += OnNextPageRequested;
+                _vm.DigitRequested += OnDigitRequested;
+                _vm.BackspaceRequested += OnBackspaceRequested;
+                _vm.ClearRequested += OnClearRequested;
+                _vm.StepRequested += OnStepRequested;
+
+                if (Host.Open(MovieName, _vm))
+                {
+                    RoundtableDiagnostics.Log(_number != null
+                        ? $"{req.LogTag} 数字输入界面已打开：范围 {_number.Min} ~ {_number.Max}，初值 {_value}"
+                        : $"{req.LogTag} 选择界面已打开：共 {req.Items.Count} 项，"
+                          + $"{(req.MultiSelect ? "多选" : "单选")}，{pages} 页");
+                }
+                else
+                {
+                    // 挂层失败（TopScreen 不是地图屏等）：摘干净，让调用方有机会回退原生弹窗
+                    RoundtableDiagnostics.LogError($"{req.LogTag} 选择界面挂层失败");
+                    CloseInternal();
+                }
             }
-            else
+            catch (Exception ex)
             {
-                RenderPage();
-            }
-
-            _vm.ChoiceRequested += OnChoiceRequested;
-            _vm.PrimaryRequested += OnPrimaryRequested;
-            _vm.CancelRequested += OnCancelRequested;
-            _vm.PrevPageRequested += OnPrevPageRequested;
-            _vm.NextPageRequested += OnNextPageRequested;
-            _vm.DigitRequested += OnDigitRequested;
-            _vm.BackspaceRequested += OnBackspaceRequested;
-            _vm.ClearRequested += OnClearRequested;
-            _vm.StepRequested += OnStepRequested;
-
-            if (Host.Open(MovieName, _vm))
-            {
-                RoundtableDiagnostics.Log(_number != null
-                    ? $"{req.LogTag} 数字输入界面已打开：范围 {_number.Min} ~ {_number.Max}，初值 {_value}"
-                    : $"{req.LogTag} 选择界面已打开：共 {req.Items.Count} 项，"
-                      + $"{(req.MultiSelect ? "多选" : "单选")}，{pages} 页");
-            }
-            else
-            {
-                // 挂层失败（通常是 TopScreen 不是地图屏）：摘干净，让调用方有机会回退原生弹窗
-                RoundtableDiagnostics.LogError($"{req.LogTag} 选择界面挂层失败");
+                RoundtableDiagnostics.LogError(
+                    $"{req.LogTag} 选择界面开屏异常：{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
                 CloseInternal();
             }
         }
@@ -160,7 +214,19 @@ namespace CalradiaRoundtable.UI.Gauntlet
 
             var handoff = _pendingHandoff;
             _pendingHandoff = null;
-            handoff?.Invoke();
+            if (handoff == null) return;
+
+            // 护栏（2026-09-21）：交接回调直接驱动业务（如 Route → 开下一屏 / 触发圆桌会议），
+            // 与 ProcessPending 同源——异常必须留痕，不得冒泡进 OnApplicationTick。
+            try
+            {
+                handoff();
+            }
+            catch (Exception ex)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"{_req?.LogTag} 交接回调异常：{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
+            }
         }
 
         // ———— 交互 ————

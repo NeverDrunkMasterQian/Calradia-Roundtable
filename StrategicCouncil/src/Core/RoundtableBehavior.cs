@@ -56,6 +56,22 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         private const string SocialKey = "calradia_roundtable_social_v1";
 
+        /// <summary>
+        /// **待批立族动议**的存档 key（2026-09-21 · P3a）。
+        ///
+        /// 自成一份的理由同 <see cref="SocialKey"/>：不碰已注册的 `RoundtableSaveState`，
+        /// 从而不必换 key、不丢旧存档数据。旧存档无此 key ⇒ 空表 ⇒ 没有待批动议（正常起点）。
+        /// </summary>
+        private const string ClanMotionKey = "calradia_roundtable_clanmotion_v1";
+
+        /// <summary>
+        /// **立族记录**的存档 key（2026-09-21 · P3b · 《立族稿》§六）。
+        ///
+        /// 自成一份的理由同 <see cref="ClanMotionKey"/>：不碰已注册类型、不必换 key、旧存档零影响。
+        /// ⚠️ 它**不参与任何判定**（只是事后追溯与验收读数的账本），故读档恢复失败也无害。
+        /// </summary>
+        private const string ClanFoundKey = "calradia_roundtable_clanfound_v1";
+
         private bool _firstTickAfterLoad = true;
 
         public override void RegisterEvents()
@@ -116,6 +132,17 @@ namespace CalradiaRoundtable.Core
                         // 存档读写的成败是排查"读档后状态丢失"的第一手依据，不能因玩家没开详细日志而消失。
                         RoundtableDiagnostics.LogError($"[存档] 已持久化 {snapshot.Count} 个王国的关键状态");
                     }
+
+                    // 待批立族动议（2026-09-21 · P3a）：**刻意放在"有王国状态才写"之外**——
+                    // 动议的存亡不该取决于本国快照是否非空，否则会出现"动了议却不落盘"的静默丢失。
+                    // 口径见《两级体系》§五末条：家族会议的决定下一次御前会议才被处理，
+                    // 中间很可能经历存读档，故照常落盘（免得"存读档丢动议"被当成 bug）。
+                    var motions = ClanMotionRegistry.Snapshot();
+                    dataStore.SyncData(ClanMotionKey, ref motions);
+
+                    // 立族记录（2026-09-21 · P3b）：只是账本（不参与判定），照常落盘以便事后追溯。
+                    var foundations = ClanFoundationRegistry.Snapshot();
+                    dataStore.SyncData(ClanFoundKey, ref foundations);
                 }
                 else
                 {
@@ -136,6 +163,21 @@ namespace CalradiaRoundtable.Core
                     var social = new List<KingdomSocialSnapshot>();
                     dataStore.SyncData(SocialKey, ref social);
                     if (social != null && social.Count > 0) ApplySocialSnapshot(social);
+
+                    // 待批立族动议：旧存档无此 key ⇒ 空表 ⇒ 没有待批动议（正常起点）。
+                    // **整体替换**而非增量合并——避免与旧档残留叠加出重复动议。
+                    var motions = new List<ClanMotionRecord>();
+                    dataStore.SyncData(ClanMotionKey, ref motions);
+                    ClanMotionRegistry.ApplySnapshot(motions);
+                    if (motions != null && motions.Count > 0)
+                        RoundtableDiagnostics.LogError($"[存档] 已恢复 {motions.Count} 条立族动议");
+
+                    // 立族记录：旧存档无此 key ⇒ 空表 ⇒ 只是没有历史账本，无碍
+                    var foundations = new List<ClanFoundationRecord>();
+                    dataStore.SyncData(ClanFoundKey, ref foundations);
+                    ClanFoundationRegistry.ApplySnapshot(foundations);
+                    if (foundations != null && foundations.Count > 0)
+                        RoundtableDiagnostics.LogError($"[存档] 已恢复 {foundations.Count} 条立族记录");
                 }
             }
             catch (Exception ex)
@@ -364,6 +406,24 @@ namespace CalradiaRoundtable.Core
                 bool silent = _firstTickAfterLoad;
                 int today = RoundtableEngine.CurrentDay;
 
+                // 读档 / 开局首帧：**自愈历史空名实体**（2026-09-21）。
+                // 修复前的版本在建族后会短暂处于"名字为 null"的状态，而取名自身又会因这个 null 抛 NRE
+                // ⇒ 那类实体**永久停在空名上**，害得百科页面每次都崩
+                //   （玩家观感："一开和新家族相关的页面就卡死"）。
+                // 坏档**不会**因为新版本上线而自愈，故在此主动补名一次。
+                //  · 家族空名 → 百科**家族页**崩（`ClanVM` 读 `clan.Name.ToString()`）；
+                //  · 英雄空名 → 百科**英雄页**崩（`HeroVM.RefreshValues` 读 `Hero.Name.ToString()`），
+                //    且它留在 `AliveLords` 里还会把后续取名一并带崩 ⇒ 必须两类都扫。
+                // 两者都**只认我们自己造的**，不碰别人的。
+                if (silent)
+                {
+                    ClanFoundationEngine.HealBlankClanNames();
+                    ClanFoundationEngine.HealBlankHeroNames();
+                    // 家族页/百科的"信息受限"自愈：老档里已立好的定制 NPC 也要补上"玩家已知悉"，
+                    // 否则家族详情页永远只有名字、没有头像（㉜②）
+                    ClanFoundationEngine.HealInjectedNpcKnowledge();
+                }
+
                 // 分封圆桌（变更案 §2）：据点易主 diff → 排期竞标，并处理进行中的竞标与贷款还款
                 TickFiefAuctions(silent);
 
@@ -524,9 +584,10 @@ namespace CalradiaRoundtable.Core
                             {
                                 // 玩家是该国封臣时**先问玩家**——申领的决定权交还玩家，
                                 // 玩家放弃（或压根不是该国的人）才轮到 AI 封臣去争。
+                                // ⚠️ 雇佣军基线（2026-09-21 · 《两级体系》§3.8 第 5 处）：改走单一判据。
+                                //    关态 IsPlayerProposer 与旧写法逐字等价 ⇒ 关态行为一行不变。
                                 bool playerIsVassal = !RoundtableEngine.IsPlayerRuler(kingdom)
-                                                      && Clan.PlayerClan != null
-                                                      && Clan.PlayerClan.Kingdom == kingdom;
+                                                      && RoundtableEngine.IsPlayerProposer(kingdom);
 
                                 // 玩家参与角逐与利益交换；不是该国封臣则由 AI 自行角逐
                                 if (playerIsVassal && !auction.PlayerRequestAsked)

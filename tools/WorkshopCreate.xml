@@ -2,6 +2,9 @@
   <CreateItem/>
   <UpdateItem>
     <ModuleFolder Value="D:\工作文件\05_游戏\国家战略评议会MOD\release\CalradiaRoundtable"/>
+    <!-- ⚠️ 本文件只用于「首次新建」Item（CreateItem）；更新既有 Item 请用 tools\WorkshopUpdate.xml（GetItem + ItemId）。
+         2026-09-16 曾误用本文件做 v1.1.0 更新，结果 Steam 端新建了空 Item 3802500668 且提交失败，切记。
+         另：<Tasks> 顶层不能放注释（LoadTasks 不判 #comment，会 NullReferenceException），注释只能放在本元素内。 -->
     <!-- 上传源 = 干净发布目录（仅 dll + GUI + 语言文件，无源码/日志）。
          切勿指向 Steam\...\Bannerlord\Modules\CalradiaRoundtable —— 那是开发目录，
          内含 src\ 全部 C# 源码与 council_debug.log（2.9MB）、council_observe.log（1.3MB），
@@ -10,10 +13,16 @@
     <ItemDescription Value="English below.
 【卡拉迪亚圆桌会议 Calradia Roundtable】v1.1.0
 
-不改动骑砍2的任何按钮，但重写每一个按钮背后的决策逻辑。
-为所有王国引入「战略评议会」制度，由三角指数（本我 / 自我 / 超我）驱动 AI 的宣战、议和、用兵与动员，让整个大陆的战略走向真正「有迹可循」。
+桌上的决议，桌下的利益。
 
-■ 核心玩法
+《骑马与砍杀2：霸主》的贵族政治 MOD。它不新增任何按钮，只改写按钮背后的决策逻辑：王国的战略方针不再由君主一人拍板——领主按各自性格与国情提出方案，全国按影响力加权表决，再交由原生 AI 执行。
+· 桌上：圆桌会议随战况召开，公开议定「这一仗打多狠」。决议、分封、协防、改制，都摆在明面走流程。
+· 桌下：私盟互相背书、派系抱团、游说买票、角逐里的利益交换——每一项都能改变桌上的票数。
+明面合乎制度，暗处合乎人情。
+
+（本 MOD 必须搭配「四前置」使用，否则在启动器中灰选，见下方「前置要求」。）
+
+■ 功能
 · 战况驱动开会：宣战或被宣战即触发评议会，裁决「这一仗打多狠、打到什么程度才收手」；长期无战事时按 MCM「和平期议会间隔」兜底召开。
 · 决议六档：建设 / 防御 / 骚扰 / 袭击 / 远征 / 大远征。
 · 决议真正落地：AI 部队优先攻打决议指向的据点类型（骚扰→村镇 / 袭击→城堡 / 远征→城市 / 大远征→全国）。
@@ -21,13 +30,19 @@
 · 烈度与代价成正比：动员档位越高，每日消耗繁荣 / 忠诚 / 治安 / 军费与家族影响力越多，不是无脑选最高档。
 · 全局动态：玩家评议会结束后一周内，AI 王国陆续召开自己的评议会；封臣不忠值、私人行为（烧村 / 伏击 / 私盟）、国家精神健康度每日更新，并向其他 MOD 广播事件。
 
-■ v1.1.0 新增
 · 分封圆桌：攻下城镇 / 城堡先归王室，第 3 天由君主决定「免费分封 / 拍卖 / 君主留下」，竞标者可申请军功贷款，结果反作用于封臣不忠值。
 · 论功行赏按真实战功：战场贡献（含守土）计入战功账本——参战即降不忠、近期参战者免缴国家层面加压。你带军团打下的城，功勋榜上终于是你。
 · 游说拉票：定档之后、落定之前，可花第纳尔把其他家族的票拉到你这边。
-· 国家政体与战略文化：8 国各有行为规则（只加权、不强制），玩家身为君主可主动改革政体。
+· 国家政体与战略文化：八国各有行为规则（只加权、不强制），玩家身为君主可主动改革政体。
 · 政治生态：私盟与派系「看得见、做得了」——可亲自缔结 / 撕毁私盟、组建 / 入伙派系。
 · 全新自绘界面：决议选择六卡同屏横向对比，另有议事单 / 分城 / 协防 / 政体等全套界面；原生弹窗保留，可在 MCM 一键回退。
+
+■ 什么时候用得上
+· 你带兵打下一座城，功勋榜上却总记在君主名下——现在记的是你。
+· 桌上的票数对你不利——游说买票、私盟背书、派系集体投票，三条路都能把结果掰过来。
+· 敌军团压境、孤城难守——发协防请求，按民兵计价摊给国内各家。
+· 想让国家换个方向打——身为君主，改革政体、向派系首领递话；身为封臣，把你那一票按影响力砸进决议。
+· 看见 AI 忽然死战、忽然停手，想知道为什么——决议六档与大远征规则，把战略走向摊开在明面上。
 
 ■ 前置要求（必装「四前置」，否则本 MOD 在启动器中灰选）
 · Harmony              https://steamcommunity.com/sharedfiles/filedetails/?id=2859188632
@@ -35,20 +50,31 @@
 · UIExtenderEx         https://steamcommunity.com/sharedfiles/filedetails/?id=2859222409
 · MCM (MBOptionScreen) https://steamcommunity.com/sharedfiles/filedetails/?id=2859238197
 
-■ 游戏内配置
-ESC → Mod 选项 →「卡拉迪亚圆桌会议」。可调语言（中 / 英）、AI 是否优先攻打决议目标、进攻专注度、动员代价强度、影响力规则、各类阈值等。
+■ 安装与配置
+· 安装：将 CalradiaRoundtable 文件夹放入 ...\Mount &amp; Blade II Bannerlord\Modules\，再于启动器中勾选本 MOD 与四个前置（前置需排在前面）。
+· 配置：ESC → Mod 选项 →「卡拉迪亚圆桌会议」。可调语言（中 / 英）、AI 是否优先攻打决议目标、进攻专注度、动员代价强度、影响力规则、各类阈值等。
 
-■ 兼容性
+■ 兼容与注意事项
 · 目标游戏版本：v1.5.2
 · 采用选择性持久化：国民度四项、当前决议、开会计时、军功贷款、家族不忠记录、国家精神、政体 / 私盟 / 派系随存档保存（读档不清零）。
 · 重要：MOD 停用后，存档中这部分数据无法再反序列化；若要彻底拔模，请趁仍启用时另存一份干净存档。
 · 存档兼容：本版未改动存档结构——记录旧版本号（v1.0.0.0）的存档仍可继续读入，只会在读档时弹一次「模组不匹配」提示。
+· 游说暂不校验余额：第纳尔不足时仍会扣（可致负值），游说前请备足资金。
+· MCM 的「详细日志」在联调期可能处于开启状态，长期游玩建议关闭。
+· 中间档「远征」在实机中仍极少出现（两端档位占压倒多数），可用 MCM「国情参与定档」调整。
 
 【English】Calradia Roundtable v1.1.0
 
-A mid-sized feature mod for Mount &amp; Blade II: Bannerlord. It adds no new buttons, but rewrites the decision logic behind every button. Every kingdom gains a Strategic Council, where the Triad Index (Id / Ego / Superego) drives the AI&apos;s war declarations, peacemaking, offensives and mobilisation, so the strategic course of the whole continent becomes traceable.
+Deals on the table, interests under it.
 
-CORE FEATURES
+A noble-politics mod for Mount &amp; Blade II: Bannerlord. It adds no new buttons; it rewrites the logic behind them. A kingdom&apos;s strategic course is no longer decided by the ruler alone - lords propose according to their own personality and the state of the realm, the realm votes by weighted influence, and the native AI carries it out.
+· On the table: the round table convenes as the war situation changes and openly decides &quot;how hard to fight this war&quot;. Resolutions, fief grants, mutual defence and government reform are all handled openly, by procedure.
+· Under the table: private pacts trading endorsements, factions banding together, lobbying to buy votes, interest-swapping during contests - each of them can change the vote count at the table.
+Legitimate in the open, human in the dark.
+
+(This mod requires the four prerequisites, otherwise it is greyed out in the launcher - see REQUIREMENTS below.)
+
+FEATURES
 · A council meets as soon as the war situation changes - declaring war or being declared upon triggers it, deciding how hard to fight and at what point to stop. During long peace it convenes on the MCM fallback interval.
 · Six resolution tiers: Build / Defend / Harass / Raid / Expedition / Grand Expedition.
 · Resolutions actually take effect: AI parties prioritise the settlement type the resolution points at (Harass - villages / Raid - castles / Expedition - towns / Grand Expedition - the whole realm).
@@ -56,7 +82,6 @@ CORE FEATURES
 · Intensity and cost are proportional: higher tiers consume more prosperity / loyalty / security / wages and family influence every day.
 · Global dynamics: AI kingdoms convene their own councils within a week; vassal disloyalty, private acts and national spirit update daily and are broadcast as events to other mods.
 
-NEW IN v1.1.0
 · Fief roundtable: a captured town or castle first reverts to the crown; on day 3 the ruler chooses to grant it, auction it or keep it. Bidders may take war loans, and the outcome feeds vassal disloyalty.
 · Merit by real battle contribution: battlefield contribution (defence included) feeds a merit ledger - fighting lowers disloyalty, and recent combatants are exempt from kingdom-level pressure. The town you took with your own army finally shows on the merit roll.
 · Lobbying: after the tier is decided and before it is paid for, spend denars to pull other clans&apos; votes your way.
@@ -64,20 +89,31 @@ NEW IN v1.1.0
 · Political ecology: pacts and factions you can actually see and act on.
 · All-new hand-drawn Gauntlet UI: six resolution cards compared side by side, plus agenda / fief / defence / government screens. Native dialogs are kept as a one-click MCM fallback.
 
+WHEN IT MATTERS
+· You take a town with your own army and the merit roll still credits the ruler - now it credits you.
+· The votes are against you - lobbying, pact endorsements and collective faction votes are three ways to turn the result around.
+· An enemy army bears down on an isolated town - file a defence request and share the cost, priced by militia, across the realm.
+· You want the realm to fight somewhere else - as ruler, reform the government and send a word to a faction leader; as a vassal, throw your influence-weighted vote into the resolution.
+· You see the AI suddenly fight to the death or suddenly stop and want to know why - six tiers and the Grand Expedition rule lay the strategic course open.
+
 REQUIREMENTS - all four must be subscribed and enabled, otherwise this mod is greyed out in the launcher
 · Harmony              https://steamcommunity.com/sharedfiles/filedetails/?id=2859188632
 · ButterLib            https://steamcommunity.com/sharedfiles/filedetails/?id=2859232415
 · UIExtenderEx         https://steamcommunity.com/sharedfiles/filedetails/?id=2859222409
 · MCM (MBOptionScreen) https://steamcommunity.com/sharedfiles/filedetails/?id=2859238197
 
-IN-GAME CONFIG
-ESC -&gt; Mod Options -&gt; Calradia Roundtable. Includes a language switch (Simplified Chinese / English), AI target priority, offensive focus, mobilisation cost strength, influence rules and thresholds.
+INSTALLATION AND CONFIG
+· Install: put the CalradiaRoundtable folder into ...\Mount &amp; Blade II Bannerlord\Modules\, then tick this mod and the four prerequisites in the launcher (prerequisites first).
+· Config: ESC -&gt; Mod Options -&gt; Calradia Roundtable. Includes a language switch (Simplified Chinese / English), AI target priority, offensive focus, mobilisation cost strength, influence rules and thresholds.
 
-COMPATIBILITY
+COMPATIBILITY AND NOTES
 · Target game version: v1.5.2
 · Selective persistence: national condition values, current resolution, council timers, war loans, family disloyalty records, national spirit and government / pacts / factions are saved with the campaign.
 · IMPORTANT: once the mod is disabled, that part of the save can no longer be deserialised. If you intend to remove the mod for good, save a clean copy while it is still enabled.
-· Save compatible: the save format is unchanged - saves recorded under the previous version (v1.0.0.0) still load, with a one-time "module mismatch" prompt."/>
+· Save compatible: the save format is unchanged - saves recorded under the previous version (v1.0.0.0) still load, with a one-time &quot;module mismatch&quot; prompt.
+· Lobbying does not check your balance: denars are deducted even when insufficient (can go negative). Bring enough before you lobby.
+· The MCM &quot;Verbose Logging&quot; switch may be left on during development; turn it off for long campaigns.
+· The middle tier &quot;Expedition&quot; still appears very rarely in play (the two extremes dominate); tunable via the MCM option on national-condition participation."/>
 
     <Tags>
       <Tag Value="Utility"/>

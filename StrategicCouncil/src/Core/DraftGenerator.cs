@@ -47,7 +47,7 @@ namespace CalradiaRoundtable.Core
         ///     骚扰由本我主导（0.55），是关系恶化、情绪宣泄的产物；
         ///     建设/防御由自我主导，是实力不足或精于算计时的自保选择。
         /// </summary>
-        private static readonly Dictionary<MobilizationLevel, IndexWeights> DraftProfiles =
+        private static readonly Dictionary<MobilizationLevel, IndexWeights> DraftNationalProfiles =
             new Dictionary<MobilizationLevel, IndexWeights>
             {
                 { MobilizationLevel.Build,           IndexWeights.Normalize(0.15f, 0.55f, 0.30f) },
@@ -56,6 +56,33 @@ namespace CalradiaRoundtable.Core
                 { MobilizationLevel.Raid,            IndexWeights.Normalize(0.30f, 0.55f, 0.15f) },
                 { MobilizationLevel.Expedition,      IndexWeights.Normalize(0.25f, 0.25f, 0.50f) },
                 { MobilizationLevel.GreatExpedition, IndexWeights.Normalize(0.15f, 0.20f, 0.65f) },
+            };
+
+        /// <summary>
+        /// 各动员等级的"理想**五特质**画像"（变更案 v1.5.0）——**领主决策线**专用，
+        /// 回答"什么样的性格倾向这个战略"，是 <see cref="DraftNationalProfiles"/> 的对偶：
+        ///   前者的对偶是**国情**（国家有多少本我/自我/超我），
+        ///   本表的对偶是**性格**（族长有多少勇武/算计/荣誉/仁慈/慷慨）。
+        ///
+        /// **为什么不复用上面那张 3 维表**：3 维表把 Honor/Mercy/Generosity 压成一个标量"超我"，
+        /// 本表把三者拉开——例如大远征重名节(Honor .30)而慷慨最低(.15)、各进攻档三者俱低(.05)，
+        /// 这在 3 维表里**根本表达不出来**（远征与大远征的差别只剩"超我"这一个数）。
+        ///
+        /// **与旧表的口径关系**：每行按原 3 维表的"超我"总量分摊到 Honor/Mercy/Generosity，
+        /// 故两条轨的**总体倾向保持一致**，差别只在三支之间的分配——便于对照"升维到底改变了什么"。
+        /// 五项之和均为 1（与国情表同口径），与归一化画像的点积落在 [0,1]、中性值为 1/5。
+        ///
+        /// 数值为 v0 初值（变更案 §4.3），可按实机观感调整；调数值不改变结构。
+        /// </summary>
+        private static readonly Dictionary<MobilizationLevel, TraitProfile> DraftTraitProfiles =
+            new Dictionary<MobilizationLevel, TraitProfile>
+            {
+                { MobilizationLevel.Build,           TraitProfile.Normalize(0.15f, 0.55f, 0.10f, 0.10f, 0.10f) },
+                { MobilizationLevel.Defend,          TraitProfile.Normalize(0.25f, 0.50f, 0.10f, 0.10f, 0.05f) },
+                { MobilizationLevel.Harass,          TraitProfile.Normalize(0.55f, 0.30f, 0.05f, 0.05f, 0.05f) },
+                { MobilizationLevel.Raid,            TraitProfile.Normalize(0.30f, 0.55f, 0.05f, 0.05f, 0.05f) },
+                { MobilizationLevel.Expedition,      TraitProfile.Normalize(0.25f, 0.25f, 0.25f, 0.15f, 0.10f) },
+                { MobilizationLevel.GreatExpedition, TraitProfile.Normalize(0.15f, 0.20f, 0.30f, 0.20f, 0.15f) },
             };
 
         /// <summary>无提案介入时的常规裁定：国情 × 各族按性格推算的支持度。</summary>
@@ -161,7 +188,7 @@ namespace CalradiaRoundtable.Core
             StrategicResolution best = null;
             float bestScore = -1f;
 
-            foreach (var profile in DraftProfiles)
+            foreach (var profile in DraftNationalProfiles)
             {
                 // 无交战国时，任何进攻性草案都不具备可行性
                 if (IsOffensive(profile.Key) && !hasEnemy) continue;
@@ -234,29 +261,77 @@ namespace CalradiaRoundtable.Core
         {
             if (kingdom?.Clans == null) return;
 
+            // 开关状态埋点（代码规范 §九①）：无论开关与否都写一行，否则"开关是否真的生效"无从判断
+            RoundtableDiagnostics.LogTraitProfileSwitchOnce();
+
+            // 五特质画像轨（变更案 v1.5.0）：开启时诊断与判定必须同口径，否则日志会给出误导性的分布
+            bool useTraitProfile = RoundtableSettings.Instance?.TraitProfileEnabled == true;
+
             var counts = new Dictionary<MobilizationLevel, int>();
             var samples = new List<string>();
+            // 「画像唯一数」的取证数据（仅五维轨需要）：原始档位向量与其去重集合
+            var rawVectors = new List<string>();
+            var distinctRaw = new HashSet<string>();
 
             foreach (var clan in kingdom.Clans)
             {
-                var w = RoundtableEngine.GetClanTraitWeights(clan).Spread(DecisionSpreadFactor);
+                MobilizationLevel best;
+                string sample;
 
-                // 决策模块（变更案 v1.3.0）：与家族提案、国情倾向同口径
-                var best = DecisionModule.PickBest(w, DraftProfiles.Keys, k => DraftProfiles[k],
-                    MobilizationLevel.Build, out _);
+                if (useTraitProfile)
+                {
+                    var p = RoundtableEngine.GetClanTraitProfile(clan).Spread(DecisionSpreadFactor);
+                    best = DecisionModule.PickBest(p, DraftTraitProfiles.Keys, k => DraftTraitProfiles[k],
+                        MobilizationLevel.Build, out _);
+
+                    // 埋点（变更案 §7.2「画像唯一数」）：记**原始档位向量**（而非归一化画像）。
+                    // 归一化要除以五维总和，(2,2,0,0,0) 与 (0,0,-1,-1,-1) 会碰撞成同一画像，
+                    // 按归一化值去重会把"相对偏好相同"误报成"性格不同"（变更案 §4.2 警示）。
+                    string raw = RoundtableEngine.GetClanRawTraitText(clan);
+                    rawVectors.Add($"{clan.Name}({raw})");
+                    distinctRaw.Add(raw);
+
+                    // 埋点（变更案 §4.6③）：**旧轨（三维）结论同写同一行**——本处即 L2「家族提案」的口径，
+                    // 与上一章分支用的是同一套 PickBest + 同一份草案表，只是画像换三维。
+                    // 有此才能算出"本变更把多少家族的提案档改掉了"（分歧率），否则 `[族性]` 只报新轨、无从对照。
+                    var legacyWeights = RoundtableEngine.GetClanTraitWeights(clan).Spread(DecisionSpreadFactor);
+                    var legacyBest = DecisionModule.PickBest(legacyWeights, DraftNationalProfiles.Keys,
+                        k => DraftNationalProfiles[k], MobilizationLevel.Build, out _);
+
+                    sample = $"{clan.Name}({p.Valor:F2}/{p.Calculating:F2}/{p.Honor:F2}/{p.Mercy:F2}/{p.Generosity:F2})→{best}"
+                             + $"（三维→{legacyBest}）";
+                }
+                else
+                {
+                    var w = RoundtableEngine.GetClanTraitWeights(clan).Spread(DecisionSpreadFactor);
+
+                    // 决策模块（变更案 v1.3.0）：与家族提案、国情倾向同口径
+                    best = DecisionModule.PickBest(w, DraftNationalProfiles.Keys, k => DraftNationalProfiles[k],
+                        MobilizationLevel.Build, out _);
+                    sample = $"{clan.Name}({w.Id:F2}/{w.Ego:F2}/{w.Super:F2})→{best}";
+                }
 
                 counts.TryGetValue(best, out int c);
                 counts[best] = c + 1;
 
-                // 只取前几家做样本，避免刷屏；权重为"本我/自我/超我"的归一化占比
-                if (samples.Count < 6)
-                    samples.Add($"{clan.Name}({w.Id:F2}/{w.Ego:F2}/{w.Super:F2})→{best}");
+                // 只取前几家做样本，避免刷屏；权重为各维的归一化占比
+                if (samples.Count < 6) samples.Add(sample);
             }
 
             string dist = string.Join(" ", counts.Select(kv => $"{kv.Key}×{kv.Value}"));
             RoundtableDiagnostics.Log($"[族性] {kingdom.Name} 各族个人最优档分布：{dist}");
-            RoundtableDiagnostics.Log($"[族性] {kingdom.Name} 权重样本（本我/自我/超我 → 最优档）："
+            RoundtableDiagnostics.Log($"[族性] {kingdom.Name} 权重样本"
+                                      + $"（{(useTraitProfile ? "勇武/算计/荣誉/仁慈/慷慨" : "本我/自我/超我")} → 最优档）："
                                       + string.Join(" | ", samples));
+
+            // 「画像唯一数」：本次变革是否真的提升了性格颗粒度的**首要读数**（变更案 §7.2 指标一）。
+            // 只在五维轨写——关闭态必须与改动前逐行一致（§7.1）。
+            if (useTraitProfile)
+            {
+                RoundtableDiagnostics.Log(
+                    $"[族性] {kingdom.Name} 画像唯一数={distinctRaw.Count}/{rawVectors.Count}"
+                    + $"，原始档位向量（勇/算/荣/仁/慷）：{string.Join(" | ", rawVectors)}");
+            }
         }
 
         /// <summary>提案者的仇敌：支持度打此折扣——政见之外还有私怨。</summary>
@@ -397,15 +472,33 @@ namespace CalradiaRoundtable.Core
         {
             if (state == null) return 1f / 3f;
             var w = IndexWeights.Normalize(state.IdIndex, state.EgoIndex, state.SuperEgoIndex);
-            return w.Dot(DraftProfiles[level]);
+            return w.Dot(DraftNationalProfiles[level]);
         }
 
         public static float CalculateClanSupportForDraft(KingdomState state, Clan clan, MobilizationLevel level)
         {
             float baseline = RoundtableEngine.CalculateClanSupport(state, clan);
             // 同裁定侧口径：放大性格离差，否则各族支持度几乎无差别，"谁支持什么"就失去信息量
-            float alignment = RoundtableEngine.GetClanTraitWeights(clan)
-                .Spread(DecisionSpreadFactor).Dot(DraftProfiles[level]);
+            float alignment;
+
+            if (RoundtableSettings.Instance?.TraitProfileEnabled == true)
+            {
+                // 五特质轨（变更案 v1.5.0）：契合度改用 5 维画像。
+                //
+                // 必须乘 TraitToSharedScale 换回旧尺度：5 维点积的中性值是 1/5、3 维是 1/3，
+                // 不换算则整条支持度缩水到 0.6 倍，通过阈值（政体 8/12/20）被静默抬高、
+                // 决议集体落选——那是未预期的副作用，不是本变更要的差异化。
+                // 换算只统一尺度，不改变"谁更支持哪一档"的相对高低。
+                alignment = DecisionModule.Score(
+                                RoundtableEngine.GetClanTraitProfile(clan).Spread(DecisionSpreadFactor),
+                                DraftTraitProfiles[level])
+                            * DecisionModule.TraitToSharedScale;
+            }
+            else
+            {
+                alignment = RoundtableEngine.GetClanTraitWeights(clan)
+                    .Spread(DecisionSpreadFactor).Dot(DraftNationalProfiles[level]);
+            }
 
             // B2：再乘一层"该档与国情的契合度"。以 1/3 为中性，高于者加成、低于者减成，
             // 幅度由 NationalFitWeight 控制；下限 0.2 避免把某一档彻底压死（失去多样性）。
@@ -421,7 +514,6 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public static MobilizationLevel GetClanProposal(Kingdom kingdom, Clan clan)
         {
-            var weights = RoundtableEngine.GetClanTraitWeights(clan).Spread(DecisionSpreadFactor);
             // 和平期 / 战后只守不攻：跳过进攻档，家族提案自然落到建设或防御
             bool defensive = IsDefensiveMood(kingdom, RoundtableEngine.GetState(kingdom));
             // 2026-09-11 审核修正：候选必须收敛到**本国可选档位**内。
@@ -432,10 +524,23 @@ namespace CalradiaRoundtable.Core
 
             // 候选过滤是**业务规则**（战后只守不攻 / 本国战略文化不可选），故留在调用方；
             // 打分与选取交给决策模块（变更案 v1.3.0），与国情倾向、族性诊断同口径。
-            var candidates = DraftProfiles.Keys.Where(k =>
-                !(defensive && IsOffensive(k)) && (available == null || available.Contains(k)));
-            return DecisionModule.PickBest(weights, candidates, k => DraftProfiles[k],
+            // 两条轨**共用同一条过滤规则**（只写一遍），差别仅在打分用的画像不同——
+            // 否则两条轨的"哪些档可选"会各自漂移（红线：单一数据源）。
+            var candidates = DraftNationalProfiles.Keys.Where(Allowed);
+
+            if (RoundtableSettings.Instance?.TraitProfileEnabled == true)
+            {
+                var traitProfile = RoundtableEngine.GetClanTraitProfile(clan).Spread(DecisionSpreadFactor);
+                return DecisionModule.PickBest(traitProfile, candidates, k => DraftTraitProfiles[k],
+                    MobilizationLevel.Build, out _);
+            }
+
+            var weights = RoundtableEngine.GetClanTraitWeights(clan).Spread(DecisionSpreadFactor);
+            return DecisionModule.PickBest(weights, candidates, k => DraftNationalProfiles[k],
                 MobilizationLevel.Build, out _);
+
+            bool Allowed(MobilizationLevel k)
+                => !(defensive && IsOffensive(k)) && (available == null || available.Contains(k));
         }
 
         /// <summary>
@@ -807,8 +912,8 @@ namespace CalradiaRoundtable.Core
             bool defensive = IsDefensiveMood(FindKingdom(state?.KingdomId), state);
 
             // 决策模块（变更案 v1.3.0）：与家族提案、族性诊断同口径
-            var candidates = DraftProfiles.Keys.Where(k => !(defensive && IsOffensive(k)));
-            return DecisionModule.PickBest(weights, candidates, k => DraftProfiles[k],
+            var candidates = DraftNationalProfiles.Keys.Where(k => !(defensive && IsOffensive(k)));
+            return DecisionModule.PickBest(weights, candidates, k => DraftNationalProfiles[k],
                 MobilizationLevel.Build, out _);
         }
 

@@ -26,6 +26,12 @@ namespace CalradiaRoundtable.Core
         /// <summary>登记一次御前会议，下一帧出示议事单。</summary>
         void RequestPrivyAgenda(Kingdom kingdom);
 
+        /// <summary>
+        /// 登记一次**家族会议**（家事），下一帧出示议事单（2026-09-21 · 《两级会议体系》§3.4）。
+        /// 与 <see cref="RequestPrivyAgenda"/> 分开：**国事与家事是两级会议**，调用方须显式区分。
+        /// </summary>
+        void RequestClanMeeting(Kingdom kingdom);
+
         /// <summary>请求弹出分封决策界面（玩家君主：免费分封 / 拍卖 / 君主留下）。</summary>
         void RequestFiefGrant(Kingdom kingdom, KingdomState state, FiefAuctionState auction);
 
@@ -72,6 +78,9 @@ namespace CalradiaRoundtable.Core
 
         public static void RequestPrivyAgenda(Kingdom kingdom)
             => _port?.RequestPrivyAgenda(kingdom);
+
+        public static void RequestClanMeeting(Kingdom kingdom)
+            => _port?.RequestClanMeeting(kingdom);
 
         public static void RequestFiefGrant(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
             => _port?.RequestFiefGrant(kingdom, state, auction);

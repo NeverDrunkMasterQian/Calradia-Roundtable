@@ -51,6 +51,9 @@ namespace CalradiaRoundtable.UI
             var playerClan = Clan.PlayerClan;
             if (playerClan == null || auction == null || auction.Finalized) return;
             if (kingdom == null || playerClan.Kingdom != kingdom) return;
+            // ⚠️ 雇佣军基线（2026-09-21 · 《两级体系》§3.8 第 7 处）：开态下雇佣军收不到竞标通知。
+            //    关态该判据与上一行等价 ⇒ 关态行为一行不变。
+            if (!RoundtableEngine.IsPlayerProposer(kingdom)) return;
 
             auction.PlayerNotified = true;
 

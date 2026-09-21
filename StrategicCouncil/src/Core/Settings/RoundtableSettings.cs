@@ -229,6 +229,26 @@ namespace CalradiaRoundtable.Core.Settings
         [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
         public bool DecisionModuleEnabled { get; set; } = false;
 
+        /// <summary>
+        /// 五特质性格画像（变更案 v1.5.0，双轨并行 · 实验轨）。
+        ///
+        /// **默认关闭**（代码规范 §九：新增设置项的默认值必须保持既有行为）。
+        ///
+        /// 开启＝**领主决策线整体**改走"五特质直算"——族性诊断／家族提案／各家族支持度／
+        ///   荣誉型判定／参拍意愿／协防立场，全部改用 5 维五特质画像；
+        /// 关闭＝既有行为（3 维），且与本次改动前**逐行一致**。
+        ///
+        /// 与「决策模块」开关的关系：本开关开启时，领主决策线一律走五维决策模块，
+        ///   该开关对领主决策线不再额外生效（它仍管的只是它自己那两处）。
+        ///
+        /// **国情线两态都保持原样**：国情指数、国情契合、国情倾向、对国政的基线满意度，
+        ///   以及各家族支持度里"国情契合度"那一层，全部照旧。
+        /// </summary>
+        [SettingPropertyBool("{=crt_set_trait_profile}五特质性格画像（实验）", Order = 18, RequireRestart = false,
+            HintText = "{=crt_hint_trait_profile}开启后，领主决策改用「勇武／算计／荣誉／仁慈／慷慨」五项特质直算，不再把它们压成三维：不同性格的家族从此在提案、支持度、荣誉、参拍与协防判定上真正分开（此前仁慈／荣誉／慷慨会被平均掉，性格迥异的家族行为雷同）。本开关开启时，「决策模块（实验）」对领主决策线不再额外生效（两者同开＝仍只走五维）；国情相关计算在本开关的两种状态下都不变。关闭＝保持既有行为（默认关闭，便于对照）。")]
+        [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
+        public bool TraitProfileEnabled { get; set; } = false;
+
         [SettingPropertyBool("{=crt_set_gold_substitute}允许用钱替代影响力", Order = 6, RequireRestart = false,
             HintText = "{=crt_hint_gold_substitute}开启后，远征可将 50%、大远征可将 100% 的影响力代价改用第纳尔支付；骚扰与袭击不可替代。关闭则一律只收影响力。")]
         [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
@@ -273,5 +293,23 @@ namespace CalradiaRoundtable.Core.Settings
             HintText = "{=crt_hint_fief_bid_min}仅「分封角逐重构」开启时生效。绝对金额线，0＝不设线（人人可参拍）。自有出价（资金×一成）够不着这条线时：不愿背债的（荣誉型）弃权，愿背债的申请军功贷款把出价补到线上。此处必须是绝对金额——若写成「资金的百分比」会退化成常量比较（出价本身就是资金的一成），与贫富无关。建议实测本国各家族资金分布后再填。")]
         [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
         public int FiefBidMinGold { get; set; } = 0;
+
+        /// <summary>
+        /// 「立族（新家族成立）」（变更案 2026-09-20 · 对外 v1.6.0）：**总开关**。
+        ///
+        /// **默认关闭**（代码规范 §九：新增设置项的默认值必须保持既有行为）。
+        ///
+        /// 开启＝御前会议议事单新增「立族」议题：让王国多出一个**原生 2 级家族**、
+        ///   给它划拨一块封地，此后它像别的家族一样参与政治生活（投票 / 结派 / 参拍，§4.5）。
+        /// 关闭＝既有行为，且与本变更前**逐行一致**（口径 8）。
+        ///
+        /// ⚠️ 本开关是本变更**全部新轨的总闸**，不是"立族议题"专属的功能开关。
+        ///   P1 阶段先只接一处：提案资格收口 <see cref="RoundtableEngine.IsPlayerProposer"/>。
+        ///   后续步骤（P2 议题准入 / P3 统一装配 / P4 持久化）逐个挂到它之后。
+        /// </summary>
+        [SettingPropertyBool("{=crt_set_clan_foundation}立族（实验）", Order = 19, RequireRestart = false,
+            HintText = "{=crt_hint_clan_foundation}开启后，御前会议可提出「立族」议题：在王国中成立一个新家族并划拨一块封地，新家族此后像其它家族一样参与投票、结派与参拍；同时提案资格收口为「君主或封臣、且非雇佣军」的单一判定（此前雇佣军被误判为可提案）。关闭＝保持既有行为（默认关闭，便于对照）。")]
+        [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
+        public bool ClanFoundationEnabled { get; set; } = false;
     }
 }

@@ -276,6 +276,20 @@ namespace CalradiaRoundtable.Core
         private static readonly IndexWeights DefenseStance = IndexWeights.Normalize(0.32f, 0.18f, 0.50f);
 
         /// <summary>
+        /// 协防的立场画像 · **五特质版**（变更案 v1.5.0）：
+        ///   勇武 0.32 —— 想打，也看在旧情上（与三维版同值）；
+        ///   荣誉 0.25 —— 盟约就是盟约，见死不救有损名节（**故列超我三支之首**）；
+        ///   算计 0.18 —— 这一步纯是成本，故权重最低（与三维版同值）；
+        ///   仁慈 0.15 / 慷慨 0.10 —— 道义的另一面，但弱于名节。
+        ///
+        /// 三维版只能把后三者笼统合成为"超我 0.50"，于是**"重名节者"与"滥好人"在驰援上被判成同一种人**；
+        /// 本版把名节与仁慈/慷慨分开，区分度由此恢复——这正是本次换核心的目的。
+        /// 参数顺序同 <see cref="TraitProfile.Normalize"/>：(勇武, 算计, 荣誉, 仁慈, 慷慨)。
+        /// </summary>
+        private static readonly TraitProfile DefenseStanceTrait =
+            TraitProfile.Normalize(0.32f, 0.18f, 0.25f, 0.15f, 0.10f);
+
+        /// <summary>
         /// 协防的"意愿 → 数量"增益（变更案 v1.3.0 第二轮）。
         ///
         /// 由来：门槛路线已被**实测证伪**——关系值落在浮动门槛带 [−21,−13] 内的仅 1%，
@@ -288,17 +302,26 @@ namespace CalradiaRoundtable.Core
         /// 这一层**刻意不放进 DecisionModule**：那里只管"权重 → 选项打分"（离散选择），
         /// 援兵数是连续量，语义不同（见 <see cref="DecisionModule"/> 类注释的边界声明）。
         ///
-        /// 取 180 时，实测契合度区间 [0.2271, 0.4482]（相对 <see cref="DefenseStance"/>）
+        /// 取 1.8 时，实测契合度区间 [0.2271, 0.4482]（相对 <see cref="DefenseStance"/>）
         /// 对应倍数约 [0.81, 1.21]：超我主导者多派约两成、自我主导者少派约两成。
+        ///
+        /// ⚠ 2026-09-16 订正：本值曾误写为 `180f`（**大 100 倍**，与上面这行注释自相矛盾）。
+        /// 后果不是"更敏感"，而是**全部撞钳位**——实测 253 条 `[协防]` 的意愿倍数
+        /// **253 条全部等于 0.60 或 1.40、零中间值**，连续通道退化成二元开关，
+        /// 恰恰回到了本变更要摆脱的那个形态。判据：该增益下不钳位窗口仅
+        /// `affinity ∈ (0.3311, 0.3356)`（宽 0.0045），而实测契合度跨度 0.25 ⇒ 必然钳位。
+        /// 详见 `docs/变更案-v1.3.0.md` §9.11。
         /// </summary>
-        private const float DefenseWillingnessGain = 180f;
+        private const float DefenseWillingnessGain = 1.8f;
 
         /// <summary>
-        /// 意愿倍数的**安全边界**。这不是装饰：契合度的理论下界是 <see cref="DefenseStance"/>
-        /// 的自我分量 0.18，未钳位时倍数为 1 + (0.18 − 1/3) × 180 ≈ −26.6，
-        /// `goal * scale` 随之为负、判定直接倒向"派不出兵"——一个性格极端的新家族
-        /// 就能让协防静默失效。实测区间不会触及边界，但**边界必须由代码守住**，
-        /// 不能靠"样本里没出现"。
+        /// 意愿倍数的**安全边界**。这不是装饰：契合度的理论区间是 <see cref="DefenseStance"/>
+        /// 的最小分量 0.18 ~ 最大分量 0.50，经〈增益 1.8〉映射后为 **[0.72, 1.30]**——
+        /// 当前参数下**永不触发**，但**边界必须由代码守住**：
+        /// 一旦有人调大 <see cref="DefenseWillingnessGain"/>（历史上正是 180 那次），
+        /// 未钳位值会跌成负数（180 时为 1 + (0.18 − 1/3) × 180 ≈ −26.6），
+        /// `goal * scale` 随之翻号、判定直接倒向"派不出兵"——一个性格极端的新家族
+        /// 就能让协防静默失效。不能靠"样本里没出现"。
         /// </summary>
         private const float MinWillingness = 0.6f;
         private const float MaxWillingness = 1.4f;
@@ -311,18 +334,63 @@ namespace CalradiaRoundtable.Core
             => DecisionModule.Score(traits.Spread(DraftGenerator.DecisionSpreadFactor), DefenseStance);
 
         /// <summary>
+        /// 协防性格契合度 · **五特质轨**（变更案 v1.5.0）：与 <see cref="DefenseStanceTrait"/> 的归一化点积，
+        /// 再乘 <see cref="DecisionModule.TraitToSharedScale"/> **换回与三维轨同一尺度**。
+        ///
+        /// 为什么这里必须换算（而族性诊断那类 argmax 处不必）：本值参与的都是**有量纲**的运算——
+        /// 门槛浮动（<see cref="RelationToleranceScale"/>）与派兵倍数（<see cref="DefenseWillingnessGain"/>）
+        /// 都是按"affinity 偏离中性 1/3 多少个单位"标定出来的。5 维点积的中性值是 1/5，
+        /// 不换算则偏离幅度只剩 0.6 倍、性格分化**变窄**——与本次"提高区分度"的目标正好相反。
+        /// </summary>
+        private static float DefenseAffinityTrait(Clan provider)
+            => DecisionModule.Score(
+                   RoundtableEngine.GetClanTraitProfile(provider).Spread(DraftGenerator.DecisionSpreadFactor),
+                   DefenseStanceTrait)
+               * DecisionModule.TraitToSharedScale;
+
+        /// <summary>意愿倍数的钳位（三条轨共用；由原三处内联钳位**纯提取**，取值与行为不变）。</summary>
+        private static float ClampWillingness(float scale)
+        {
+            if (scale < MinWillingness) return MinWillingness;
+            if (scale > MaxWillingness) return MaxWillingness;
+            return scale;
+        }
+
+        /// <summary>
         /// 被请求出兵方的驰援意愿倍数（1.0 = 按需足额，即旧行为）。钳位见 <see cref="MinWillingness"/>。
         /// 开关关闭或家族缺失时返回 1.0，逐字保持旧行为。
         /// </summary>
         private static float ReliefWillingnessScale(Clan provider)
         {
-            if (RoundtableSettings.Instance?.DecisionModuleEnabled != true || provider == null) return 1f;
+            if (provider == null) return 1f;
+
+            // ── 五特质画像轨（变更案 v1.5.0，总开关）────────────────────────────────
+            // 优先级最高：本开关开启时领主线整体走五维，不再看 v1.3.0 的三维决策模块开关。
+            // 与三维轨完全同构，只是契合度换成五维（已换算回同一尺度）。
+            if (RoundtableSettings.Instance?.TraitProfileEnabled == true)
+            {
+                float traitAffinity = DefenseAffinityTrait(provider);
+                float traitScale = ClampWillingness(
+                    1f + (traitAffinity - DecisionModule.NeutralBase) * DefenseWillingnessGain);
+
+                // 埋点：同协防判定——写出五维与三维两轨的倍数，供 `grep "决策·协防·量"` 算分歧率
+                float legacyScale = ClampWillingness(
+                    1f + (DefenseAffinity(RoundtableEngine.GetClanTraitWeights(provider))
+                          - DecisionModule.NeutralBase) * DefenseWillingnessGain);
+
+                RoundtableDiagnostics.LogTraitProfileSwitchOnce();
+                RoundtableDiagnostics.Log(
+                    $"[决策·协防·量] 提供方={provider.Name}性格{RoundtableEngine.GetClanTraitProfile(provider)}"
+                    + $" 契合={traitAffinity:F4} → 五维轨倍数={traitScale:F3}（三维轨倍数={legacyScale:F3}）");
+
+                return traitScale;
+            }
+
+            if (RoundtableSettings.Instance?.DecisionModuleEnabled != true) return 1f;
 
             float scale = 1f + (DefenseAffinity(RoundtableEngine.GetClanTraitWeights(provider))
                                 - DecisionModule.NeutralBase) * DefenseWillingnessGain;
-            if (scale < MinWillingness) return MinWillingness;
-            if (scale > MaxWillingness) return MaxWillingness;
-            return scale;
+            return ClampWillingness(scale);
         }
 
         /// <summary>AI 君主是否批准：与请求方关系尚可且国库付得起即批准。</summary>
@@ -347,6 +415,27 @@ namespace CalradiaRoundtable.Core
             // 新轨：让"多差的关系还愿意忍"随性格浮动——超我主导者重道义，门槛更松；
             //       自我主导者精算成本，门槛更严；性格恰为等权者门槛仍等于基准（与旧轨一致）。
             // 开关默认关闭（代码规范 §九），**测试时请手动开启**。
+            //
+            // ── 五特质画像轨（变更案 v1.5.0，总开关）────────────────────────────────
+            // 优先级最高，结构与三维轨完全同构，只是契合度换五维（已用 TraitToSharedScale
+            // 换算回同一尺度，故 RelationToleranceScale 这类按 1/3 标定的常量无需改动）。
+            if (RoundtableSettings.Instance?.TraitProfileEnabled == true && provider != null)
+            {
+                float traitAffinity = DefenseAffinityTrait(provider);
+                float traitThreshold = BaseApproveRelation
+                                       + (DecisionModule.NeutralBase - traitAffinity) * RelationToleranceScale;
+                bool traitApprove = rel >= traitThreshold;
+
+                RoundtableDiagnostics.LogTraitProfileSwitchOnce();
+                RoundtableDiagnostics.Log(
+                    $"[决策·协防] 提供方={provider.Name}性格{RoundtableEngine.GetClanTraitProfile(provider)}"
+                    + $" 契合={traitAffinity:F4} 门槛={traitThreshold:F1} 关系={rel}"
+                    + $" → 五维轨={(traitApprove ? "批准" : "驳回")}"
+                    + $"（三维轨={(rel >= BaseApproveRelation ? "批准" : "驳回")}）");
+
+                return traitApprove;
+            }
+
             if (RoundtableSettings.Instance?.DecisionModuleEnabled == true && provider != null)
             {
                 var traits = RoundtableEngine.GetClanTraitWeights(provider);

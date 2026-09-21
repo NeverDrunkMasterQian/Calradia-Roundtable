@@ -144,6 +144,41 @@ namespace CalradiaRoundtable.Core
             return kingdom.RulingClan == pc || kingdom.Leader == Hero.MainHero;
         }
 
+        /// <summary>
+        /// 玩家**是否有资格以本国成员身份参与国事**（变更案 2026-09-20 §4.2 收口；
+        /// **2026-09-21 语义升格**为「**全部国事入口的单一判据**」，见《变更案-2026-09-21-两级会议体系》§3.8）。
+        ///
+        /// 规则：提案者 ∈ { 君主, 封臣 }，**且非雇佣军**。
+        ///
+        /// ⚠️ **调用方须知（2026-09-21）**：本方法现在是**国事入口的守门人**——凡"要不要让玩家进某个
+        /// **国事**入口"，**一律调它**，**严禁**再自写
+        /// `playerIsVassal = !IsPlayerRuler(k) &amp;&amp; pc != null &amp;&amp; pc.Kingdom == k`——
+        /// 那正是"雇佣军被误判为封臣"的根源（全库曾有 **7** 处，见 §3.8 清点表）。
+        /// **家事（家族会议）不归它管**：雇佣军照常可开家族会议（基线的边界是"国事"，不是"一切"）。
+        ///
+        /// 为什么要收口：此前这套身份判定是**散落**在各处的
+        /// （`!IsPlayerRuler(kingdom) &amp;&amp; Clan.PlayerClan != null &amp;&amp; Clan.PlayerClan.Kingdom == kingdom`），
+        /// 它**没有排除雇佣军**——而雇佣军家族同样满足"族属该王国"，于是雇佣军玩家被当成了
+        /// 可以提案的封臣。收口成单一入口后，口径只有一处，不会再各写各的。
+        ///
+        /// **挂总开关**（口径 8：关态逐行一致）：<see cref="RoundtableSettings.ClanFoundationEnabled"/>
+        /// 关闭时本方法**逐字等价**于旧的散落判定（雇佣军仍按封臣算），故既有行为一行不变；
+        /// 开启后才追加雇佣军排除。
+        /// </summary>
+        public static bool IsPlayerProposer(Kingdom kingdom)
+        {
+            if (kingdom == null) return false;
+            var pc = Clan.PlayerClan;
+            if (pc == null) return false;
+
+            bool eligible = IsPlayerRuler(kingdom) || pc.Kingdom == kingdom;
+
+            if (RoundtableSettings.Instance?.ClanFoundationEnabled == true)
+                return eligible && !pc.IsUnderMercenaryService;   // 开：雇佣军无提案资格
+
+            return eligible;                                       // 关：逐字同旧口径
+        }
+
 
         /// <summary>
         /// 议和否决分：写入 GetScoreOfDeclaringPeace 的返回值，使议和在任何情形下都不会被提出。
@@ -354,8 +389,10 @@ namespace CalradiaRoundtable.Core
             // AI 分支随后按提案覆盖一遍——等于同一次会议裁定两次，且**广播出去的是被覆盖前的旧决议**，
             // 诊断行也显示错误结果（日志里常见「[圆桌会议] 决议 建设」紧跟「[提案] 决议 骚扰」）。
             bool isPlayerRuler = IsPlayerRuler(kingdom);
-            bool isPlayerVassal = !isPlayerRuler
-                && Clan.PlayerClan != null && Clan.PlayerClan.Kingdom == kingdom;
+            // 提案资格收口（变更案 2026-09-20 §4.2）：改走单一入口 IsPlayerProposer。
+            // 此处只要"封臣"那一支（君主分支下面单独处理），故与 !isPlayerRuler 相与。
+            // 关态与旧写法逐字等价；开态多一条雇佣军排除。
+            bool isPlayerVassal = !isPlayerRuler && IsPlayerProposer(kingdom);
 
             if (isPlayerRuler)
             {
@@ -440,6 +477,25 @@ namespace CalradiaRoundtable.Core
                 // showUi=false（读档后首帧重算）时同样挂起，回大地图后补弹。
                 if (isPlayerVassal)
                     ShowOrPendCouncil(kingdom, state, showUi);
+            }
+
+            // 立族动议 · **AI 侧评审**（2026-09-21 · P3a · 《两级会议体系》§3.6 / 《立族稿》§4.10 D）：
+            // **搭已有会议的顺风车**——放在这里（两个身份分支都走完之后）是因为：
+            //   · 玩家是君主时，AI 家族的分家动议要产出并**留作待批**，玩家的御前会议随即能看到它
+            //     （用户口径一"玩家是君主时能感知 AI 的想法"的验收点）；
+            //   · 玩家不在该国 / 只是封臣时，同一份判据产出后由 AI 君主**自批**。
+            // ⚠️ **红线 7「触发源唯一」**：立族**不新增开会理由**，故**只**在此处评估，
+            //    绝不可挂到每日 tick 或任何独立触发器上。
+            // ⚠️ `reason == Reload`（读档 / 开局首帧）只是重算、不是真开会，由方法内部跳过。
+            try
+            {
+                ClanFoundationEngine.ProduceAiMotions(kingdom, reason == RoundtableReason.Reload);
+            }
+            catch (Exception ex)
+            {
+                // 立族评审绝不能拖垮会议本身——它只是"顺风车"，抛异常就当日无此议题
+                RoundtableDiagnostics.LogError(
+                    $"[立族·AI 提议] 评审异常（已忽略，不影响本次会议）：{ex.GetType().Name}: {ex.Message}");
             }
 
             // 死战档（大远征）：记录议和封锁已生效，便于在日志中确认 MOD 确实接管了原生议和。
@@ -580,7 +636,9 @@ namespace CalradiaRoundtable.Core
             _pendingManualCouncil = null;
             try
             {
-                if (Clan.PlayerClan?.Kingdom == kingdom)
+                // ⚠️ 雇佣军基线（2026-09-21 · 《两级体系》§3.8 第 2 处）：改走单一判据——
+                //    开态下雇佣军**开不了御前会议**。关态该判据与旧写法逐字等价 ⇒ 关态行为一行不变。
+                if (IsPlayerProposer(kingdom))
                     UiPort.RequestPrivyAgenda(kingdom);
             }
             catch (Exception ex)

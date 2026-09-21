@@ -92,6 +92,9 @@ namespace CalradiaRoundtable.UI
             if (state.CurrentResolution == null) return;
             // 君主与封臣玩家都可看到界面：君主决断、封臣提案（最终决定权在 AI 君主）
             if (playerClan == null || playerClan.Kingdom != kingdom) return;
+            // ⚠️ 雇佣军基线（2026-09-21 · 《两级体系》§3.8 第 6 处）：雇佣军不得进任何国事入口，
+            //    圆桌会议界面也在其列。关态该判据与上一行等价 ⇒ 关态行为一行不变。
+            if (!RoundtableEngine.IsPlayerProposer(kingdom)) return;
 
             // 触发圆桌会议时（可选）播放"建国议事"围桌即时演算 CG（场景 scn_kingdom_made）
             // 使用自定义 RoundtableSceneNotificationItem 显示圆桌会议专用文案，而非"建立新王国"

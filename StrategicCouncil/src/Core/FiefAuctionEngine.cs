@@ -636,9 +636,10 @@ namespace CalradiaRoundtable.Core
                     if (auction.GrantMode == FiefGrantMode.KeepByRuler
                         && !auction.RequestHandled && IsRequestOpen(auction))
                     {
+                        // ⚠️ 雇佣军基线（2026-09-21 · 《两级体系》§3.8 第 4 处）：改走单一判据。
+                        //    关态 IsPlayerProposer 与旧写法逐字等价 ⇒ 关态行为一行不变。
                         bool playerIsVassal = !RoundtableEngine.IsPlayerRuler(kingdom)
-                                              && Clan.PlayerClan != null
-                                              && Clan.PlayerClan.Kingdom == kingdom;
+                                              && RoundtableEngine.IsPlayerProposer(kingdom);
                         if (playerIsVassal && !auction.PlayerRequestAsked)
                             UiPort.RequestFiefContest(kingdom, state, auction);
                         else
@@ -931,10 +932,44 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         private static readonly IndexWeights HonorStance = IndexWeights.Normalize(0.25f, 0.15f, 0.60f);
 
+        /// <summary>
+        /// "荣誉型"的立场画像 · **五特质版**（变更案 v1.5.0）：重名节、轻算计。
+        ///
+        /// 与 3 维 <see cref="HonorStance"/> 的关键区别是**把超我三支拉开了**：
+        ///   荣誉 0.30 &gt; 仁慈 0.20 &gt; 慷慨 0.10。3 维版只能说一句笼统的"超我 0.60"，
+        ///   于是"重名节"和"滥好人"被判成同一种人——本变更要修的正是这一点。
+        /// 参数顺序同 <see cref="TraitProfile.Normalize"/>：(勇武, 算计, 荣誉, 仁慈, 慷慨)。
+        /// </summary>
+        private static readonly TraitProfile HonorStanceTrait =
+            TraitProfile.Normalize(0.25f, 0.15f, 0.30f, 0.20f, 0.10f);
+
         /// <summary>该家族是否"荣誉型"（超我主导）：不吃收买，但会给关系好的领跑者让位。</summary>
         public static bool IsHonorable(Clan clan)
         {
             if (clan == null) return false;
+
+            // ── 五特质画像轨（变更案 v1.5.0，双轨并行 · 总开关）──────────────────────
+            // 优先级最高：本开关开启时领主决策线整体走五维，不再看 v1.3.0 那个 3 维决策模块开关。
+            // 判据与 3 维决策模块轨同构——只是点积换成 5 维、中性线换成 1/5。
+            if (RoundtableSettings.Instance?.TraitProfileEnabled == true)
+            {
+                var profile = RoundtableEngine.GetClanTraitProfile(clan);
+                float affinity = DecisionModule.Score(
+                    profile.Spread(DraftGenerator.DecisionSpreadFactor), HonorStanceTrait);
+                bool honorable = affinity > DecisionModule.TraitNeutralBase;
+
+                // 埋点：写出契合度与**三维轨**的结论，供 `grep "决策·荣誉"` 统计
+                // "本变更把多少家族的荣誉型判定改掉了"（变更案 §四·4.6）。
+                var legacy = RoundtableEngine.GetClanTraitWeights(clan);
+                RoundtableDiagnostics.LogTraitProfileSwitchOnce();
+                RoundtableDiagnostics.Log(
+                    $"[决策·荣誉] {clan.Name}性格{profile} 契合={affinity:F4}"
+                    + $" → 五维轨={(honorable ? "荣誉型" : "非荣誉型")}"
+                    + $"（三维轨={(legacy.Super > legacy.Ego ? "荣誉型" : "非荣誉型")}）");
+
+                return honorable;
+            }
+
             var traits = RoundtableEngine.GetClanTraitWeights(clan);
 
             // ── 决策模块轨（变更案 v1.3.0，双轨并行 · 实验轨）────────────────────────
@@ -1407,11 +1442,43 @@ namespace CalradiaRoundtable.Core
         private static int RequiredRelation(int preference)
             => preference > 0 ? 20 : (preference < 0 ? 60 : 40);
 
-        /// <summary>该家族是否想要更多领地：自我主导（重实利）且封地尚不算多。</summary>
+        /// <summary>
+        /// "重实利"的立场画像 · **五特质版**（变更案 v1.5.0）：算计高于其余四支。
+        /// 对应 3 维轨里那条裸比较 `Ego &gt;= Super`（"自我主导"）的语义，但改由决策模块统一打分，
+        /// 不再各处各写一条裸比较（代码规范 §五"决策走单一出口"）。
+        /// </summary>
+        private static readonly TraitProfile LandHungerStance =
+            TraitProfile.Normalize(0.15f, 0.40f, 0.15f, 0.15f, 0.15f);
+
+        /// <summary>
+        /// 该家族是否想要更多领地：自我主导（重实利）且封地尚不算多。
+        ///
+        /// 3 维轨是一条**裸比较** `Ego &gt;= Super`——它既没有走决策模块，也没有施加决策侧的离差放大，
+        /// 与族性诊断、家族提案的口径不统一（正是"同一条判定两处各写一遍"的漂移源，变更案 §二·2.3 L5）。
+        /// 五维轨统一收拢到决策模块：与"重实利"立场的契合度高于中性线（1/5）即为想要。
+        /// </summary>
         private static bool WantsMoreLand(Clan clan)
         {
             int fiefs = clan.Fiefs != null ? clan.Fiefs.Count : 0;
             if (fiefs >= MaxFiefsForBid) return false;    // 已有大片领地：不再贪求
+
+            if (RoundtableSettings.Instance?.TraitProfileEnabled == true)
+            {
+                var profile = RoundtableEngine.GetClanTraitProfile(clan);
+                float affinity = DecisionModule.Score(
+                    profile.Spread(DraftGenerator.DecisionSpreadFactor), LandHungerStance);
+                bool wants = affinity > DecisionModule.TraitNeutralBase;
+
+                var legacy = RoundtableEngine.GetClanTraitWeights(clan);
+                RoundtableDiagnostics.LogTraitProfileSwitchOnce();
+                RoundtableDiagnostics.Log(
+                    $"[决策·参拍] {clan.Name}性格{profile} 契合={affinity:F4}"
+                    + $" → 五维轨={(wants ? "参拍" : "不参拍")}"
+                    + $"（三维轨={(legacy.Ego >= legacy.Super ? "参拍" : "不参拍")}）");
+
+                return wants;
+            }
+
             var traits = RoundtableEngine.GetClanTraitWeights(clan);
             return traits.Ego >= traits.Super;
         }

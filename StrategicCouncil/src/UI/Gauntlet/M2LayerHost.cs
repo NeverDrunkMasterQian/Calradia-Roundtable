@@ -91,6 +91,20 @@ namespace CalradiaRoundtable.UI.Gauntlet
                 return false;
             }
 
+            // ⚠ 2026-09-21 补：**只判 null 不够**。本类注释早就写着"挂层失败（通常是 TopScreen 不是地图屏）"，
+            //   但代码从未真的判断过屏的类型——TopScreen 完全可能是**对话屏 / 攻城结算屏 / 菜单屏**，
+            //   往它们身上挂层会得到一个"立刻随宿主屏一起消失"的悬空层，随后访问即异常。
+            //   **最典型的触发场景正是"刚打完攻城战就找领主开会"**：对话结束到地图屏复位之间有一两帧真空。
+            //   ⚠ 不用 `host is MapScreen`：War Sails DLC 的地图屏类名是 `NavalMapScreen`（本 MOD 日志实测宿主
+            //     即它，92 次挂层全在此屏上），未必是 `MapScreen` 的子类；按类型名后缀判定可同时覆盖两者，
+            //     且**不引入对 DLC 程序集的强依赖**。
+            if (!IsAllowedHost(host))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"{_tag} 开屏被拒：TopScreen={host.GetType().Name} 不是可挂屏（仅地图屏 / 家族界面）");
+                return false;
+            }
+
             try
             {
                 _hostScreen = host;
@@ -208,5 +222,58 @@ namespace CalradiaRoundtable.UI.Gauntlet
             Close();
             return true;
         }
+
+        /// <summary>
+        /// 宿主屏是否地图屏（2026-09-21 新增）。
+        ///
+        /// 判据取**类型名后缀**而非 `is MapScreen`：原版地图屏是 `MapScreen`，War Sails DLC 的是
+        /// `NavalMapScreen`（本项目日志实测宿主屏名），两者都以 `MapScreen` 结尾；用 `is` 判定则须
+        /// 确认 DLC 屏是否继承 `MapScreen`，且若将来再出第三种命名会静默漏判。
+        /// 代价是"任何以 MapScreen 结尾的屏都放行"——对"只在地图屏上挂 UI"这个用途足够。
+        /// </summary>
+        /// <summary>
+        /// 当前这一刻能否挂自绘层（**2026-09-21 新增**）。
+        ///
+        /// 用途：某些自绘屏的**入口可能在非地图屏上触发**——最典型是家族会议（入口是"跟队伍里的同伴 /
+        /// 族人说话"，多半发生在**据点菜单**里）。那条路径上，对话结束后回到的是**据点菜单屏**而不是
+        /// 大地图，直接请求挂层会被 <see cref="IsMapScreen"/> 拒绝，表现为"点了没反应"。
+        /// 调用方据此**保持挂起**，等玩家出城、TopScreen 变回地图屏时再开。
+        /// </summary>
+        public static bool CanOpenNow() => IsAllowedHost(ScreenManager.TopScreen);
+
+        /// <summary>
+        /// 该屏能否作为自绘层的宿主（**2026-09-21 二次订正**）。
+        ///
+        /// **为什么放宽到家族界面**：家族会议最自然的发起处就是"在**家族界面**里跟队伍内同伴说话"。
+        /// 早先的做法是"**代为退出**家族界面再开议"（`ScreenManager.PopScreen()`）——**已实测导致卡死**：
+        /// 拆屏会连带激活下一层（地图屏），而此刻地图屏刚 `HandleActivate/HandleResume`、**尚未稳住**，
+        /// 紧接着往它身上挂层，画面就**定格在加载态**（2026-09-21 10:11 日志：`已代为退出这一层`
+        /// 与 `已挂层：宿主=NavalMapScreen` 落在**同一秒**，随后按 ESC、日志再无一行）。
+        ///
+        /// **家族界面是可以安全宿主的**：它是**玩家主动打开的稳定屏**（不像对话屏 / 攻城结算屏那样
+        /// 转瞬即逝），界面直接叠上去即可——**既不切屏、也不产生悬空层**；玩家关掉自绘层后仍留在家族界面。
+        ///
+        /// ⚠ 判据的本质是"**稳定屏**"：据点菜单同样稳定，但**出入口语义不同**
+        /// （见 `ClanMeetingUI`：那里选"挂起、等玩家出城"而非代退），故**不**在此一并放行——
+        /// "**能挂**"与"**该不该自动开**"是两件事，分开决定。
+        /// </summary>
+        private static bool IsAllowedHost(ScreenBase screen)
+            => IsMapScreen(screen) || IsClanScreen(screen);
+
+        /// <summary>
+        /// 宿主屏是否**家族界面**（原版 `GauntletClanScreen` / War Sails DLC `NavalGauntletClanScreen`；
+        /// 判据同 <see cref="IsMapScreen"/>，取类型名后缀）。
+        ///
+        /// 它只被 <see cref="IsAllowedHost"/> 用来**放行这一类宿主**——**仅用于"判断能不能挂"**。
+        /// ⚠️ **不要**据此写"代玩家退出这一层"的代码：那条路（`ScreenManager.PopScreen()`）
+        /// 已于 2026-09-21 实测导致**画面卡在加载态**，细节见 <see cref="IsAllowedHost"/> 的注释。
+        /// </summary>
+        private static bool IsClanScreen(ScreenBase screen)
+            => screen != null
+               && screen.GetType().Name.EndsWith("ClanScreen", StringComparison.Ordinal);
+
+        private static bool IsMapScreen(ScreenBase screen)
+            => screen != null
+               && screen.GetType().Name.EndsWith("MapScreen", StringComparison.Ordinal);
     }
 }

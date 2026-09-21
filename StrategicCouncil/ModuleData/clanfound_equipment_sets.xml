@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  立族（新家族成立）· 自带装备集
+  变更案：docs/变更案-2026-09-20-新家族成立.md（P1.5 增补）
+  必须在 SubModule.xml 内以
+    <XmlNode><XmlName id="EquipmentRosters" path="clanfound_equipment_sets" /></XmlNode>
+  注册（注意 id 是**复数** EquipmentRosters），否则是死文件。
+  路径：ModuleData/clanfound_equipment_sets.xml
+
+  【为什么要自带】
+    其余 6 国主模板直接引用原版装备集 npc_companion_equipment_template_<文化>
+    （由 SandBoxCore / SandBox 提供，两版都在）。
+    但诺德装备集 npc_companion_equipment_template_nord **只存在于 NavalDLC**（War Sails DLC）。
+    加载期解析 <EquipmentSet id="…"> 的真实路径是（反编译实证 2026-09-21）：
+        MBObjectManager.Instance.GetObject<MBEquipmentRoster>(id)   // 未注册 → 返回 null
+        → MBEquipmentRoster.AddEquipmentRoster(null, type)         // 内部 foreach null._equipments → 空引用异常
+        → 一路上抛到 MBObjectManager.LoadXML 的 catch (Exception) { } → **被静默吞掉**
+    后果不是"诺德模板少了装备"，而是"**整份合并后的 NPCCharacters 文档从该节点起全部丢弃**"：
+    本 MOD 之后加载、且同样注册了 NPCCharacters 的其它 MOD，其领主模板会被一起吃掉；
+    本 MOD 自身因为诺德是文件最后一个节点，反而看不出症状。
+    ⇒ 结论：只要引用对象在两版都存在，就不可能出这种事。故自带等价副本，不再引用 DLC 独有对象。
+
+  【内容来源 · 逐条照抄】
+    NavalDLC/ModuleData/naval_equipment_sets.xml
+      <EquipmentRoster id="npc_companion_equipment_template_nord" culture="Culture.nord">
+    共 12 套：战斗 10 套 + 平民 2 套（equipmentType="Civilian"），槽位与物品 id 一字未改。
+    其中**只有 2 件**是 DLC 独有物品：Item.nord_sword_1_t2、Item.nord_casual_tunic；
+    其余 11 件（nordic_fur_cap / heavy_nordic_tunic / heavy_nordic_coat / nordic_padded_cloth /
+    northern_tunic / northern_fur_cap / northern_padded_cloth / northern_padded_gambeson /
+    scarf / leather_gloves / highland_leg_wrappings）本就定义在 SandBoxCore/ModuleData/items/。
+
+  【未装 DLC 时的行为】
+    物品级引用天然安全：Equipment.DeserializeNode 对找不到的物品只 Debug.FailedAssert，槽位留空，
+    不抛异常。故原版下本装备集仍能正常加载（仅 DLC 独有物品那几个槽为空）。
+    诺德模板在原版也不会被选中（无 DLC 就没有诺德王国 / 诺德家族），故无实际影响。
+-->
+<EquipmentRosters>
+  <!-- 诺德 · 战斗 + 平民（对应原版 npc_companion_equipment_template_<文化> 的用法：
+       clanfound_lord_nord 内以 equipmentType="Civilian" 与不带该属性的两次引用分别取用）。 -->
+  <EquipmentRoster
+      id="clanfound_nord_equipment"
+      culture="Culture.nord">
+    <!-- ===== 战斗 10 套 ===== -->
+    <EquipmentSet>
+      <Equipment slot="Item0" id="Item.nord_sword_1_t2" />
+      <Equipment slot="Head" id="Item.nordic_fur_cap" />
+      <Equipment slot="Body" id="Item.heavy_nordic_tunic" />
+      <Equipment slot="Gloves" id="Item.leather_gloves" />
+      <Equipment slot="Cape" id="Item.scarf" />
+      <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
+    </EquipmentSet>
+    <EquipmentSet>
+      <Equipment slot="Item0" id="Item.nord_sword_1_t2" />
+      <Equipment slot="Body" id="Item.northern_padded_gambeson" />
+      <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
+    </EquipmentSet>
+    <EquipmentSet>
+      <Equipment slot="Item0" id="Item.nord_sword_1_t2" />
+      <Equipment slot="Body" id="Item.northern_padded_cloth" />
+      <Equipment slot="Cape" id="Item.scarf" />
+      <Equipment slot="Gloves" id="Item.leather_gloves" />
+      <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
+    </EquipmentSet>
+    <EquipmentSet>
+      <Equipment slot="Item0" id="Item.nord_sword_1_t2" />
+      <Equipment slot="Body" id="Item.northern_tunic" />
+      <Equipment slot="Head" id="Item.nordic_fur_cap" />
+      <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
+    </EquipmentSet>
+    <EquipmentSet>
+      <Equipment slot="Item0" id="Item.nord_sword_1_t2" />
+      <Equipment slot="Body" id="Item.nordic_padded_cloth" />
+      <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
+    </EquipmentSet>
+    <EquipmentSet>
+      <Equipment slot="Item0" id="Item.nord_sword_1_t2" />
+      <Equipment slot="Body" id="Item.northern_tunic" />
+      <Equipment slot="Cape" id="Item.scarf" />
+      <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
+    </EquipmentSet>
+    <EquipmentSet>
+      <Equipment slot="Item0" id="Item.nord_sword_1_t2" />
+      <Equipment slot="Gloves" id="Item.leather_gloves" />
+      <Equipment slot="Body" id="Item.heavy_nordic_coat" />
+      <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
+    </EquipmentSet>
+    <EquipmentSet>
+      <Equipment slot="Item0" id="Item.nord_sword_1_t2" />
+      <Equipment slot="Body" id="Item.northern_padded_gambeson" />
+      <Equipment slot="Cape" id="Item.scarf" />
+      <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
+    </EquipmentSet>
+    <EquipmentSet>
+      <Equipment slot="Item0" id="Item.nord_sword_1_t2" />
+      <Equipment slot="Head" id="Item.northern_fur_cap" />
+      <Equipment slot="Body" id="Item.northern_padded_cloth" />
+      <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
+    </EquipmentSet>
+    <EquipmentSet>
+      <Equipment slot="Item0" id="Item.nord_sword_1_t2" />
+      <Equipment slot="Body" id="Item.nord_casual_tunic" />
+      <Equipment slot="Gloves" id="Item.leather_gloves" />
+      <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
+    </EquipmentSet>
+    <!-- ===== 平民 2 套 ===== -->
+    <EquipmentSet equipmentType="Civilian">
+      <Equipment slot="Item0" id="Item.nord_sword_1_t2" />
+      <Equipment slot="Body" id="Item.northern_tunic" />
+      <Equipment slot="Gloves" id="Item.leather_gloves" />
+      <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
+    </EquipmentSet>
+    <EquipmentSet equipmentType="Civilian">
+      <Equipment slot="Item0" id="Item.nord_sword_1_t2" />
+      <Equipment slot="Body" id="Item.nordic_padded_cloth" />
+      <Equipment slot="Cape" id="Item.scarf" />
+      <Equipment slot="Gloves" id="Item.leather_gloves" />
+      <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
+    </EquipmentSet>
+  </EquipmentRoster>
+</EquipmentRosters>

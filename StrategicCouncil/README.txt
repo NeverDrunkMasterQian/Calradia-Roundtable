@@ -1,5 +1,5 @@
 ============================================
- 卡拉迪亚圆桌会议 (Calradia Roundtable)  v1.1.0
+ 卡拉迪亚圆桌会议 (Calradia Roundtable)  v1.2.0
 ============================================
 
 一、这是什么
@@ -37,6 +37,18 @@
    - AI 王国在玩家评议会结束后一周内陆续召开自己的评议会。
    - 封臣不忠值、私人行为（烧村 / 伏击 / 私盟）、国家精神健康度
      每日更新，并向其他 MOD 广播事件（叛国预警等）。
+
+5. 本版新增（v1.2.0 · 2026-09-21）
+   - 新家族成立（P1~P3b）：御前会议可通过对有功英雄的"立族动议"，走**原生路径**
+     立族（原生 Tier 2、正常参与政治，不是"外挂家族"）；主家须**二择一**付代价——
+     拆自家一块封地（**地轨**）或输纳 5 万第纳尔（**钱轨**）。
+   - 立族装配：新家族自带 **3 名定制 NPC**——装备复刻其**本文化顶级兵**、姓名与外貌
+     随母家文化、家族旗自动生成、性格随机不重样；模板共 10 套（7 主 ＋ 3 后备）。
+   - 两级会议：**王国评议会**与**家族会议**分层召开，家族会议开完自动退场。
+   - 一批实机硬伤订正：御前会议开屏崩溃、对话选项结束对话崩溃、野外开完御前会议
+     掉进"战斗确认界面"、家族无名 / 空名英雄连锁崩溃、家族旗图标上下颠倒、
+     家族详情页头像空白、王国页家族"成员"只算族长、百科英雄页"最后出现位置"空引用。
+   - 老档自愈：定制 NPC 的"已知晓"标记与激活状态在读档首帧自动补上，**无需新开档**。
 
 三、前置要求（必装"四前置"）
 --------------------------------------------
@@ -88,14 +100,15 @@
   - 本 MOD 采用选择性持久化：国民度四项、当前决议、开会计时、军功贷款、家族不忠记录会随存档保存
     （读档不清零，否则长期战争的代价可被反复读档洗掉）；进行中的竞标、战线偏好等运行期状态不保存。
     代价：MOD 停用后存档里这部分数据无法再反序列化，需彻底拔模时请趁仍启用另存一份干净存档。
-  - 本版为正式 v1.1.0。存档结构未变：记录 v1.0.0.0 的旧档仍可继续读入，
+  - 本版为正式 v1.2.0。存档结构**只有追加**（既有字段未重排）：v1.0.0.0 / v1.1.0.0
+    旧档仍可继续读入（新字段取默认值，老档会在读档首帧自愈补激活），
     但读档时会弹一次"模组不匹配"提示，属预期行为，无需新开档。
   - 日志文件（如需排查）：
     Modules\CalradiaRoundtable\bin\Win64_Shipping_Client\council_debug.log
     （需在 MCM 中开启"详细日志"；council_observe.log 始终输出）
 
 ============================================
- English  |  Calradia Roundtable  v1.1.0
+ English  |  Calradia Roundtable  v1.2.0
 ============================================
 
 1. WHAT IS THIS
@@ -149,6 +162,27 @@ traceable.
    - Vassal disloyalty, private acts (village burning / ambushes / private
      pacts) and national mental health update daily, and are broadcast as
      events to other mods (e.g. treason warnings).
+
+5. NEW IN THIS VERSION (v1.2.0 - 2026-09-21)
+   - Founding new clans (P1-P3b): the royal council may pass a "founding motion"
+     for a meritorious hero, creating a clan through the NATIVE path (native
+     Tier 2, full political participation - not a bolted-on clan). The host clan
+     must pay one of two costs: give up one of its own fiefs (the "land track")
+     or pay 50,000 denars (the "coin track").
+   - Founding loadout: the new clan comes with 3 custom NPCs whose equipment
+     mirrors their OWN culture's top-tier troops, whose names and looks follow
+     the mother clan's culture, with an auto-generated banner and randomised
+     personalities; 10 template sets in total (7 primary + 3 fallback).
+   - Two-tier councils: the kingdom council and the clan council are held in
+     tiers, and the clan council closes itself automatically.
+   - A batch of live-play fixes: council screen crash on open, crash when a
+     dialogue option ends the conversation, falling into the "battle
+     confirmation" screen after a field council, nameless clan / nameless-hero
+     cascade crashes, upside-down banner icon, blank portraits on the clan
+     detail page, the kingdom clan page counting only the leader as a member,
+     and a null-reference when reading a hero's "last seen" in the encyclopaedia.
+   - Old-save healing: the "known to player" flag and spawn state of custom NPCs
+     are repaired on the first frame after loading. No new campaign needed.
 
 3. REQUIREMENTS (the "four prerequisites")
 --------------------------------------------
@@ -222,9 +256,11 @@ In game, press ESC -> Mod Options -> "Calradia Roundtable" to adjust:
     Trade-off: once the mod is disabled, that part of the save can no longer
     be deserialised - if you intend to remove the mod for good, save a clean
     copy while it is still enabled.
-  - This is the official v1.1.0 release. The save structure is unchanged:
-    saves recorded as v1.0.0.0 can still be loaded, but a "module mismatch"
-    prompt will appear once on load. That is expected; no new campaign needed.
+  - This is the official v1.2.0 release. The save structure has ADDITIONS only
+    (no existing field was reordered): saves recorded as v1.0.0.0 / v1.1.0.0
+    can still be loaded (new fields take defaults; older saves are healed on
+    the first frame after loading), but a "module mismatch" prompt will appear
+    once on load. That is expected; no new campaign needed.
   - Log files (for troubleshooting):
     Modules\CalradiaRoundtable\bin\Win64_Shipping_Client\council_debug.log
     (requires "Verbose Logging" in MCM; council_observe.log is always

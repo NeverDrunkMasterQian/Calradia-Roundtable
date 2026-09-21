@@ -6,14 +6,21 @@
        曾改为中文「卡拉迪亚圆桌会议」，结果启动器读不出来（MOD 列表该行空白）。
        中文名请在游戏内呈现（如 Localizer 的 "loaded" 提示），不要写回这里。 -->
   <Name value="Calradia Roundtable" />
-  <!-- 定版 v1.1.0.0（2026-09-16）：v1.0.0.0 公测首发之后的第二版，
-       涵盖 CHANGELOG 顶部全部 12 个未发版批次（文本归一化 v1.2.0 / 决策模块 v1.3.0 /
-       分封角逐 v1.4.0 / 不忠越线资格收口 / 战功账本与不忠死亡循环修复等）。
-       存档兼容提示：本字段是**存档兼容开关**，与记录着 v1.0.0.0 的存档不一致时，
-       读档会弹一次"模组不匹配"——**存档结构未变、仍可继续读入**；
-       本机开发期旧档（save021.sav 等）记录的正是 v1.1.0.0，反而与之相符。
+  <!-- 定版 v1.2.0.0（2026-09-21）：v1.1.0.0 之后的第二版，涵盖 CHANGELOG 顶部
+       v1.1.0 冻结之后累积的全部未发版批次（决策模块 v1.3.0 / 分封角逐 v1.4.0 /
+       五特质性格画像 v1.5.0 / 新家族成立 v1.6.0 / 两级会议体系 / 百科英雄页空引用加固 /
+       对话结束崩溃修复等）。
+
+       ⚠️ **版本号口径（2026-09-21 钉死，勿再混淆）**：本字段是**对外版本号**，
+       与文档里的「**内部变更案编号**」是**两套独立编号**，不要互相追平——
+       变更案已用到 v1.6.0，对外版本才走到 1.2.0.0。
+       定版时曾拟直接用 v1.3.0.0，因与「变更案 v1.3.0（决策模块）」**同名两义**而否掉
+       （"同名两义"是本项目反复踩过的坑，见 代码规范.md），故顺延为 v1.2.0.0。
+
+       存档兼容提示：本字段是**存档兼容开关**，与记录着 v1.0.0.0 / v1.1.0.0 的存档不一致时，
+       读档会弹一次"模组不匹配"——**存档结构未变、仍可继续读入**。
        定版后本字段**冻结**：后续修 BUG 不再改动它，改以 CHANGELOG 记录涵盖批次。 -->
-  <Version value="v1.1.0.0" />
+  <Version value="v1.2.0.0" />
   <DefaultModule value="false" />
   <ModuleCategory value="Singleplayer" />
   <ModuleType value="Community" />
@@ -24,6 +31,17 @@
     <DependedModule Id="SandBoxCore" />
     <DependedModule Id="StoryMode" />
     <DependedModule Id="CustomBattle" />
+    <!-- War Sails DLC（诺德文化 / 王国 Kingdom.nord 的来源，模块 id = NavalDLC）。
+         Optional="true"：未装 DLC 时本 MOD 照常加载（诺德模板引用的对象必须两版都在，
+         明细见 clanfound_npc_templates.xml 头部「无 DLC 兼容」一节）。
+         2026-09-20 修正记录：此前把诺德误判为「次要文化」并借用 sturgia 装备/脸型，
+         根因是检索原版数据时只扫了 SandBoxCore / SandBox / Native 三个目录，漏掉 NavalDLC。
+         2026-09-21 修正记录：原先靠"排在本行之后加载"来保证 DLC 对象已注册，此假设**不成立**——
+         未装 DLC 时 npc_companion_equipment_template_nord 根本不存在，加载期会抛空引用并被
+         MBObjectManager.LoadXML 静默吞掉，连带丢掉合并文档中该节点之后的全部 NPCCharacters。
+         现已改为自带装备集（ModuleData/clanfound_equipment_sets.xml），不再引用 DLC 独有对象；
+         本依赖保留，仅为装 DLC 时保证加载顺序。 -->
+    <DependedModule Id="NavalDLC" Optional="true" />
     <!-- 四前置：骑砍2 社区基础运行库（本机 Steam 创意工坊订阅） -->
     <DependedModule Id="Bannerlord.ButterLib" />
     <DependedModule Id="Bannerlord.Harmony" />
@@ -40,9 +58,44 @@
     </SubModule>
   </SubModules>
   <Xmls>
-    <!-- 本 MOD 无需要在此注册的数据 XML（曾有的 event_strings.xml、council_config.xml
-         均已废弃删除）。本地化字符串（ModuleData/Languages/**）由游戏语言系统
-         按 language_data.xml 自动发现加载，无需写入此处；其余 ModuleData XML
-         必须在此注册才会被读取，不注册等于死文件。 -->
+    <!-- ⚠ 结构必须照抄原版：<Xmls> 的直接子元素只能是 <XmlNode> 包装元素，
+         <XmlName> 必须作为它的**子元素**。
+         依据（反编译实证 2026-09-21 · TaleWorlds.ObjectSystem.dll · XmlResource.GetXmlListAndApply）：
+             XmlNodeList nodes = …SelectNodes("Xmls/XmlNode");   // 只选名为 XmlNode 的子元素
+             foreach (XmlNode n in nodes) {
+                 XmlNode name = n.SelectSingleNode("XmlName"); // 再取其中的 XmlName 子元素
+                 if (name == null) throw new Exception("… missing the required <XmlName> child element.");
+             }
+         2026-09-21 修正记录：本文件此前写成**扁平** <XmlName id="NPCCharacters" …/>，
+         选不中、不报错、静默忽略 —— clanfound_npc_templates.xml 因此从未被加载过（死文件）。
+         path 为 ModuleData 下文件名（不含 .xml）。不注册等于死文件。 -->
+    <!-- 自带装备集：见 ModuleData/clanfound_equipment_sets.xml 头部说明。
+         id 用**复数** EquipmentRosters（对照 SandBox 的
+         <XmlName id="EquipmentRosters" path="sandbox_equipment_sets" />）。
+
+         ⚠ **必须排在 clanfound_npc_templates 之前**（2026-09-21 修正）：
+         `clanfound_npc_templates.xml` 里诺德模板写的是
+         `<EquipmentSet id="clanfound_nord_equipment" />` —— 这是**按 id 硬引用**，
+         解析走 `MBObjectManager.GetObject<MBEquipmentRoster>`；若此时该装备集**尚未注册**，
+         取到 null 后在 `BasicCharacterObject.Deserialize` 里直接抛空引用，被
+         `MBObjectManager.LoadXML` 的裸 `catch { }` **静默吞掉**，连带丢掉该节点之后的全部内容
+         （连一声都没有，正是本 MOD 反复踩的那类"看不出来的失败"）。
+         同一批 `<Xmls>` 是**按声明顺序**加载的，因此顺序即依赖。 -->
+    <XmlNode>
+      <XmlName id="EquipmentRosters" path="clanfound_equipment_sets" />
+      <IncludedGameTypes>
+        <GameType value="Campaign" />
+        <GameType value="CampaignStoryMode" />
+      </IncludedGameTypes>
+    </XmlNode>
+    <XmlNode>
+      <XmlName id="NPCCharacters" path="clanfound_npc_templates" />
+      <IncludedGameTypes>
+        <GameType value="Campaign" />
+        <GameType value="CampaignStoryMode" />
+      </IncludedGameTypes>
+    </XmlNode>
+    <!-- 本地化字符串（ModuleData/Languages/**）由游戏语言系统按 language_data.xml
+         自动发现加载，无需写入此处；其余 ModuleData XML 必须在此注册才会被读取。 -->
   </Xmls>
 </Module>

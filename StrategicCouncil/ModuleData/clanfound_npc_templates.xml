@@ -1,0 +1,515 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  立族（新家族成立）· 定制 NPC 模板
+  变更案：docs/变更案-2026-09-20-新家族成立.md §4.8 / §十一 P1.5
+  加点设计与推导：docs/设计-立族NPC加点表.md（此处只留结论）
+  必须在 SubModule.xml 以
+    <XmlNode><XmlName id="NPCCharacters" path="clanfound_npc_templates" /></XmlNode>
+  形式注册，否则是死文件（**扁平** <XmlName> 会被静默忽略：选不中、不报错、不加载，
+  详见 SubModule.xml 内注释）。配套的自带装备集：ModuleData/clanfound_equipment_sets.xml
+  （注册 id = EquipmentRosters，**复数**）。
+
+  【模板清单】（2026-09-20 扩为「一国一套 + 3 套后备」）
+    主模板 7 · 模板 A「均衡领主」（战技 100 / 战术·统御·魅力 160 / 管理·医疗·工程 240），
+      仅 culture / face tags / 装备集按文化区分：
+      clanfound_lord_empire / _sturgia / _vlandia / _khuzait / _aserai / _battania / _nord
+      （_nord 属 NavalDLC / War Sails DLC 的独立王国 Kingdom.nord，default_group 用 Infantry）
+    后备 3（不绑文化，culture 占位 empire，P3 造人后按 §4.8 E 覆盖 hero.Culture）：
+      clanfound_lord_template        = 模板 A 通用兜底（旧 id 沿用）
+      clanfound_lord_spare_ranged    = 模板 B 弓手统领
+      clanfound_lord_spare_statesman = 模板 C 内政总管
+    技能值口径（2026-09-21 重平衡）：A / B 各 Σ 1920、C Σ 2370（原版领主模板区间 1370~2385）。
+      模板 B 逐项等于学习上限 = (属性 − 1) × 10 + 专精 × 30，属性 25 点（含基础 12）、专精 45 点刚好用尽；
+      模板 A / C 走「技能值优先」：属性 / 专精由 HeroDeveloper.InitializeHeroDeveloper() 按技能值反推后
+      自动发放，**不保证逐项兑现**（数学上不可解，推导见 docs/设计-立族NPC加点表.md §1）。
+
+  【关键机制】（反编译实证 2026-09-20 · TaleWorlds.CampaignSystem.dll）
+    · skills 是定制强度唯一杠杆：vanilla 领主模板无 Attributes / Focus，XSD 也不允许；
+      属性 / 专精由 HeroDeveloper.InitializeHeroDeveloper() 按技能值反推后自动发放。
+    · 特质不写：GetTraitsForHero 对「无父母」英雄返回空，P3 造人后补（§4.8 F）。
+    · culture 仅占位：GetCulture 对「无父母」英雄 return 本模板 culture，取名在其后发生。
+    · 装备必写：GetBattleEquipment / GetCivilianEquipment 直接取 hero 装备，来源即本模板。
+    · face 三个 tags 必须给全，否则 BodyPropertyRange 为空，取随机脸时空引用。
+      合法值已实证：hair_tag / beard_tag = 文化名（含 nord，由 NavalDLC 提供）；tattoo_tag = Cleanface。
+      （加载期只把标签当字符串存进 BodyPropertyRange，**不做查表校验**；
+        无 DLC 时 "nord" 标签无定义也不会报错，且该模板在原版根本不会被选中。）
+    · **face 的 key 与 tags 只算"占位初值"**（2026-09-21 修正 P5）：造人后由
+      ClanFoundationEngine.ApplyCultureAppearance 按**本次立族的母家文化**重设——
+      脸型取该文化原版领主/名人模板的 min↔max 区间来插值，毛发标签直接用 culture.StringId
+      ⇒ 模板之间、同一模板的不同人之间都不会再"共用一张脸"。
+      改这里的 key/tags 只能影响"代码环节失败时"的兜底观感。
+      ⚠️ **不要**再往各模板里手抄文化脸 key：那会变成第二个数据源（代码那份才是权威）。
+
+  【无 DLC 兼容】（2026-09-21 修正 · 反编译实证）
+    目标：原版（未装 War Sails DLC）与装了 DLC 的机器，本文件都要能正常加载。
+    逐条清理后，对 DLC 独有对象的**硬引用已全部消除**：
+      · culture="Culture.nord" —— 安全。原版 SandBoxCore/spcultures.xml 本就有 nord 预留文化
+        （is_main_culture="false"，DLC 的 XSLT 在加载期改写为 true 并补全定义）；
+        且 culture 走 MBObjectManager.ReadObjectReferenceFromXml（对象缺失时建占位对象，不抛异常）。
+      · hair_tag / beard_tag name="nord" —— 安全。见上「关键机制」：加载期不查表。
+      · 装备集 —— **这是唯一真正的硬引用**，已改为自带。原写法
+          <EquipmentSet id="npc_companion_equipment_template_nord" … />
+        的解析路径是：
+          MBObjectManager.Instance.GetObject<MBEquipmentRoster>(id)  → 未注册时返回 **null**
+          → MBEquipmentRoster.AddEquipmentRoster(null, type)（内部 foreach null._equipments）→ 空引用异常
+          → 上抛到 MBObjectManager.LoadXML 的 catch (Exception) { } → **被静默吞掉**
+        后果不是"诺德模板少装备"，而是**整份合并后的 NPCCharacters 文档从该节点起全部丢弃**：
+        排在本 MOD 之后加载、且同样注册了 NPCCharacters 的其它 MOD，其领主模板会被一起吃掉
+        （本 MOD 自身因诺德是文件最后一个节点，反而看不出症状）。
+        改法：自带 clanfound_nord_equipment，内容即该 DLC 装备集的等价副本（见
+        ModuleData/clanfound_equipment_sets.xml）；物品级引用天然安全
+        （Equipment.DeserializeNode 对找不到的物品只 Debug.FailedAssert，槽位留空，不抛异常）。
+    注：本项属于「不得引用只在一个版本存在的对象」这条红线，详见 docs/代码规范.md。
+-->
+<NPCCharacters>
+  <!-- ===== 主模板 · 模板 A「均衡领主」 ===== -->
+
+  <!-- 帝国 -->
+  <NPCCharacter
+      id="clanfound_lord_empire"
+      default_group="Cavalry"
+      is_hero="true"
+      age="22"
+      culture="Culture.empire"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="empire" /></hair_tags>
+      <beard_tags><beard_tag name="empire" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="100" />
+      <skill id="TwoHanded" value="100" />
+      <skill id="Polearm" value="100" />
+      <skill id="Bow" value="10" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="10" />
+      <skill id="Riding" value="100" />
+      <skill id="Athletics" value="100" />
+      <skill id="Crafting" value="10" />
+      <skill id="Tactics" value="160" />
+      <skill id="Scouting" value="160" />
+      <skill id="Roguery" value="10" />
+      <skill id="Leadership" value="160" />
+      <skill id="Charm" value="160" />
+      <skill id="Trade" value="10" />
+      <skill id="Steward" value="240" />
+      <skill id="Medicine" value="240" />
+      <skill id="Engineering" value="240" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_empire" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_empire" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- 斯特吉亚 -->
+  <NPCCharacter
+      id="clanfound_lord_sturgia"
+      default_group="Cavalry"
+      is_hero="true"
+      age="22"
+      culture="Culture.sturgia"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="sturgia" /></hair_tags>
+      <beard_tags><beard_tag name="sturgia" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="100" />
+      <skill id="TwoHanded" value="100" />
+      <skill id="Polearm" value="100" />
+      <skill id="Bow" value="10" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="10" />
+      <skill id="Riding" value="100" />
+      <skill id="Athletics" value="100" />
+      <skill id="Crafting" value="10" />
+      <skill id="Tactics" value="160" />
+      <skill id="Scouting" value="160" />
+      <skill id="Roguery" value="10" />
+      <skill id="Leadership" value="160" />
+      <skill id="Charm" value="160" />
+      <skill id="Trade" value="10" />
+      <skill id="Steward" value="240" />
+      <skill id="Medicine" value="240" />
+      <skill id="Engineering" value="240" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_sturgia" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_sturgia" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- 瓦兰迪亚 -->
+  <NPCCharacter
+      id="clanfound_lord_vlandia"
+      default_group="Cavalry"
+      is_hero="true"
+      age="22"
+      culture="Culture.vlandia"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="vlandia" /></hair_tags>
+      <beard_tags><beard_tag name="vlandia" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="100" />
+      <skill id="TwoHanded" value="100" />
+      <skill id="Polearm" value="100" />
+      <skill id="Bow" value="10" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="10" />
+      <skill id="Riding" value="100" />
+      <skill id="Athletics" value="100" />
+      <skill id="Crafting" value="10" />
+      <skill id="Tactics" value="160" />
+      <skill id="Scouting" value="160" />
+      <skill id="Roguery" value="10" />
+      <skill id="Leadership" value="160" />
+      <skill id="Charm" value="160" />
+      <skill id="Trade" value="10" />
+      <skill id="Steward" value="240" />
+      <skill id="Medicine" value="240" />
+      <skill id="Engineering" value="240" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_vlandia" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_vlandia" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- 库塞特 -->
+  <NPCCharacter
+      id="clanfound_lord_khuzait"
+      default_group="Cavalry"
+      is_hero="true"
+      age="22"
+      culture="Culture.khuzait"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="khuzait" /></hair_tags>
+      <beard_tags><beard_tag name="khuzait" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="100" />
+      <skill id="TwoHanded" value="100" />
+      <skill id="Polearm" value="100" />
+      <skill id="Bow" value="10" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="10" />
+      <skill id="Riding" value="100" />
+      <skill id="Athletics" value="100" />
+      <skill id="Crafting" value="10" />
+      <skill id="Tactics" value="160" />
+      <skill id="Scouting" value="160" />
+      <skill id="Roguery" value="10" />
+      <skill id="Leadership" value="160" />
+      <skill id="Charm" value="160" />
+      <skill id="Trade" value="10" />
+      <skill id="Steward" value="240" />
+      <skill id="Medicine" value="240" />
+      <skill id="Engineering" value="240" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_khuzait" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_khuzait" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- 阿塞莱 -->
+  <NPCCharacter
+      id="clanfound_lord_aserai"
+      default_group="Cavalry"
+      is_hero="true"
+      age="22"
+      culture="Culture.aserai"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="aserai" /></hair_tags>
+      <beard_tags><beard_tag name="aserai" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="100" />
+      <skill id="TwoHanded" value="100" />
+      <skill id="Polearm" value="100" />
+      <skill id="Bow" value="10" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="10" />
+      <skill id="Riding" value="100" />
+      <skill id="Athletics" value="100" />
+      <skill id="Crafting" value="10" />
+      <skill id="Tactics" value="160" />
+      <skill id="Scouting" value="160" />
+      <skill id="Roguery" value="10" />
+      <skill id="Leadership" value="160" />
+      <skill id="Charm" value="160" />
+      <skill id="Trade" value="10" />
+      <skill id="Steward" value="240" />
+      <skill id="Medicine" value="240" />
+      <skill id="Engineering" value="240" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_aserai" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_aserai" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- 巴旦尼亚 -->
+  <NPCCharacter
+      id="clanfound_lord_battania"
+      default_group="Cavalry"
+      is_hero="true"
+      age="22"
+      culture="Culture.battania"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="battania" /></hair_tags>
+      <beard_tags><beard_tag name="battania" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="100" />
+      <skill id="TwoHanded" value="100" />
+      <skill id="Polearm" value="100" />
+      <skill id="Bow" value="10" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="10" />
+      <skill id="Riding" value="100" />
+      <skill id="Athletics" value="100" />
+      <skill id="Crafting" value="10" />
+      <skill id="Tactics" value="160" />
+      <skill id="Scouting" value="160" />
+      <skill id="Roguery" value="10" />
+      <skill id="Leadership" value="160" />
+      <skill id="Charm" value="160" />
+      <skill id="Trade" value="10" />
+      <skill id="Steward" value="240" />
+      <skill id="Medicine" value="240" />
+      <skill id="Engineering" value="240" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_battania" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_battania" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- ===== 后备模板（不绑文化，culture 占位 empire，P3 造人后覆盖 hero.Culture） ===== -->
+
+  <!-- 后备 1 · 模板 A 通用兜底（旧 id 沿用，等价 clanfound_lord_empire） -->
+  <NPCCharacter
+      id="clanfound_lord_template"
+      default_group="Cavalry"
+      is_hero="true"
+      age="22"
+      culture="Culture.empire"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="empire" /></hair_tags>
+      <beard_tags><beard_tag name="empire" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="100" />
+      <skill id="TwoHanded" value="100" />
+      <skill id="Polearm" value="100" />
+      <skill id="Bow" value="10" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="10" />
+      <skill id="Riding" value="100" />
+      <skill id="Athletics" value="100" />
+      <skill id="Crafting" value="10" />
+      <skill id="Tactics" value="160" />
+      <skill id="Scouting" value="160" />
+      <skill id="Roguery" value="10" />
+      <skill id="Leadership" value="160" />
+      <skill id="Charm" value="160" />
+      <skill id="Trade" value="10" />
+      <skill id="Steward" value="240" />
+      <skill id="Medicine" value="240" />
+      <skill id="Engineering" value="240" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_empire" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_empire" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- 后备 2 · 模板 B 弓手统领（"统帅"档：装备复刻骑兵/弓骑兵）
+       2026-09-21 平衡：原设计"六项 210 拉满、内政 Charm/Trade 仅 10"被用户判为
+       「战斗技能太高、内政技能太低」⇒ 整体下调战斗、上调内政与统御，**Σ 仍 1920**（威力预算不变，
+       只挪分配）。定位不变：远程/骑术仍是全模板最强项，但不再"六边形战士"。
+       face 的 key 与 hair/beard tags 已由造人后的 ApplyCultureAppearance 按母家文化覆盖，
+       此处保持与 culture="Culture.empire" 自洽（作代码失败时的兜底观感）。 -->
+  <NPCCharacter
+      id="clanfound_lord_spare_ranged"
+      default_group="HorseArcher"
+      is_hero="true"
+      age="22"
+      culture="Culture.empire"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="empire" /></hair_tags>
+      <beard_tags><beard_tag name="empire" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <!-- Σ = 120(近战) + 540(远程) + 250(机动) + 80(锻造) + 270(战术/侦察/流氓)
+             + 150(统御) + 150(魅力/交易) + 360(管理/医疗/工程) = 1920
+
+           2026-09-21 重平衡（口径「战斗过高、内政过低」）：**总威力 1920 不变**，只挪分配——
+             降：弩 210→180、投掷 210→150、骑术 210→140、跑动 210→110、
+                 单手 100→70、双手 100→40、长柄 100→10、流氓 100→40；
+             升：管理 40→150、医疗 40→120、工程 40→90、统御 70→150、
+                 魅力 10→90、交易 10→60、侦察 100→130、锻造 60→80。
+           数值仍满足「学习上限 =(属性−1)×10 + 专精×30」的**可精确反推**口径：
+             属性 25（含基础 12）/ 专精 45 **刚好用尽**（见 docs/设计-立族NPC加点表.md §3），
+             因此不出现"面板与技能值互相矛盾"的档。 -->
+      <skill id="OneHanded" value="70" />
+      <skill id="TwoHanded" value="40" />
+      <skill id="Polearm" value="10" />
+      <skill id="Bow" value="210" />
+      <skill id="Crossbow" value="180" />
+      <skill id="Throwing" value="150" />
+      <skill id="Riding" value="140" />
+      <skill id="Athletics" value="110" />
+      <skill id="Crafting" value="80" />
+      <skill id="Tactics" value="100" />
+      <skill id="Scouting" value="130" />
+      <skill id="Roguery" value="40" />
+      <skill id="Leadership" value="150" />
+      <skill id="Charm" value="90" />
+      <skill id="Trade" value="60" />
+      <skill id="Steward" value="150" />
+      <skill id="Medicine" value="120" />
+      <skill id="Engineering" value="90" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_khuzait" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_khuzait" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- 后备 3 · 模板 C 内政总管（狡诈 7 / 社交 7 / 智力 5；六项 210 拉满文治）
+       2026-09-21 用户实机反馈：总管**完全没有战斗能力** ⇒ 战力太差，也看不出装备配得对不对。
+       依用户指示补"最基础的战斗能力"（**在原有 1920 预算之外另加**，故 Σ 升到 2370）：
+         单手 10→75、长杆 10→75、骑术 10→80、跑动 10→80、弓 10→100、弩 10→100
+       其余一律不动：双手/投掷/锻造仍 10，文治六项（战术/侦察/流氓/统御/魅力/交易）仍 210，
+       管理/医疗/工程仍 190。
+       Σ = 30（余下的战斗项）+ 510（新增战斗）+ 1260（文治六项）+ 570（智力三项）= 2370
+       （原版领主模板区间 1370~2385，仍在区间内）。
+       属性 / 专精仍由 HeroDeveloper.SetInitialLevelFromSkills() → DistributeUnspentFocus/AttributePoints()
+       按技能值反推自动发放：技能和 ⇒ TotalXp ⇒ Hero.Level ⇒ 未分配属性点 / 专精点，
+       AddAttribute / AddFocus 时由原版自行按 MaxAttribute / MaxFocusPerSkill 截断——
+       **并没有"1920 预算"这种硬上限**（反编译实证），提高技能不会崩，只是等级随之上浮。 -->
+  <NPCCharacter
+      id="clanfound_lord_spare_statesman"
+      default_group="Infantry"
+      is_hero="true"
+      age="22"
+      culture="Culture.empire"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="empire" /></hair_tags>
+      <beard_tags><beard_tag name="empire" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <!-- 近战：单手 + 长杆给到 75 ⇒ 护得住自己，不会一碰就倒 -->
+      <skill id="OneHanded" value="75" />
+      <skill id="TwoHanded" value="10" />
+      <skill id="Polearm" value="75" />
+      <!-- 远程：弓 / 弩都给 100 ⇒ 站后排也能输出，顺便一眼看出远程武器穿没穿对 -->
+      <skill id="Bow" value="100" />
+      <skill id="Crossbow" value="100" />
+      <skill id="Throwing" value="10" />
+      <!-- 机动：骑术 + 跑动 80 ⇒ 能骑马、跑得动，不沦为"原地站桩的后勤" -->
+      <skill id="Riding" value="80" />
+      <skill id="Athletics" value="80" />
+      <skill id="Crafting" value="10" />
+      <skill id="Tactics" value="210" />
+      <skill id="Scouting" value="210" />
+      <skill id="Roguery" value="210" />
+      <skill id="Leadership" value="210" />
+      <skill id="Charm" value="210" />
+      <skill id="Trade" value="210" />
+      <skill id="Steward" value="190" />
+      <skill id="Medicine" value="190" />
+      <skill id="Engineering" value="190" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_empire" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_empire" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- ===== 诺德（NavalDLC / War Sails DLC 的完整文化 + 独立王国，非次要文化） ===== -->
+
+  <!-- 诺德 · 模板 A 步兵版：与 6 国主模板**完全同构**，全文件仅 default_group 一处与之不同。
+       诺德是 War Sails DLC（模块 NavalDLC）的新文化与独立王国 —— 实测 kingdoms.xml：
+       id="nord" / name={=sYFaoW7G}Nord / title="Kingdom of the Nordvyg" / ruler_title="King" /
+       首都 Settlement.castle_EN2 / 统治者 Hero.lord_7_1 / 开局与瓦兰迪亚交战。
+       资源齐全，无任何缺失（故不存在"变通"）：
+         · 毛发标签：DLC skins.xml 定义，原版诺德领主（naval_lords.xml）即写作 <hair_tag name="nord" />
+         · 装备集：**自带** clanfound_nord_equipment，定义在 ModuleData/clanfound_equipment_sets.xml，
+           内容即 DLC 集 npc_companion_equipment_template_nord（NavalDLC/naval_equipment_sets.xml）的等价副本。
+           不直接引用 DLC 那一个：它是**只在一个版本存在的对象**，未装 DLC 时为 null，
+           会把整份 NPCCharacters 文档从这个节点起静默丢弃（详见文件头「无 DLC 兼容」）。
+         · default_group = Infantry：DLC 全部诺德领主（naval_lords.xml）亦全为 Infantry；
+           诺德兵种体系无骑兵（basic_troop=nord_youngling / elite_basic_troop=nord_ungmann，皆步兵）
+       踩坑记录：SandBoxCore/spcultures.xml 里 nord 残留 is_main_culture="false"，是**基础游戏预留残值**；
+       该值在加载期由 DLC 的 XSLT（NavalDLC_SandBoxCore_SPCultures.xslt）改写为 true 并补全全套定义
+       （basic_troop / 民兵 / 铁匠 / 卫兵 / 村民 / party template 等）。**不得据该字段判定诺德为次要文化。** -->
+  <NPCCharacter
+      id="clanfound_lord_nord"
+      default_group="Infantry"
+      is_hero="true"
+      age="22"
+      culture="Culture.nord"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="nord" /></hair_tags>
+      <beard_tags><beard_tag name="nord" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="100" />
+      <skill id="TwoHanded" value="100" />
+      <skill id="Polearm" value="100" />
+      <skill id="Bow" value="10" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="10" />
+      <skill id="Riding" value="100" />
+      <skill id="Athletics" value="100" />
+      <skill id="Crafting" value="10" />
+      <skill id="Tactics" value="160" />
+      <skill id="Scouting" value="160" />
+      <skill id="Roguery" value="10" />
+      <skill id="Leadership" value="160" />
+      <skill id="Charm" value="160" />
+      <skill id="Trade" value="10" />
+      <skill id="Steward" value="240" />
+      <skill id="Medicine" value="240" />
+      <skill id="Engineering" value="240" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="clanfound_nord_equipment" equipmentType="Civilian" />
+      <EquipmentSet id="clanfound_nord_equipment" />
+    </Equipments>
+  </NPCCharacter>
+
+</NPCCharacters>

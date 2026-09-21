@@ -21,9 +21,14 @@ namespace CalradiaRoundtable.Core
         #region 贵族个人评分（性格权重）
 
         /// <summary>
-        /// 贵族性格权重：由族长特质推出本我/自我/超我系数，归一化后和为 1。
+        /// 贵族性格权重（**三维 · 国情线专用**）：由族长特质推出本我/自我/超我系数，归一化后和为 1。
         /// Valor(勇武)→本我，Calculating(算计)→自我，Honor/Mercy/Generosity(荣誉/仁慈/慷慨)→超我。
-        /// 对外暴露，是因为草案评分需要拿它跟"草案理想画像"做点积（见 DraftGenerator）。
+        ///
+        /// **用途已收窄（变更案 v1.5.0）**：本画像现在只服务**国情线**——各家族对国政的基线满意度
+        /// <see cref="CalculateClanSupport"/>（国情指数 × 家族画像）。
+        /// **领主决策线**（提案／支持度契合／荣誉／参拍／协防）已改用五维
+        /// <see cref="GetClanTraitProfile"/>，不再经由本方法——因为"超我"把三项取平均，
+        /// 三者分布不同的家族会被判成同一种人（详见 <see cref="GetClanTraitProfile"/>）。
         /// </summary>
         /// <summary>
         /// 超我由三项特质合成、取平均后离差被稀释的补偿系数 = √3（详见下方说明）。
@@ -56,12 +61,109 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
+        /// 五特质性格画像（变更案 v1.5.0）——**领主决策线**的画像生产者。
+        ///
+        /// 与 <see cref="GetClanTraitWeights"/> 的分工（即"双线走"）：
+        ///   · <see cref="GetClanTraitWeights"/>：3 维（本我/自我/超我），**国情线**用
+        ///     ——各家族对国政的基线满意度 <see cref="CalculateClanSupport"/>。含 √3 量纲补偿，**原样保留**；
+        ///   · 本方法：5 维（五特质），**领主决策线**用——提案、支持度契合、荣誉/参拍/协防判定。
+        ///
+        /// **本画像不做量纲补偿，也不需要**：旧画像之所以要 √3 补偿，是因为"超我"由三项取平均、
+        /// 离差被稀释到 1/√3；五特质各自独立、不平均，稀释的前提根本不成立。
+        /// 若把 √3 一并搬过来，等于对不存在的问题做过度矫正，反而把性格推向极端。
+        ///
+        /// 归一化复用同一个 <see cref="NormalizeTraitLevel"/>，不另写一份映射（红线：单一数据源）。
+        /// </summary>
+        public static TraitProfile GetClanTraitProfile(Clan clan)
+        {
+            if (clan?.Leader == null) return TraitProfile.Normalize(1f, 1f, 1f, 1f, 1f); // 无族长视为无偏好
+
+            RawTraitLevels(clan, out int valor, out int calculating, out int honor,
+                out int mercy, out int generosity);
+
+            return TraitProfile.Normalize(
+                NormalizeTraitLevel(valor),
+                NormalizeTraitLevel(calculating),
+                NormalizeTraitLevel(honor),
+                NormalizeTraitLevel(mercy),
+                NormalizeTraitLevel(generosity));
+        }
+
+        /// <summary>
+        /// **单个英雄**的五特质画像（2026-09-21 新增 · 家族会议「成员表态」用）。
+        ///
+        /// 与 <see cref="GetClanTraitProfile"/> **同口径**——同一份 <see cref="NormalizeTraitLevel"/>、
+        /// 同一套参数序（勇武 / 算计 / 荣誉 / 仁慈 / 慷慨），只是取数对象由"族长的画像"换成"指定英雄"。
+        /// **只增不改**：既有 `GetClanTraitProfile` 一行未动（红线：单一数据源，不另写第二份映射）。
+        /// </summary>
+        public static TraitProfile GetHeroTraitProfile(Hero hero)
+        {
+            if (hero == null) return TraitProfile.Normalize(1f, 1f, 1f, 1f, 1f); // 无英雄视为无偏好
+
+            return TraitProfile.Normalize(
+                NormalizeTraitLevel(hero.GetTraitLevel(DefaultTraits.Valor)),
+                NormalizeTraitLevel(hero.GetTraitLevel(DefaultTraits.Calculating)),
+                NormalizeTraitLevel(hero.GetTraitLevel(DefaultTraits.Honor)),
+                NormalizeTraitLevel(hero.GetTraitLevel(DefaultTraits.Mercy)),
+                NormalizeTraitLevel(hero.GetTraitLevel(DefaultTraits.Generosity)));
+        }
+
+        /// <summary>
+        /// 族长的五特质**原始档位**（Valor / Calculating / Honor / Mercy / Generosity，各在 [-2,2]）。
+        ///
+        /// **这是五特质画像的唯一取数口**：<see cref="GetClanTraitProfile"/> 与
+        /// <see cref="GetClanRawTraitText"/> 都只经此处读特质，避免"读哪五项"分散成两份而各自漂移
+        /// （红线：单一数据源）。无族长时五项皆为 0（中性档）——与 <see cref="GetClanTraitProfile"/>
+        /// 的"无偏好"返回值自洽（五项相等 ⇒ 归一化后等权）。
+        ///
+        /// **为什么还要单独暴露原始值**（变更案 v1.5.0 §4.2 / §7.2）：归一化画像要**除以五维总和**，
+        /// 于是"等比缩放"的两组原始档位会碰撞成同一画像——(2,2,0,0,0) 与 (0,0,-1,-1,-1)
+        /// 归一化后都是 (0.29,0.29,0.14,0.14,0.14)。故"**画像唯一数**"这类**去重**统计
+        /// 必须按原始档位向量做，**不得用归一化值**，否则会把"相对偏好相同"误报成"性格不同"。
+        /// </summary>
+        private static void RawTraitLevels(Clan clan, out int valor, out int calculating,
+            out int honor, out int mercy, out int generosity)
+        {
+            var leader = clan?.Leader;
+            if (leader == null)
+            {
+                valor = calculating = honor = mercy = generosity = 0;
+                return;
+            }
+
+            valor = leader.GetTraitLevel(DefaultTraits.Valor);
+            calculating = leader.GetTraitLevel(DefaultTraits.Calculating);
+            honor = leader.GetTraitLevel(DefaultTraits.Honor);
+            mercy = leader.GetTraitLevel(DefaultTraits.Mercy);
+            generosity = leader.GetTraitLevel(DefaultTraits.Generosity);
+        }
+
+        /// <summary>
+        /// 原始档位向量的紧凑文本（**诊断/验收专用**），形如 `2/0/-1/1/0`，
+        /// 顺序为 勇武/算计/荣誉/仁慈/慷慨。用于 §7.2「画像唯一数」的按原始向量去重读数
+        /// （为何不能用归一化值，见 <see cref="RawTraitLevels"/>）。
+        /// </summary>
+        public static string GetClanRawTraitText(Clan clan)
+        {
+            RawTraitLevels(clan, out int valor, out int calculating, out int honor,
+                out int mercy, out int generosity);
+            return $"{valor}/{calculating}/{honor}/{mercy}/{generosity}";
+        }
+
+        /// <summary>
         /// 君主的分封偏好：城池攻下后，他更愿意怎么处置（用于分封圆桌）。
         /// 返回值：1 = 论功行赏（免费分封）；0 = 挂出去拍卖；-1 = 先自己留下。
         ///
         /// **为什么不用统一的性格权重**：<see cref="GetClanTraitWeights"/> 里"超我"是
         /// Honor/Mercy/Generosity 三项的**平均值**，而"自我"只有 Calculating 一项——
         /// 量纲不对等，导致超我系统性偏低、`Ego > Super` 成为常态。
+        ///
+        /// ⚠ 2026-09-16（变更案 v1.5.0）备注：上面这条理由只成立于**三维 · 国情线**的画像；
+        /// **领主决策线**已改用五维 <see cref="GetClanTraitProfile"/>（三项各自独立、不再取平均），
+        /// 故"超我系统性偏低"在领主线**已不再成立**。
+        /// 本方法**本轮刻意不改**：它未受降维之害（本就绕开统一画像），
+        /// 改动其行为会波及分封门槛与君主关系，超出本变更授权。
+        /// 是否回归统一画像见 `docs/变更案-v1.5.0.md` §八「不做」。
         /// 实测后果：判定"超我 ≥ 自我 → 免费分封"的分支**一次都没触发过**，
         /// 所有"免费分给"其实都是封臣申领获批，君主从未主动论功行赏。
         /// 这里直接读"慷慨/算计"两个特质，语义与量纲都干净。

@@ -42,6 +42,11 @@ namespace CalradiaRoundtable.Core.Save
             AddClassDefinition(typeof(KingdomSocialSnapshot), 7, null);
             AddClassDefinition(typeof(ClanPactRecord), 8, null);
             AddClassDefinition(typeof(ClanFaction), 9, null);
+            // P3a（2026-09-21）：待批立族动议。
+            AddClassDefinition(typeof(ClanMotionRecord), 11, null);
+            // P3b（2026-09-21）：立族记录——编号 **10**（《立族稿》§六 早已占位，本批补上）。
+            // ⚠️ 编号**只追加、绝不复用**：复用会让旧档里的数字指向另一个类型（静默错读）。
+            AddClassDefinition(typeof(ClanFoundationRecord), 10, null);
         }
 
         protected override void DefineContainerDefinitions()
@@ -60,6 +65,9 @@ namespace CalradiaRoundtable.Core.Save
             ConstructContainerDefinition(typeof(List<ClanPactRecord>));
             ConstructContainerDefinition(typeof(List<ClanFaction>));
             ConstructContainerDefinition(typeof(List<string>));
+            // P3a / P3b 新增：待批动议与立族记录（两者的成员名单都是已注册的 List<string>）
+            ConstructContainerDefinition(typeof(List<ClanMotionRecord>));
+            ConstructContainerDefinition(typeof(List<ClanFoundationRecord>));
         }
     }
 }

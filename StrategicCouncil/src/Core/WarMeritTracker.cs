@@ -113,6 +113,59 @@ namespace CalradiaRoundtable.Core
                 .ToList();
         }
 
+        /// <summary>
+        /// **按王国汇总**的家族级战功榜（2026-09-20 新增，变更案 §4.3）——供「立族」取候选家族。
+        ///
+        /// 与 <see cref="RankByMerit"/> 的差别只有一处：后者要一个**据点上下文**（"这座城是谁打下来的"），
+        /// 本方法**不带据点**，把王国内各据点的战功按 `clanId` 累加成一个家族级榜单。
+        ///
+        /// ⚠️ **口径须写清**：账本每座城**只留最近一场**（同城再战即覆盖，见 <see cref="HandleMapEventEnded"/>），
+        /// 故此处累加出来的是"**各城最近一场之和**"，**不是生涯总战功**。日志与文档都要这么读。
+        ///
+        /// 兜底与 <see cref="FiefAuctionEngine.RankContributors"/> **逐字同口径**：
+        /// 有战功 → 按战功降序；**一例战功都查不到** → 回落 `Clan.Influence` 降序
+        /// （外交移交 / 叛变 / 读档丢失这些非战斗来源本就没有战功可查）。
+        ///
+        /// **只增不改**：纯取数口，不触碰既有 API、不写入任何状态、不进存档（口径同 §4.3）。
+        /// </summary>
+        public static List<string> RankMeritClans(Kingdom kingdom)
+        {
+            var result = new List<string>();
+            if (kingdom == null) return result;
+
+            // 过滤口径照抄既有实现（RankByMerit）：家族得还有领袖才算数
+            var valid = new HashSet<string>(
+                kingdom.Clans.Where(c => c?.Leader != null).Select(c => c.StringId));
+
+            // 跨据点按 clanId 累加：二级键本身就是 clanId，故汇总无歧义
+            var totals = new Dictionary<string, int>();
+            foreach (var perSettlement in SiegeMerits.Values)
+            {
+                foreach (var kv in perSettlement)
+                {
+                    if (kv.Value <= 0 || !valid.Contains(kv.Key)) continue;
+                    totals[kv.Key] = totals.TryGetValue(kv.Key, out var prev) ? prev + kv.Value : kv.Value;
+                }
+            }
+
+            if (totals.Count > 0)
+            {
+                return totals
+                    .OrderByDescending(kv => kv.Value)
+                    .Select(kv => kv.Key)
+                    .Take(5)
+                    .ToList();
+            }
+
+            // 兜底：一例战功都没有（非战斗易主 / 读档丢失）→ 沿用影响力口径，与 RankContributors 一致
+            return kingdom.Clans
+                .Where(c => c?.Leader != null)
+                .OrderByDescending(c => c.Influence)
+                .Take(5)
+                .Select(c => c.StringId)
+                .ToList();
+        }
+
         private static void HandleMapEventEnded(MapEvent e)
         {
             var settlement = e?.MapEventSettlement;

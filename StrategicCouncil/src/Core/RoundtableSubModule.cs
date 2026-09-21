@@ -4,6 +4,7 @@ using System.Reflection;
 using TaleWorlds.MountAndBlade;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Conversation;
+using TaleWorlds.CampaignSystem.Encounters;
 using TaleWorlds.Core;
 using HarmonyLib;
 using CalradiaRoundtable.Core;
@@ -177,6 +178,11 @@ namespace CalradiaRoundtable.Core
         {
             base.OnApplicationTick(dt);
 
+            // ⚠ 必须放在本 tick **所有** ProcessXxx 之前（2026-09-21）：推进 M2 界面的帧号。
+            //   M2ChoiceScreen 的"同帧登记 → 下一帧挂层"判定依赖它；若排在后面，
+            //   本帧的登记会被判成"已到下一帧"，时序修复失效。
+            CalradiaRoundtable.UI.Gauntlet.M2ChoiceScreen.BeginFrame();
+
             // 圆桌会议第二阶段弹窗（点名具体目标）：本 tick 不受游戏暂停影响，
             // 因此问询暂停游戏时仍能正常触发。
             RoundtableUI.ProcessPendingInquiry();
@@ -201,6 +207,14 @@ namespace CalradiaRoundtable.Core
 
             // 御前会议：先出示议事单（选议题），再落到对应功能——同样挂起下一帧
             PrivyCouncilUI.ProcessPending();
+
+            // 家族会议（2026-09-21 · 《两级会议体系》）：**家事**议事单——与御前会议并列的独立一级，
+            // 入口是"与自己家族成员对话"或"据点菜单"，同样挂起下一帧落地。
+            ClanMeetingUI.ProcessPending();
+
+            // 待批立族动议的审批流程（2026-09-21 · P3a）：由御前会议议事单的「待批动议」项触发，
+            // 三级递进（选动议 → 批准/否决 → 指定封地），同样一帧只推进一级。
+            ClanMotionUI.ProcessPending();
 
             // 城池分配（御前会议议题之一）：两级问询，先选城再选处置/申领
             FiefCouncilUI.ProcessPending();
@@ -285,6 +299,14 @@ namespace CalradiaRoundtable.Core
 
             // 注：议题（战略决议 / 分配城市等）不在对话里选，
             // 而在御前会议开议后的「议事单」上挑选——见 PrivyCouncilUI。
+
+            // ⑨ 家族会议（2026-09-21 · 《两级会议体系》§3.4 E）：与**自己家族成员**（领主 / 流浪者同伴）
+            //    对话可召开**家事**会议。与御前会议**同一套机制**（中英双行 ＋ priority 200 ＋ 挂 hero_main_options），
+            //    差别只在条件（对方是自家人）与出口（ClanMeetingUI）。
+            AddClanMeetingLine(starter, "calradia_roundtable_clanmeeting_zh", "hero_main_options",
+                Localizer.GetIn(false, "clan_meeting_dialog"), english: false);
+            AddClanMeetingLine(starter, "calradia_roundtable_clanmeeting_en", "hero_main_options",
+                Localizer.GetIn(true, "clan_meeting_dialog"), english: true);
         }
 
         /// <summary>
@@ -298,14 +320,32 @@ namespace CalradiaRoundtable.Core
         /// 根本看不到（实测就表现为"找不到召开选项，退出对话时反而弹出了议事单"——其实正是他点到了
         /// 最底下那一条）。用 200 排到**首位**：一眼可见，且不覆盖任何原生选项。
         /// </summary>
+        /// <summary>
+        /// 结束对话的 outputToken（**2026-09-21 实证** · 《代码规范》§十五）。
+        ///
+        /// 出处：`ConversationManager` 构造函数里预注册的 stateMap ——
+        /// `start=0 / event_triggered=1 / member_chat=2 / prisoner_chat=3 / close_window=4`，
+        /// 而 `IsConversationEnded() =&gt; ActiveToken == 4` ⇒ **`"close_window"` 就是"结束对话"这个 token**。
+        ///
+        /// **为什么必须用它，而不是在 consequence 里调 `EndConversation()`**：
+        /// `ConversationManager.ProcessSentence` 的顺序是
+        /// `UpdateCurrentSentenceText()` → **`RunConsequence()`（这里跑我们的回调）** → 之后**继续**读
+        /// `_currentSentenceText` 与 `SpeakerAgent.Character`（配音/动画）。在 consequence 里结束对话会把
+        /// 这两者**当场清空**，而 `ProcessSentence` 毫不知情地继续用 ⇒ **`NullReferenceException`**。
+        /// 把它交给 `close_window`：`DoOptionContinue` 会在 `ProcessSentence` **返回之后**发现
+        /// `IsConversationEnded()` 为真，才去调 `EndConversation()` —— **位置安全**。
+        /// </summary>
+        private const string CloseWindowToken = "close_window";
+
         private static void AddPrivyLine(CampaignGameStarter starter, string lineId, string token,
             string text, bool english)
         {
             // 语言条件放在**最前**：只有当前语言那一条会去跑 PrivyCouncilCondition，
             // 否则两条行都会调用它，诊断日志会在同一时刻重复打两遍。
+            // ⚠ 第 3 参（outputToken）必须是 close_window，**不要**改回 token 自身（见 CloseWindowToken 说明）。
             starter.AddPlayerLine(
                 lineId,
-                token, token, text,
+                token, CloseWindowToken, text,
                 () => Localizer.IsEnglish == english && PrivyCouncilCondition(token),
                 PrivyCouncilConsequence, 200);
         }
@@ -333,7 +373,10 @@ namespace CalradiaRoundtable.Core
             bool playerRuler = playerClan == playerClan.Kingdom.RulingClan;  // 我方是君主？
             bool isRulerClan = partner.Clan == playerClan.Kingdom.RulingClan;// 对方是统治家族？
 
-            bool ok = isLeader && sameKingdom && (playerRuler || isRulerClan);
+            // ⚠️ 雇佣军基线（2026-09-21 · 《两级体系》§3.8）：雇佣军**不得进任何国事入口**。
+            //    改走单一判据 IsPlayerProposer —— 它**关态与旧口径逐字等价**，故关态行为一行不变。
+            bool proposer = RoundtableEngine.IsPlayerProposer(playerClan.Kingdom);
+            bool ok = isLeader && sameKingdom && (playerRuler || isRulerClan) && proposer;
 
             // 只在本国族长这一"近失"情形下留痕，避免与无关 NPC 的对话把日志刷爆。
             // **务必带上 token 名**：这正是判定"哪个 token 真正生效"的唯一依据。
@@ -347,11 +390,152 @@ namespace CalradiaRoundtable.Core
             return ok;
         }
 
+        /// <summary>
+        /// 离开野外遭遇的收尾动作（**2026-09-21 修复"野外开完御前会议掉进战斗确认界面"**）。
+        ///
+        /// **症状**：在大地图上野外与别家家主相遇 → 进对话 → 点本 MOD 的议事选项 →
+        /// 对话结束后**弹出与该家主的遭遇 / 战斗确认界面**（原版 `encounter` 菜单：进攻 / 撤退…），
+        /// 而且原版已经在 `PlayerEncounter.StartBattle()` 里把 MapEvent 建了出来。
+        ///
+        /// **根因（反编译 `TaleWorlds.CampaignSystem.dll` 实证）**——野外遇人走的是原版**遭遇菜单**
+        /// `encounter_meeting`（`DefaultEncounterGameMenuModel.GetEncounterMenu`：对"没有 MapEvent 的
+        /// 移动队伍"固定返回 `"encounter_meeting"`）。该菜单的 on_init（`EncounterGameMenuBehavior`）是：
+        ///
+        ///     if (PlayerEncounter.Current != null &amp;&amp; (… || PlayerEncounter.MeetingDone))
+        ///     {
+        ///         if (PlayerEncounter.LeaveEncounter) { PlayerEncounter.Finish(); SetMoveModeHold(); return; }
+        ///         if (PlayerEncounter.Battle == null) PlayerEncounter.StartBattle();  // ← 成战
+        ///         GameMenu.SwitchToMenu("encounter");                                 // ← 战斗确认界面
+        ///     }
+        ///     else PlayerEncounter.DoMeeting();                                       // ← 首次进入，开对话
+        ///
+        /// `MeetingDone` 由 `DoMeetingInternal()` 在**开对话之前**就置为 true，所以对话一结束，
+        /// 这个菜单的 on_init **必然重跑**并落进"已经谈完了"那一支。此时决定"回大地图"还是"开战"的
+        /// **唯一开关就是 `PlayerEncounter.LeaveEncounter`**。
+        ///
+        /// 原版把它交给"我现在得走了"那条线：`hero_main_options → hero_leave → close_window`，
+        /// 节点 `hero_leave` 的 consequence 是 `conversation_lord_leave_on_consequence()`，
+        /// 它在"野外"这一支（`EncounterSettlement == null &amp;&amp; Settlement.CurrentSettlement == null`）
+        /// 里做的事就是 `PlayerEncounter.LeaveEncounter = true;`。
+        /// 而本 MOD 的两条议事选项是 `hero_main_options → close_window` **直出**，
+        /// 全程没有任何人置这个开关 ⇒ 保持 false ⇒ 被原版判成"谈完不走" ⇒ 开战 + 战斗确认界面。
+        ///
+        /// **修法**：在 consequence 里补上原版这一步。只置标志、**不自己收尾**——真正的
+        /// `Finish() + SetMoveModeHold()` 交给原版 on_init 去做，因此行为与玩家点原生"我该走了"
+        /// **逐字一致**，不引入任何新的屏栈操作。
+        /// `PlayerEncounter.Current == null`（城里 / 据点内对话）时是**空操作**，故非野外场景零影响。
+        /// </summary>
+        private static void MarkLeavingEncounter()
+        {
+            if (PlayerEncounter.Current != null)
+            {
+                PlayerEncounter.LeaveEncounter = true;
+            }
+        }
+
+        /// <summary>
+        /// 「召开御前会议」对话选项的点击后果（**跑在对话回调里**）。
+        ///
+        /// **2026-09-21 加护栏**：本方法此前完全裸奔，而它的位置是最坏的——对话回调由游戏对话系统同步调用，
+        /// 上面没有任何本 MOD 的 catch，异常会直接冒到对话系统 / 主循环。故障当次的表现是
+        /// 「点了选项就没下文，`council_debug.log` 断在上一行『对话判定 … → 显示』」，事后无从取证。
+        /// 现包 try/catch，异常必留痕（`LogError` 不受「详细日志」开关控制）。
+        /// </summary>
         private static void PrivyCouncilConsequence()
         {
-            var kingdom = Clan.PlayerClan?.Kingdom;
-            Campaign.Current?.ConversationManager?.EndConversation();
-            RoundtableEngine.RequestManualCouncil(kingdom);
+            try
+            {
+                var kingdom = Clan.PlayerClan?.Kingdom;
+                // ⚠ **第一件事**就是登记"离开野外遭遇"（见 MarkLeavingEncounter）。
+                //   放在 RequestManualCouncil 之前：即便后面那步抛异常，遭遇也能正常收尾，
+                //   不会退化回"谈完不走 → 开战"。
+                MarkLeavingEncounter();
+                // ⚠ 这里**不再**调 EndConversation()（2026-09-21 两次崩溃的根因，见 CloseWindowToken 说明）：
+                //   对话结束改由 outputToken="close_window" 承担 —— 由 ConversationManager 在
+                //   ProcessSentence **返回之后**的安全位置执行。在此处结束会让 ProcessSentence
+                //   紧接着访问已清空的 _currentSentenceText / SpeakerAgent ⇒ NullReferenceException。
+                RoundtableEngine.RequestManualCouncil(kingdom);
+            }
+            catch (Exception ex)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[御前会议] 召集入口异常：{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
+            }
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  家族会议入口（2026-09-21 · 《变更案-2026-09-21-两级会议体系》§3.4 E）
+        // ══════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// 把「召开家族会议」注册到 `hero_main_options`（与御前会议**同一套机制、同一优先级口径**）。
+        ///
+        /// 为什么要有对话入口：家族会议是"**家事**"，**跟家里人谈**最自然；
+        /// 据点菜单那条是**兜底**（家里没人时也能开，见 <see cref="RegisterClanMeetingMenuOptions"/>）。
+        /// </summary>
+        private static void AddClanMeetingLine(CampaignGameStarter starter, string lineId, string token,
+            string text, bool english)
+        {
+            // 语言条件放最前（同 AddPrivyLine）：只有当前语言那一条会去跑 ClanMeetingCondition，
+            // 否则两条行都会调用它，诊断日志会在同一时刻重复打两遍。
+            // ⚠ 第 3 参（outputToken）必须是 close_window（同 AddPrivyLine，见 CloseWindowToken 说明）
+            starter.AddPlayerLine(
+                lineId,
+                token, CloseWindowToken, text,
+                () => Localizer.IsEnglish == english && ClanMeetingCondition(),
+                ClanMeetingConsequence, 200);
+        }
+
+        /// <summary>
+        /// 家族会议对话项的显示条件：对方是**玩家自己家族**的人——家族领主（`AliveLords`）
+        /// **或流浪者同伴**（`Companions`），且非玩家本人。
+        ///
+        /// ⚠️ **两个取数口分别判**，不用 `Clan.Heroes`（它把同伴混进领主口径，见《立族稿》§4.3.1 A）。
+        /// ⚠️ 总开关关掉时**直接不显示**（口径 8：关态零新增——改动前没有这条对话项）。
+        /// </summary>
+        private static bool ClanMeetingCondition()
+        {
+            if (!ClanMeetingEngine.Enabled) return false;   // 关态：不显示
+
+            var partner = Hero.OneToOneConversationHero;
+            if (partner == null || partner == Hero.MainHero) return false;
+
+            var playerClan = Clan.PlayerClan;
+            if (playerClan == null) return false;
+
+            bool isLord = playerClan.AliveLords != null && playerClan.AliveLords.Contains(partner);
+            bool isCompanion = playerClan.Companions != null && playerClan.Companions.Contains(partner);
+
+            // 留痕（与 PrivyCouncilCondition 同规）：判断"选项没出现"到底是条件不满足、还是节点压根没被求值
+            if (isLord || isCompanion)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[家族会议] 对话判定(token=hero_main_options)：对方={partner.Name} "
+                    + $"领主={isLord} 同伴={isCompanion} → 显示");
+            }
+
+            return isLord || isCompanion;
+        }
+
+        /// <summary>
+        /// 家族会议对话项的点击后果——**跑在对话回调里**，故与 <see cref="PrivyCouncilConsequence"/> 同规加护栏。
+        /// </summary>
+        private static void ClanMeetingConsequence()
+        {
+            try
+            {
+                var kingdom = Clan.PlayerClan?.Kingdom;
+                // ⚠ 同 PrivyCouncilConsequence：先登记"离开野外遭遇"（见 MarkLeavingEncounter，
+                //   漏掉它则野外开完家族会议同样会掉进战斗确认界面）。
+                MarkLeavingEncounter();
+                // ⚠ 同 PrivyCouncilConsequence：**不在此处结束对话**，交给 outputToken="close_window"。
+                UiPort.RequestClanMeeting(kingdom);
+            }
+            catch (Exception ex)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[家族会议] 召集入口异常：{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
+            }
         }
 
         private static void Log(string msg)

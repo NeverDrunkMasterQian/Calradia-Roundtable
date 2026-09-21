@@ -346,8 +346,14 @@ namespace CalradiaRoundtable.UI
             }
         }
 
-        /// <summary>可处置 / 可申领的城：统一取"统治家族名下"的城镇与城堡。</summary>
-        private static List<Settlement> CandidateSettlements(Kingdom kingdom)
+        /// <summary>
+        /// 可处置 / 可申领的城：统一取"统治家族名下"的城镇与城堡。
+        ///
+        /// ⚠️ 2026-09-21 由 `private` 改为 **`public`**（《立族稿》§5.2「**只增**：抽出可划拨地块池
+        /// 取数口供立族复用」）——**实现一字未改，只改可见性**。立族审批（`ClanMotionUI`）指定封地时
+        /// 走的是同一个口径：审批方是君主 ⇒ 可划拨的就是**他名下**的城镇与城堡。
+        /// </summary>
+        public static List<Settlement> CandidateSettlements(Kingdom kingdom)
         {
             var ruler = kingdom?.RulingClan;
             if (ruler == null) return new List<Settlement>();

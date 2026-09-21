@@ -180,13 +180,38 @@ namespace CalradiaRoundtable.UI
             // 政治生态（2026-09-13）：**不限君主**——封臣同样身在朝中、同样要经营人脉；
             // 而此前的私盟与派系对玩家完全不可见（只在详细日志里留痕），却实实在在影响投票背书与角逐让位。
             // "看"与"做"都收在这一项里（看：全貌列表；做：结盟 / 结派 / 解盟）。
-            var polState = RoundtableEngine.GetState(kingdom);
-            int pactCount = RoundtableEngine.ActivePacts(polState).Count;
-            int factionCount = polState?.Factions?.Count ?? 0;
-            items.Add(new M2ChoiceItem("politics", Localizer.Get("privy_agenda_politics"),
-                Localizer.Get("privy_agenda_politics_hint", pactCount, factionCount),
-                true, null,
-                Localizer.Get("privy_agenda_politics_detail", pactCount, factionCount)));
+            //
+            // ⚠️ 2026-09-21（《变更案-2026-09-21-两级会议体系》§3.3）：私盟 / 派系是**桌下的事**、属**家事**
+            //   ⇒ **开态下整项迁往家族会议**（入口只换，`PoliticalEcologyUI` 一字不改）；
+            //   **关态仍在原位**（口径 8：关态逐行一致——改动前什么样，关掉开关就还是什么样）。
+            if (!ClanMeetingEngine.Enabled)
+            {
+                var polState = RoundtableEngine.GetState(kingdom);
+                int pactCount = RoundtableEngine.ActivePacts(polState).Count;
+                int factionCount = polState?.Factions?.Count ?? 0;
+                items.Add(new M2ChoiceItem("politics", Localizer.Get("privy_agenda_politics"),
+                    Localizer.Get("privy_agenda_politics_hint", pactCount, factionCount),
+                    true, null,
+                    Localizer.Get("privy_agenda_politics_detail", pactCount, factionCount)));
+            }
+            else if (playerRuler)
+            {
+                // ⚠️ 2026-09-21（P3a · 《两级会议体系》§3.5 **第二级**）：**待批立族动议**。
+                // 两级链的第二级就在这里——家族会议（家事）产出动议，**君主**在此批准 / 否决。
+                // 三条显示条件缺一不可：
+                //   · **开态**（关态零新增，口径 8）；
+                //   · **仅君主**——审批权在君主手上（封臣是申请方，其动议送 AI 君主，见 §3.5 按身份分场合）；
+                //   · **确有待批动议**——常态不给议事单加项（§八 风险 3：「第二次会只在有动议时出现」）。
+                var pending = ClanMotionRegistry.PendingFor(kingdom);
+                if (pending.Count > 0)
+                {
+                    items.Add(new M2ChoiceItem("motion",
+                        Localizer.Get("privy_agenda_motion"),
+                        Localizer.Get("privy_agenda_motion_hint", pending.Count),
+                        true, null,
+                        Localizer.Get("privy_agenda_motion_detail", pending.Count)));
+                }
+            }
 
             return items;
         }
@@ -217,6 +242,12 @@ namespace CalradiaRoundtable.UI
                     // 2026-09-12 已删除入口：自绘决议选择已**正式接入** RoundtableUI.ShowCouncil，
                     // 走「重议国是」（上面 case "strategy"）即可，原先的临时项与这条分支一并移除。
                     RoundtableDiagnostics.LogError("[御前会议] 收到已下线的议程 m2ui（自绘决议选择已正式接入，请走「重议国是」）");
+                    return;
+
+                case "motion":
+                    // 待批立族动议（2026-09-21 · P3a · 两级链的**第二级**）：三级递进——
+                    // 选动议 → 批准 / 否决 → （批准时）指定封地。
+                    ClanMotionUI.Request(kingdom);
                     return;
 
                 case "fief":

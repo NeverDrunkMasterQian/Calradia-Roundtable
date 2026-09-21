@@ -120,5 +120,28 @@ namespace CalradiaRoundtable.Core
                 ? "[决策模块] 开关=启用｜协防批准与荣誉判定走新轨：门槛随君主性格浮动（逐条依据见 [决策·协防] / [决策·荣誉]）"
                 : "[决策模块] 开关=停用｜协防批准与荣誉判定走旧轨：全部 AI 君主共用同一门槛，不随性格变化");
         }
+
+        /// <summary>
+        /// 五特质画像开关状态通报（**每次运行只写一次**，变更案 v1.5.0）。
+        ///
+        /// 与 <see cref="LogDecisionModuleSwitchOnce"/> 同源：一个开关若在日志里不留痕，
+        /// "开了没开、新轨有没有在跑"就无法取证，实机对照整轮作废（2026-09-15 教训）。
+        /// 本行是五维画像验收（变更案 §七）的前提，**不得为省一行日志而删**。
+        ///
+        /// 注意：本行在**两种状态下都会写**，因此"关开关须与改前逐行一致"的对照，
+        /// 应以**排除本行**为准（变更案 §7.1）。
+        /// </summary>
+        private static bool _traitProfileSwitchLogged;
+
+        public static void LogTraitProfileSwitchOnce()
+        {
+            if (_traitProfileSwitchLogged) return;
+            _traitProfileSwitchLogged = true;
+
+            bool on = RoundtableSettings.Instance?.TraitProfileEnabled == true;
+            Log(on
+                ? "[性格画像] 五维开关=启用｜领主决策线走五维轨：提案/支持度/荣誉/参拍/协防按「勇武·算计·荣誉·仁慈·慷慨」五项直算，不再三合一取平均（逐条依据见 [族性] / [决策·荣誉] / [决策·参拍] / [决策·协防]）"
+                : "[性格画像] 五维开关=停用｜领主决策线走三维旧轨：仁慈/荣誉/慷慨被平均为「超我」，三者分布不同的家族仍会判成同一档");
+        }
     }
 }

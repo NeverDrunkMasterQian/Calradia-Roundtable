@@ -19,6 +19,9 @@ namespace CalradiaRoundtable.UI
         public void RequestPrivyAgenda(Kingdom kingdom)
             => PrivyCouncilUI.Request(kingdom);
 
+        public void RequestClanMeeting(Kingdom kingdom)
+            => ClanMeetingUI.Request(kingdom);
+
         public void RequestFiefGrant(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
             => FiefGrantUI.TryShow(kingdom, state, auction);
 
