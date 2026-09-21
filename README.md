@@ -42,7 +42,7 @@
 | 项 | 值 |
 |---|---|
 | 模块 ID | `CalradiaRoundtable` |
-| 版本 | v1.1.0.0 |
+| 版本 | v1.2.0.0 |
 | 游戏版本 | 骑马与砍杀2：霸主 v1.5.2 |
 | 前置 | Bannerlord.Harmony、Bannerlord.ButterLib、Bannerlord.UIExtenderEx、Mod Configuration Menu v5（下称"四前置"） |
 
@@ -58,7 +58,7 @@
    ```
 
 3. 启动器中勾选 Calradia Roundtable 与四个前置，前置需排在前面。
-4. 存档兼容：本版**未改存档结构**，记录 v1.0.0.0 的旧档仍可继续读入，但读档时会弹一次「模组不匹配」提示，属预期行为。
+4. 存档兼容：目前 MOD 各版本存档**互不兼容**；如需使用，请提前预留一份纯净存档。
 
 模块显示名保持 ASCII（`Calradia Roundtable`）。启动器读不出中文模块名，这是游戏本身的限制；中文名在游戏内呈现。
 
@@ -72,17 +72,16 @@
 
 ## 更新日志
 
-只记最近一版；完整历史见 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)。
+只记最近一版。v1.2.0 以前的批次原文见 [`docs/archive/CHANGELOG-历史卷.md`](docs/archive/CHANGELOG-历史卷.md)，完整索引见 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)。
 
-**v1.1.0（2026-09-16）**——把 v1.0.0.0 公测首发后累积的 12 个批次一次性收敛对外：
+**v1.2.0（2026-09-21）**——新家族成立与两级会议落地，并收敛 26 条批次（编号 ⑮~㊴）：
 
-- 分封圆桌：攻下的城镇/城堡先归王室，第 3 天由君主决定「免费分封 / 拍卖 / 君主留下」，竞标者可申请军功贷款。
-- 论功行赏改按真实战功：战场贡献（含守土）计入战功账本——参战即降不忠，近期参战者免缴国家层面加压。
-- 游说拉票：定档之后、落定之前，可花第纳尔把其他家族的票拉到你这边。
-- 国家政体与战略文化：8 国各有行为规则（只加权、不强制），玩家为君主时可主动改革政体。
-- 政治生态：私盟与派系「看得见、做得了」——可亲自缔结 / 撕毁私盟、组建 / 入伙派系。
-- 全新自绘界面：决议选择六卡同屏横向对比，另有议事单 / 分城 / 协防 / 政体等全套界面；原生弹窗保留，可在 MCM 一键回退。
-- 存档兼容：本版未改动存档结构，记录 v1.0.0.0 的存档仍可继续读入，只会弹一次「模组不匹配」提示。
+- 新家族成立：可对有封赏之功的英雄提请「立族动议」，经君主同意后走**原生路径**建族（新生 Tier 2 家族、可正常参与政治）；主家须二择一付代价——**地轨**（拆自家一块封地）或**钱轨**（输纳 5 万第纳尔）。
+- 立族装配：新家族自带 3 名定制 NPC（装备复刻本文化顶级兵、姓名与外貌随母家文化、性格随机不重样），家族旗自动生成（模板共 10 套：7 主 + 3 后备）。
+- 两级会议：御前会议与家族会议分层召开，公私事务分开处理；家族会议开完自动退场。
+- 一批实机硬伤订正：御前会议开屏崩溃、对话选项结束对话崩溃、野外开完御前会议掉进「战斗确认界面」、家族无名 / 空名英雄连锁崩溃、家族旗图标上下颠倒、家族详情页头像空白、王国页家族「成员」只算族长、百科英雄页「最后出现位置」空引用。
+- 老档自愈：定制 NPC 的「已知晓」标记与激活状态在读档首帧自动补上。
+- 存档兼容：各版本存档**互不兼容**；如需使用，请提前预留纯净存档。
 
 ---
 
@@ -174,12 +173,14 @@ StrategicCouncil/
 - `项目报告.md` —— 当前状态、部署版本、待办与未决问题（接手先读开头「现状速览」）
 - `蓝图.md` —— 设计总纲（索引）
 - `蓝图-详版.md` —— 完整蓝图：架构、数据模型、核心模块、技术栈
-- `变更案-v1.1.0.md` —— v1.1.0 需求来源
-- `变更案-v1.2.0.md` —— v1.2.0 需求来源
+- `变更案-2026-09-20-新家族成立.md` / `变更案-2026-09-21-两级会议体系.md` —— v1.2.0 需求来源
+- `设计-立族NPC加点表.md` —— 立族定制 NPC 的属性与装备设计
+- `对外契约层-草稿.md` —— 对外接口层草稿（未定稿）
 - `文本规范.md` —— 文本与本地化规范
 - `代码规范.md` —— 编码约定
-- `CHANGELOG.md` —— 版本变更
+- `CHANGELOG.md` —— 版本变更（只留索引表与已定版收敛说明）
 - `M2-设计简报.md` / `M2-界面草稿.md` —— 自绘界面重建期的设计过程存档（已成文归档）
+- `archive/` —— 只读历史卷：`变更案-v1.1.0~v1.5.0.md`、`CHANGELOG-历史卷.md`、`项目报告-历史卷.md`
 
 ## 已知问题
 
@@ -241,7 +242,7 @@ Legitimate in the open, human in the dark.
 | Item | Value |
 |---|---|
 | Module ID | `CalradiaRoundtable` |
-| Version | v1.1.0.0 |
+| Version | v1.2.0.0 |
 | Game version | Mount & Blade II: Bannerlord v1.5.2 |
 | Requirements | Bannerlord.Harmony, Bannerlord.ButterLib, Bannerlord.UIExtenderEx, Mod Configuration Menu v5 (the "four prerequisites") |
 
@@ -257,7 +258,7 @@ Legitimate in the open, human in the dark.
    ```
 
 3. In the launcher, tick Calradia Roundtable and the four prerequisites; prerequisites must load first.
-4. Save compatibility: this version does **not** change the save structure. Saves recorded as v1.0.0.0 can still be loaded, but a module-mismatch prompt will appear once on load — this is expected.
+4. Save compatibility: the mod's versions are currently **NOT** save-compatible with one another; if you intend to use the mod, keep a clean save ready in advance.
 
 The module display name stays ASCII (`Calradia Roundtable`). The launcher cannot render non-ASCII module names — a limitation of the game itself. The Chinese name appears in game.
 
@@ -271,17 +272,16 @@ The module display name stays ASCII (`Calradia Roundtable`). The launcher cannot
 
 ## Changelog
 
-Only the latest version is listed here; the full history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
+Only the latest version is listed here. Pre-v1.2.0 batch texts live in [`docs/archive/CHANGELOG-历史卷.md`](docs/archive/CHANGELOG-历史卷.md); the full index is in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 
-**v1.1.0 (2026-09-16)** — rolling up the 12 batches accumulated since the v1.0.0.0 public beta into one release:
+**v1.2.0 (2026-09-21)** — clan foundation and two-tier councils, with 26 batches rolled up (index ⑮~㊴):
 
-- Fief roundtable: captured towns/castles revert to the crown first; on day 3 the ruler grants, auctions or keeps them; bidders may take war loans.
-- Merit by real battle contribution (defence included) — fighting lowers disloyalty, and recent combatants are exempt from kingdom-level pressure.
-- Lobbying: after the tier is decided and before it is paid for, spend denars to pull other houses' votes your way.
-- Government types and strategic cultures: eight kingdoms with their own behaviour rules (weighting only, never forcing); a player ruler may reform the government.
-- Political ecology: pacts and factions you can actually see and act on.
-- All-new hand-drawn Gauntlet UI (six resolution cards side by side, plus agenda / fief / defence / government screens); native dialogs kept as a one-click MCM fallback.
-- Save compatible: the save format is unchanged — saves recorded under v1.0.0.0 still load, with a one-time "module mismatch" prompt.
+- Clan foundation: file a "foundation motion" for a hero of merit; once the ruler agrees, the clan is founded through the **native path** (a new Tier 2 clan taking part in politics normally). The parent house pays one of two prices — **land** (give up a fief of its own) or **coin** (pay 50,000 denars).
+- Foundation assembly: the new clan comes with 3 custom NPCs (gear cloned from top-tier troops of its culture, names and looks following the parent culture, random non-repeating personalities) and an auto-generated banner (10 templates: 7 primary + 3 backup).
+- Two-tier councils: royal council and clan council convene separately, splitting public from private affairs; the clan council exits automatically when done.
+- A batch of crash/bug fixes: royal-council screen crash on open, dialogue-option crash on close, field councils dropping into the "battle confirmation" screen, chained crashes from unnamed/empty-name heroes, upside-down clan banners, blank portraits on the clan detail page, the kingdom page counting only the leader as clan "members", and a null reference in the hero encyclopedia's "last seen" field.
+- Save self-healing: the "known" flag and activation state of custom NPCs are backfilled on the first frame of a load.
+- Save compatibility: versions are currently **NOT** save-compatible with one another; keep a clean save ready in advance.
 
 ---
 
@@ -373,12 +373,14 @@ Documents under `docs/`:
 - `项目报告.md` — current state, deployed version, TODO and open questions (read the "status at a glance" section first when taking over)
 - `蓝图.md` — design outline (index)
 - `蓝图-详版.md` — full blueprint: architecture, data model, core modules, tech stack
-- `变更案-v1.1.0.md` — requirements source for v1.1.0
-- `变更案-v1.2.0.md` — requirements source for v1.2.0
+- `变更案-2026-09-20-新家族成立.md` / `变更案-2026-09-21-两级会议体系.md` — requirements sources for v1.2.0
+- `设计-立族NPC加点表.md` — attribute and equipment design for the custom foundation NPCs
+- `对外契约层-草稿.md` — draft external contract layer (not finalised)
 - `文本规范.md` — text and localisation conventions
 - `代码规范.md` — coding conventions
-- `CHANGELOG.md` — version history
+- `CHANGELOG.md` — version history (index table and frozen-version notes only)
 - `M2-设计简报.md` / `M2-界面草稿.md` — archived design process of the custom-UI rebuild
+- `archive/` — read-only history: `变更案-v1.1.0~v1.5.0.md`, `CHANGELOG-历史卷.md`, `项目报告-历史卷.md`
 
 ## Known issues
 

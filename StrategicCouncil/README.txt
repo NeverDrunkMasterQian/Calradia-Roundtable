@@ -4,17 +4,17 @@
 
 一、这是什么
 --------------------------------------------
-一个不改变骑砍2任何按钮、但改变每一个按钮背后决策逻辑的
-中型功能 MOD：为所有王国引入"战略评议会"制度，由三角指数
+一个在尽量不调整原版操作逻辑的前提下、改写原版按钮背后决策
+逻辑的中型功能 MOD：为所有王国引入"战略评议会"制度，由三角指数
 （本我 / 自我 / 超我）驱动 AI 的宣战、议和、用兵与动员，
 让整个大陆的战略走向真正"有迹可循"。
 
 二、核心玩法
 --------------------------------------------
 1. 战略评议会（由战况驱动）
-   - 战况一变就开会：宣战或被宣战即触发评议会，裁决"这一仗打多狠、
-     打到什么程度才收手"；长期无战事时按 MCM「和平期议会间隔（年）」兜底召开。
-   - 决议共六档：建设 / 防御 / 骚扰 / 袭击 / 远征 / 大远征。
+   - 战况一变就开会：宣战或被宣战即触发评议会，裁决"战争要进行到什么
+     烈度、战争的诉求及目标是什么"；长期无战事时按 MCM「和平期议会间隔（年）」进行国家治理。
+   - 六档战争烈度决议：建设 / 防御 / 骚扰 / 袭击 / 远征 / 大远征。
    - 决议由王国统治者决断：玩家是君主 → 提案即定国策；
      玩家是封臣 → 可提出提案（押上家族影响力），但最终由 AI 君主裁定。
    - 提案／拍板消耗影响力 ＝「决断影响力代价」（默认 100）＋ 反对派影响力之和
@@ -23,9 +23,8 @@
 2. 决议真正落地（不只是文字）
    - 进攻性决议：AI 部队优先攻打决议指向的据点类型
      （骚扰→村镇 / 袭击→城堡 / 远征→城市 / 大远征→全国）。
-   - 大远征档：对目标国"死战"——决议期内绝不单方面议和，直到下一届评议会
-     调整目标；另设三年上限安全阀，满三年强制重开评议会重新定夺，
-     避免目标唯一且久攻不下时永久停不下来。
+   - 独特的大远征烈度：对目标国"死战"——决议期内绝不单方面议和，直到下一届
+     评议会调整目标；通过消耗国家的战争潜力提升当下的战争强度。
 
 3. 烈度与代价成正比
    - 动员烈度：骚扰 < 袭击 < 远征 < 大远征，影响开战意愿、部队规模、
@@ -33,22 +32,36 @@
    - 动员代价：高动员档位每日消耗繁荣 / 忠诚 / 治安 / 军费与家族影响力，
      高档位"有得必有失"，不是无脑选最高档。
 
-4. 全局动态
+4. 分封圆桌 / 游说 / 政体 / 政治生活 / 呼叫援军 / 自绘界面
+   - 分封圆桌：攻下的城先归王室，第 3 天君主定"分封 / 拍卖 / 留下"，
+     竞标者可贷军功款，结果反作用于封臣不忠。
+   - 游说拉票：定档后、落定前，花第纳尔把别家的票拉过来。
+   - 国家政体与战略文化：八国各有行为规则（只加权、不强制），君主可改革政体。
+   - 政治生活：私盟与派系看得见、做得了——可缔结 / 撕毁私盟，组建 / 入伙派系。
+   - 呼叫援军：敌军军团压境时可以向王国内其他家族呼叫支援，在君主的调拨下支援据点。
+   - 自绘界面：全套全新绘制的 UI 控制界面，并且尽量采用与原版游戏界面相符的 UI 逻辑；
+     原生弹窗保留，可在 MCM 一键回退。
+
+5. 全局动态
+   - MOD 各类机制不但作用于玩家及玩家所在国家，同时也作用于 AI 及 AI 国家，
+     双方共用相同 MOD 逻辑。
    - AI 王国在玩家评议会结束后一周内陆续召开自己的评议会。
    - 封臣不忠值、私人行为（烧村 / 伏击 / 私盟）、国家精神健康度
      每日更新，并向其他 MOD 广播事件（叛国预警等）。
 
-5. 本版新增（v1.2.0 · 2026-09-21）
-   - 新家族成立（P1~P3b）：御前会议可通过对有功英雄的"立族动议"，走**原生路径**
-     立族（原生 Tier 2、正常参与政治，不是"外挂家族"）；主家须**二择一**付代价——
-     拆自家一块封地（**地轨**）或输纳 5 万第纳尔（**钱轨**）。
-   - 立族装配：新家族自带 **3 名定制 NPC**——装备复刻其**本文化顶级兵**、姓名与外貌
-     随母家文化、家族旗自动生成、性格随机不重样；模板共 10 套（7 主 ＋ 3 后备）。
-   - 两级会议：**王国评议会**与**家族会议**分层召开，家族会议开完自动退场。
+6. 本版新增（v1.2.0 · 2026-09-21）
+   - 新家族成立：家族会议可为家族内有功英雄提请"立族动议"，在君主同意后为其立族
+     （新生 Tier 2 家族、可正常参与政治生活，类似于原版为流浪者同伴成立家族，
+     但是可调整及自选项更多）；主家须二择一付代价——给与新家族一块自己的封地，
+     或提供给新家族 5 万第纳尔。家族旗自动生成同文化家人补充即战力。
+   - 立族装配细节：定制同文化家人装备复刻其本文化顶级兵、姓名与外貌随母家文化、
+     性格随机不重样；模板共 10 套（7 主 ＋ 3 后备）。
+   - 两级会议：御前会议及家族会议两级分割，彻底区分公私事务处理逻辑，
+     简化决策便宜度及操作逻辑。
    - 一批实机硬伤订正：御前会议开屏崩溃、对话选项结束对话崩溃、野外开完御前会议
      掉进"战斗确认界面"、家族无名 / 空名英雄连锁崩溃、家族旗图标上下颠倒、
      家族详情页头像空白、王国页家族"成员"只算族长、百科英雄页"最后出现位置"空引用。
-   - 老档自愈：定制 NPC 的"已知晓"标记与激活状态在读档首帧自动补上，**无需新开档**。
+   - 老档自愈：定制 NPC 的"已知晓"标记与激活状态在读档首帧自动补上。
 
 三、前置要求（必装"四前置"）
 --------------------------------------------
@@ -97,12 +110,12 @@
 六、兼容性与说明
 --------------------------------------------
   - 目标游戏版本：Mount & Blade II: Bannerlord v1.5.2
-  - 本 MOD 采用选择性持久化：国民度四项、当前决议、开会计时、军功贷款、家族不忠记录会随存档保存
-    （读档不清零，否则长期战争的代价可被反复读档洗掉）；进行中的竞标、战线偏好等运行期状态不保存。
+  - 本 MOD 采用选择性持久化：国民度四项、当前决议、开会计时、军功贷款、家族不忠、国家精神、
+    政体 / 私盟 / 派系会随存档保存（读档不清零，否则长期战争的代价可被反复读档洗掉）；
+    进行中的竞标、战线偏好等运行期状态不保存。
     代价：MOD 停用后存档里这部分数据无法再反序列化，需彻底拔模时请趁仍启用另存一份干净存档。
-  - 本版为正式 v1.2.0。存档结构**只有追加**（既有字段未重排）：v1.0.0.0 / v1.1.0.0
-    旧档仍可继续读入（新字段取默认值，老档会在读档首帧自愈补激活），
-    但读档时会弹一次"模组不匹配"提示，属预期行为，无需新开档。
+  - 本版为正式 v1.2.0。存档兼容：目前 mod 各版本存档不兼容，
+    如果需要使用 MOD 建议提前预留纯净存档。
   - 日志文件（如需排查）：
     Modules\CalradiaRoundtable\bin\Win64_Shipping_Client\council_debug.log
     （需在 MCM 中开启"详细日志"；council_observe.log 始终输出）
@@ -113,21 +126,22 @@
 
 1. WHAT IS THIS
 --------------------------------------------
-A mid-sized feature mod for Mount & Blade II: Bannerlord that adds no new
-buttons, but rewrites the decision logic behind every button. It introduces a
-"Strategic Council" into every kingdom, where the Triad Index (Id / Ego /
-Superego) drives the AI's declarations of war, peacemaking, offensives and
-mobilisation, so that the strategic course of the whole continent becomes
-traceable.
+A mid-sized feature mod for Mount & Blade II: Bannerlord that, while keeping
+the vanilla control logic as untouched as possible, rewrites the decision logic
+behind the vanilla buttons. It introduces a "Strategic Council" into every
+kingdom, where the Triad Index (Id / Ego / Superego) drives the AI's
+declarations of war, peacemaking, offensives and mobilisation, so that the
+strategic course of the whole continent becomes traceable.
 
 2. CORE GAMEPLAY
 --------------------------------------------
 1. The Strategic Council (driven by the war situation)
    - A council meets as soon as the war situation changes: declaring war or
-     being declared upon triggers it, and it decides "how hard to fight this
-     war and at what point to stop". During long peace it still convenes on
-     the fallback set by the MCM option "Peacetime Council Interval (years)".
-   - Six resolution tiers: Build / Defend / Harass / Raid / Expedition /
+     being declared upon triggers it, and it decides "to what intensity the war
+     is to be fought, and what the war's demands and objectives are". During
+     long peace, national governance runs on the MCM option "Peacetime Council
+     Interval (years)".
+   - Six war-intensity tiers: Build / Defend / Harass / Raid / Expedition /
      Grand Expedition.
    - The resolution is decided by the kingdom's ruler. If the player is the
      ruler, proposing it makes it state policy. If the player is a vassal,
@@ -142,11 +156,9 @@ traceable.
    - Offensive resolutions: AI parties prioritise the settlement type the
      resolution points at (Harass -> villages / Raid -> castles /
      Expedition -> towns / Grand Expedition -> the whole realm).
-   - Grand Expedition: total war on the target kingdom - no unilateral peace
-     is made for the duration of the resolution, until the next council
-     changes the target. A three-year hard cap forces a new council to
-     re-decide, so that a single unreachable target cannot stall the war
-     forever.
+   - The unique Grand Expedition intensity: no unilateral peace is made for
+     the duration of the resolution; it raises the current war intensity by
+     consuming the realm's war potential.
 
 3. Intensity and cost are proportional
    - Mobilisation intensity: Harass < Raid < Expedition < Grand Expedition,
@@ -156,14 +168,36 @@ traceable.
      security / military wages and family influence every day. Higher tiers
      give and take - picking the top tier is not a no-brainer.
 
-4. Global dynamics
+4. Fief roundtable / Lobbying / Government types / Political life / Calling
+   for reinforcements / Custom UI
+   - Fief roundtable: a captured town or castle reverts to the crown first;
+     on day 3 the ruler decides to grant / auction / keep it; bidders may
+     take war loans, and the outcome feeds back into vassal disloyalty.
+   - Lobbying for votes: after the tier is set and before it is finalised,
+     spend denars to pull other clans' votes your way.
+   - Government types and strategic cultures: the eight kingdoms each have
+     their own behaviour rules (weighting only, never forcing); a ruler may
+     reform the government.
+   - Political life: pacts and factions you can see and act on - make or
+     break a pact, found or join a faction.
+   - Calling for reinforcements: when an enemy army bears down, you may call
+     on other clans of the kingdom for support, and under the ruler's
+     allocation they reinforce the settlement.
+   - Custom UI: a full set of newly drawn UI screens, also keeping the UI
+     logic as close to the vanilla interface as possible; native dialogs are
+     kept, with a one-click MCM fallback.
+
+5. Global dynamics
+   - Every mechanic of the mod applies not only to the player and the
+     player's kingdom, but to the AI and AI kingdoms as well - both sides
+     use the same mod logic.
    - AI kingdoms convene their own councils within a week of the player's
      council ending.
    - Vassal disloyalty, private acts (village burning / ambushes / private
      pacts) and national mental health update daily, and are broadcast as
      events to other mods (e.g. treason warnings).
 
-5. NEW IN THIS VERSION (v1.2.0 - 2026-09-21)
+6. NEW IN THIS VERSION (v1.2.0 - 2026-09-21)
    - Founding new clans (P1-P3b): the royal council may pass a "founding motion"
      for a meritorious hero, creating a clan through the NATIVE path (native
      Tier 2, full political participation - not a bolted-on clan). The host clan
@@ -249,18 +283,17 @@ In game, press ESC -> Mod Options -> "Calradia Roundtable" to adjust:
 --------------------------------------------
   - Target game version: Mount & Blade II: Bannerlord v1.5.2
   - This mod uses selective persistence: the four national condition values,
-    the current resolution, council timers, war loans and family disloyalty
-    records are saved with the campaign (they do not reset on load, otherwise
+    the current resolution, council timers, war loans, family disloyalty,
+    national spirit and government / pacts / factions are saved with the
+    campaign (they do not reset on load, otherwise
     the cost of a long war could be washed away by reloading). In-progress
     bidding, front preferences and other runtime state are not saved.
     Trade-off: once the mod is disabled, that part of the save can no longer
     be deserialised - if you intend to remove the mod for good, save a clean
     copy while it is still enabled.
-  - This is the official v1.2.0 release. The save structure has ADDITIONS only
-    (no existing field was reordered): saves recorded as v1.0.0.0 / v1.1.0.0
-    can still be loaded (new fields take defaults; older saves are healed on
-    the first frame after loading), but a "module mismatch" prompt will appear
-    once on load. That is expected; no new campaign needed.
+  - This is the official v1.2.0 release. Save compatibility: currently the
+    mod's versions are NOT save-compatible with one another; if you intend to
+    use the mod, keep a clean save ready in advance.
   - Log files (for troubleshooting):
     Modules\CalradiaRoundtable\bin\Win64_Shipping_Client\council_debug.log
     (requires "Verbose Logging" in MCM; council_observe.log is always
