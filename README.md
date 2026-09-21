@@ -9,15 +9,6 @@
 
 明面合乎制度，暗处合乎人情。
 
-## 基本信息
-
-| 项 | 值 |
-|---|---|
-| 模块 ID | `CalradiaRoundtable` |
-| 版本 | v1.1.0.0 |
-| 游戏版本 | 骑马与砍杀2：霸主 v1.5.2 |
-| 前置 | Bannerlord.Harmony、Bannerlord.ButterLib、Bannerlord.UIExtenderEx、Mod Configuration Menu v5（下称"四前置"） |
-
 ## 功能
 
 **桌上的决议**
@@ -25,7 +16,7 @@
 - 圆桌会议：战况变化时召开，领主按性格权重提议、按影响力加权表决。
 - 三角指数：每个王国计算本我（对君主的向心力）、自我（实力与利益）、超我（道统与民心），驱动决议倾向。
 - 国家政体：专制、寡头、议院、联邦四种制度，决定议事规则、执行效率与提案代价，君主可在御前会议中改革。
-- 国家战略文化：九国各有行为倾向（库赛特秋掠、巴旦尼亚守土等），只加权，不代行外交决策。
+- 国家战略文化：**八国**各有行为倾向（库赛特秋掠、巴旦尼亚守土等），只加权，不代行外交决策。
 - 国民度：战争疲劳、外交敌意、财政透支、民众厌战四项累积并回灌指数。
 - 御前会议：玩家过问国是的统一入口——议战略、分城池、议协防、催办分封、议政体、**议人脉**。
 
@@ -38,7 +29,22 @@
 - 君主训示：你自己不结党，却可以给派系老大递一句话——"主动出击"或"固守本土"。**是建议不是命令**：首领与你的关系够好才领命，否则婉拒；为期 90 日，到期自然失效。
 - 协防请求：敌军团压境时向国内求援，按民兵计价、多家分摊；同城同家 7 天内只提请一次。
 
-## 安装
+**什么时候用得上**
+
+- 你带兵打下一座城，功勋榜上却总记在君主名下——论功行赏已改按实际战场贡献记账，这次记的是你。
+- 桌上的票数对你不利——游说买票、私盟背书、派系集体投票，三条路都能把结果掰过来。
+- 敌军团压境、孤城难守——发协防请求，按民兵计价摊给国内各家。
+- 想让国家换个方向打——身为君主，改革政体、向派系首领递话；身为封臣，把你那一票按影响力砸进决议。
+- 看见 AI 忽然死战、忽然停手，想知道为什么——决议六档与大远征规则，让整块大陆的战略走向「有迹可循」。
+
+## 安装与注意事项
+
+| 项 | 值 |
+|---|---|
+| 模块 ID | `CalradiaRoundtable` |
+| 版本 | v1.1.0.0 |
+| 游戏版本 | 骑马与砍杀2：霸主 v1.5.2 |
+| 前置 | Bannerlord.Harmony、Bannerlord.ButterLib、Bannerlord.UIExtenderEx、Mod Configuration Menu v5（下称"四前置"） |
 
 1. 游戏需为 v1.5.2，并在 Steam 创意工坊订阅四前置。
 2. 将 `CalradiaRoundtable` 文件夹放入 `...\Mount & Blade II Bannerlord\Modules\`，目录结构如下：
@@ -57,6 +63,30 @@
 模块显示名保持 ASCII（`Calradia Roundtable`）。启动器读不出中文模块名，这是游戏本身的限制；中文名在游戏内呈现。
 
 > ⚠️ 本 MOD 会写入存档（选择性持久化）。彻底停用前，请趁 MOD 仍启用另存一份干净档——否则存档里那些 `calradia_roundtable_*` 键将无法再被反序列化。
+
+**注意事项**
+
+- **游说不校验余额**：第纳尔不足时仍会扣（`Hero.ChangeHeroGold` 可致负值）。游说前请备足资金。
+- **MCM 的「详细日志」**在联调期可能处于开启状态，长期游玩建议关闭。
+- **中间档「远征」在实机中仍极少出现**（两端档位占压倒多数），属待调平衡项，可用 MCM「国情参与定档」调整。
+
+## 更新日志
+
+只记最近一版；完整历史见 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)。
+
+**v1.1.0（2026-09-16）**——把 v1.0.0.0 公测首发后累积的 12 个批次一次性收敛对外：
+
+- 分封圆桌：攻下的城镇/城堡先归王室，第 3 天由君主决定「免费分封 / 拍卖 / 君主留下」，竞标者可申请军功贷款。
+- 论功行赏改按真实战功：战场贡献（含守土）计入战功账本——参战即降不忠，近期参战者免缴国家层面加压。
+- 游说拉票：定档之后、落定之前，可花第纳尔把其他家族的票拉到你这边。
+- 国家政体与战略文化：8 国各有行为规则（只加权、不强制），玩家为君主时可主动改革政体。
+- 政治生态：私盟与派系「看得见、做得了」——可亲自缔结 / 撕毁私盟、组建 / 入伙派系。
+- 全新自绘界面：决议选择六卡同屏横向对比，另有议事单 / 分城 / 协防 / 政体等全套界面；原生弹窗保留，可在 MCM 一键回退。
+- 存档兼容：本版未改动存档结构，记录 v1.0.0.0 的存档仍可继续读入，只会弹一次「模组不匹配」提示。
+
+---
+
+> 以下为开发者内容。
 
 ## 构建
 
@@ -118,7 +148,7 @@ StrategicCouncil/
     │   ├── FiefAuctionEngine.cs     分封角逐
     │   ├── DefenseRequestEngine.cs  协防
     │   ├── StateManager.cs          每日推演：国民度 / 不忠 / 国家精神
-    │   ├── StrategicCulture.cs      九国战略文化
+    │   ├── StrategicCulture.cs      八国战略文化
     │   ├── UiPort.cs                UI 请求端口
     │   ├── Save/                    存档定义
     │   └── Settings/                MCM 配置
@@ -154,9 +184,8 @@ StrategicCouncil/
 ## 已知问题
 
 - 引擎使用静态状态（`RoundtableEngine._states` 等），不利于隔离测试，属已知架构债。
-- 中间档「远征」在实机中仍极少出现（两端档位占压倒多数），属待调平衡项，可用 MCM「国情参与定档」调整。
-- 游说不校验余额：第纳尔不足时仍会扣（`Hero.ChangeHeroGold` 可致负值）。
-- MCM 的「详细日志」在联调期可能处于开启状态，长期游玩建议关闭。
+
+> 玩家可感知的已知问题（游说余额、详细日志、远征档位罕见）已列在上文「注意事项」。
 
 ## 许可
 
@@ -179,15 +208,6 @@ A noble-politics mod for *Mount & Blade II: Bannerlord*. It **adds no new button
 
 Legitimate in the open, human in the dark.
 
-## Basics
-
-| Item | Value |
-|---|---|
-| Module ID | `CalradiaRoundtable` |
-| Version | v1.1.0.0 |
-| Game version | Mount & Blade II: Bannerlord v1.5.2 |
-| Requirements | Bannerlord.Harmony, Bannerlord.ButterLib, Bannerlord.UIExtenderEx, Mod Configuration Menu v5 (the "four prerequisites") |
-
 ## Features
 
 **Deals on the table**
@@ -195,7 +215,7 @@ Legitimate in the open, human in the dark.
 - Round table: convenes when the war situation changes; lords propose weighted by personality, and vote weighted by influence.
 - Triad Index: every kingdom computes Id (loyalty to the ruler), Ego (power and interest) and Superego (legitimacy and popular will), which drive its resolution tendencies.
 - Government types: autocracy, oligarchy, assembly and confederation, each setting the rules of procedure, execution efficiency and proposal cost. The ruler can reform it in the Royal Council.
-- National strategic culture: nine kingdoms with their own behavioural tendencies (Khuzait autumn raids, Battanian defence of home soil, …). They only apply weights; they never make diplomatic decisions themselves.
+- National strategic culture: **eight kingdoms** with their own behavioural tendencies (Khuzait autumn raids, Battanian defence of home soil, …). They only apply weights; they never make diplomatic decisions themselves.
 - National condition: war fatigue, diplomatic hostility, fiscal overstretch and public war-weariness accumulate and feed back into the index.
 - Royal Council: the single entry point for the player to meddle in state affairs — strategy, fief distribution, mutual defence, pressing land grants, government reform, and **networking**.
 
@@ -208,7 +228,22 @@ Legitimate in the open, human in the dark.
 - Royal directives: you form no factions of your own, but you may send a word to a faction leader — "attack" or "hold the home front". **It is advice, not an order**: leaders obey only if their relation with you is high enough, and otherwise politely decline. It lasts 90 days and expires on its own.
 - Defence requests: when an enemy army bears down, ask the realm for help; priced by militia and shared among houses; at most one request per house per town every 7 days.
 
-## Installation
+**When it matters**
+
+- You take a town with your own army and the merit roll still credits the ruler — merit now records actual battlefield contribution, and this time it is you.
+- The votes are against you — lobbying, pact endorsements and collective faction votes are three ways to turn the result around.
+- An enemy army bears down on an isolated town — file a defence request and share the cost, priced by militia, across the realm.
+- You want the realm to fight somewhere else — as ruler, reform the government and send a word to a faction leader; as a vassal, throw your influence-weighted vote into the resolution.
+- You see the AI suddenly fight to the death or suddenly stop and want to know why — six resolution tiers and the Grand Expedition rule make the continent's strategic course traceable.
+
+## Installation and notes
+
+| Item | Value |
+|---|---|
+| Module ID | `CalradiaRoundtable` |
+| Version | v1.1.0.0 |
+| Game version | Mount & Blade II: Bannerlord v1.5.2 |
+| Requirements | Bannerlord.Harmony, Bannerlord.ButterLib, Bannerlord.UIExtenderEx, Mod Configuration Menu v5 (the "four prerequisites") |
 
 1. The game must be v1.5.2, with the four prerequisites subscribed on the Steam Workshop.
 2. Put the `CalradiaRoundtable` folder into `...\Mount & Blade II Bannerlord\Modules\`, with this structure:
@@ -227,6 +262,30 @@ Legitimate in the open, human in the dark.
 The module display name stays ASCII (`Calradia Roundtable`). The launcher cannot render non-ASCII module names — a limitation of the game itself. The Chinese name appears in game.
 
 > ⚠️ This mod writes to the save (selective persistence). Before disabling it for good, save a clean copy while the mod is still enabled — otherwise the `calradia_roundtable_*` keys in that save can no longer be deserialised.
+
+**Notes**
+
+- **Lobbying does not check your balance**: denars are deducted even when insufficient (`Hero.ChangeHeroGold` can go negative). Bring enough before you lobby.
+- **The MCM "Verbose Logging" switch** may be left on during development; turn it off for long campaigns.
+- **The middle tier "Expedition"** still appears very rarely in play (the two extremes dominate); it is a pending balance item, tunable via the MCM option on national-condition participation.
+
+## Changelog
+
+Only the latest version is listed here; the full history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
+
+**v1.1.0 (2026-09-16)** — rolling up the 12 batches accumulated since the v1.0.0.0 public beta into one release:
+
+- Fief roundtable: captured towns/castles revert to the crown first; on day 3 the ruler grants, auctions or keeps them; bidders may take war loans.
+- Merit by real battle contribution (defence included) — fighting lowers disloyalty, and recent combatants are exempt from kingdom-level pressure.
+- Lobbying: after the tier is decided and before it is paid for, spend denars to pull other houses' votes your way.
+- Government types and strategic cultures: eight kingdoms with their own behaviour rules (weighting only, never forcing); a player ruler may reform the government.
+- Political ecology: pacts and factions you can actually see and act on.
+- All-new hand-drawn Gauntlet UI (six resolution cards side by side, plus agenda / fief / defence / government screens); native dialogs kept as a one-click MCM fallback.
+- Save compatible: the save format is unchanged — saves recorded under v1.0.0.0 still load, with a one-time "module mismatch" prompt.
+
+---
+
+> Developer content follows.
 
 ## Building
 
@@ -288,7 +347,7 @@ StrategicCouncil/
     │   ├── FiefAuctionEngine.cs     fief auctions
     │   ├── DefenseRequestEngine.cs  mutual defence
     │   ├── StateManager.cs          daily simulation: national condition / disloyalty / national spirit
-    │   ├── StrategicCulture.cs      nine-kingdom strategic culture
+    │   ├── StrategicCulture.cs      eight-kingdom strategic culture
     │   ├── UiPort.cs                UI request port
     │   ├── Save/                    save definitions
     │   └── Settings/                MCM configuration
@@ -324,9 +383,8 @@ Documents under `docs/`:
 ## Known issues
 
 - The engine uses static state (`RoundtableEngine._states` etc.), which hampers isolated testing — a known architectural debt.
-- The middle tier "Expedition" still appears very rarely in play (the two extremes dominate); it is a pending balance item, tunable via the MCM option on national-condition participation.
-- Lobbying does not check your balance: denars are deducted even when insufficient (`Hero.ChangeHeroGold` can go negative).
-- The MCM "Verbose Logging" switch may be left on during development; turn it off for long campaigns.
+
+> Player-visible known issues (lobbying balance, verbose logging, the rare Expedition tier) are listed under "Notes" above.
 
 ## Licence
 
