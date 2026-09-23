@@ -43,19 +43,12 @@ namespace CalradiaRoundtable.HarmonyPatches
         }
 
         /// <summary>
-        /// 动员等级 → 规模系数。建设/防御收缩、袭击+逐级放大，使"国家战略"体现在军团体量上。
-        /// 2026-09-12 强化：大远征部队规模翻倍（2.0×），与其"两年清空忠诚、一年 -5000 繁荣"
-        /// 的沉重国耗对等——总动员就是倾国之力、军团体量暴涨，否则没人肯付那个代价。
+        /// 动员等级 → 规模系数（2026-09-23 **收拢到 <see cref="StanceBalance.ArmySizeFactor"/>**，
+        /// 即"档位跷跷板"的军事侧；取值一字未改，纯搬移）。
+        ///
+        /// 建设/防御收缩、袭击以上逐级放大，使"国家战略"体现在军团体量上；
+        /// 大远征 2.0× 与其沉重的内政代价对等——总动员就是倾国之力、军团体量暴涨。
         /// </summary>
-        private static float MobilizationFactor(MobilizationLevel level) => level switch
-        {
-            MobilizationLevel.Build => 0.8f,
-            MobilizationLevel.Defend => 0.9f,
-            MobilizationLevel.Harass => 1.0f,
-            MobilizationLevel.Raid => 1.30f,
-            MobilizationLevel.Expedition => 1.60f,
-            MobilizationLevel.GreatExpedition => 2.00f,
-            _ => 1.0f
-        };
+        private static float MobilizationFactor(MobilizationLevel level) => StanceBalance.ArmySizeFactor(level);
     }
 }

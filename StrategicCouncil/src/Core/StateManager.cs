@@ -57,33 +57,21 @@ namespace CalradiaRoundtable.Core
 
         #region 动员代价（综合国耗：经济 + 民心 + 政治）
 
-        // 设计要点：代价按动员强度（大远征=1.0 … 骚扰=0.2）线性缩放，且全部带下限保护。
-        // 下限的意义：避免长期战争把全国一路压到 0 而直接爆发起义——
-        // 我们追求的是"打得起但打不久"的节奏，而不是让高动员变成不可逆的毁灭按钮。
-        // 按游戏默认历法（每季 21 天、一年 84 天）。2026-09-12 强化动员代价，
-        // 使大远征（强度 1.0）真正"伤筋动骨"而非走过场：
-        //   忠诚约两年清空（-0.60×168≈-100，止于下限 15）、治安约两年同步崩盘（-0.70×168≈-118）、
-        //   繁荣约一年 -5000（-60×84=-5040）；军费随家族规模累进，不忠见 MobilizationDisloyaltyPerDay。
-        // 代价大幅抬高的同时，征兵/补兵收益也同步调强（见 ReinforcementPatches / MobilizationPatches），
-        // 让大远征成为"倾国之力、孤注一掷"的爆发式选项，而非纯亏本买卖。
+        // 设计要点（2026-09-23 改「档位跷跷板」，见 docs/变更案-2026-09-23-档位跷跷板.md）：
+        //   内政数值（繁荣 / 忠诚 / 治安 / 民兵 / 属村户数）与军事数值（军团规模 / 进攻性）互为跷跷板两端，
+        //   **骚扰为中轴（刻度 0，全零）**，建设端内政最高、远征端军事最高，大远征在跷跷板之外。
+        //   内政数值与上下限全部集中在 Core/StanceBalance（**唯一数据源**），本文件不再自带第二份。
+        // 保留在此的只有"与档位强度线性缩放"的军事/财政侧：军费按家族等级累进、不忠见 MobilizationDisloyaltyPerDay。
+        // 历史（备查）：2026-09-12 曾把内政侧单向强化到"忠诚约两年清空、繁荣一年 −5000"，
+        //   后果是**骚扰/袭击档位下繁荣也必然下滑**（原生城镇日增上限只有 +6，−12 已超其两倍），
+        //   与"低档位仍能发展经济"的设计意图直接冲突——这正是本次改跷跷板要解决的那条。
 
-        /// <summary>每日忠诚损耗（×强度）。大远征 1.0 时约两年（168 天）把忠诚从 100 压到下限 15。</summary>
-        private const float LoyaltyDrainPerDay = 0.60f;
-        /// <summary>每日治安损耗（×强度），与忠诚同节奏崩盘。</summary>
-        private const float SecurityDrainPerDay = 0.70f;
-        /// <summary>每日繁荣损耗（×强度），大远征 1.0 时约一年（84 天）扣 5000 繁荣。</summary>
-        private const float ProsperityDrainPerDay = 60f;
-        /// <summary>每日军费基数（×强度），再按家族等级累进。</summary>
+        /// <summary>每日军费基数（×档位强度×MCM 强度），再按家族等级累进。</summary>
         private const float GoldCostPerDayBase = 60f;
         /// <summary>军费按家族等级的累进系数。</summary>
         private const float GoldCostPerTier = 40f;
-        /// <summary>每日封臣不忠增量（×强度）——高动员本身（征兵/征税）即令封臣不满，不限于交战中。</summary>
+        /// <summary>每日封臣不忠增量（×档位强度）——高动员本身（征兵/征税）即令封臣不满，不限于交战中。</summary>
         private const float MobilizationDisloyaltyPerDay = 0.05f;
-
-        // 下限保护：低于此值后不再因动员继续下滑（游戏自身因素导致的下降不受影响）
-        private const float LoyaltyFloor = 15f;
-        private const float SecurityFloor = 15f;
-        private const float ProsperityFloor = 500f;
 
         /// <summary>MCM「动员代价强度」百分比（缺省 100）。0 即关闭代价。</summary>
         private static float CostScale
@@ -118,11 +106,10 @@ namespace CalradiaRoundtable.Core
                 Kingdom enemy = offensive ? res.TargetKingdom : null;
                 bool atWar = enemy != null && enemy != kingdom && kingdom.IsAtWarWith(enemy);
 
-                // 动员代价单独用"是否处于任何战争状态"判定：防御档守土（无目标国，offensive=false）
-                // 也会使 atWar 恒为 false，若沿用该闸门，UI 承诺的 0.15 强度国耗将永远不扣，
-                // 与"守土同样要征兵、要付军饷"的设计意图矛盾。anyWar 与 atWar 语义分离：
-                // 不忠/冲动仍看"是否与决议目标国交战"，动员国耗只看"国家是否在打仗"。
-                bool anyWar = Kingdom.All.Any(k => k != kingdom && kingdom.IsAtWarWith(k));
+                // 档位效果**不再看战争状态**（2026-09-23 变更案 §3.5「唯一档位 · 不叠加」）：
+                // 跷跷板要求"效果持续到下次开会被更换为止"，故每日按**当前档位**无条件结算。
+                // 战争状态只影响军事侧是否真有用武之地（军团规模 / 目标选择），不影响内政结算本身。
+                // 注意：不忠 / 冲动仍看 atWar（是否与决议目标国交战），与档位结算语义分离。
 
                 foreach (var clan in kingdom.Clans)
                 {
@@ -134,7 +121,7 @@ namespace CalradiaRoundtable.Core
                     catch { /* 同上 */ }
                 }
 
-                ApplyMobilizationCost(kingdom, state, intensity, anyWar);
+                ApplyStanceEffects(kingdom, state);
 
                 UpdateNationalFatigue(kingdom, state);
 
@@ -456,36 +443,33 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
-        /// 动员代价（综合国耗）：高动员档位每日侵蚀经济（繁荣 + 家族军费）与民心（忠诚 + 治安），
-        /// 使"远征/大远征"成为需要权衡的选择，而非无脑选最高档的净收益。
+        /// 档位效果（综合国耗 **＋ 内政红利**）：按**当前档位**逐日结算每块封地的
+        /// 繁荣 / 忠诚 / 治安 / 民兵 / 属村户数，以及各家族的军费与影响力。
         ///
-        /// 作用范围一视同仁——玩家王国同样承担，否则玩家永远选大远征，权衡形同虚设。
-        /// 整体强度由 MCM「动员代价强度」缩放，设为 0 即关闭代价。
+        /// 2026-09-23 改「档位跷跷板」（`docs/变更案-2026-09-23-档位跷跷板.md`）：
+        ///   · 内政数值（含**正增益**）与上下限全部取自 <see cref="StanceBalance"/>（唯一数据源）；
+        ///   · **不再看战争状态**——跷跷板要求"效果持续到下次开会被更换为止"（变更案 §3.5）；
+        ///   · 军事 / 财政侧（军费、影响力）仍按「档位强度」缩放，与既有行为完全一致。
         ///
         /// 实现要点（1.5.2 实测）：
         ///   · Kingdom.Fiefs 的元素本身就是 Town（含城市与城堡），可直接改 Loyalty/Security/Prosperity；
         ///   · 财政只能走 Hero.ChangeHeroGold —— Clan.Gold 与 Town.Gold 均为只读，直接写会编译不过；
-        ///   · 各项均带下限，避免长期战争把全国压到 0 直接爆发起义（要"打得起但打不久"，而非毁灭按钮）。
+        ///   · 内政侧**单侧限位**：增益不越软顶、损耗不穿下限（见 <see cref="StepToward"/>）。
         /// </summary>
-        /// <summary>
-        /// 每日动员代价（繁荣/忠诚/治安/金币/影响力）。
-        ///
-        /// 2026-09-12 修正：<paramref name="atWar"/> 的语义从"是否与决议目标国交战"改为"本王国是否
-        /// 处于任何战争状态"（由 <see cref="DailyUpdate"/> 传入 anyWar）。修复此前防御档 bug——
-        /// 防御档无目标国（offensive=false → enemy=null → atWar 恒 false），导致其 0.15 强度的守土军饷
-        /// 从未扣除。新语义与"备战不等于开战"仍然自洽：和平期 anyWar=false 照旧不收；一旦国家真的
-        /// 卷入战争（无论进攻还是守土），动员代价即刻生效。
-        /// </summary>
-        private static void ApplyMobilizationCost(Kingdom kingdom, KingdomState state, float intensity, bool atWar)
+        private static void ApplyStanceEffects(Kingdom kingdom, KingdomState state)
         {
-            if (intensity <= 0f) return;
-            // 和平期（未卷入任何战争）不产生动员代价——无仗可打，何来动员；守土（防御档）交战时同样生效
-            if (!atWar) return;
+            // ⚠️ **唯一档位**（变更案 §3.5）：本方法只读 state.CurrentResolution 这一处。
+            //    禁止改成"遍历进行中的战争逐场结算"——那正是多政策叠加的来源
+            //    （A 战定远征、B 战又定袭击 ⇒ 只能袭击生效，两档绝不相加）。
+            var level = state?.CurrentResolution?.Level ?? MobilizationLevel.Build;
 
-            float scale = intensity * CostScale;
-            if (scale <= 0f) return;
+            float civicScale = CostScale;    // 内政侧：档位差异已写在表里，此处只吃 MCM 强度
+            if (civicScale <= 0f) return;    // MCM「动员代价强度」归零＝本机制整体关闭（反证用）
+            float scale = PatchHelpers.MobilizationIntensity(level) * civicScale;   // 军事/财政侧：沿用原口径
 
-            // 经济 + 民心：城镇与城堡的繁荣、忠诚、治安同步下滑
+            // 内政侧：城镇与城堡的繁荣、忠诚、治安、民兵、属村户数（正增益带软顶）
+            float sumProsperity = 0f, sumLoyalty = 0f, sumSecurity = 0f;
+            int fiefCount = 0;
             if (kingdom.Fiefs != null)
             {
                 foreach (var fief in kingdom.Fiefs)
@@ -493,12 +477,30 @@ namespace CalradiaRoundtable.Core
                     if (fief == null) continue;
                     try
                     {
-                        fief.Loyalty = System.Math.Max(LoyaltyFloor, fief.Loyalty - LoyaltyDrainPerDay * scale);
-                        fief.Security = System.Math.Max(SecurityFloor, fief.Security - SecurityDrainPerDay * scale);
-                        fief.Prosperity = System.Math.Max(ProsperityFloor, fief.Prosperity - ProsperityDrainPerDay * scale);
+                        ApplyFiefStance(fief, level, civicScale);
+                        sumProsperity += fief.Prosperity;
+                        sumLoyalty += fief.Loyalty;
+                        sumSecurity += fief.Security;
+                        fiefCount++;
                     }
                     catch { /* 单个封地异常不影响其余封地 */ }
                 }
+            }
+
+            // 埋点（变更案 §3.5 第 2 条）：**每王国每日一行**。
+            // 万一出现"多档叠加"，本行会同时暴露两个档位；水位用于验收"建设档是否真的在涨"。
+            if (fiefCount > 0)
+            {
+                RoundtableDiagnostics.Log(
+                    $"[档位生效] {kingdom.Name} 档位={DraftGenerator.NameOf(level)}"
+                    + $"（唯一来源 CurrentResolution；决议起算日 {state?.CurrentResolution?.StartDay ?? 0}）"
+                    + $" 效果：忠诚 {StanceBalance.LoyaltyPerDay(level) * civicScale:+0.00;-0.00;0.00}"
+                    + $"/治安 {StanceBalance.SecurityPerDay(level) * civicScale:+0.00;-0.00;0.00}"
+                    + $"/繁荣 {StanceBalance.ProsperityPerDay(level) * civicScale:+0;-0;0}"
+                    + $"/民兵 {StanceBalance.MilitiaPerDay(level) * civicScale:+0;-0;0}"
+                    + $"/属村户数 {StanceBalance.HearthPerDay(level) * civicScale:+0;-0;0}"
+                    + $" ｜ 均繁荣 {sumProsperity / fiefCount:F0} 均忠诚 {sumLoyalty / fiefCount:F0}"
+                    + $" 均治安 {sumSecurity / fiefCount:F0}");
             }
 
             // 财政：各家族按等级累进军费。含统治家族——君主同样得为自己的决议掏钱
@@ -532,22 +534,99 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
-        /// 动员代价的可读摘要：按当前 MCM 强度换算"每日"损耗，供日志与（日后）界面提示使用。
-        /// 让玩家在决议成立时就看清这一档要付多少代价，而不是事后才发现国库空了、忠诚崩了。
+        /// 单块封地的档位效果：内政五项（繁荣 / 忠诚 / 治安 / 民兵 / 属村户数）。
+        /// 数值一律取自 <see cref="StanceBalance"/>（唯一数据源），本方法只负责"怎么落"。
+        /// </summary>
+        private static void ApplyFiefStance(Town fief, MobilizationLevel level, float civicScale)
+        {
+            bool castle = fief.IsCastle;
+            fief.Loyalty = StepToward(fief.Loyalty, StanceBalance.LoyaltyPerDay(level) * civicScale,
+                StanceBalance.LoyaltyFloor, StanceBalance.LoyaltySecurityCap);
+            fief.Security = StepToward(fief.Security, StanceBalance.SecurityPerDay(level) * civicScale,
+                StanceBalance.SecurityFloor, StanceBalance.LoyaltySecurityCap);
+            fief.Prosperity = StepToward(fief.Prosperity, StanceBalance.ProsperityPerDay(level) * civicScale,
+                castle ? StanceBalance.CastleProsperityFloor : StanceBalance.TownProsperityFloor,
+                castle ? StanceBalance.CastleProsperityCap : StanceBalance.TownProsperityCap);
+
+            // 民兵（用户 2026-09-23 定：建设 +2 … 大远征 +10；不设人工上限，由原生退役项 2.5%/天 自平衡）。
+            // ⚠️ Settlement.Militia 的 setter 会经 _readyMilitia 触发
+            //    SpawnMilitiaParty() / TransferReadyMilitiasToMilitiaParty()（Settlement.cs:201-223），
+            //    故只做**每据点每日一次的小增量**，绝不每帧写、绝不整额回写。
+            // ⚠️ `Fief.Militia` 是**只读**转发（反编译实证 `Fief.cs:17`：`=> Owner.Settlement.Militia`），
+            //    可写的是 `Settlement.Militia`；`BoundVillages` 同样在 Settlement 上（SettlementComponent.Settlement）。
+            var settlement = fief.Settlement;
+            if (settlement == null) return;
+
+            float militiaDelta = StanceBalance.MilitiaPerDay(level) * civicScale;
+            if (militiaDelta != 0f)
+            {
+                float nextMilitia = settlement.Militia + militiaDelta;
+                settlement.Militia = nextMilitia < 0f ? 0f : nextMilitia;
+            }
+
+            // 属村户数：原生村庄 ≥600 户时只剩 +0.2/天，被劫掠过更是负增长 ——
+            // 「建设」要救的正是这些村子（用户 2026-09-23 定：+3 / +2 / 0 / −1 / −2）。
+            float hearthDelta = StanceBalance.HearthPerDay(level) * civicScale;
+            if (hearthDelta == 0f) return;
+            var villages = settlement.BoundVillages;
+            if (villages == null) return;
+            foreach (var village in villages)
+            {
+                if (village == null) continue;
+                try
+                {
+                    village.Hearth = StepToward(village.Hearth, hearthDelta,
+                        StanceBalance.HearthFloor, StanceBalance.HearthCap);
+                }
+                catch { /* 单座属村异常不影响其余 */ }
+            }
+        }
+
+        /// <summary>
+        /// **单侧限位**步进：增益不越过软顶、损耗不击穿下限；已越过限位的既有值**不因本步被拉回**
+        /// ——否则"建设"反而会削掉原生已长成的繁荣（那是反向 bug，不是钳位）。
+        ///
+        /// 软顶为什么必须有：原生模型挡不住我们——城镇繁荣 &gt;6000 只有 −1 的反向项，
+        /// 而建设档 +6/天，不封顶会把全图城镇推到无限繁荣。
+        /// </summary>
+        private static float StepToward(float current, float delta, float floor, float ceiling)
+        {
+            if (delta == 0f) return current;
+            if (delta > 0f)
+            {
+                if (current >= ceiling) return current;
+                float up = current + delta;
+                return up > ceiling ? ceiling : up;
+            }
+            if (current <= floor) return current;
+            float down = current + delta;
+            return down < floor ? floor : down;
+        }
+
+        /// <summary>
+        /// 档位效果的**可读摘要**（界面悬浮提示 / 六档详情带 / 日志共用）。
+        ///
+        /// 2026-09-23 起改为**跷跷板口径**：正号＝增益、负号＝损耗，不再是"只有损耗"——
+        /// 建设 / 防御档现在会提升繁荣、忠诚、治安、民兵与属村户数（见 <see cref="StanceBalance"/>）。
+        /// 数值一律取自 <see cref="StanceBalance"/>（唯一数据源），此处只做格式化。
         /// </summary>
         public static string DescribeMobilizationCost(MobilizationLevel level)
         {
-            float intensity = PatchHelpers.MobilizationIntensity(level);
-            if (intensity <= 0f) return Localizer.Get("mobcost_none");
+            float costScale = CostScale;
+            if (costScale <= 0f) return Localizer.Get("mobcost_none_disabled");
 
-            float scale = intensity * CostScale;
-            if (scale <= 0f) return Localizer.Get("mobcost_none_disabled");
+            // 军事/财政侧仍按"档位强度"缩放（与既有行为一致：建设 0 / 骚扰 0.2 / … / 大远征 1.0）
+            float militaryScale = PatchHelpers.MobilizationIntensity(level) * costScale;
+            int gold = (int)(GoldCostPerDayBase * militaryScale);
+            float infl = InfluenceDrainPerDayBase * militaryScale * InfluenceScale;
 
-            int gold = (int)(GoldCostPerDayBase * scale);
-            float infl = InfluenceDrainPerDayBase * scale * InfluenceScale;
             return Localizer.Get("mobcost_daily",
-                LoyaltyDrainPerDay * scale, SecurityDrainPerDay * scale, ProsperityDrainPerDay * scale,
-                gold, infl, MobilizationDisloyaltyPerDay * scale);
+                StanceBalance.LoyaltyPerDay(level) * costScale,
+                StanceBalance.SecurityPerDay(level) * costScale,
+                StanceBalance.ProsperityPerDay(level) * costScale,
+                StanceBalance.MilitiaPerDay(level) * costScale,
+                StanceBalance.HearthPerDay(level) * costScale,
+                gold, infl, MobilizationDisloyaltyPerDay * militaryScale);
         }
 
         /// <summary>
