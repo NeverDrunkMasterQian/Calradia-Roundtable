@@ -217,8 +217,9 @@
 
 **产物**：`CalradiaRoundtable.dll` **513024** B / SHA256 `6AE99ADF823C78CD01851CA72D5D02CFEFCBFBC432F6BDB3D51398F8E40AF188`（2026-09-24 12:14:44）；`.pdb` **127984** B / `9C688BF0…B77499`。构建 **0 警告 0 错误**。
 
-> ⚠️ **部署待完成**：`TaleWorlds.MountAndBlade.Launcher`（PID 384）占用着模块目录的 DLL，`Copy-Item` 抛 `IOException`
-> ⇒ **本批尚未进游戏**。关掉启动器后按 README「部署」段一键复制即可（`pdb` 已同步，仅 `dll` 待复制）。
+> ✅ **已部署**（2026-09-24）：`Modules\CalradiaRoundtable\` 的 `dll` / `pdb` 与源码产物 **SHA256 逐位一致**。
+> 过程留痕：首次复制被 `TaleWorlds.MountAndBlade.Launcher`（PID 384）占用模块目录的 DLL，`Copy-Item` 抛 `IOException`
+> —— 又一次「**编译 ≠ 部署**」的实证：**部署前必须确认启动器与游戏都已退出**，且复制后一定要核对哈希（本次是靠报错才发现，若换作静默失败就会白测一轮）。
 
 **验收**：`grep "大远征 " council_debug.log` 看诊断行是否给出原因；对照全局档位分布（目标：**远征 > 0%**、大远征显著下降）。
 
