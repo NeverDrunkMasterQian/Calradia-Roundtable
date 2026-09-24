@@ -687,7 +687,11 @@ namespace CalradiaRoundtable.Core
                 if (culture.CanRaidVillages) result.Add(MobilizationLevel.Harass);
                 result.Add(MobilizationLevel.Raid);
                 result.Add(MobilizationLevel.Expedition);
-                result.Add(MobilizationLevel.GreatExpedition);
+                // 大远征**独立化**（用户 2026-09-24）：它不是跷跷板上的下一格，而是需要硬性门槛的
+                // 非常态总动员。未达标 ⇒ **不进候选** ⇒ AI 的家族提案（GetClanProposal 走本表）、
+                // 裁定与玩家界面（IsFeasible）全都够不到它。门槛与理由见 GreatExpeditionGate。
+                if (GreatExpeditionGate.Allowed(kingdom, RoundtableEngine.GetState(kingdom)))
+                    result.Add(MobilizationLevel.GreatExpedition);
             }
             return result;
         }
@@ -756,6 +760,10 @@ namespace CalradiaRoundtable.Core
         public static bool IsFeasible(Kingdom kingdom, KingdomState state, MobilizationLevel level)
         {
             if (!IsOffensive(level)) return true;
+            // 大远征**独立化**（用户 2026-09-24）：除"有交战敌国"外，还要过 §GreatExpeditionGate 的硬性门槛
+            // （在战 / 国力尚在 / 多面受敌或敌军入境或久战不下）。玩家界面（M2CouncilSelectScreen）与
+            // 生成路径（GeneratePlayerResolution / Adjudicate）共用本判据，故门槛对玩家与 AI 一视同仁。
+            if (level == MobilizationLevel.GreatExpedition) return GreatExpeditionGate.Allowed(kingdom, state);
             // 和平期 / 战后无交战敌国（FindWeakestEnemy 第三遍返回 null）→ 进攻档不可提交。
             // 与 Adjudicate 的「无交战国时进攻草案不可行」同口径；草稿 §六「和平期进攻档被剪掉」。
             return FindWeakestEnemy(kingdom, state) != null;
@@ -912,7 +920,14 @@ namespace CalradiaRoundtable.Core
             bool defensive = IsDefensiveMood(FindKingdom(state?.KingdomId), state);
 
             // 决策模块（变更案 v1.3.0）：与家族提案、族性诊断同口径
-            var candidates = DraftNationalProfiles.Keys.Where(k => !(defensive && IsOffensive(k)));
+            // 大远征独立化（用户 2026-09-24）：**国情倾向同样受准入门槛约束**——
+            // 门槛未达标时，"客观条件指向大远征"这句话本身就不成立，倾向里就不该出现它
+            // （否则 FitPower 的幂次会把裁定又推回大远征，门槛形同虚设）。
+            var tendencyKingdom = FindKingdom(state?.KingdomId);
+            bool greatOk = GreatExpeditionGate.Allowed(tendencyKingdom, state);
+            var candidates = DraftNationalProfiles.Keys.Where(k =>
+                !(defensive && IsOffensive(k))
+                && (k != MobilizationLevel.GreatExpedition || greatOk));
             return DecisionModule.PickBest(weights, candidates, k => DraftNationalProfiles[k],
                 MobilizationLevel.Build, out _);
         }

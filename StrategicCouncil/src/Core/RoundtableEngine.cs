@@ -708,6 +708,9 @@ namespace CalradiaRoundtable.Core
                  // 政体（2026-09-11）：诊断行必须能看出"这次会议是按什么制度开的"——
                  // 提案者权重、通过阈值、代价乘子全都随它变，不给出来就无法解释裁定结果。
                  + $" | 政体 {GetGovernment(kingdom).Name}"
+                 // 大远征门槛（2026-09-24 独立化）：决策链上最关键的一道闸，日志里必须能一眼看出
+                 // "这次为什么没上大远征"——否则"被门槛拒了"与"AI 自己没选"在事后无法区分。
+                 + $" | 大远征 {GreatExpeditionGate.Describe(kingdom, state)}"
                  + $" | 决议 {DraftGenerator.Describe(state.CurrentResolution)}";
         }
 

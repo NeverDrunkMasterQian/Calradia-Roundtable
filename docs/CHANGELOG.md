@@ -201,6 +201,29 @@
 
 ---
 
+## [Unreleased] - 2026-09-24（大远征独立化 · 硬性门槛）
+
+> 用户 2026-09-24 定策：「把大远征独立化，给出几个硬性标准，达标了再大远征；国情倾向里也做一样的处理。」
+> 依据：实机日志（187 游戏日）显示 AI 把 **46.8%** 的天数挂在大远征（西帝国 **168/186** 天、斯特吉亚 **167/186**），
+> 全图繁荣被压到下限带（**代价退化**——到底后再也掉不动），而中间档「远征」**0 天**出现。
+
+**本批做了什么**：
+
+| # | 项 | 内容 |
+|---|---|---|
+| 1 | **新增大远征准入门槛** | `Core/GreatExpeditionGate.cs`：**2 必须**（在战 ／ 忠诚 ≥35 且 繁荣水位 ≥1000）＋ **3 择一**（敌国 ≥2 ／ 敌军入境 ／ 久战 ≥84 天）；全部读既有数据，**不新增存档字段** |
+| 2 | **四处单点收口** | `GetAvailableResolutions`（不进候选）、`IsFeasible`（不可提交，**玩家与 AI 同规**）、`GetNationalTendency`（**国情倾向同样过滤**）、`BuildDiagnosticLine`（追加 `\| 大远征 达标/未达标（原因）`） |
+| 3 | **口径同源** | 门槛的"忠诚"用 `RoundtableEngine.CalculateLoyaltyScore`（由 `private` 放开为 `public`，与 `[圆桌会议]` 诊断行**同数**）；"繁荣水位"新增 `AverageProsperity`（**原生刻度均值**）；"敌军入境"复用 `DefenseRequestEngine.IsSettlementThreatened`（与协防同 ThreatRadius = 35 口径） |
+
+**产物**：`CalradiaRoundtable.dll` **513024** B / SHA256 `6AE99ADF823C78CD01851CA72D5D02CFEFCBFBC432F6BDB3D51398F8E40AF188`（2026-09-24 12:14:44）；`.pdb` **127984** B / `9C688BF0…B77499`。构建 **0 警告 0 错误**。
+
+> ⚠️ **部署待完成**：`TaleWorlds.MountAndBlade.Launcher`（PID 384）占用着模块目录的 DLL，`Copy-Item` 抛 `IOException`
+> ⇒ **本批尚未进游戏**。关掉启动器后按 README「部署」段一键复制即可（`pdb` 已同步，仅 `dll` 待复制）。
+
+**验收**：`grep "大远征 " council_debug.log` 看诊断行是否给出原因；对照全局档位分布（目标：**远征 > 0%**、大远征显著下降）。
+
+---
+
 ## [Unreleased] - 2026-09-23（档位跷跷板 · 批次 A）
 
 > **在制，未发版**；`SubModule.xml` 的 `<Version>` **一字未动**（维护期口径：以 `v1.2.0` 为基线的机制补正）。

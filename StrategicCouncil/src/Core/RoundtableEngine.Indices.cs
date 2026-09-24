@@ -138,13 +138,32 @@ namespace CalradiaRoundtable.Core
             return Clamp0To100(Clamp0To100(baseSuper) * (1f - weariness / 100f));
         }
 
-        /// <summary>民众忠诚：所有城镇/城堡的忠诚均值（0-100）。</summary>
-        private static float CalculateLoyaltyScore(Kingdom kingdom)
+        /// <summary>
+        /// 民众忠诚：所有城镇/城堡的忠诚均值（0-100）。
+        ///
+        /// 2026-09-24 由 `private` 放开为 `public`：**大远征准入门槛**（<see cref="GreatExpeditionGate"/>）
+        /// 要按同一个数判定——门槛与 `[圆桌会议]` 诊断行必须**同源**，
+        /// 否则会出现"日志看着达标、门槛却拒了"这种没法对账的分裂。
+        /// </summary>
+        public static float CalculateLoyaltyScore(Kingdom kingdom)
         {
             var fiefs = kingdom.Fiefs;
             if (fiefs == null || fiefs.Count == 0) return 0f;
             // 同 CalculateSecurityScore：逐元素判空，避免读档半态下 NRE
             return Clamp0To100(fiefs.Sum(f => f?.Loyalty ?? 0f) / fiefs.Count);
+        }
+
+        /// <summary>
+        /// 繁荣水位：所有城镇/城堡的**繁荣均值**（注意是**原生刻度**，不是 0-100 归一）。
+        ///
+        /// 为什么直接给原生刻度：原生在繁荣 &lt;1500 时才给住房加成（+1~+6），
+        /// 故这个值本身就是"城市有没有被打空"的读数——大远征门槛的"国力尚在"判据用它。
+        /// </summary>
+        public static float AverageProsperity(Kingdom kingdom)
+        {
+            var fiefs = kingdom?.Fiefs;
+            if (fiefs == null || fiefs.Count == 0) return 0f;
+            return fiefs.Sum(f => f?.Prosperity ?? 0f) / fiefs.Count;
         }
 
         /// <summary>文化统一度：与统治家族文化一致的定居点占比。</summary>
