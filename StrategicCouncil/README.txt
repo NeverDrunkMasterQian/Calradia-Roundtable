@@ -1,5 +1,5 @@
 ============================================
- 卡拉迪亚圆桌会议 (Calradia Roundtable)  v1.2.0
+ 卡拉迪亚圆桌会议 (Calradia Roundtable)  v1.2.1
 ============================================
 
 一、这是什么
@@ -49,19 +49,18 @@
    - 封臣不忠值、私人行为（烧村 / 伏击 / 私盟）、国家精神健康度
      每日更新，并向其他 MOD 广播事件（叛国预警等）。
 
-6. 本版新增（v1.2.0 · 2026-09-21）
-   - 新家族成立：家族会议可为家族内有功英雄提请"立族动议"，在君主同意后为其立族
-     （新生 Tier 2 家族、可正常参与政治生活，类似于原版为流浪者同伴成立家族，
-     但是可调整及自选项更多）；主家须二择一付代价——给与新家族一块自己的封地，
-     或提供给新家族 5 万第纳尔。家族旗自动生成同文化家人补充即战力。
-   - 立族装配细节：定制同文化家人装备复刻其本文化顶级兵、姓名与外貌随母家文化、
-     性格随机不重样；模板共 10 套（7 主 ＋ 3 后备）。
-   - 两级会议：御前会议及家族会议两级分割，彻底区分公私事务处理逻辑，
-     简化决策便宜度及操作逻辑。
-   - 一批实机硬伤订正：御前会议开屏崩溃、对话选项结束对话崩溃、野外开完御前会议
-     掉进"战斗确认界面"、家族无名 / 空名英雄连锁崩溃、家族旗图标上下颠倒、
-     家族详情页头像空白、王国页家族"成员"只算族长、百科英雄页"最后出现位置"空引用。
-   - 老档自愈：定制 NPC 的"已知晓"标记与激活状态在读档首帧自动补上。
+6. 本版新增（v1.2.1 · 2026-09-24）
+   - 档位跷跷板：六个动员档位由"代价递增表"改为「一根平衡木」，以【骚扰】为中轴——
+     建设 / 防御 会「提升」城镇繁荣、忠诚、治安、民兵与属村户数（建设：每日每块封地
+     繁荣 +6、忠诚与治安 +0.5、民兵 +2、属村户数 +3）；骚扰档各项归零，
+     原生日增全额保留；袭击 / 远征 才转向军事端（远征每日繁荣 -15）；
+     大远征繁荣 -60，但民兵 +10（倾国动员）。
+   - 大远征独立化：不再是想提就提，需先过硬性门槛——本国在战，且忠诚 ≥35、繁荣 ≥1000，
+     并满足下列之一：交战敌国 ≥2 / 敌军已入境 / 战事已持续一个游戏年以上。
+     门槛对玩家与 AI 一视同仁，国情倾向同样受它约束。
+   - 界面同步：六档卡片的"日耗"一栏改为跷跷板双端读数（左内政 / 右战力，如 +6|0.80x），
+     详情带补上此前缺失的"战力端"，MCM 的说明也改为按两端描述。
+   - 订正：忠诚 / 治安下限由 15 抬到 30（原下限会落进原生"低忠诚惩罚 + 贪腐"区间）。
 
 三、前置要求（必装"四前置"）
 --------------------------------------------
@@ -114,14 +113,14 @@
     政体 / 私盟 / 派系会随存档保存（读档不清零，否则长期战争的代价可被反复读档洗掉）；
     进行中的竞标、战线偏好等运行期状态不保存。
     代价：MOD 停用后存档里这部分数据无法再反序列化，需彻底拔模时请趁仍启用另存一份干净存档。
-  - 本版为正式 v1.2.0。存档兼容：目前 mod 各版本存档不兼容，
+  - 本版为正式 v1.2.1。存档兼容：目前 mod 各版本存档不兼容，
     如果需要使用 MOD 建议提前预留纯净存档。
   - 日志文件（如需排查）：
     Modules\CalradiaRoundtable\bin\Win64_Shipping_Client\council_debug.log
     （需在 MCM 中开启"详细日志"；council_observe.log 始终输出）
 
 ============================================
- English  |  Calradia Roundtable  v1.2.0
+ English  |  Calradia Roundtable  v1.2.1
 ============================================
 
 1. WHAT IS THIS
@@ -197,26 +196,23 @@ strategic course of the whole continent becomes traceable.
      pacts) and national mental health update daily, and are broadcast as
      events to other mods (e.g. treason warnings).
 
-6. NEW IN THIS VERSION (v1.2.0 - 2026-09-21)
-   - Founding new clans (P1-P3b): the royal council may pass a "founding motion"
-     for a meritorious hero, creating a clan through the NATIVE path (native
-     Tier 2, full political participation - not a bolted-on clan). The host clan
-     must pay one of two costs: give up one of its own fiefs (the "land track")
-     or pay 50,000 denars (the "coin track").
-   - Founding loadout: the new clan comes with 3 custom NPCs whose equipment
-     mirrors their OWN culture's top-tier troops, whose names and looks follow
-     the mother clan's culture, with an auto-generated banner and randomised
-     personalities; 10 template sets in total (7 primary + 3 fallback).
-   - Two-tier councils: the kingdom council and the clan council are held in
-     tiers, and the clan council closes itself automatically.
-   - A batch of live-play fixes: council screen crash on open, crash when a
-     dialogue option ends the conversation, falling into the "battle
-     confirmation" screen after a field council, nameless clan / nameless-hero
-     cascade crashes, upside-down banner icon, blank portraits on the clan
-     detail page, the kingdom clan page counting only the leader as a member,
-     and a null-reference when reading a hero's "last seen" in the encyclopaedia.
-   - Old-save healing: the "known to player" flag and spawn state of custom NPCs
-     are repaired on the first frame after loading. No new campaign needed.
+6. NEW IN THIS VERSION (v1.2.1 - 2026-09-24)
+   - Stance seesaw: the six mobilisation tiers are no longer a plain "rising
+     cost" table but a balance beam with Harass at its centre. Build / Defend now
+     RAISE town prosperity, loyalty, security, militia and village hearths
+     (Build: +6 prosperity, +0.5 loyalty & security, +2 militia, +3 hearths per
+     day and per fief); Harass is all zero, leaving the native daily growth
+     untouched; Raid / Expedition turn to the war end (Expedition -15 prosperity
+     per day); Great Expedition is -60 prosperity but +10 militia.
+   - Great Expedition is gated: it now needs being at war plus loyalty >= 35 and
+     prosperity >= 1000, and at least one of: two or more enemy kingdoms, enemy
+     armies already inside your lands, or a war running for a full game year.
+     The gate applies to player and AI alike, and the national tendency obeys it.
+   - UI follow-up: the tier cards' "daily" column shows the two ends of the
+     seesaw (civic | war, e.g. +6|0.80x), the detail band gained the previously
+     missing war end, and the MCM description was rewritten the same way.
+   - Fix: the loyalty / security floor was raised from 15 to 30 (the old floor
+     sat inside the native low-loyalty penalty and corruption bands).
 
 3. REQUIREMENTS (the "four prerequisites")
 --------------------------------------------
@@ -291,7 +287,7 @@ In game, press ESC -> Mod Options -> "Calradia Roundtable" to adjust:
     Trade-off: once the mod is disabled, that part of the save can no longer
     be deserialised - if you intend to remove the mod for good, save a clean
     copy while it is still enabled.
-  - This is the official v1.2.0 release. Save compatibility: currently the
+  - This is the official v1.2.1 release. Save compatibility: currently the
     mod's versions are NOT save-compatible with one another; if you intend to
     use the mod, keep a clean save ready in advance.
   - Log files (for troubleshooting):

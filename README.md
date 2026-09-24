@@ -42,7 +42,7 @@
 | 项 | 值 |
 |---|---|
 | 模块 ID | `CalradiaRoundtable` |
-| 版本 | v1.2.0.0 |
+| 版本 | v1.2.1.0 |
 | 游戏版本 | 骑马与砍杀2：霸主 v1.5.2 |
 | 前置 | Bannerlord.Harmony、Bannerlord.ButterLib、Bannerlord.UIExtenderEx、Mod Configuration Menu v5（下称"四前置"） |
 
@@ -72,15 +72,14 @@
 
 ## 更新日志
 
-只记最近一版。v1.2.0 以前的批次原文见 [`docs/archive/CHANGELOG-历史卷.md`](docs/archive/CHANGELOG-历史卷.md)，完整索引见 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)。
+只记最近一版。v1.2.1 以前的批次原文见 [`docs/archive/CHANGELOG-历史卷.md`](docs/archive/CHANGELOG-历史卷.md)，完整索引见 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)。
 
-**v1.2.0（2026-09-21）**——新家族成立与两级会议落地，并收敛 26 条批次（编号 ⑮~㊴）：
+**v1.2.1（2026-09-24）**——**档位跷跷板**：六个动员档位改为一根平衡木（以**骚扰**为中轴）：
 
-- 新家族成立：可对有封赏之功的英雄提请「立族动议」，经君主同意后走**原生路径**建族（新生 Tier 2 家族、可正常参与政治）；主家须二择一付代价——**地轨**（拆自家一块封地）或**钱轨**（输纳 5 万第纳尔）。
-- 立族装配：新家族自带 3 名定制 NPC（装备复刻本文化顶级兵、姓名与外貌随母家文化、性格随机不重样），家族旗自动生成（模板共 10 套：7 主 + 3 后备）。
-- 两级会议：御前会议与家族会议分层召开，公私事务分开处理；家族会议开完自动退场。
-- 一批实机硬伤订正：御前会议开屏崩溃、对话选项结束对话崩溃、野外开完御前会议掉进「战斗确认界面」、家族无名 / 空名英雄连锁崩溃、家族旗图标上下颠倒、家族详情页头像空白、王国页家族「成员」只算族长、百科英雄页「最后出现位置」空引用。
-- 老档自愈：定制 NPC 的「已知晓」标记与激活状态在读档首帧自动补上。
+- 档位跷跷板：**建设 / 防御**会**提升**繁荣、忠诚、治安、民兵与属村户数（建设每日每块封地：繁荣 +6、忠诚与治安 +0.5、民兵 +2、属村户数 +3）；**骚扰档各项归零**，原生日增全额保留；**袭击 / 远征**才转向军事端（远征繁荣 −15，不再是旧版的 −20）；**大远征**繁荣 −60、民兵 **+10**。
+- 大远征独立化：不再是想提就提，需先过**硬性门槛**——本国在战，且忠诚 ≥35、繁荣 ≥1000，并满足下列之一：交战敌国 ≥2 / 敌军已入境 / 战事已持续一个游戏年以上。门槛对**玩家与 AI 一视同仁**，**国情倾向同样受它约束**。
+- 展示层同步：六档卡片的「日耗」一栏改为**跷跷板双端读数**（左内政 / 右战力，如 `+6\|0.80x`），详情带补上此前缺失的「战力端」，MCM 说明改为按两端描述。
+- 顺带订正：忠诚 / 治安下限由 **15 抬到 30**（原下限会落进原生「低忠诚惩罚 + 贪腐」区间）；协防「代价由被协防地区繁荣度承担」的旧文案（实现早已不扣繁荣）。
 - 存档兼容：各版本存档**互不兼容**；如需使用，请提前预留纯净存档。
 
 ---
@@ -173,7 +172,7 @@ StrategicCouncil/
 - `项目报告.md` —— 当前状态、部署版本、待办与未决问题（接手先读开头「现状速览」）
 - `蓝图.md` —— 设计总纲（索引）
 - `蓝图-详版.md` —— 完整蓝图：架构、数据模型、核心模块、技术栈
-- `变更案-2026-09-20-新家族成立.md` / `变更案-2026-09-21-两级会议体系.md` —— v1.2.0 需求来源
+- `变更案-2026-09-20-新家族成立.md` / `变更案-2026-09-21-两级会议体系.md` —— v1.2.0 需求来源；`变更案-2026-09-23-档位跷跷板.md` —— v1.2.1 需求来源
 - `设计-立族NPC加点表.md` —— 立族定制 NPC 的属性与装备设计
 - `对外契约层-草稿.md` —— 对外接口层草稿（未定稿）
 - `文本规范.md` —— 文本与本地化规范
@@ -242,7 +241,7 @@ Legitimate in the open, human in the dark.
 | Item | Value |
 |---|---|
 | Module ID | `CalradiaRoundtable` |
-| Version | v1.2.0.0 |
+| Version | v1.2.1.0 |
 | Game version | Mount & Blade II: Bannerlord v1.5.2 |
 | Requirements | Bannerlord.Harmony, Bannerlord.ButterLib, Bannerlord.UIExtenderEx, Mod Configuration Menu v5 (the "four prerequisites") |
 
@@ -272,15 +271,14 @@ The module display name stays ASCII (`Calradia Roundtable`). The launcher cannot
 
 ## Changelog
 
-Only the latest version is listed here. Pre-v1.2.0 batch texts live in [`docs/archive/CHANGELOG-历史卷.md`](docs/archive/CHANGELOG-历史卷.md); the full index is in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
+Only the latest version is listed here. Pre-v1.2.1 batch texts live in [`docs/archive/CHANGELOG-历史卷.md`](docs/archive/CHANGELOG-历史卷.md); the full index is in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 
-**v1.2.0 (2026-09-21)** — clan foundation and two-tier councils, with 26 batches rolled up (index ⑮~㊴):
+**v1.2.1 (2026-09-24)** — the **stance seesaw**: the six mobilisation tiers become a balance beam with **Harass** at its centre:
 
-- Clan foundation: file a "foundation motion" for a hero of merit; once the ruler agrees, the clan is founded through the **native path** (a new Tier 2 clan taking part in politics normally). The parent house pays one of two prices — **land** (give up a fief of its own) or **coin** (pay 50,000 denars).
-- Foundation assembly: the new clan comes with 3 custom NPCs (gear cloned from top-tier troops of its culture, names and looks following the parent culture, random non-repeating personalities) and an auto-generated banner (10 templates: 7 primary + 3 backup).
-- Two-tier councils: royal council and clan council convene separately, splitting public from private affairs; the clan council exits automatically when done.
-- A batch of crash/bug fixes: royal-council screen crash on open, dialogue-option crash on close, field councils dropping into the "battle confirmation" screen, chained crashes from unnamed/empty-name heroes, upside-down clan banners, blank portraits on the clan detail page, the kingdom page counting only the leader as clan "members", and a null reference in the hero encyclopedia's "last seen" field.
-- Save self-healing: the "known" flag and activation state of custom NPCs are backfilled on the first frame of a load.
+- Stance seesaw: **Build / Defend** now **raise** prosperity, loyalty, security, militia and village hearths (Build, per day and per fief: prosperity +6, loyalty & security +0.5, militia +2, hearths +3); **Harass is all zero**, leaving the native daily growth untouched; **Raid / Expedition** turn to the war end (Expedition −15 prosperity, no longer −20); **Great Expedition** −60 prosperity but **+10** militia.
+- Great Expedition is gated: it now needs being at war plus loyalty ≥ 35 and prosperity ≥ 1000, and at least one of: two or more enemy kingdoms, enemy armies already inside your lands, or a war running for a full game year. The gate applies to **player and AI alike**, and the **national tendency obeys it too**.
+- UI follow-up: the tier cards' "daily" column shows the **two ends of the seesaw** (civic / war, e.g. `+6\|0.80x`), the detail band gained the previously missing war end, and the MCM description was rewritten the same way.
+- Also fixed: the loyalty / security floor was raised from **15 to 30** (the old floor sat inside the native low-loyalty penalty and corruption bands); and the stale "mutual defence costs the aided region's prosperity" text (the implementation stopped doing that long ago).
 - Save compatibility: versions are currently **NOT** save-compatible with one another; keep a clean save ready in advance.
 
 ---
@@ -373,7 +371,7 @@ Documents under `docs/`:
 - `项目报告.md` — current state, deployed version, TODO and open questions (read the "status at a glance" section first when taking over)
 - `蓝图.md` — design outline (index)
 - `蓝图-详版.md` — full blueprint: architecture, data model, core modules, tech stack
-- `变更案-2026-09-20-新家族成立.md` / `变更案-2026-09-21-两级会议体系.md` — requirements sources for v1.2.0
+- `变更案-2026-09-20-新家族成立.md` / `变更案-2026-09-21-两级会议体系.md` — requirements sources for v1.2.0; `变更案-2026-09-23-档位跷跷板.md` — requirements source for v1.2.1
 - `设计-立族NPC加点表.md` — attribute and equipment design for the custom foundation NPCs
 - `对外契约层-草稿.md` — draft external contract layer (not finalised)
 - `文本规范.md` — text and localisation conventions
