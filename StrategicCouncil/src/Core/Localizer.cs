@@ -91,7 +91,10 @@ namespace CalradiaRoundtable.Core
             ["m2_select_unaffordable"] = "财力不足：需 影响力 {0}、第纳尔 {1}。",
             ["m2_select_selected"] = "已选中",
             ["m2_select_hint_line"] = "点击卡片选中该档；不可选的档也可点开看原因，再按右下按钮继续。",
-            ["m2_card_row_labels"] = "影响力\n第纳尔\n支持\n通过\n日耗",
+            ["m2_card_row_labels"] = "影响力\n第纳尔\n支持\n通过\n内政/战力",
+        // 跷跷板双端读数（2026-09-24 批次 C）：明细带此前**完全没有"战力"一侧**，
+        // 玩家看不到"选内政端要付什么战力代价"。数值一律取自 StanceBalance（唯一数据源）。
+        ["m2_stance_line"] = "跷跷板：内政端（繁荣 {0:+0;-0;0}/日）｜战力端（部队规模 {1:0.00}x）",
             ["m2_card_spearhead_none"] = "矛头 —",
             ["m2_card_spearhead"] = "矛头 {0}",
             ["m2_card_spearhead_target"] = "矛头 {0}（{1}）",
@@ -100,11 +103,7 @@ namespace CalradiaRoundtable.Core
             ["m2_card_btn_unaffordable"] = "付不起",
             ["m2_card_btn_infeasible"] = "不可提交",
             ["m2_session_line"] = "{0} · {1}年 第{2}届 {3}",
-            ["m2_daily_none"] = "无",
-            ["m2_daily_low"] = "低",
-            ["m2_daily_mid"] = "中",
-            ["m2_daily_high"] = "高",
-            ["m2_daily_very_high"] = "极高",
+
             // —— 政体改革（2026-09-11）——
             ["gov_title"] = "御前会议 · 议政体",
             ["gov_label"] = "政体：",
@@ -466,7 +465,6 @@ namespace CalradiaRoundtable.Core
             ["resolution_desc_with_target"] = "{0}（以{1}为矛头，主攻 {2}（{3}），支持度 {4:F0}）",
             ["resolution_desc_kingdom"] = "{0}（以{1}为矛头，指向 {2}，支持度 {3:F0}）",
             ["resolution_desc_plain"] = "{0}（支持度 {1:F0}）",
-            ["mobcost_none"] = "无额外国耗",
             ["mobcost_none_disabled"] = "无额外国耗（代价已在设置中关闭）",
             ["mobcost_daily"] = "每日档位效果（+ 增益 / − 损耗）：忠诚 {0:+0.00;-0.00;0.00}、治安 {1:+0.00;-0.00;0.00}、繁荣 {2:+0;-0;0}、民兵 {3:+0;-0;0}、属村户数 {4:+0;-0;0}；另军费 −{5} 起（按家族等级累进）、家族影响力 {6:+0.0;-0.0;0.0}、封臣不忠 +{7:F3}",
             ["cost_none"] = "无代价",
@@ -782,7 +780,8 @@ namespace CalradiaRoundtable.Core
             ["m2_select_unaffordable"] = "Not enough resources: needs influence {0}, denars {1}.",
             ["m2_select_selected"] = "Selected",
             ["m2_select_hint_line"] = "Click a card to select it; dimmed cards can still be opened to see why, then press the button at bottom right.",
-            ["m2_card_row_labels"] = "Influence\nDenars\nSupport\nPass\nDaily",
+            ["m2_card_row_labels"] = "Influence\nDenars\nSupport\nPass\nCivic/War",
+        ["m2_stance_line"] = "Seesaw: civic end (prosperity {0:+0;-0;0}/day) | war end (party size {1:0.00}x)",
             ["m2_card_spearhead_none"] = "Spearhead -",
             ["m2_card_spearhead"] = "Spearhead {0}",
             ["m2_card_spearhead_target"] = "Spearhead {0} ({1})",
@@ -791,11 +790,7 @@ namespace CalradiaRoundtable.Core
             ["m2_card_btn_unaffordable"] = "Unaffordable",
             ["m2_card_btn_infeasible"] = "Not submittable",
             ["m2_session_line"] = "{0} · Year {1}, Term {2} {3}",
-            ["m2_daily_none"] = "None",
-            ["m2_daily_low"] = "Low",
-            ["m2_daily_mid"] = "Medium",
-            ["m2_daily_high"] = "High",
-            ["m2_daily_very_high"] = "Very high",
+
             // —— Government reform (2026-09-11) ——
             ["gov_title"] = "Privy Council - Government",
             ["gov_label"] = "Government: ",
@@ -1152,7 +1147,6 @@ namespace CalradiaRoundtable.Core
             ["resolution_desc_with_target"] = "{0} (spearhead {1}, main push {2} ({3}), support {4:F0})",
             ["resolution_desc_kingdom"] = "{0} (spearhead {1}, pointed at {2}, support {3:F0})",
             ["resolution_desc_plain"] = "{0} (support {1:F0})",
-            ["mobcost_none"] = "No extra drain",
             ["mobcost_none_disabled"] = "No extra drain (costs are disabled in settings)",
             ["mobcost_daily"] = "Daily stance effect (+ gain / − drain): loyalty {0:+0.00;-0.00;0.00}, security {1:+0.00;-0.00;0.00}, prosperity {2:+0;-0;0}, militia {3:+0;-0;0}, village hearths {4:+0;-0;0}; plus army upkeep −{5} and up (scaling with clan tier), clan influence {6:+0.0;-0.0;0.0}, vassal disloyalty +{7:F3}",
             ["cost_none"] = "No cost",

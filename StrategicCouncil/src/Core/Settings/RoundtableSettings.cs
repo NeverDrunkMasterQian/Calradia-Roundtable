@@ -155,7 +155,7 @@ namespace CalradiaRoundtable.Core.Settings
         public int ResolutionTargetBoost { get; set; } = 10;
 
         [SettingPropertyInteger("{=crt_set_mobilization_cost}动员代价强度", 0, 200, "F0", Order = 3, RequireRestart = false,
-            HintText = "{=crt_hint_mobilization_cost}各档位的国耗强度百分比：**除建设外都收**（防御起即有，随档位递增），每日侵蚀城镇繁荣、忠诚与治安，并消耗各家族军费、加速封臣不满。100＝标准强度，0＝关闭代价。玩家与 AI 王国一视同仁。")]
+            HintText = "{=crt_hint_mobilization_cost}档位**跷跷板**的整体强度百分比：**建设/防御**为内政端（繁荣 +6/+3、忠诚治安 +0.5/+0.25，民兵与属村户数同步提升）；**骚扰**为中线、各项归零；**袭击/远征**为军事端（繁荣 −5/−15，忠诚治安随之下滑）；**大远征**另需过准入门槛。100＝标准强度，0＝关闭整机制。玩家与 AI 王国一视同仁。")]
         [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
         public int MobilizationCostScale { get; set; } = 100;
 

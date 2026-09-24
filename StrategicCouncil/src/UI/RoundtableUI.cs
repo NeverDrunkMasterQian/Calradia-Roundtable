@@ -207,7 +207,8 @@ namespace CalradiaRoundtable.UI
                 // 两者分工见 DraftGenerator.TargetKindIdOf / TargetKindOf 的注释。
                 string kindId = DraftGenerator.TargetKindIdOf(level);
                 string kindLabel = DraftGenerator.TargetKindOf(level);
-                // 各挡位代价随动员强度递增：悬浮提示点明本档每日综合国耗，让玩家在决策时看清"有得必有失"。
+                // 各挡位是**跷跷板**（2026-09-24）：悬浮提示点明本档每日效果——内政端会**增益**、
+                // 中线全零、军事端才下滑，让玩家看清"选这一档我拿什么、付什么"。
                 string cost = StateManager.DescribeMobilizationCost(level);
                 // 战争欲望是战况驱动后挡位的核心语义：选挡位即等于定下"这仗打到什么程度才收手"，
                 // 必须在玩家做决定时就摊开讲明，而不是等他发现国家死活不肯议和。

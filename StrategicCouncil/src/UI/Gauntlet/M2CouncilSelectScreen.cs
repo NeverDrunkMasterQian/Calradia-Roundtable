@@ -366,6 +366,10 @@ namespace CalradiaRoundtable.UI.Gauntlet
                 // 2026-09-12 设计语言统一轮：删掉「（当前财力：…）」——会议头国力带已有一份，
                 // 同一条信息出现两处正是用户反馈的"内容太杂"。口径：一条信息只出现一次。
                 detail.AppendLine(Localizer.Get("m2_card_cost_line", ResolutionCost.DescribeCost(influenceCost, goldCost)));
+                // 跷跷板双端（2026-09-24 批次 C）：明细带此前**完全没有"战力"一侧**——
+                // 玩家看得到选内政端要花多少影响力，却看不到"要付什么战力代价"。数值取自 StanceBalance。
+                detail.AppendLine(Localizer.Get("m2_stance_line",
+                    StanceBalance.ProsperityPerDay(level), StanceBalance.ArmySizeFactor(level)));
                 detail.Append(StateManager.DescribeMobilizationCost(level));
 
                 cards.Add(new CardData
@@ -467,21 +471,19 @@ namespace CalradiaRoundtable.UI.Gauntlet
         }
 
         /// <summary>
-        /// 每日国耗的档位级摘要（卡片上只放强度级，完整数字在详情带）。
-        /// 简单映射档位而非换算 MCM 强度——精确数值交给 DescribeMobilizationCost，不重复实现。
+        /// 卡片第五行的**跷跷板双端读数**（2026-09-24 批次 C）：左＝内政侧（每日繁荣增量，`+` 为增益），
+        /// 右＝军事侧（领主部队规模系数）。数值全部取自 <see cref="StanceBalance"/>（唯一数据源）。
+        ///
+        /// 为什么不再用文字档位（原 `m2_daily_*` 五档词）：① 那套词是"国耗"口径，跷跷板下
+        /// 建设/防御是**增益**，词义已反；② 五个键两条语言共十行，改成纯数字后全部删除，
+        /// 少十行维护面，且**语言无关**（不必为它维护中英两套）。
+        /// 行标签见 `m2_card_row_labels` 第 5 行「内政/战力」。
         /// </summary>
         private static string DailyLabel(MobilizationLevel level)
         {
-            switch (level)
-            {
-                case MobilizationLevel.Build:
-                case MobilizationLevel.Defend: return Localizer.Get("m2_daily_none");
-                case MobilizationLevel.Harass: return Localizer.Get("m2_daily_low");
-                case MobilizationLevel.Raid: return Localizer.Get("m2_daily_mid");
-                case MobilizationLevel.Expedition: return Localizer.Get("m2_daily_high");
-                case MobilizationLevel.GreatExpedition: return Localizer.Get("m2_daily_very_high");
-                default: return "—";
-            }
+            float prosperity = StanceBalance.ProsperityPerDay(level);
+            string civic = (prosperity > 0f ? "+" : "") + prosperity.ToString("0");
+            return civic + "|" + StanceBalance.ArmySizeFactor(level).ToString("0.00") + "x";
         }
 
         private static string ClanDisplayName(string clanId)
