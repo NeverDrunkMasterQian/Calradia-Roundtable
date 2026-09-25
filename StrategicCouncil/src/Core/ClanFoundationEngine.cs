@@ -1109,9 +1109,21 @@ namespace CalradiaRoundtable.Core
                 return false;
             }
 
-            // ③ 用哪门文化：A 路径 = 原家族文化；B 路径 = 发起人自身家族的文化。
-            //    两级链下两者**都是 `source.Culture`**（B 路径的 source 就是玩家家族），故无需分支。
-            var culture = source.Culture ?? members[0].Culture;
+            // ③ 用哪门文化：**认家主（新族长）的文化**（**2026-09-25 订正**）。
+            //
+            //    ⚠️ **旧口径 `source.Culture`（母家文化）是错的**——它默认"家主 = 母家一员、文化同源"，
+            //    而有三条路能打破这个假设（用户 2026-09-25 实机命中的是第 ② 条）：
+            //      ① **外嫁 / 入赘**：家主本人是外族嫁进来的，族谱上仍属本家；
+            //      ② **B 路径（玩家指派同伴）**：同伴可以是**任意文化**——用户家族是诺德、指派的却是
+            //         **库赛特同伴** ⇒ 旧口径下**新族名 / 家族旗 / 三名注入 NPC 全按诺德生成，而家主是库赛特**
+            //         （用户原话："不能家主是库塞特文化的，家里其他人还是诺德人"）；
+            //      ③ 立族前文化被改动的其它罕见路径。
+            //    ⇒ 现在**认家主本人**：`members[0]` 既是 ⑧ 的第一位随迁者、又是 ⑩ `SetLeader(migrated[0])`
+            //    的那一位（`BuildMigrateSet` 把主候选放在首位，见其注释）⇒ **它就是新族长**。
+            //    ⚠️ 拿不到时退回母家文化：下游 `GenerateClanName` / `PickTemplatesForCulture` 都不接受 null。
+            //    ⚠️ **随迁的真实英雄一律不动文化**（他们带着自己的出身文化进来，改名 / 改貌 / 改文化都不做）；
+            //    本条**只管新家族的族性**：族名、家族旗、`Clan.Culture`、以及**我们凭空造的 3 名定制 NPC**。
+            var culture = members[0].Culture ?? source.Culture;
 
             Clan newClan = null;
             var migrated = new List<Hero>();
@@ -1271,6 +1283,9 @@ namespace CalradiaRoundtable.Core
                     $"[立族·成立] 「{newClan.Name}」｜Tier={newClan.Tier}｜Kingdom={kingdom.Name}"
                     + $"｜族长 {newClan.Leader?.Name}｜随迁 {migrated.Count} 人 ＋ 注入 {injected.Count} 名定制 NPC"
                     + $"｜成年 {adults} 人｜封地 {settlement.Name}（OwnerClan={settlement.OwnerClan?.Name}）"
+                    // 文化留痕（2026-09-25 订正）：**认家主**之后必须能一眼核对"族性是否跟家主走"，
+                    // 故把"采用的族性 / 家主是谁 / 母家文化"三者一并打印（红线 4：打印真正算出的值）。
+                    + $"｜**族性文化 {culture?.StringId}（认家主 {members[0]?.Name}／母家 {source.Culture?.StringId}）**"
                     + $"｜成立日 {day}｜由动议 {motion.Id} 执行"
                     + (chargeGold
                         ? $"｜**钱轨**：主家资金支援 {supportPaid}/{SourceSupportGold}（{source.Name} → {newClan.Name}）"
