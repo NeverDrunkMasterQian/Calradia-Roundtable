@@ -9,16 +9,17 @@
   详见 SubModule.xml 内注释）。配套的自带装备集：ModuleData/clanfound_equipment_sets.xml
   （注册 id = EquipmentRosters，**复数**）。
 
-  【模板清单】（2026-09-20 扩为「一国一套 + 3 套后备」）
+  【模板清单】（2026-09-20 扩为「一国一套 + 3 套后备」；**2026-09-25 再增「后备 4 · 骑兵统领」**）
     主模板 7 · 模板 A「均衡领主」（战技 100 / 战术·统御·魅力 160 / 管理·医疗·工程 240），
       仅 culture / face tags / 装备集按文化区分：
       clanfound_lord_empire / _sturgia / _vlandia / _khuzait / _aserai / _battania / _nord
       （_nord 属 NavalDLC / War Sails DLC 的独立王国 Kingdom.nord，default_group 用 Infantry）
-    后备 3（不绑文化，culture 占位 empire，P3 造人后按 §4.8 E 覆盖 hero.Culture）：
+    后备 4（不绑文化，culture 占位 empire，P3 造人后按 §4.8 E 覆盖 hero.Culture）：
       clanfound_lord_template        = 模板 A 通用兜底（旧 id 沿用）
       clanfound_lord_spare_ranged    = 模板 B 弓手统领
       clanfound_lord_spare_statesman = 模板 C 内政总管
-    技能值口径（2026-09-21 重平衡）：A / B 各 Σ 1920、C Σ 2370（原版领主模板区间 1370~2385）。
+      clanfound_lord_spare_cavalry   = **模板 D 骑兵统领**（2026-09-25 新增：长杆 / 骑术双满 210、弓仅 10，Σ 仍 1920）
+    技能值口径（2026-09-21 重平衡）：A / B / **D** 各 Σ 1920、C Σ 2370（原版领主模板区间 1370~2385）。
       模板 B 逐项等于学习上限 = (属性 − 1) × 10 + 专精 × 30，属性 25 点（含基础 12）、专精 45 点刚好用尽；
       模板 A / C 走「技能值优先」：属性 / 专精由 HeroDeveloper.InitializeHeroDeveloper() 按技能值反推后
       自动发放，**不保证逐项兑现**（数学上不可解，推导见 docs/设计-立族NPC加点表.md §1）。
@@ -449,6 +450,64 @@
       <skill id="Steward" value="190" />
       <skill id="Medicine" value="190" />
       <skill id="Engineering" value="190" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_empire" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_empire" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- 后备 4 · 模板 D 骑兵统领（**2026-09-25 新增** · 用户裁决"肯定要分一套，要不然就等于没有统帅了"）
+       定位：**近战骑兵的统领** —— 长杆 / 骑术**双满 210**（本行身份），**弓只给 10**（骑兵不练弓，
+       专治"弓 210 技能 ＋ 抱骑枪"的取向脱钩）；投掷 100 作马上副手；文治降到 180 档（够用，不当内政官）。
+       Σ = 1920（与模板 A / B **同预算** —— 是把模板 A 的均衡**重新分配**，不是加预算）：
+         150(单手) + 10(双手) + 210(长杆) + 10(弓) + 10(弩) + 100(投掷)
+         + 210(骑术) + 70(跑动) + 10(锻造)
+         + 160(战术) + 160(侦察) + 10(流氓)
+         + 160(统御) + 100(魅力) + 10(交易)
+         + 180(管理) + 180(医术) + 180(工程) = 1920
+       与模板 A 的差异（同预算内的挪移）：
+         长杆 100→210、骑术 100→210、单手 100→150、投掷 10→100；
+         双手 100→10、跑动 100→70、魅力 160→100、管理/医术/工程 240→180。
+       ⚠️ **何时用它**：统帅档**复刻到的兵种是 `Cavalry`（近战骑兵）**时（见
+       `ClanFoundationEngine.PickTemplateForRole`）；复刻到 `Ranged` / `HorseArcher` 仍用模板 B。
+       ⚠️ 属性 / 专精同其余模板：XML 不写这两段，由 `HeroDeveloper.SetInitialLevelFromSkills()`
+       → `DistributeUnspentFocus/AttributePoints()` 按技能值反推自动发放（口径见 docs/设计-立族NPC加点表.md §2.2）。 -->
+  <NPCCharacter
+      id="clanfound_lord_spare_cavalry"
+      default_group="Cavalry"
+      is_hero="true"
+      age="22"
+      culture="Culture.empire"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="empire" /></hair_tags>
+      <beard_tags><beard_tag name="empire" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <!-- 近战：长杆 210 = 本行身份（骑枪）；单手 150 备用；双手不投入 -->
+      <skill id="OneHanded" value="150" />
+      <skill id="TwoHanded" value="10" />
+      <skill id="Polearm" value="210" />
+      <!-- 远程：**弓只给 10**（骑兵不练弓）；投掷 100 = 马上副手 -->
+      <skill id="Bow" value="10" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="100" />
+      <!-- 机动：骑术 210 = 第二身份；跑动 70 = 下马也能打 -->
+      <skill id="Riding" value="210" />
+      <skill id="Athletics" value="70" />
+      <skill id="Crafting" value="10" />
+      <skill id="Tactics" value="160" />
+      <skill id="Scouting" value="160" />
+      <skill id="Roguery" value="10" />
+      <skill id="Leadership" value="160" />
+      <skill id="Charm" value="100" />
+      <skill id="Trade" value="10" />
+      <skill id="Steward" value="180" />
+      <skill id="Medicine" value="180" />
+      <skill id="Engineering" value="180" />
     </skills>
     <Equipments>
       <EquipmentSet id="npc_companion_equipment_template_empire" equipmentType="Civilian" />

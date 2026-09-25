@@ -756,6 +756,18 @@ namespace CalradiaRoundtable.Core
         /// <summary>后备模板 C · **总管档**（内政总管）id —— 三档里的第 3 名（不绑文化）。</summary>
         private const string SpareStatesmanTemplateId = "clanfound_lord_spare_statesman";
 
+        /// <summary>
+        /// **后备模板 D · 骑兵统领** id（**2026-09-25 新增** · 不绑文化）。
+        ///
+        /// 用在"统帅档**复刻到的兵种是 `Cavalry`（近战骑兵）**"这一情形——见 <see cref="PickTemplateForRole"/>。
+        /// 由来：用户 2026-09-25 裁决"**肯定要分一套，要不然就等于没有统帅了**"——
+        /// 若不新立此模板，骑兵文化下统帅档只能共用主模板 A（战将档），两人技能数值完全相同，
+        /// 等于"统帅这个角色不存在"。
+        /// Σ = 1920（与主模板 A / 模板 B **同预算**，是**重新分配**而非加预算），
+        /// 数值与理由见 `ModuleData/clanfound_npc_templates.xml` 该模板的块注释与加点表 §3.5。
+        /// </summary>
+        private const string SpareCavalryTemplateId = "clanfound_lord_spare_cavalry";
+
         /// <summary>诺德专用**自带**装备集 id（不引 DLC 独有对象，见 ModuleData/clanfound_equipment_sets.xml）。</summary>
         private const string NordEquipmentRosterId = "clanfound_nord_equipment";
 
@@ -1902,14 +1914,18 @@ namespace CalradiaRoundtable.Core
         ///
         /// ⚠️ **本订正不动** <see cref="RoleTroopClassPreference"/>（装备取向仍是用户 2026-09-21 口述那套），
         /// 只让**技能模板随装备类别选**——用户口径："顶级兵是骑兵 ⇒ 就该是骑兵的取向"。
-        /// ⚠️ 已知取舍：骑兵文化下"战将（步兵）"与"统帅（骑兵）"会**共用主模板 A**（技能数值相同）。
-        /// 要彻底区分，需另立一套"骑兵统领"加点（新数值须由用户给，见加点表 §0 的 Σ 口径）。
+        ///
+        /// ⚠️ **骑兵另立一套（2026-09-25 同日追加）**：用户裁决"**肯定要分一套，要不然就等于没有统帅了**"——
+        /// 若骑兵档也用主模板 A，则"战将（步兵）"与"统帅（骑兵）"技能数值**完全相同**，统帅这个角色等于不存在。
+        /// 故新增**后备模板 D · 骑兵统领**（<see cref="SpareCavalryTemplateId"/>，Σ 仍 1920）：
+        /// **长杆 210 ＋ 骑术 210 双满**、**弓只给 10**（骑兵不练弓）。取不到该模板对象时退回主模板 A（不会留空）。
         /// </summary>
         private static string PickTemplateForRole(NpcRole role, CharacterObject troop, string[] templateIds)
         {
             string main = templateIds != null && templateIds.Length > 0 ? templateIds[0] : FallbackTemplateId;
             string ranged = templateIds != null && templateIds.Length > 1 ? templateIds[1] : main;
             string steward = templateIds != null && templateIds.Length > 2 ? templateIds[2] : main;
+            string cavalry = ResolveTemplateId(SpareCavalryTemplateId) ?? main;   // 后备 4（按需解析，缺失则退主模板）
 
             if (role == NpcRole.Steward) return steward;                    // 总管 = 文治模板（不变）
 
@@ -1917,8 +1933,11 @@ namespace CalradiaRoundtable.Core
                 return role == NpcRole.Vanguard ? main : ranged;
 
             var cls = troop.GetFormationClass();
-            bool rangedGear = cls == FormationClass.Ranged || cls == FormationClass.HorseArcher;
-            return rangedGear ? ranged : main;
+            if (cls == FormationClass.Ranged || cls == FormationClass.HorseArcher)
+                return ranged;                                              // 远程类 ⇒ 模板 B 弓手统领
+            if (cls == FormationClass.Cavalry)
+                return cavalry;                                             // 近战骑兵 ⇒ 模板 D **骑兵统领**
+            return main;                                                    // 步兵 ⇒ 该文化主模板 A
         }
 
         /// <summary>取模板 id：对象不存在（XML 未注册 / 未部署 / 加载顺序被吞）时返回 null，由调用方决定回落。</summary>
