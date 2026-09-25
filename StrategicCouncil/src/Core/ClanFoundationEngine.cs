@@ -747,26 +747,33 @@ namespace CalradiaRoundtable.Core
         /// <summary>注入时的年龄——**必须成年**，否则"保底成年 ≥ 3"失效、整个设计目的落空（§4.8 A）。</summary>
         private const int CustomNpcAge = 24;
 
-        /// <summary>文化模板取不到时的兜底模板 id（不绑文化）。</summary>
+        /// <summary>
+        /// 兜底模板 id —— **壳也取不到时**的最后一档（旧模板 A 通用兜底，仍在册，见 XML【冻结区】）。
+        ///
+        /// ⚠️ 兜底优先级（2026-09-25 重构后）：4 个壳 → 本兜底 → **报错中止**（不静默造白板人）。
+        /// 它只提供"能造人的骨架"：技能由 <see cref="ApplyComposedSkills"/> 整段覆盖。
+        /// </summary>
         private const string FallbackTemplateId = "clanfound_lord_template";
 
-        /// <summary>后备模板 B · **游侠档**（弓手统领）id —— 三档里的第 2 名（不绑文化）。</summary>
-        private const string SpareRangedTemplateId = "clanfound_lord_spare_ranged";
+        /// <summary>
+        /// 4 个**壳**的 id 前缀（**2026-09-25 重构**）——完整 id = 前缀 ＋ 编队后缀。
+        ///
+        /// ⚠️ 必须与 <see cref="CustomNpcTemplatePrefix"/>（`clanfound_lord`）**同前缀**：
+        /// <see cref="IsOurInjectedNpc"/> 靠它认领"我们自己造的英雄"（空名 / 头像 / 性格自愈）。
+        /// 新壳若另起前缀，老档自愈会**静默漏掉**新造的人。
+        /// </summary>
+        private const string ShellTemplatePrefix = "clanfound_lord_shell_";
 
-        /// <summary>后备模板 C · **总管档**（内政总管）id —— 三档里的第 3 名（不绑文化）。</summary>
-        private const string SpareStatesmanTemplateId = "clanfound_lord_spare_statesman";
+        /// <summary>诺德文化 id（`Culture.nord` · War Sails DLC 的独立王国）——**海战技能只发这一家**。</summary>
+        private const string NordCultureId = "nord";
 
         /// <summary>
-        /// **后备模板 D · 骑兵统领** id（**2026-09-25 新增** · 不绑文化）。
-        ///
-        /// 用在"统帅档**复刻到的兵种是 `Cavalry`（近战骑兵）**"这一情形——见 <see cref="PickTemplateForRole"/>。
-        /// 由来：用户 2026-09-25 裁决"**肯定要分一套，要不然就等于没有统帅了**"——
-        /// 若不新立此模板，骑兵文化下统帅档只能共用主模板 A（战将档），两人技能数值完全相同，
-        /// 等于"统帅这个角色不存在"。
-        /// Σ = 1920（与主模板 A / 模板 B **同预算**，是**重新分配**而非加预算），
-        /// 数值与理由见 `ModuleData/clanfound_npc_templates.xml` 该模板的块注释与加点表 §3.5。
+        /// 海战三技能的真 id（**水兵 / 大副 / 船长**）。
+        /// ⚠️ 由 **`NavalDLC.dll` 注册**：反射实证 `TaleWorlds.Core.DefaultSkills` 里**只有原版 18 项**，
+        /// 没有这三项 ⇒ 未装 DLC 时 `GetObject` 回 **null**，必须整组跳过（口径同装备红线）。
+        /// ⚠️ 用户口中的"船长"对应 id 是 **`Shipmaster`**（不是 `Captain`——那是物品名 `captain_sword`）。
         /// </summary>
-        private const string SpareCavalryTemplateId = "clanfound_lord_spare_cavalry";
+        private static readonly string[] NavalSkillIds = { "Mariner", "Boatswain", "Shipmaster" };
 
         /// <summary>诺德专用**自带**装备集 id（不引 DLC 独有对象，见 ModuleData/clanfound_equipment_sets.xml）。</summary>
         private const string NordEquipmentRosterId = "clanfound_nord_equipment";
@@ -837,6 +844,298 @@ namespace CalradiaRoundtable.Core
                 { NpcRole.Steward,  new[] { FormationClass.HorseArcher, FormationClass.Ranged,
                                             FormationClass.Infantry    } },
             };
+
+        // ══════════════════════════════════════════════════════════════════
+        //  §4.8 E · 定制 NPC **技能合成**（**2026-09-25 重构** · 正交两表交互）
+        // ══════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// **战斗面**（4 套）——只写"战斗八项"，与 <see cref="CivilProfile"/> **正交**。
+        ///
+        /// 用户 2026-09-25 口径原文：「模板只需要四套……**步兵一套、骑兵一套、弓手一套、弓骑兵一套**，
+        /// 这是**战斗技能模板**；然后是**内政模板三套**既战将、总管、统帅，这样就可以**两套模板交互**，
+        /// 自然产生不同的变化」。
+        ///
+        /// ⇒ 4 × 3 = **12 种组合由代码交叉产生**，XML 只留 4 个壳（壳要 4 个的唯一原因见
+        ///   `ModuleData/clanfound_npc_templates.xml`【现行】段：`default_group` 运行时改不了）。
+        ///
+        /// ⚠️ 决策沿革（**勿按废案改码**）：2026-09-25 上午的方案是"11 套模板、一套写满 18 项技能，
+        ///    由 `PickTemplatesForCulture` / `PickTemplateForRole` 按文化 / 兵种类别挑一套"——它有两个病：
+        ///    ① 组合数（4 战斗 × 3 内政 = 12）一旦要全撑开就得写 12 套 XML；② 每套都是 18 项重复数值，
+        ///    改一次口径要动 N 处。用户当日裁决改为"**技能运行时套用**"（反编译实证
+        ///    `Hero.ClearSkills()` / `Hero.SetSkillValue()` 都是 public，与装备复刻同构）。
+        /// </summary>
+        private enum CombatProfile
+        {
+            /// <summary>步兵面 —— 单手 / 双手 / 长杆 ＋ 跑动。</summary>
+            Infantry = 0,
+
+            /// <summary>骑兵面 —— 长杆 / 骑术 ＋ 单手。</summary>
+            Cavalry = 1,
+
+            /// <summary>弓手面 —— 弓 / 弩 ＋ 投掷。</summary>
+            Ranged = 2,
+
+            /// <summary>弓骑面 —— 弓 / 投掷 ＋ 骑术。</summary>
+            HorseArcher = 3,
+        }
+
+        /// <summary>
+        /// **内政面**（3 套）——只写"内政十项"，与 <see cref="CombatProfile"/> 正交，
+        /// 与档位 <see cref="NpcRole"/> **一一对位**（战将 / 统帅 / 总管），见 <see cref="CivilProfileOf"/>。
+        /// </summary>
+        private enum CivilProfile
+        {
+            /// <summary>战将 —— 战术 · 统御 · 魅力为主。</summary>
+            General = 0,
+
+            /// <summary>统帅 —— 统御 · 战术 · 侦察 · 流氓为主。</summary>
+            Marshal = 1,
+
+            /// <summary>总管 —— 管理 · 医疗 · 工程 · 交易为主。</summary>
+            Steward = 2,
+        }
+
+        /// <summary>战斗面总预算（每套 Σ；四套**同预算**，只差投向）。</summary>
+        private const int CombatBudget = 540;
+
+        /// <summary>内政面总预算（每套 Σ）。战斗 540 ＋ 内政 1380 = **1920**，与旧模板 A **同预算**（强弱不变）。</summary>
+        private const int CivilBudget = 1380;
+
+        /// <summary>海战三技能的**总额上限**（**额外加** · **仅诺德**；用户 2026-09-25："总和不超过 350"）。</summary>
+        private const int NavalSkillBudget = 350;
+
+        /// <summary>海战三技能的**每项下限**（随机分配时保底，避免"一项 350、另两项 0"这种一眼假的分配）。</summary>
+        private const int NavalSkillFloor = 40;
+
+        /// <summary>
+        /// **文化 → 允许的战斗面**（2026-09-25 新增）。**不在表里**的文化 = 四类全允许。
+        ///
+        /// 用户口径（2026-09-25）：「如果文化为**诺德**，就在调用模板的时候**去掉骑兵和弓骑兵**」。
+        /// 事实依据（当日实测 `NavalDLC/ModuleData/naval_characters.xml` 的 `default_group` 分布）：
+        /// 诺德兵种 **步兵 124 / 弓手 13 / 骑兵 1 / 弓骑 0** —— 本条几乎是把"自然结果"写死。
+        /// 但仍**显式白名单**：否则将来 DLC 补了骑兵兵种，这里会**无声漂移**
+        /// （"诺德突然冒出骑兵统领"这类症状最难查，而且技能与装备会一起漂）。
+        /// </summary>
+        private static readonly Dictionary<string, FormationClass[]> CultureCombatWhitelist =
+            new Dictionary<string, FormationClass[]>
+            {
+                { NordCultureId, new[] { FormationClass.Infantry, FormationClass.Ranged } },
+            };
+
+        /// <summary>该文化是否允许这个兵种类别 / 战斗面（白名单缺省 = 全允许）。</summary>
+        private static bool IsCombatClassAllowed(CultureObject culture, FormationClass cls)
+        {
+            if (culture == null || string.IsNullOrEmpty(culture.StringId)) return true;
+            if (!CultureCombatWhitelist.TryGetValue(culture.StringId, out var allowed) || allowed == null)
+                return true;
+            return allowed.Contains(cls);
+        }
+
+        /// <summary>兵种类别 → **战斗面**（`General` 等非战斗编队一律按步兵面处理）。</summary>
+        private static CombatProfile CombatProfileOf(FormationClass cls)
+        {
+            if (cls == FormationClass.Cavalry) return CombatProfile.Cavalry;
+            if (cls == FormationClass.HorseArcher) return CombatProfile.HorseArcher;
+            if (cls == FormationClass.Ranged) return CombatProfile.Ranged;
+            return CombatProfile.Infantry;
+        }
+
+        /// <summary>
+        /// 档位 → **内政面**（战将 / 统帅 / 总管）。
+        /// ⚠️ **与战斗面正交**：同一档位的三个人可能落到不同战斗面（装备取向决定），
+        /// 同一种兵也可能配不同内政面 —— 这正是用户要的"**两套模板交互，自然产生变化**"。
+        /// </summary>
+        private static CivilProfile CivilProfileOf(NpcRole role)
+        {
+            if (role == NpcRole.Ranger) return CivilProfile.Marshal;    // 统帅
+            if (role == NpcRole.Steward) return CivilProfile.Steward;   // 总管
+            return CivilProfile.General;                                // 战将
+        }
+
+        /// <summary>
+        /// 战斗面 → **壳 id**（取不到壳时退 <see cref="FallbackTemplateId"/>；再取不到返回 null，
+        /// 由调用方**报错中止**——不静默造白板人）。
+        /// </summary>
+        private static string PickShellId(CombatProfile combat)
+        {
+            string suffix;
+            switch (combat)
+            {
+                case CombatProfile.Cavalry: suffix = "cavalry"; break;
+                case CombatProfile.Ranged: suffix = "ranged"; break;
+                case CombatProfile.HorseArcher: suffix = "horsearcher"; break;
+                default: suffix = "infantry"; break;
+            }
+            return ResolveTemplateId(ShellTemplatePrefix + suffix) ?? ResolveTemplateId(FallbackTemplateId);
+        }
+
+        /// <summary>
+        /// **战斗面数值表**（**单一数据源**；四套 Σ 均为 <see cref="CombatBudget"/>）。
+        ///
+        /// 改这里即改"战斗取向"——**不必动 XML**（壳里的同名八项只用于造人时反推等级 / 属性，会被本表覆盖）。
+        /// ⚠️ 八项之外**一律不写**：清单外的技能由 <see cref="CivilTable"/> 负责，两张表**无交集**。
+        /// </summary>
+        private static Dictionary<SkillObject, int> CombatTable(CombatProfile profile)
+        {
+            var t = new Dictionary<SkillObject, int>();
+            switch (profile)
+            {
+                case CombatProfile.Cavalry:      // 长杆 / 骑术双高；弓弩不练；跑动最低（骑在马上）
+                    t[DefaultSkills.OneHanded] = 110; t[DefaultSkills.TwoHanded] = 40;
+                    t[DefaultSkills.Polearm] = 160;   t[DefaultSkills.Bow] = 10;
+                    t[DefaultSkills.Crossbow] = 10;   t[DefaultSkills.Throwing] = 30;
+                    t[DefaultSkills.Riding] = 140;    t[DefaultSkills.Athletics] = 40;
+                    break;
+                case CombatProfile.Ranged:       // 弓 / 弩 / 投掷三高；近战仅自保
+                    t[DefaultSkills.OneHanded] = 60;  t[DefaultSkills.TwoHanded] = 30;
+                    t[DefaultSkills.Polearm] = 20;    t[DefaultSkills.Bow] = 170;
+                    t[DefaultSkills.Crossbow] = 120;  t[DefaultSkills.Throwing] = 40;
+                    t[DefaultSkills.Riding] = 20;     t[DefaultSkills.Athletics] = 80;
+                    break;
+                case CombatProfile.HorseArcher:  // 弓 / 投掷 ＋ 骑术（马上火力）；近战最低
+                    t[DefaultSkills.OneHanded] = 40;  t[DefaultSkills.TwoHanded] = 20;
+                    t[DefaultSkills.Polearm] = 40;    t[DefaultSkills.Bow] = 170;
+                    t[DefaultSkills.Crossbow] = 10;   t[DefaultSkills.Throwing] = 110;
+                    t[DefaultSkills.Riding] = 130;    t[DefaultSkills.Athletics] = 20;
+                    break;
+                default:                         // Infantry：单手 / 双手 / 长杆 ＋ 跑动
+                    t[DefaultSkills.OneHanded] = 130; t[DefaultSkills.TwoHanded] = 120;
+                    t[DefaultSkills.Polearm] = 100;   t[DefaultSkills.Bow] = 10;
+                    t[DefaultSkills.Crossbow] = 10;   t[DefaultSkills.Throwing] = 20;
+                    t[DefaultSkills.Riding] = 30;     t[DefaultSkills.Athletics] = 120;
+                    break;
+            }
+            return t;
+        }
+
+        /// <summary>**内政面数值表**（**单一数据源**；三套 Σ 均为 <see cref="CivilBudget"/>）。</summary>
+        private static Dictionary<SkillObject, int> CivilTable(CivilProfile profile)
+        {
+            var t = new Dictionary<SkillObject, int>();
+            switch (profile)
+            {
+                case CivilProfile.Steward:   // 总管：管理 / 医疗 / 工程 / 交易
+                    t[DefaultSkills.Tactics] = 100;     t[DefaultSkills.Scouting] = 100;
+                    t[DefaultSkills.Roguery] = 10;      t[DefaultSkills.Leadership] = 100;
+                    t[DefaultSkills.Charm] = 150;       t[DefaultSkills.Trade] = 200;
+                    t[DefaultSkills.Steward] = 240;     t[DefaultSkills.Medicine] = 230;
+                    t[DefaultSkills.Engineering] = 240; t[DefaultSkills.Crafting] = 10;
+                    break;
+                case CivilProfile.Marshal:   // 统帅：统御 / 战术 / 侦察 / 流氓
+                    t[DefaultSkills.Tactics] = 220;     t[DefaultSkills.Scouting] = 220;
+                    t[DefaultSkills.Roguery] = 150;     t[DefaultSkills.Leadership] = 240;
+                    t[DefaultSkills.Charm] = 180;       t[DefaultSkills.Trade] = 20;
+                    t[DefaultSkills.Steward] = 150;     t[DefaultSkills.Medicine] = 100;
+                    t[DefaultSkills.Engineering] = 90;  t[DefaultSkills.Crafting] = 10;
+                    break;
+                default:                     // General 战将：战术 / 统御 / 魅力
+                    t[DefaultSkills.Tactics] = 240;     t[DefaultSkills.Scouting] = 180;
+                    t[DefaultSkills.Roguery] = 20;      t[DefaultSkills.Leadership] = 240;
+                    t[DefaultSkills.Charm] = 200;       t[DefaultSkills.Trade] = 20;
+                    t[DefaultSkills.Steward] = 160;     t[DefaultSkills.Medicine] = 160;
+                    t[DefaultSkills.Engineering] = 150; t[DefaultSkills.Crafting] = 10;
+                    break;
+            }
+            return t;
+        }
+
+        /// <summary>
+        /// **海战三技能随机分配**（用户 2026-09-25 口径：**仅诺德** · **额外加** · Σ ≤ <see cref="NavalSkillBudget"/>）。
+        ///
+        /// ⚠️ 三个技能（`Mariner` / `Boatswain` / `Shipmaster`）**由 `NavalDLC.dll` 注册** —— 反射实证
+        /// `TaleWorlds.Core.DefaultSkills` 里**只有原版 18 项**，没有这三项 ⇒ 未装 War Sails 时
+        /// `GetObject` 回 **null**，此时**整组跳过**（不是"给 0"）。口径同装备红线：
+        /// **绝不引用只在一个版本存在的对象**。
+        /// ⚠️ 分配法：每项先保底 <see cref="NavalSkillFloor"/>，余量"随机切两刀"分三份后**洗牌**——
+        /// 若不洗牌，第一项总是拿 `[0,余量]` 上的均匀值，后两项只是残差 ⇒ "水兵系统性偏高"。
+        /// </summary>
+        /// <returns>三项技能 → 值；**不该发 / 发不了**（非诺德、未装 DLC）时返回 null。</returns>
+        private static Dictionary<SkillObject, int> RollNavalSkills(CultureObject culture)
+        {
+            if (culture == null || culture.StringId != NordCultureId) return null;
+
+            var objs = new SkillObject[NavalSkillIds.Length];
+            for (int i = 0; i < NavalSkillIds.Length; i++)
+            {
+                objs[i] = MBObjectManager.Instance?.GetObject<SkillObject>(NavalSkillIds[i]);
+                if (objs[i] == null) return null;   // 未装 DLC（或技能被改名）⇒ 整组跳过
+            }
+
+            int rest = NavalSkillBudget - NavalSkillFloor * objs.Length;
+            int a = rest > 0 ? MBRandom.RandomInt(rest + 1) : 0;
+            int b = rest - a > 0 ? MBRandom.RandomInt(rest - a + 1) : 0;
+            int c = rest - a - b;
+            var extra = new[] { a, b, c };
+            for (int i = extra.Length - 1; i > 0; i--)          // Fisher–Yates 洗牌（见上面"⚠️ 分配法"）
+            {
+                int j = MBRandom.RandomInt(i + 1);
+                int tmp = extra[i]; extra[i] = extra[j]; extra[j] = tmp;
+            }
+
+            var result = new Dictionary<SkillObject, int>();
+            for (int i = 0; i < objs.Length; i++)
+                result[objs[i]] = NavalSkillFloor + extra[i];
+            return result;
+        }
+
+        /// <summary>
+        /// **把两张表合成后写进英雄**（2026-09-25 新增）——`InjectCustomNpcs` 里"文化覆盖"之后的第二步。
+        ///
+        /// 为什么改成运行时写：反编译实证 `Hero.ClearSkills()` / `Hero.SetSkillValue(SkillObject,int)`
+        /// 都是 **public** ⇒ 技能与装备**一样可以"造人后整体套用"**，不必"每个组合一个 XML 模板"
+        /// （旧方案 11 套模板 = 11 份重复的 18 项数值，改一次口径要动 N 处）。
+        ///
+        /// 顺序：**清空** → 战斗面 → 内政面 → 海战（仅诺德）→ 返回读数串（供日志核对）。
+        /// ⚠️ 两张表**无交集**（战斗八项 ∩ 内政十项 = ∅）⇒ 是"拼"，不存在"谁覆盖谁"的隐式规则；
+        ///    若日后往某张表里塞进另一张也有的技能，**后者静默覆盖前者**——故新增技能项必须归口一处。
+        /// ⚠️ **等级 / 属性 / 专精不重算**：`HeroDeveloper.SetInitialLevelFromSkills()` /
+        ///    `DistributeUnspentFocusPoints()` 都是 **internal**（调不到）。造人时游戏已按**壳里的战斗八项**
+        ///    反推过一次（Σ 540）⇒ 等级 / 属性比"按 Σ1920 反推"**略低但有界**，属**保守**偏差，
+        ///    不会造出超强 NPC。要精确对齐需另补常数（刻意未做，见 docs/设计-立族NPC加点表.md §6）。
+        /// </summary>
+        private static string ApplyComposedSkills(Hero hero, CultureObject culture, NpcRole role, CombatProfile combat)
+        {
+            if (hero == null) return "技能未写（hero 为 null）";
+
+            var civil = CivilProfileOf(role);
+            var combatTable = CombatTable(combat);
+            var civilTable = CivilTable(civil);
+            var naval = RollNavalSkills(culture);
+
+            try
+            {
+                hero.ClearSkills();
+                foreach (var kv in combatTable) if (kv.Key != null) hero.SetSkillValue(kv.Key, kv.Value);
+                foreach (var kv in civilTable) if (kv.Key != null) hero.SetSkillValue(kv.Key, kv.Value);
+                if (naval != null)
+                    foreach (var kv in naval) if (kv.Key != null) hero.SetSkillValue(kv.Key, kv.Value);
+            }
+            catch (Exception ex)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[立族·成立] 技能合成失败（{hero.Name}）：{ex.GetType().Name}: {ex.Message}");
+                return $"技能合成**失败**（战斗面 {combat} / 内政面 {civil}）——见上一行日志";
+            }
+
+            int sumCombat = combatTable.Values.Sum();
+            int sumCivil = civilTable.Values.Sum();
+
+            // **预算配平保险丝**（2026-09-25）：两张表的 Σ 必须各自等于预算，否则"改数值时漏配平"
+            // 会让 NPC 强弱**无声漂移**（Σ 涨了=凭空变强，Σ 掉了=变弱），而这种漂移在游戏里看不出来。
+            if (sumCombat != CombatBudget || sumCivil != CivilBudget)
+                RoundtableDiagnostics.LogError(
+                    $"[立族·成立] ⚠️ 技能表预算不符：战斗 {sumCombat}/{CombatBudget}、内政 {sumCivil}/{CivilBudget}"
+                    + $"（战斗面 {combat} / 内政面 {civil}）——改数值时忘了配平，强弱会漂，请对照 CombatTable / CivilTable");
+
+            string head = $"战斗面 {combat}(Σ{sumCombat})＋内政面 {civil}(Σ{sumCivil})＝Σ{sumCombat + sumCivil}";
+            if (naval == null)
+                return head + "｜海战 未发（非诺德 或 未装 War Sails）";
+
+            return head
+                 + $"｜海战额外 {string.Join("+", naval.Select(kv => $"{kv.Key.StringId} {kv.Value}"))}"
+                 + $"（Σ{naval.Values.Sum()}）";
+        }
 
         /// <summary>`Campaign.NameGenerator` 是 **`internal`**（`Campaign.cs:464`），MOD 在外部程序集够不着
         /// ⇒ 只能反射取。缓存在静态字段上（属性本身不会换实例）。</summary>
@@ -1663,7 +1962,6 @@ namespace CalradiaRoundtable.Core
         private static List<Hero> InjectCustomNpcs(Clan newClan, CultureObject culture, Settlement settlement)
         {
             var list = new List<Hero>();
-            var templateIds = PickTemplatesForCulture(culture);
             // 一次立族内三名 NPC 的"已用兵种"台账：让三档尽量穿上不同兵种的装备（见 PickTopTroopForRole）
             var usedTroopIds = new HashSet<string>();
             // 一次立族内三名 NPC 的"已用性格组合"台账：三人的三正两负组合必须互不相同（见 ApplyFounderTraits）
@@ -1673,14 +1971,16 @@ namespace CalradiaRoundtable.Core
             {
                 var role = (NpcRole)(i % 3);                    // 0 战将 / 1 游侠 / 2 总管
 
-                // ⚠️ **2026-09-25 订正：先定"装备"、再按装备类别定"技能模板"**。
-                //   旧版按 `i` 死绑模板（0→主模板 / 1→弓手模板 / 2→总管模板），于是"游侠档"
-                //   **凡是复刻到近战兵（如骑兵）就会出现技能与装备脱钩**：用户 2026-09-25 截图取证 —
-                //   阿塞莱那次"统帅档"复刻 `aserai_vanguard_faris`（骑兵 / 骑枪），模板却仍是
-                //   `spare_ranged`（弓 210）⇒ 百科上"弓 158 ＋ 长杆 186 同时虚高"、"挂着满弓术却抱骑枪"。
-                //   ⇒ 现在**模板跟着本档实际复刻的兵种类别走**（见 <see cref="PickTemplateForRole"/>）。
+                // **2026-09-25 定案：先定"装备"，再由装备类别定"战斗面"**（技能取向与装备取向同源）。
+                //   ⚠️ 沿革（勿按废案改码）：旧版按 `i` 死绑模板 ⇒ "游侠档"复刻到近战兵时技能与装备脱钩
+                //   （用户实机截图取证：阿塞莱"统帅档"复刻 `aserai_vanguard_faris`（骑兵 / 骑枪）而模板仍是
+                //   弓手模板 ⇒ "挂着满弓术却抱骑枪"）。随后改成"11 套模板按兵种类别挑"——功能对，但
+                //   **组合数一撑开就要 12 套 XML、每套 18 项数值各写一份**。
+                //   ⇒ 现行：**装备类别 → 战斗面（4 套表之一）**、**档位 → 内政面（3 套表之一）**，
+                //   两表**正交**；技能在造人后由 <see cref="ApplyComposedSkills"/> 一次性写入（§4.8 E）。
                 var troop = PickTopTroopForRole(culture, role, usedTroopIds);
-                string templateId = PickTemplateForRole(role, troop, templateIds);
+                var combat = CombatProfileOf(troop?.GetFormationClass() ?? FormationClass.Infantry);
+                string templateId = PickShellId(combat);
 
                 try
                 {
@@ -1690,7 +1990,9 @@ namespace CalradiaRoundtable.Core
                         // 模板没加载会走到这里——**要留痕**：那通常意味着 SubModule.xml 的
                         // `<Xmls>` 注册又写歪了（扁平 `<XmlName>` 会被静默忽略，见 §4.8 D）
                         RoundtableDiagnostics.LogError(
-                            $"[立族·成立] 定制 NPC 模板 `{templateId}` 取不到（XML 未注册或未部署？）");
+                            $"[立族·成立] 定制 NPC 壳 `{templateId ?? "(null)"}` 取不到"
+                            + $"（SubModule.xml 未注册 / XML 未部署？）｜战斗面 {combat}"
+                            + "｜⚠️ 4 个壳是 2026-09-25 新增的，**只换 dll 不换 XML** 就会全部取不到｜本族定制 NPC 中止注入");
                         break;
                     }
 
@@ -1714,11 +2016,15 @@ namespace CalradiaRoundtable.Core
                     //    那一次广播时他仍是半成品——那一段在原生内部，MOD 无法延后。
 
                     hero.Culture = culture ?? hero.Culture;   // 幂等保险
+                    // **技能合成**（2026-09-25 重构）：战斗面 × 内政面 **正交**，海战三技能仅诺德额外加。
+                    // ⚠️ 必须排在 Culture 覆盖**之后**（海战技能按 Culture 发放）、激活**之前**（激活即"面世"，
+                    //    见上方顺序订正注释）；返回值是读数串，供日志一眼核对三个 Σ。
+                    string skillReadout = ApplyComposedSkills(hero, culture, role, combat);
                     ApplyCultureAppearance(hero, culture);    // 外貌绑文化：模板里的脸 key 只算占位，这里按母家文化重设
                     ApplyFounderTraits(hero, usedTraitCombos); // 三正两负随机；否则性格全 0、且三人会同质
                     RenameHeroByCulture(hero, culture);       // ⚠️ 必须紧跟 Culture 覆盖：取名只认 hero.Culture
                     // 复刻本文化顶级兵种装备（三档尽量不撞款）——**传入上面已选定的兵种**，
-                    // 避免重挑一次（也让"技能模板按该兵类别选"与"实装装备"必然同源）。
+                    // 避免重挑一次（也让"战斗面按该兵类别选"与"实装装备"**必然同源**）。
                     AssignNpcEquipment(hero, culture, role, usedTroopIds, troop);
 
                     // ★ **全部设定完成，最后才"面世"**（顺序订正见上）：先成品、再广播。
@@ -1730,7 +2036,8 @@ namespace CalradiaRoundtable.Core
 
                     // 验收读数：**档位 / 模板 / 驻地 / 实装槽位 / 已知悉**五项一起打，下次只看这一行就能判定
                     RoundtableDiagnostics.LogError(
-                        $"[立族·成立] 定制 NPC[{i + 1}] {hero.Name}｜档位 {role}｜模板 `{templateId}`"
+                        $"[立族·成立] 定制 NPC[{i + 1}] {hero.Name}｜档位 {role}｜壳 `{templateId}`"
+                        + $"｜{skillReadout}｜等级 {hero.Level}"
                         + $"｜驻地 {hero.StayingInSettlement?.Name?.ToString() ?? "无（未能安置）"}"
                         + $"｜战装 {CountNonEmptySlots(hero.BattleEquipment)}/{(int)EquipmentIndex.NumEquipmentSetSlots} 槽"
                         + $"｜平装 {CountNonEmptySlots(hero.CivilianEquipment)}/{(int)EquipmentIndex.NumEquipmentSetSlots} 槽"
@@ -1886,68 +2193,14 @@ namespace CalradiaRoundtable.Core
             return count;
         }
 
-        /// <summary>
-        /// 按文化挑**三档**定制模板（与《设计-立族NPC加点表》的三套技能模板一一对位）：
-        ///   ① **战将档** = 六国主模板 `clanfound_lord_&lt;cultureId&gt;`（诺德同规则，另有 `clanfound_lord_nord`）；
-        ///   ② **游侠档** = 模板 B `clanfound_lord_spare_ranged`（弓弩投掷拉满，**不绑文化**）；
-        ///   ③ **总管档** = 模板 C `clanfound_lord_spare_statesman`（文治拉满、战力仅基础值，**不绑文化**）。
-        ///
-        /// ⚠️ **每次都查一次对象**（不缓存）：定制模板属于 `MBObjectManager`，跨存档会换实例。
-        /// 回落链（§4.8 D）：本文化主模板 → 通用兜底 `clanfound_lord_template`；两套后备模板丢了就退回主模板，
-        /// **宁可三个克隆人，也不能少一个人**（保底成年 ≥ 3 是本功能的硬指标）。
-        /// </summary>
-        private static string[] PickTemplatesForCulture(CultureObject culture)
-        {
-            string main = ResolveTemplateId(
-                string.IsNullOrEmpty(culture?.StringId) ? null : "clanfound_lord_" + culture.StringId)
-                ?? ResolveTemplateId(FallbackTemplateId)
-                ?? FallbackTemplateId;
-
-            string ranger = ResolveTemplateId(SpareRangedTemplateId) ?? main;
-            string steward = ResolveTemplateId(SpareStatesmanTemplateId) ?? main;
-            return new[] { main, ranger, steward };
-        }
-
-        /// <summary>
-        /// **本档该用哪套技能模板**（**2026-09-25 订正 · 用户实机截图取证**）。
-        ///
-        /// 口径：**模板跟着"本档实际复刻的兵种类别"走**，把"技能取向 ↔ 装备取向"钉死：
-        ///   · **远程类**（`Ranged` / `HorseArcher`）⇒ 模板 B（弓手统领：弓 210 / 弩 180 / 投掷 150）；
-        ///   · **近战类**（`Infantry` / `Cavalry`）⇒ 该文化**主模板 A**（战技三项 100 / 骑术 100 / 弓 10）；
-        ///   · **总管档** ⇒ 恒模板 C（文治 210 ＋ 弓弩 100 基础战斗，§4 口径不变）；
-        ///   · 兵种取不到（理论不发生）⇒ 退回"按下标取"的旧口径（战将→主 / 游侠→弓手）。
-        ///
-        /// ⚠️ **反例（就是这条要消灭的错配）**：用户 2026-09-25 截图 —— 阿塞莱"统帅档"复刻的是
-        /// `aserai_vanguard_faris`（**骑兵** 31 级 / 主手骑枪），模板却仍按下标取到 `spare_ranged`
-        /// （**弓 210**）⇒ 百科上"弓 158 ＋ 长杆 186 同时虚高"、"挂着满弓术却抱骑枪"。
-        ///
-        /// ⚠️ **本订正不动** <see cref="RoleTroopClassPreference"/>（装备取向仍是用户 2026-09-21 口述那套），
-        /// 只让**技能模板随装备类别选**——用户口径："顶级兵是骑兵 ⇒ 就该是骑兵的取向"。
-        ///
-        /// ⚠️ **骑兵另立一套（2026-09-25 同日追加）**：用户裁决"**肯定要分一套，要不然就等于没有统帅了**"——
-        /// 若骑兵档也用主模板 A，则"战将（步兵）"与"统帅（骑兵）"技能数值**完全相同**，统帅这个角色等于不存在。
-        /// 故新增**后备模板 D · 骑兵统领**（<see cref="SpareCavalryTemplateId"/>，Σ 仍 1920）：
-        /// **长杆 210 ＋ 骑术 210 双满**、**弓只给 10**（骑兵不练弓）。取不到该模板对象时退回主模板 A（不会留空）。
-        /// </summary>
-        private static string PickTemplateForRole(NpcRole role, CharacterObject troop, string[] templateIds)
-        {
-            string main = templateIds != null && templateIds.Length > 0 ? templateIds[0] : FallbackTemplateId;
-            string ranged = templateIds != null && templateIds.Length > 1 ? templateIds[1] : main;
-            string steward = templateIds != null && templateIds.Length > 2 ? templateIds[2] : main;
-            string cavalry = ResolveTemplateId(SpareCavalryTemplateId) ?? main;   // 后备 4（按需解析，缺失则退主模板）
-
-            if (role == NpcRole.Steward) return steward;                    // 总管 = 文治模板（不变）
-
-            if (troop == null)                                              // 理论不发生（选兵失败另有回落）
-                return role == NpcRole.Vanguard ? main : ranged;
-
-            var cls = troop.GetFormationClass();
-            if (cls == FormationClass.Ranged || cls == FormationClass.HorseArcher)
-                return ranged;                                              // 远程类 ⇒ 模板 B 弓手统领
-            if (cls == FormationClass.Cavalry)
-                return cavalry;                                             // 近战骑兵 ⇒ 模板 D **骑兵统领**
-            return main;                                                    // 步兵 ⇒ 该文化主模板 A
-        }
+        // 【已删除 · 2026-09-25 重构】**旧的两处"选模板"逻辑**，留痕备查（**勿按旧逻辑改码**）：
+        //   · `PickTemplatesForCulture`：按文化挑「主模板 A ＋ 2 套后备」（→ 11 套 XML）；
+        //   · `PickTemplateForRole`：再按"本档实际复刻的兵种类别"换模板（弓→B / 骑兵→D / 步兵→A / 总管→C）。
+        //   两者都被 **`CombatTable` / `CivilTable` 的正交合成**取代（4 战斗面 × 3 内政面，
+        //   造人后用 `Hero.SetSkillValue` 一次写入；XML 只留 4 个壳）。
+        //   为什么废弃：组合数一撑开就要 12 套 XML、每套 18 项数值各写一份，**改一次口径要动 N 处**；
+        //   而"技能可运行时赋值"是 public API（反编译实证）⇒ 与装备复刻同构，没有理由再进 XML。
+        //   决策沿革与理由见上方 §4.8 E 的 <see cref="CombatProfile"/> 注释；数值表见 `CombatTable` / `CivilTable`。
 
         /// <summary>取模板 id：对象不存在（XML 未注册 / 未部署 / 加载顺序被吞）时返回 null，由调用方决定回落。</summary>
         private static string ResolveTemplateId(string candidateId)
@@ -2137,6 +2390,12 @@ namespace CalradiaRoundtable.Core
         {
             var troops = CollectCultureSoldiers(culture);
             if (troops.Count == 0) return null;
+
+            // 2026-09-25：先按**文化白名单**剔除（诺德无骑兵 / 弓骑，见 <see cref="CultureCombatWhitelist"/>）——
+            // "选兵"与"战斗面壳"必须**同源**，否则会出现"诺德骑兵兵种 ＋ 步兵技能表"这种半截错配。
+            // ⚠️ 过滤后为空则**保持原样**（宁可不符取向，也不留空——"保底成年 ≥ 3"是硬指标）。
+            var allowedTroops = troops.Where(t => IsCombatClassAllowed(culture, t.GetFormationClass())).ToList();
+            if (allowedTroops.Count > 0) troops = allowedTroops;
 
             if (RoleTroopClassPreference.TryGetValue(role, out var wanted) && wanted != null)
             {

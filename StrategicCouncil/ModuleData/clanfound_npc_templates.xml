@@ -9,7 +9,15 @@
   详见 SubModule.xml 内注释）。配套的自带装备集：ModuleData/clanfound_equipment_sets.xml
   （注册 id = EquipmentRosters，**复数**）。
 
-  【模板清单】（2026-09-20 扩为「一国一套 + 3 套后备」；**2026-09-25 再增「后备 4 · 骑兵统领」**）
+  【模板清单 · 2026-09-25 重构后的**现行**方案】
+    4 个「壳」（只承载 `default_group` ＋ face / 装备**占位**；技能值改由代码**运行时写入**）：
+      clanfound_lord_shell_infantry / _cavalry / _ranged / _horsearcher
+    ＋ 内政三套在**代码**里（`ClanFoundationEngine.CivilTable`）：战将 / 总管 / 统帅
+    ⇒ 4 × 3 = 12 种组合由代码**交叉产生**；**改数值不要动本文件**（见下面【现行】段）。
+    ⚠️ 壳为什么正好 4 个：`default_group`（默认编队）运行时**改不了**（`CharacterObject` 只有
+    `GetFormationClass()`，且模板对象被所有英雄共享）⇒ 只能"一编队一壳"。
+
+  【模板清单 · 历史（2026-09-20~09-25 旧方案，**已冻结·勿再引用**）】（2026-09-20 扩为「一国一套 + 3 套后备」；**2026-09-25 再增「后备 4 · 骑兵统领」**）
     主模板 7 · 模板 A「均衡领主」（战技 100 / 战术·统御·魅力 160 / 管理·医疗·工程 240），
       仅 culture / face tags / 装备集按文化区分：
       clanfound_lord_empire / _sturgia / _vlandia / _khuzait / _aserai / _battania / _nord
@@ -63,6 +71,151 @@
     注：本项属于「不得引用只在一个版本存在的对象」这条红线，详见 docs/代码规范.md。
 -->
 <NPCCharacters>
+  <!-- ══════════════════════════════════════════════════════════════════
+       【现行 · 2026-09-25 重构】**4 个"壳"**（用户口径："模板只需要四套"）
+
+       技能值改为**造人后由代码写入**（`Hero.ClearSkills()` / `Hero.SetSkillValue(SkillObject,int)`
+       反编译实证均为 **public**）⇒ 模板退回为"壳"，只承载三样**运行时改不了**的东西：
+         ① `default_group`（默认编队）—— 只有 getter、且模板对象被所有英雄共享 ⇒ 只能一编队一壳；
+         ② `<face>` 三个 tags —— 占位；造人后 `ApplyCultureAppearance` 按母家文化重设；
+         ③ `<Equipments>` —— 占位；造人后 `AssignNpcEquipment` 复刻本文化顶级兵装备。
+       壳里的 `<skills>` 只写**战斗八项**（Σ 540）：作用是让 `InitializeHeroDeveloper()` 在造人时
+       按它反推等级 / 属性 / 专精。运行时再叠加**内政十项**（Σ 1380）⇒ 合计 Σ 1920，
+       与旧模板 A **同预算**（**强弱不变，只是重排**）；海战三技能（仅诺德）**额外**加、Σ ≤ 350。
+       ⚠️ 数值表在代码里（`ClanFoundationEngine.CombatTable` / `CivilTable`，**单一数据源**）；
+          本文件里的技能值**会被整段覆盖**，改这里不影响结果。
+       ══════════════════════════════════════════════════════════════════ -->
+
+  <!-- 壳 1 · 步兵面（单手 130 / 双手 120 / 长杆 100 / 弓 10 / 弩 10 / 投掷 20 / 骑术 30 / 跑动 120 = 540） -->
+  <NPCCharacter
+      id="clanfound_lord_shell_infantry"
+      default_group="Infantry"
+      is_hero="true"
+      age="22"
+      culture="Culture.empire"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="empire" /></hair_tags>
+      <beard_tags><beard_tag name="empire" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="130" />
+      <skill id="TwoHanded" value="120" />
+      <skill id="Polearm" value="100" />
+      <skill id="Bow" value="10" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="20" />
+      <skill id="Riding" value="30" />
+      <skill id="Athletics" value="120" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_empire" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_empire" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- 壳 2 · 骑兵面（单手 110 / 双手 40 / 长杆 160 / 弓 10 / 弩 10 / 投掷 30 / 骑术 140 / 跑动 40 = 540） -->
+  <NPCCharacter
+      id="clanfound_lord_shell_cavalry"
+      default_group="Cavalry"
+      is_hero="true"
+      age="22"
+      culture="Culture.empire"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="empire" /></hair_tags>
+      <beard_tags><beard_tag name="empire" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="110" />
+      <skill id="TwoHanded" value="40" />
+      <skill id="Polearm" value="160" />
+      <skill id="Bow" value="10" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="30" />
+      <skill id="Riding" value="140" />
+      <skill id="Athletics" value="40" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_empire" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_empire" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- 壳 3 · 弓手面（单手 60 / 双手 30 / 长杆 20 / 弓 170 / 弩 120 / 投掷 40 / 骑术 20 / 跑动 80 = 540） -->
+  <NPCCharacter
+      id="clanfound_lord_shell_ranged"
+      default_group="Ranged"
+      is_hero="true"
+      age="22"
+      culture="Culture.empire"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="empire" /></hair_tags>
+      <beard_tags><beard_tag name="empire" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="60" />
+      <skill id="TwoHanded" value="30" />
+      <skill id="Polearm" value="20" />
+      <skill id="Bow" value="170" />
+      <skill id="Crossbow" value="120" />
+      <skill id="Throwing" value="40" />
+      <skill id="Riding" value="20" />
+      <skill id="Athletics" value="80" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_empire" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_empire" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- 壳 4 · 弓骑面（单手 40 / 双手 20 / 长杆 40 / 弓 170 / 弩 10 / 投掷 110 / 骑术 130 / 跑动 20 = 540） -->
+  <NPCCharacter
+      id="clanfound_lord_shell_horsearcher"
+      default_group="HorseArcher"
+      is_hero="true"
+      age="22"
+      culture="Culture.empire"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="empire" /></hair_tags>
+      <beard_tags><beard_tag name="empire" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="40" />
+      <skill id="TwoHanded" value="20" />
+      <skill id="Polearm" value="40" />
+      <skill id="Bow" value="170" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="110" />
+      <skill id="Riding" value="130" />
+      <skill id="Athletics" value="20" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_empire" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_empire" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- ══════════════════════════════════════════════════════════════════
+       【冻结区 · 2026-09-25 起】**旧模板 11 套 —— 勿改、勿删、勿再引用**
+
+       为什么不能删：老存档里的定制 NPC 是**按 `CharacterObject` 的 StringId 反查模板**的。
+       反编译 `Hero.Deserialize` 实证：
+         CharacterObject characterObject = MBObjectManager.Instance.GetObject<CharacterObject>(base.StringId);
+         float age = characterObject.Age;        // ← 取不到就是空引用，**载入即崩档**
+       ⇒ 这 11 个 id 必须继续注册（新造人一律走上面 4 个壳，不再引用这里）。
+       ══════════════════════════════════════════════════════════════════ -->
+
   <!-- ===== 主模板 · 模板 A「均衡领主」 ===== -->
 
   <!-- 帝国 -->

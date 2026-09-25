@@ -512,3 +512,45 @@ switch (newState) { case Active:
 
 ---
 
+## [Unreleased] - 2026-09-25（二）（立族定制 NPC · 技能体系重构：模板 11 套 → **4 壳 ＋ 正交两表**）
+
+> **来源**：用户提出「模板只需要四套……**步兵/骑兵/弓手/弓骑** 这是**战斗技能模板**，再加**内政模板三套**战将/总管/统帅，
+> 两套模板**交互**自然产生变化；文化为诺德就去掉骑兵与弓骑兵；海战三属性随机加、**总和不超过 350**——
+> 你干嘛非得什么都做一套 XML，**装备都能套用了，技能不是一样交叉套一下**」。
+> **结论**：**成立**。当日走完全流程（求证 → 改码 → 构建 → 部署 → 文档）。
+
+**先求证再动手（三条硬证据，均当日反射 / 实测）**
+
+| # | 问题 | 结论 |
+|---|---|---|
+| 1 | 技能能不能"造人后再写"？ | **能**。反射 `TaleWorlds.CampaignSystem.dll`：`Hero.ClearSkills()` / `Hero.SetSkillValue(SkillObject,int)` / `Hero.Level`（**public 字段**）/ `HeroDeveloper.AddAttribute`·`AddFocus`·`UnspentFocusPoints`(setter) **全为 public**；而 `SetInitialLevelFromSkills()` / `DistributeUnspentFocusPoints()` 是 **internal**（调不到，见下方"已知偏差"） |
+| 2 | 那"壳"要几个？ | **4 个**。`default_group`（默认编队）**运行时改不了**：`CharacterObject` 只有 `GetFormationClass()`、无 setter，且模板对象**被所有英雄共享** ⇒ 只能"一编队一壳"；**内政三套不必进 XML** |
+| 3 | 海战三技能是什么？ | 真身 **`Mariner`（水兵）/ `Boatswain`（大副）/ `Shipmaster`（船长）**（不是 `Captain`——那是物品 `captain_sword`）。`TaleWorlds.Core.DefaultSkills` 常驻的**只有原版 18 项**，这三项由 **`NavalDLC.dll` 注册** ⇒ **不装 War Sails 时取不到，必须整组跳过** |
+
+**改动（两条链：XML 只留壳；数值归一进代码）**
+
+| # | 项 | 落点 |
+|---|---|---|
+| 1 | **XML：11 套 → 4 个壳 ＋ 冻结区** | `ModuleData/clanfound_npc_templates.xml`：新增 `clanfound_lord_shell_{infantry,cavalry,ranged,horsearcher}`（各只写**战斗八项 Σ540** ＋ `default_group`）；旧 11 套划入【冻结区 · 勿改勿删】——**老档里的定制 NPC 按 `CharacterObject` id 反查模板**（反编译 `Hero.Deserialize`：`GetObject<CharacterObject>(StringId)` 紧接 `.Age`，取不到即空引用 ⇒ **删 id 会崩档**） |
+| 2 | **技能合成：4 战斗面 × 3 内政面（正交）** | `ClanFoundationEngine`：`CombatTable`（步兵/骑兵/弓手/弓骑，各 Σ540）＋ `CivilTable`（战将/总管/统帅，各 Σ1380）⇒ 叠加恒 **Σ1920**（与旧模板 A **同预算 ⇒ 强弱不变，只是重排**）；造人后 `ClearSkills()` → 逐项 `SetSkillValue()` 一次写入；**12 种组合由代码交叉产生** |
+| 3 | **海战三技能（仅诺德 · 额外 · Σ≤350）** | `RollNavalSkills`：只对 `Culture.nord` 发放；每项保底 40、余量"随机切两刀"后**洗牌**（不洗牌会让第一个技能系统性偏高）；**未装 DLC 整组跳过**并留痕 |
+| 4 | **诺德白名单（剔除骑兵/弓骑）** | `CultureCombatWhitelist`：`nord → {Infantry, Ranged}`；**选兵与战斗面壳同步过滤**（否则会出现"诺德骑兵兵种 ＋ 步兵技能表"这种半截错配）；实测依据：诺德兵种 **步兵 124 / 弓手 13 / 骑兵 1 / 弓骑 0** |
+| 5 | **预算配平保险丝** | 两表 Σ 与 `CombatBudget`/`CivilBudget` 不符即打日志——防"改数值漏配平"造成**无声的强弱漂移**。独立复算（从源码正则累加）：4×8 项各 Σ540、3×10 项各 Σ1380 ✓ |
+
+**口径（用户 2026-09-25 裁决）**：海战 350 **额外加**（不匀内政）、**只给诺德**、内政与兵种**正交**、数值**照草案**（"基本够用就行"）。
+
+**产物**：`CalradiaRoundtable.dll` **525824** B / SHA256 `98675140FC1586BDD3EB392314A1C64A642BA6125EB3CC7CAC5298C667A6A11E`（2026-09-25 18:39:40；`.pdb` **135760** / `0EFA8483D795BB76C8749923335677F320E0EF26FD6A2141F0D830FB7B506880`）；
+XML `ModuleData/clanfound_npc_templates.xml` **39420** B / `6161AC54F4283764169FE7A08E85A3EE4513D854E980A9778D083B8506975FBD`（18:32:58）。
+**三件均已部署**（dll / pdb / XML 两侧 SHA256 逐位一致；`_audit_deploy.ps1` ⇒ `[1] MISSING = none` / `[2] CONTENT DIFFERS = none`）。构建 **0 警告 0 错误**。⚠️ **`SubModule.xml` `<Version>` 一字未动**。**未对外发版**。
+
+**实机验收口径**：新立一族后 `grep "定制 NPC" council_debug.log`，应见形如
+`定制 NPC[n] …｜档位 Vanguard｜壳 clanfound_lord_shell_infantry｜战斗面 Infantry(Σ540)＋内政面 General(Σ1380)＝Σ1920｜海战 未发（非诺德 或 未装 War Sails）｜等级 N｜驻地…`;
+诺德立族应见 `｜海战额外 Mariner x+Boatswain y+Shipmaster z（Σ350）`（三项皆 ≥40、合计恰 350）。
+**反证三条**：① 三名 NPC 的口径应**两两不同**（战斗面随装备类别、内政面随档位）；② 关态（MCM 立族总开关关闭）**不应**出现任何 `定制 NPC` 行；③ 若日志出现 `⚠️ 技能表预算不符`，说明有人改表忘了配平（**不是**本次回归）。
+
+**已知偏差（刻意接受，非缺陷）**：技能在**造人后**写入 ⇒ 等级 / 属性 / 专精仍是按**壳里战斗八项（Σ540）**由 `InitializeHeroDeveloper()` 反推的，比"按 Σ1920 反推"**略低但有界**（**保守方向**，不会造出超强 NPC）。要精确对齐需另补常数——**刻意未做**（成本/收益不成比例；用户口径"基本够用就行"）。
+
+**未闭环**：① **未提交**（工作区：`src/Core/ClanFoundationEngine.cs` ＋ `ModuleData/clanfound_npc_templates.xml` ＋ `CHANGELOG.md` ＋ `项目报告.md` ＋ `设计-立族NPC加点表.md`）；② **未对外发版**（Steam / 工坊 / GitHub / 包内 `README.txt` / `release\` 一律未动）；③ 加点表已加 §6「现行」，其 §0/§2/§3/§3.5/§4 **自此为历史**——**勿据此改码**。
+
+---
+
