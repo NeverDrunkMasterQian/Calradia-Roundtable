@@ -485,17 +485,36 @@ namespace CalradiaRoundtable.UI
                 : null;
             string offeredName = offered?.Name?.ToString() ?? (offeredSettlementId ?? "");
 
+            // ⚠️ **受理排期**（2026-09-25 二次订正 · 用户反馈"提了动议、等了三天没反应"）：
+            //    受理已与御前会议**解耦** ⇒ **必须当场告诉玩家"何时给答复"**，否则
+            //    "提了没人管"的观感会以另一种形式回来。玩家是君主时仍由他自己在御前会议裁决。
+            string acceptance = clan.Kingdom == null
+                ? "未入国 ⇒ 暂无君主可裁"
+                : RoundtableEngine.IsPlayerRuler(clan.Kingdom)
+                    ? "玩家是君主 ⇒ 待他在御前会议裁决"
+                    : $"AI 君主受理：满 {ClanFoundationEngine.MotionApprovalDelayDays} 天"
+                      + $"（第 {day + ClanFoundationEngine.MotionApprovalDelayDays} 天）即裁";
+
             RoundtableDiagnostics.LogError(
                 $"[家族会议] 动议已产出：{motion.Id}｜来源 {clan.Name}｜提议者 {clan.Leader?.Name}"
                 + $"｜随迁 {members.Count} 人：{string.Join(",", members.Select(m => m.Name?.ToString()))}"
                 + (fiefTrack
                     ? $"｜代价轨 **地轨**（家主拟拆自家封地「{offeredName}」，待君主准拆）"
                     : $"｜代价轨 **钱轨**（主家出 {ClanFoundationEngine.SourceSupportGold} 立族钱，封地请君主划）")
-                + $"｜提案日 {day}｜待御前会议审批");
+                + $"｜提案日 {day}｜{acceptance}");
+
+            string schedule = clan.Kingdom == null
+                ? Localizer.Get("motion_schedule_no_kingdom")
+                : RoundtableEngine.IsPlayerRuler(clan.Kingdom)
+                    ? Localizer.Get("motion_schedule_ruler")
+                    : Localizer.Get("motion_schedule_ai",
+                        ClanFoundationEngine.MotionApprovalDelayDays,
+                        day + ClanFoundationEngine.MotionApprovalDelayDays);
 
             RoundtableDiagnostics.Notify(fiefTrack
-                ? Localizer.Get("clan_found_motion_created_fief", members.Count, offeredName)
-                : Localizer.Get("clan_found_motion_created_gold", members.Count, ClanFoundationEngine.SourceSupportGold));
+                ? Localizer.Get("clan_found_motion_created_fief", members.Count, offeredName, schedule)
+                : Localizer.Get("clan_found_motion_created_gold",
+                    members.Count, ClanFoundationEngine.SourceSupportGold, schedule));
         }
     }
 }

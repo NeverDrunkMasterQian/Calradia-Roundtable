@@ -84,7 +84,7 @@ namespace CalradiaRoundtable.Core
         ///   · **受理（裁决 ＋ 执行）**：**每日**按本时限结算（`RoundtableBehavior.OnDailyTick`）。
         /// 即：**"开会"决定要不要提；"提了之后多久给答复"与会议解耦**。
         /// </summary>
-        private const int MotionApprovalDelayDays = 3;
+        public const int MotionApprovalDelayDays = 3;
 
         /// <summary>
         /// **动议时效**（2026-09-25 订正）：提出后超过本天数仍**未被裁决** ⇒ **超时作废**。
@@ -529,9 +529,22 @@ namespace CalradiaRoundtable.Core
             if (pending.Count == 0)
             {
                 if (waiting > 0)
+                {
+                    // 排出"**最早一条何时开裁**"（2026-09-25 二次订正）：否则玩家看着"待批"却不知道排期，
+                    // 会把**正常等待**误判成"没反应"（用户反馈原话："等了三天没反应"）。
+                    ClanMotionRecord soonest = null;
+                    foreach (var m in ClanMotionRegistry.PendingFor(kingdom))
+                        if (soonest == null || m.ProposedDay < soonest.ProposedDay) soonest = m;
+
+                    int due = soonest != null ? soonest.ProposedDay + MotionApprovalDelayDays : day;
                     RoundtableDiagnostics.LogError(
                         $"[立族·受理] {kingdom.Name} 有 {waiting} 条动议未到时限"
-                        + $"（须满 {MotionApprovalDelayDays} 天，本日不裁决）");
+                        + $"（须满 {MotionApprovalDelayDays} 天，本日不裁决）"
+                        + (soonest != null
+                            ? $"｜最早一条 {soonest.Id}（提案日 {soonest.ProposedDay}）"
+                              + $"**第 {due} 天开裁**（还需 {due - day} 天）"
+                            : ""));
+                }
                 return;
             }
 
