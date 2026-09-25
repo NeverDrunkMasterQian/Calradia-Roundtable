@@ -70,21 +70,40 @@ namespace CalradiaRoundtable.Core
         public const int SourceOfferFiefMinFiefs = 3;
 
         /// <summary>
-        /// **动议时效**（2026-09-25 订正）：动议提出后超过本天数仍无人裁决 ⇒ **超时作废**。
+        /// **受理时限**（**2026-09-25 二次订正 · 用户裁决**）：动议提出后满本天数，**AI 君主即裁决**
+        /// （批准 / 否决），**不再等"御前会议窗口"**。
         ///
-        /// 口径来自用户裁决（2026-09-25）：**10 个游戏日**（约 1/8 年）。理由：家族会议的决定
-        /// 只该在**下一次**御前会议被处理；长期挂着说明该国根本没开会再议，留着只会变成积压
-        /// （修复前实测积压 342 条）。作废后族中可随时重提（不设冷却，同 §3.5）。
+        /// 由来：原设计把"受理"绑在会议窗口上（红线 7：立族只搭会议的顺风车），但实机证明
+        /// **会议节奏与动议完全脱节**——和平期兜底会议间隔 **84 天**（`84 × PeaceCouncilIntervalYears`），
+        /// 战时也只在"新开战线 / 目标失效 / 大远征到期"才开会 ⇒ 封臣提的动议**要么等到过期、
+        /// 要么等上几个月**（实测：用户 14:47 提，诺德上次开会 14:26，而下次可能很远）。
+        /// 用户 2026-09-25 裁决：**改为"提出后 3 天审批"**。
+        ///
+        /// ⚠️ **红线 7 由此"修订"而非"被无视"**，修订后的口径是：
+        ///   · **AI 提议**：仍然**只在会议窗口**产出（<see cref="ProduceAiPropose"/>）——不新增开会理由；
+        ///   · **受理（裁决 ＋ 执行）**：**每日**按本时限结算（`RoundtableBehavior.OnDailyTick`）。
+        /// 即：**"开会"决定要不要提；"提了之后多久给答复"与会议解耦**。
+        /// </summary>
+        private const int MotionApprovalDelayDays = 3;
+
+        /// <summary>
+        /// **动议时效**（2026-09-25 订正）：提出后超过本天数仍**未被裁决** ⇒ **超时作废**。
+        ///
+        /// ⚠️ 在"提出后 3 天即裁"（<see cref="MotionApprovalDelayDays"/>）之下，本条已**退化为兜底**：
+        /// 只对"排不上队"（<see cref="MaxMotionsPerSweep"/> 上限挤压）或**裁决不了**的动议生效。
+        /// 保留它是因为"没人裁的动议"必须有个终点，不该无限期挂在待批里。
+        /// 作废后族中可随时重提（不设冷却，同 §3.5）。
         /// </summary>
         private const int MotionExpiryDays = 10;
 
         /// <summary>
-        /// **每次会议每国的裁决上限**（2026-09-25 订正）：一次会议最多裁决并执行这么多条动议。
+        /// **每次受理每国的裁决上限**（2026-09-25 订正）：一次受理最多裁决并执行这么多条动议。
         ///
-        /// 口径来自用户裁决（2026-09-25）：**2 条**。防的是"积压一次性爆发"——若一次会议把
+        /// 口径来自用户裁决（2026-09-25）：**2 条**。防的是"积压一次性爆发"——若一次把
         /// 几百条存量全批下去，世界上会凭空冒出几百个家族。
+        /// ⚠️ 受理现为**每日**跑，故上限口径是"**每国每日** 2 条"（**不是**"每场会议"）。
         /// </summary>
-        private const int MaxMotionsPerCouncil = 2;
+        private const int MaxMotionsPerSweep = 2;
 
         /// <summary>
         /// **君主划地后必须自留的封地数**（2026-09-25 订正）：钱轨下君主从自己名下划地，
@@ -377,18 +396,22 @@ namespace CalradiaRoundtable.Core
         /// <summary>
         /// **AI 侧的动议产出**——由 `RoundtableEngine.TriggerCouncil` 在**已有会议的窗口内**调用。
         ///
-        /// ⚠️ **红线 7「触发源唯一」**：立族**不新增开会理由**，只**搭已有会议的顺风车**、
-        /// 在会议窗口内竞争议题位。故本方法**不可**挂到每日 tick 或任何独立触发器上。
+        /// ⚠️ **红线 7「触发源唯一」（2026-09-25 二次修订）**：立族**不新增开会理由**，
+        /// 故**提议**这一半仍然只**搭已有会议的顺风车**、在会议窗口内竞争议题位；
+        /// 但**受理**那一半已按用户裁决**与会议解耦**（每日按 `MotionApprovalDelayDays` 结算，
+        /// 见 <see cref="ResolvePendingMotions"/>）——理由：会议节奏与动议需求完全脱节
+        /// （和平期兜底会议 84 天；战时也只在"开新战线 / 目标失效 / 大远征到期"才开会）。
         ///
         /// 做两件事：
         ///   ① 评估王国级判据 <see cref="EvaluateAiPropose"/>，并把**真正算出的判据值**写进日志（红线 4）；
         ///   ② 为真则挑**一个**合规 AI 家族产出动议（**一次会议最多一条**——"滥封刷屏"由这个上限兜住）。
         ///
         /// ⚠️ **不含玩家家族**：玩家自己的立族由他在家族会议里发起（B 路径），AI 不代劳。
-        /// ⚠️ **产出之后谁来批**（§3.6）：
+        /// ⚠️ **产出之后谁来批**（§3.6 · 2026-09-25 二次订正）：
         ///     · 玩家是该国**君主** ⇒ **留在待批**——玩家的御前会议随即出现「待批动议」项，
-        ///       这正是用户口径一"**玩家是君主时能感知 AI 的想法**"的验收点；
-        ///     · 否则（AI 王国 / 玩家只是封臣）⇒ **AI 君主自批**（静默），动议直接转"已批准待执行"。
+        ///       这正是用户口径一"**玩家是君主时能感知 AI 的想法**"的验收点（**AI 不代行**）；
+        ///     · 否则（AI 王国 / 玩家只是封臣）⇒ **满 <see cref="MotionApprovalDelayDays"/> 天后
+        ///       由 AI 君主裁决**（每日受理，**并当场执行建族**）——不再"产出即自批"。
         /// </summary>
         /// <param name="kingdom">开会的王国。</param>
         /// <param name="isReload">true = 读档 / 开局首帧的静默补齐——**不是真开会**，不评估。</param>
@@ -397,12 +420,11 @@ namespace CalradiaRoundtable.Core
             if (!ClanMeetingEngine.Enabled) return;   // 关态零新增（口径 8）
             if (kingdom == null || isReload) return;  // 读档首帧只重算，不算会议窗口
 
-            // ① **产出**：评估判据 → 挑一个 AI 家族产出动议（候选里**不含玩家家族**，见 ProduceAiPropose）；
-            // ② **受理**：结算**别的来源**留下的待批动议——**玩家（封臣）提的立族请求就在这里被 AI 君主受理**
-            //    （2026-09-25 订正：修复前这一步根本不存在，玩家封臣的动议永远停在"待批"）。
-            //    ⚠️ 玩家是**君主**时 ② 内部直接跳过：审批权在玩家手上，AI 不代行。
+            // ⚠️ **只做"产出"**（2026-09-25 二次订正）：**裁决不在这里**——动议提出后满
+            // `MotionApprovalDelayDays` 天，由**每日受理**结算（`RoundtableBehavior.OnDailyTick`
+            // → `ResolvePendingMotions`）。曾把受理挂在本方法尾部，但会议节奏与动议完全脱节
+            // （和平期兜底会议 84 天），封臣的动议等不起——用户 2026-09-25 裁决改为"3 天审批"。
             ProduceAiPropose(kingdom);
-            ResolvePendingMotions(kingdom);
         }
 
         /// <summary>AI 侧的**动议产出**（<see cref="ProduceAiMotions"/> 的第 ① 步）。</summary>
@@ -449,35 +471,15 @@ namespace CalradiaRoundtable.Core
                 + $"｜主家封地 {SourceOwnFiefs(source).Count} / 门槛 {SourceOfferFiefMinFiefs}"
                 + $"｜族长金库 {SourceWealth(source)}");
 
-            // 玩家是该国君主 ⇒ 留作待批，等他在御前会议裁决；否则 AI 君主自批（静默）
-            if (!RoundtableEngine.IsPlayerRuler(kingdom))
-            {
-                // ── **双轨 · ② AI 君主裁决**：动议带了地 ⇒ **准其拆**（主家出地，君主没理由拦）；
-                //    没带地 ⇒ 只能**钱轨**：君主从**自己封地**里划一块，主家出 `SourceSupportGold`。 ─
-                bool payInGold = string.IsNullOrEmpty(offered);
-                string fiefId = payInGold ? PickRulerFief(kingdom) : offered;
-
-                // 2026-09-25 订正：钱轨**划不出地就否决**。旧版记为"已批准（封地未定，待执行时补选）"——
-                // 但执行侧根本没有"补选"这一步（`Found` 拿到 null 封地只能中止）⇒ 那只是一纸空头批文，
-                // 也正是 354 条"自批通过"里一批无地批文的来源。
-                if (string.IsNullOrEmpty(fiefId))
-                {
-                    ClanMotionRegistry.Decide(motion, false, null, day);
-                    RoundtableDiagnostics.LogError(
-                        $"[立族·审批] {kingdom.Name} 的 AI 君主**否决**动议 {motion.Id}"
-                        + $"｜来源 {source.Name}｜**钱轨**但君主名下无可划拨的封地"
-                        + $"（须自留 ≥ {RulerFiefKeepMin} 块）｜**否决**");
-                    return;
-                }
-
-                ClanMotionRegistry.Decide(motion, true, fiefId, day, payInGold);
-                RoundtableDiagnostics.LogError(
-                    $"[立族·审批] {kingdom.Name} 的 AI 君主自批通过动议 {motion.Id}"
-                    + $"｜授封地 {fiefId}"
-                    + $"｜**代价轨 {(payInGold ? $"主家出钱 {SourceSupportGold}" : "主家出地（准其拆）")}**"
-                    + "｜**执行建族**");
-                ExecuteMotion(kingdom, motion, fiefId, payInGold);
-            }
+            // **产出即止：裁决不在这里**（2026-09-25 二次订正）——动议提出后满
+            // `MotionApprovalDelayDays` 天，由 AI 君主裁决（**每日受理**，见 ResolvePendingMotions）。
+            // 玩家是君主时同理留作待批，等他在御前会议裁决（AI 不代行）。
+            RoundtableDiagnostics.LogError(
+                $"[立族·待裁] {kingdom.Name} 的动议 {motion.Id} 已产出、待君裁决｜来源 {source.Name}"
+                + $"｜提案日 {day}｜**满 {MotionApprovalDelayDays} 天即裁**"
+                + (RoundtableEngine.IsPlayerRuler(kingdom)
+                    ? "｜玩家是君主 ⇒ 留待他在御前会议裁决（AI 不代行）"
+                    : "｜AI 君主受理（每日结算）"));
         }
 
         // ══════════════════════════════════════════════════════════════════
@@ -493,25 +495,45 @@ namespace CalradiaRoundtable.Core
         /// 的「待批动议」项）⇒ **玩家（封臣）提的立族动议没有任何审批者**，永远停在"待批"
         /// （实测 `player_faction_26481_6` / `player_faction_26489_8`，提案日 26481 与 26489）。
         ///
-        /// 受理口径（用户 2026-09-25 裁决）：
+        /// 受理口径（用户 2026-09-25 **两次**裁决）：
+        ///   · **时限**：动议**提出后满 <see cref="MotionApprovalDelayDays"/> 天**才受理
+        ///     （未到期的留在待批——那是正常等待期，**不是积压**）；
         ///   · **玩家是该国君主时一律不介入**——审批权在玩家手上，AI 不得代行；
-        ///   · **超时作废**：提案日距今 &gt; <see cref="MotionExpiryDays"/> ⇒ 标为过期
-        ///     （**不是"否决"**：没人裁与君主不准，责任方不同，故状态分开记）；
-        ///   · **每国每次至多裁决 <see cref="MaxMotionsPerCouncil"/> 条**，其余顺延下次会议；
+        ///   · **每国每次至多裁决 <see cref="MaxMotionsPerSweep"/> 条**，其余顺延**次日**；
         ///   · **玩家家族的动议优先**——否则 AI 的历史积压会把玩家的请求一直挤在队尾；
-        ///   · **地轨**：准其拆（主家出地、不出钱）；**钱轨**：君主划得出地才批，划不出**否决**。
+        ///   · **地轨**：准其拆（主家出地、不出钱）；**钱轨**：君主划得出地才批，划不出**否决**；
+        ///   · **超时作废**（**兜底**）：<see cref="MotionExpiryDays"/> 内仍未被裁决 ⇒ 过期
+        ///     （**不是"否决"**：没人裁与君主不准，责任方不同，故状态分开记）。
         ///
-        /// ⚠️ **红线 7**：仍然只搭已有会议的顺风车（由 <see cref="ProduceAiMotions"/> 调用），不新增触发源。
+        /// ⚠️ **调用点**：`RoundtableBehavior.OnDailyTick`（**每日**、对所有王国）。
+        /// **红线 7 由此修订**：AI **提议**仍只在会议窗口产出（<see cref="ProduceAiMotions"/>），
+        /// **受理**与会议解耦——理由见 <see cref="MotionApprovalDelayDays"/> 注释。
         /// </summary>
-        private static void ResolvePendingMotions(Kingdom kingdom)
+        public static void ResolvePendingMotions(Kingdom kingdom)
         {
             if (!ClanMeetingEngine.Enabled) return;                // 关态零新增（口径 8）
             if (kingdom == null) return;
             if (RoundtableEngine.IsPlayerRuler(kingdom)) return;   // 审批权在玩家手上，AI 不代行
 
             int day = RoundtableEngine.CurrentDay;
-            var pending = ClanMotionRegistry.PendingFor(kingdom);
-            if (pending.Count == 0) return;
+
+            // ── ⓪ 时限闸门：**只受理"提出后满 MotionApprovalDelayDays 天"的**（2026-09-25 二次订正）──
+            //    未到期的留在待批：那是**正常等待期**，不是积压——到点那天的每日 tick 就会被裁。
+            var pending = new List<ClanMotionRecord>();
+            int waiting = 0;
+            foreach (var m in ClanMotionRegistry.PendingFor(kingdom))
+            {
+                if (day - m.ProposedDay >= MotionApprovalDelayDays) pending.Add(m);
+                else waiting++;
+            }
+            if (pending.Count == 0)
+            {
+                if (waiting > 0)
+                    RoundtableDiagnostics.LogError(
+                        $"[立族·受理] {kingdom.Name} 有 {waiting} 条动议未到时限"
+                        + $"（须满 {MotionApprovalDelayDays} 天，本日不裁决）");
+                return;
+            }
 
             // ── ① 排序：玩家家族优先（他被 AI 积压挤到队尾，就等于这条断链没修），同级**先提先裁** ──
             var live = new List<ClanMotionRecord>(pending);
@@ -522,17 +544,17 @@ namespace CalradiaRoundtable.Core
             });
 
             // ── ② 逐条裁决并**立即执行**（为什么必须执行，见 ExecuteMotion 注释）──
-            // ⚠️ **先裁、后清**（顺序不可颠倒）：本方法**只在会议窗口内跑**，若把"超时作废"排在裁决之前，
-            //    一条等了很久、**这次会议终于轮到**的动议会被**先作废掉**——那就永远轮不到它。
+            // ⚠️ **先裁、后清**（顺序不可颠倒）：本方法**每日跑一次**，若把"超时作废"排在裁决之前，
+            //    一条等了很久、**今天终于轮到**的动议会被**先作废掉**——那就永远轮不到它。
             var handled = new List<string>();
             int acted = 0;
             foreach (var m in live)
             {
-                if (acted >= MaxMotionsPerCouncil)
+                if (acted >= MaxMotionsPerSweep)
                 {
                     RoundtableDiagnostics.LogError(
-                        $"[立族·审批] {kingdom.Name} 本轮已达上限 {MaxMotionsPerCouncil} 条，"
-                        + $"余 {live.Count - acted} 条顺延至下次会议（防积压一次性爆发）");
+                        $"[立族·受理] {kingdom.Name} 本日已达上限 {MaxMotionsPerSweep} 条，"
+                        + $"余 {live.Count - acted} 条顺延至明日（防积压一次性爆发）");
                     break;
                 }
 

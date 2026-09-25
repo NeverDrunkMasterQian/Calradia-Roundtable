@@ -527,6 +527,28 @@ namespace CalradiaRoundtable.Core
                     StateManager.DailyUpdate(kingdom);
                 }
 
+                // 立族动议 · **受理**（2026-09-25 二次订正 · 用户裁决）：
+                // 动议**提出后满 `MotionApprovalDelayDays` 天**即由 AI 君主裁决（批准 / 否决，并**当场建族**），
+                // **不再等"御前会议窗口"**——实测会议节奏与动议完全脱节（和平期兜底会议 **84 天**；
+                // 战时也只在"开新战线 / 目标失效 / 大远征到期"才开会）⇒ 封臣提的动议
+                // **要么等过期、要么等几个月**。用户裁决：改为"提出后 3 天审批"。
+                // ⚠️ **红线 7 的修订**（不是被无视）：**AI 提议**仍只在会议窗口产出
+                //    （`RoundtableEngine.TriggerCouncil` → `ProduceAiMotions`），只有**受理**这一半挪到每日。
+                // ⚠️ 玩家是君主时由 `ResolvePendingMotions` 内部跳过——审批权在玩家手上，AI 不代行。
+                foreach (var kingdom in Kingdom.All)
+                {
+                    try
+                    {
+                        ClanFoundationEngine.ResolvePendingMotions(kingdom);
+                    }
+                    catch (Exception ex)
+                    {
+                        // 受理失败绝不能拖垮每日 tick（后面还有观测日志与其它王国要处理）
+                        RoundtableDiagnostics.LogError(
+                            $"[立族·受理] 异常（已忽略，不影响其余王国）：{ex.GetType().Name}: {ex.Message}");
+                    }
+                }
+
                 // 首帧重算完毕，后续战况驱动的圆桌会议恢复正常互动
                 if (_firstTickAfterLoad) _firstTickAfterLoad = false;
             }
