@@ -143,6 +143,23 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
+        /// **执行失败后回到"待批"**（2026-09-25 订正）——批文已下、但建族**没建成**
+        /// （`Found` 中止或抛异常）。
+        ///
+        /// ⚠️ **为什么不留在"已批准"**：那会变成一条**谁都不会再看的死批文**——`PendingFor` 只筛待批，
+        /// 于是君主与玩家都以为"批了却没动静"，且**永不重试**。
+        /// 回到待批 ⇒ 下次会议**重试**，并**受时效约束**（超期仍会被作废），不会无限重试。
+        /// </summary>
+        public static void Revert(ClanMotionRecord motion)
+        {
+            if (motion == null) return;
+            motion.Status = ClanMotionStatus.Pending;
+            motion.DecidedDay = 0;
+            motion.GrantedSettlementId = "";
+            motion.CostPaidInGold = false;
+        }
+
+        /// <summary>
         /// **一次性积压清理**（2026-09-25 订正 · 老档迁移）——把**所有非终态动议**
         /// （`Pending` ＋ 已批准但**从未执行**）标为 <see cref="ClanMotionStatus.Expired"/>。
         ///
