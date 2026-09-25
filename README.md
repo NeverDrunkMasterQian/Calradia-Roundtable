@@ -42,7 +42,7 @@
 | 项 | 值 |
 |---|---|
 | 模块 ID | `CalradiaRoundtable` |
-| 版本 | v1.2.1.0 |
+| 版本 | v1.2.1（模块 `<Version>` 仍为 `v1.2.0.0`，刻意不动） |
 | 游戏版本 | 骑马与砍杀2：霸主 v1.5.2 |
 | 前置 | Bannerlord.Harmony、Bannerlord.ButterLib、Bannerlord.UIExtenderEx、Mod Configuration Menu v5（下称"四前置"） |
 
@@ -241,7 +241,7 @@ Legitimate in the open, human in the dark.
 | Item | Value |
 |---|---|
 | Module ID | `CalradiaRoundtable` |
-| Version | v1.2.1.0 |
+| Version | v1.2.1 (module `<Version>` stays `v1.2.0.0` by design) |
 | Game version | Mount & Blade II: Bannerlord v1.5.2 |
 | Requirements | Bannerlord.Harmony, Bannerlord.ButterLib, Bannerlord.UIExtenderEx, Mod Configuration Menu v5 (the "four prerequisites") |
 
