@@ -780,7 +780,9 @@ namespace CalradiaRoundtable.Core
             /// <summary>战将档 —— 主模板 A（文化近战/骑兵取向）；装备复刻本文化的 **步兵 / 骑兵** 顶级兵。</summary>
             Vanguard = 0,
 
-            /// <summary>游侠档 —— 模板 B 弓手统领（弓弩投掷拉满）；装备复刻本文化的 **骑兵 / 弓骑兵** 顶级兵。</summary>
+            /// <summary>游侠档 —— 装备复刻本文化的 **骑兵 / 弓骑兵 / 弓箭手** 顶级兵；
+            /// **技能模板随装备类别选**（远程类 → 模板 B 弓手统领；近战类 → 主模板 A，
+            /// 见 <see cref="PickTemplateForRole"/>，2026-09-25 订正）。</summary>
             Ranger = 1,
 
             /// <summary>总管档 —— 模板 C 内政总管（文治拉满、战力仅基础值）；装备复刻本文化的 **弓骑兵 / 弓箭手** 顶级兵。</summary>
@@ -1658,7 +1660,15 @@ namespace CalradiaRoundtable.Core
             for (int i = 0; i < CustomNpcCount; i++)
             {
                 var role = (NpcRole)(i % 3);                    // 0 战将 / 1 游侠 / 2 总管
-                string templateId = templateIds[Math.Min(i, templateIds.Length - 1)];
+
+                // ⚠️ **2026-09-25 订正：先定"装备"、再按装备类别定"技能模板"**。
+                //   旧版按 `i` 死绑模板（0→主模板 / 1→弓手模板 / 2→总管模板），于是"游侠档"
+                //   **凡是复刻到近战兵（如骑兵）就会出现技能与装备脱钩**：用户 2026-09-25 截图取证 —
+                //   阿塞莱那次"统帅档"复刻 `aserai_vanguard_faris`（骑兵 / 骑枪），模板却仍是
+                //   `spare_ranged`（弓 210）⇒ 百科上"弓 158 ＋ 长杆 186 同时虚高"、"挂着满弓术却抱骑枪"。
+                //   ⇒ 现在**模板跟着本档实际复刻的兵种类别走**（见 <see cref="PickTemplateForRole"/>）。
+                var troop = PickTopTroopForRole(culture, role, usedTroopIds);
+                string templateId = PickTemplateForRole(role, troop, templateIds);
 
                 try
                 {
@@ -1691,7 +1701,9 @@ namespace CalradiaRoundtable.Core
                     SettleNpcInSettlement(hero, settlement);  // 有地址、能被对话/宴请等按聚落取到
                     RenameHeroByCulture(hero, culture);       // ⚠️ 必须紧跟 Culture 覆盖：取名只认 hero.Culture
                     MarkKnownToPlayer(hero);                  // ⚠️ 必须排在取名之后（会发生成一条带名字的快讯）；漏了则家族详情页**只有名字没有头像**（见方法注释）
-                    AssignNpcEquipment(hero, culture, role, usedTroopIds);  // 复刻本文化顶级兵种装备（三档尽量不撞款）
+                    // 复刻本文化顶级兵种装备（三档尽量不撞款）——**传入上面已选定的兵种**，
+                    // 避免重挑一次（也让"技能模板按该兵类别选"与"实装装备"必然同源）。
+                    AssignNpcEquipment(hero, culture, role, usedTroopIds, troop);
 
                     list.Add(hero);
 
@@ -1875,6 +1887,40 @@ namespace CalradiaRoundtable.Core
             return new[] { main, ranger, steward };
         }
 
+        /// <summary>
+        /// **本档该用哪套技能模板**（**2026-09-25 订正 · 用户实机截图取证**）。
+        ///
+        /// 口径：**模板跟着"本档实际复刻的兵种类别"走**，把"技能取向 ↔ 装备取向"钉死：
+        ///   · **远程类**（`Ranged` / `HorseArcher`）⇒ 模板 B（弓手统领：弓 210 / 弩 180 / 投掷 150）；
+        ///   · **近战类**（`Infantry` / `Cavalry`）⇒ 该文化**主模板 A**（战技三项 100 / 骑术 100 / 弓 10）；
+        ///   · **总管档** ⇒ 恒模板 C（文治 210 ＋ 弓弩 100 基础战斗，§4 口径不变）；
+        ///   · 兵种取不到（理论不发生）⇒ 退回"按下标取"的旧口径（战将→主 / 游侠→弓手）。
+        ///
+        /// ⚠️ **反例（就是这条要消灭的错配）**：用户 2026-09-25 截图 —— 阿塞莱"统帅档"复刻的是
+        /// `aserai_vanguard_faris`（**骑兵** 31 级 / 主手骑枪），模板却仍按下标取到 `spare_ranged`
+        /// （**弓 210**）⇒ 百科上"弓 158 ＋ 长杆 186 同时虚高"、"挂着满弓术却抱骑枪"。
+        ///
+        /// ⚠️ **本订正不动** <see cref="RoleTroopClassPreference"/>（装备取向仍是用户 2026-09-21 口述那套），
+        /// 只让**技能模板随装备类别选**——用户口径："顶级兵是骑兵 ⇒ 就该是骑兵的取向"。
+        /// ⚠️ 已知取舍：骑兵文化下"战将（步兵）"与"统帅（骑兵）"会**共用主模板 A**（技能数值相同）。
+        /// 要彻底区分，需另立一套"骑兵统领"加点（新数值须由用户给，见加点表 §0 的 Σ 口径）。
+        /// </summary>
+        private static string PickTemplateForRole(NpcRole role, CharacterObject troop, string[] templateIds)
+        {
+            string main = templateIds != null && templateIds.Length > 0 ? templateIds[0] : FallbackTemplateId;
+            string ranged = templateIds != null && templateIds.Length > 1 ? templateIds[1] : main;
+            string steward = templateIds != null && templateIds.Length > 2 ? templateIds[2] : main;
+
+            if (role == NpcRole.Steward) return steward;                    // 总管 = 文治模板（不变）
+
+            if (troop == null)                                              // 理论不发生（选兵失败另有回落）
+                return role == NpcRole.Vanguard ? main : ranged;
+
+            var cls = troop.GetFormationClass();
+            bool rangedGear = cls == FormationClass.Ranged || cls == FormationClass.HorseArcher;
+            return rangedGear ? ranged : main;
+        }
+
         /// <summary>取模板 id：对象不存在（XML 未注册 / 未部署 / 加载顺序被吞）时返回 null，由调用方决定回落。</summary>
         private static string ResolveTemplateId(string candidateId)
         {
@@ -1992,13 +2038,19 @@ namespace CalradiaRoundtable.Core
         /// **三层回落**（绝不让人裸奔）：兵种复刻 → <see cref="AssignNpcEquipmentFromCompanionRoster"/>
         /// → 模板自带装备。
         /// </summary>
+        /// <param name="presetTroop">
+        /// **调用方已经选定的兵种**（2026-09-25 订正新增）——传进来即复用，不再重挑。
+        /// 由 <see cref="InjectCustomNpcs"/> 在造人**之前**先挑（因为**技能模板要按它的类别选**，
+        /// 见 <see cref="PickTemplateForRole"/>），从而保证"技能模板"与"实装装备"**同源**。
+        /// </param>
         private static void AssignNpcEquipment(Hero hero, CultureObject culture, NpcRole role,
-                                              HashSet<string> usedTroopIds)
+                                              HashSet<string> usedTroopIds,
+                                              CharacterObject presetTroop = null)
         {
             if (hero == null) return;
             try
             {
-                var troop = PickTopTroopForRole(culture, role, usedTroopIds);
+                var troop = presetTroop ?? PickTopTroopForRole(culture, role, usedTroopIds);
                 if (troop == null)
                 {
                     RoundtableDiagnostics.LogError(
