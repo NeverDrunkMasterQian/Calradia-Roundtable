@@ -99,5 +99,15 @@ namespace CalradiaRoundtable.Models
 
         /// <summary>已否决 —— 动议作废，家族会议**可再次提出**（§3.5，不设冷却）。</summary>
         public const int Rejected = 2;
+
+        /// <summary>
+        /// **过期作废**（2026-09-25 订正 · 只追加，不改既有值）——超时无人裁决，或
+        /// **历史积压一次性清理**（见 `ClanMotionRegistry.PurgeBacklog`）时落入此态。
+        ///
+        /// ⚠️ 与 <see cref="Rejected"/> **必须分开**：那一条的语义是"**君主不准**"，
+        /// 这一条的语义是"**没人来得及裁 / 存量作废**"。混成一个值，日志与事后追溯就分不清
+        /// "被否决"与"掉在缝里"——而这两者的责任方完全不同。
+        /// </summary>
+        public const int Expired = 3;
     }
 }

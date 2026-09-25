@@ -127,6 +127,57 @@ namespace CalradiaRoundtable.Core
             motion.CostPaidInGold = approved && costPaidInGold;
         }
 
+        /// <summary>
+        /// **标记过期作废**（2026-09-25 订正）——动议提出后超过时效仍无人裁决。
+        ///
+        /// ⚠️ 与 <see cref="Decide"/>（否决）**语义不同、必须分开记**：那一条是"**君主不准**"，
+        /// 这一条是"**没人裁**"。写成一个值，日后追溯就分不清是该找君主还是该找流程。
+        /// </summary>
+        public static void Expire(ClanMotionRecord motion, int day)
+        {
+            if (motion == null || !motion.IsPending) return;
+            motion.Status = ClanMotionStatus.Expired;
+            motion.DecidedDay = day;
+            motion.GrantedSettlementId = "";
+            motion.CostPaidInGold = false;
+        }
+
+        /// <summary>
+        /// **一次性积压清理**（2026-09-25 订正 · 老档迁移）——把**所有非终态动议**
+        /// （`Pending` ＋ 已批准但**从未执行**）标为 <see cref="ClanMotionStatus.Expired"/>。
+        ///
+        /// ⚠️ **为什么必须做**：修复前 AI 侧"自批不执行"（`Found()` 全仓只有一个调用点），
+        /// 动议只进不出、积到数百条（2026-09-25 实测 342 条）。存量若不清，修复后第一次会议
+        /// 会把它们**集体批准并执行** ⇒ 一瞬间凭空冒出几百个家族。
+        ///
+        /// ⚠️ **只清存量、不拦新增**：调用方须以存档标记保证**只跑一次**
+        /// （见 `RoundtableBehavior` 的 `calradia_roundtable_motionpurge_v1`）；否则每次读档
+        /// 都会把修复后**新提的正常动议**一并作废。
+        ///
+        /// ⚠️ 已真正执行过的立族记录不受影响：那一份在 <see cref="ClanFoundationRegistry"/>（账本）。
+        /// </summary>
+        /// <param name="day">清理日（裁决日）。</param>
+        /// <param name="pending">清掉的**待批**条数。</param>
+        /// <param name="approved">清掉的**已批准未执行**条数。</param>
+        public static void PurgeBacklog(int day, out int pending, out int approved)
+        {
+            pending = 0;
+            approved = 0;
+
+            foreach (var m in Motions)
+            {
+                if (m == null) continue;
+                if (m.IsPending) pending++;
+                else if (m.Status == ClanMotionStatus.Approved) approved++;
+                else continue;   // 已否决 / 已过期：不重复计数
+
+                m.Status = ClanMotionStatus.Expired;
+                m.DecidedDay = day;
+                m.GrantedSettlementId = "";
+                m.CostPaidInGold = false;
+            }
+        }
+
         /// <summary>落盘出口（唯一）——`RoundtableBehavior.SyncData` 写存档时取这一份。</summary>
         public static List<ClanMotionRecord> Snapshot() => new List<ClanMotionRecord>(Motions);
 

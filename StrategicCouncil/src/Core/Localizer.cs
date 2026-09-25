@@ -710,6 +710,17 @@ namespace CalradiaRoundtable.Core
             ["motion_done_approved_gold"] = "已批准立族：{0} 的动议过关，封地定为「{1}」，主家出 {2} 第纳尔立族钱。",
             ["motion_done_rejected"] = "已否决 {0} 的立族动议：作废，族中可再提。",
             ["motion_exec_failed"] = "立族动议已批准，但建族执行失败（已整段回滚，未产生新家族）——详情见日志。",
+
+            // ── **AI 君主受理玩家动议**的播报（2026-09-25 订正）────────────────────
+            // 背景：玩家是**封臣**时，他家的立族动议由 AI 君主在御前会议受理并**当场执行**。
+            // 结果必须回到玩家眼前——否则"提了没人管"的观感照旧（旧版连一条日志都没有，
+            // 动议永远停在待批，实测两条：player_faction_26481_6 / player_faction_26489_8）。
+            ["motion_ruler_approved_fief"] = "已批准立族：{0} 准你家拆出自家封地「{1}」，新族已立（主家出地、不出钱）。",
+            ["motion_ruler_approved_gold"] = "已批准立族：{0} 授封地「{1}」，你家向新族输纳 {2} 第纳尔立族钱，新族已立。",
+            ["motion_ruler_rejected"] = "已否决立族：{0} 驳回了你家的立族动议（{1}）——动议作废，族中可再提。",
+            ["motion_reason_no_ruler_fief"] = "君主名下没有可划拨的封地",
+            ["motion_ruler_expired"] = "立族动议已自动作废：第 {0} 天提出、逾 {1} 天无人裁决——族中可再提（不设冷却）。",
+            ["motion_purge_notice"] = "立族动议已按新规则清理：你先前提出的动议属历史积压，已作废；请在家族会议重新提议。",
         };
 
         private static readonly Dictionary<string, string> En = new Dictionary<string, string>
@@ -1389,6 +1400,12 @@ namespace CalradiaRoundtable.Core
             ["motion_done_approved_gold"] = "Founding approved: the motion from {0} passes, with {1} as its fief, and the main house pays {2} denars of founding money.",
             ["motion_done_rejected"] = "The founding motion from {0} is rejected and void; the clan may raise it again.",
             ["motion_exec_failed"] = "The founding motion was approved, but the founding itself failed (fully rolled back; no new clan was created) - see the log for details.",
+            ["motion_ruler_approved_fief"] = "Founding approved: {0} lets your house split off its own holding \"{1}\" - the new clan is founded (your house gives land and pays nothing).",
+            ["motion_ruler_approved_gold"] = "Founding approved: {0} grants \"{1}\" as the fief, your house endows the new clan with {2} denars of founding money, and the new clan is founded.",
+            ["motion_ruler_rejected"] = "Founding rejected: {0} has turned down your house's founding motion ({1}) - it is void, and your clan may raise it again.",
+            ["motion_reason_no_ruler_fief"] = "the ruler holds no holding free to grant",
+            ["motion_ruler_expired"] = "The founding motion has lapsed: raised on day {0} and left unrulled for {1} days - your clan may raise it again (no cooldown).",
+            ["motion_purge_notice"] = "Founding motions were purged under the new rules: your earlier motion was legacy backlog and is now void. Please raise it again in the clan meeting.",
         };
 
         // ── 语言判定：由 MOD 自己的语言旋钮控制（2026-09-13 定案）──────────────

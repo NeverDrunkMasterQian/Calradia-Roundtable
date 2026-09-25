@@ -72,7 +72,22 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         private const string ClanFoundKey = "calradia_roundtable_clanfound_v1";
 
+        /// <summary>
+        /// **立族动议积压清理**的存档标记（2026-09-25 订正 · 老档迁移）。
+        ///
+        /// 自成一份的理由同 <see cref="ClanMotionKey"/>（不碰已注册类型、旧存档零影响）。
+        /// **为什么需要一个布尔标记**：修复前 AI 侧"自批不执行"（`Found()` 全仓只有一个调用点），
+        /// 动议只进不出、积到数百条（2026-09-25 实测 342 条）。存量若不清，修复后第一次会议会把
+        /// 它们**集体批准并执行** ⇒ 一瞬间凭空冒出几百个家族。清理必须**只跑一次**——不能每次读档都清，
+        /// 否则会把修复后**新提的正常动议**一并作废。
+        /// 旧存档无此 key ⇒ false ⇒ **跑一次清理**（正是"存量"该有的行为）。
+        /// </summary>
+        private const string MotionPurgeKey = "calradia_roundtable_motionpurge_v1";
+
         private bool _firstTickAfterLoad = true;
+
+        /// <summary>积压清理是否已做过（经 <see cref="MotionPurgeKey"/> 落盘；**只跑一次**）。</summary>
+        private bool _motionPurgeDone;
 
         public override void RegisterEvents()
         {
@@ -143,6 +158,10 @@ namespace CalradiaRoundtable.Core
                     // 立族记录（2026-09-21 · P3b）：只是账本（不参与判定），照常落盘以便事后追溯。
                     var foundations = ClanFoundationRegistry.Snapshot();
                     dataStore.SyncData(ClanFoundKey, ref foundations);
+
+                    // 积压清理标记（2026-09-25 订正）：必须落盘，否则"只跑一次"约束在存读档后失效
+                    // ⇒ 读档又会把**修复后新提的正常动议**清掉。见 MotionPurgeKey 注释。
+                    dataStore.SyncData(MotionPurgeKey, ref _motionPurgeDone);
                 }
                 else
                 {
@@ -178,6 +197,10 @@ namespace CalradiaRoundtable.Core
                     ClanFoundationRegistry.ApplySnapshot(foundations);
                     if (foundations != null && foundations.Count > 0)
                         RoundtableDiagnostics.LogError($"[存档] 已恢复 {foundations.Count} 条立族记录");
+
+                    // 积压清理标记（2026-09-25 订正）：**本体在"读档后首个 tick"执行**（那里才有可用的
+                    // 战役时间），这里只把标记取回来。旧存档无此 key ⇒ false ⇒ 跑一次清理。见 MotionPurgeKey。
+                    dataStore.SyncData(MotionPurgeKey, ref _motionPurgeDone);
                 }
             }
             catch (Exception ex)
@@ -422,6 +445,31 @@ namespace CalradiaRoundtable.Core
                     // 家族页/百科的"信息受限"自愈：老档里已立好的定制 NPC 也要补上"玩家已知悉"，
                     // 否则家族详情页永远只有名字、没有头像（㉜②）
                     ClanFoundationEngine.HealInjectedNpcKnowledge();
+
+                    // 立族动议**积压一次性清理**（2026-09-25 订正 · 只跑一次，标记见 MotionPurgeKey）。
+                    // ⚠️ 放在这里而不是 SyncData 里：清理要写"裁决日"，读档期取战役时间不安全
+                    //    （此时 `CampaignTime` 未必已恢复完）；而本块正是既有的"读档后首个 tick"自愈位。
+                    // ⚠️ 必须清**存量**：修复前 AI 侧"自批不执行"，存量积到数百条（实测 342 条），
+                    //    不清则下次会议会集体批准并执行 ⇒ 一瞬间凭空冒出几百个家族。
+                    if (!_motionPurgeDone)
+                    {
+                        bool playerHadMotion = ClanMotionRegistry.All.Any(
+                            m => m != null && m.IsPending && m.IsFromPlayerClan);
+
+                        ClanMotionRegistry.PurgeBacklog(RoundtableEngine.CurrentDay,
+                            out int purgedPending, out int purgedApproved);
+                        _motionPurgeDone = true;
+
+                        if (purgedPending + purgedApproved > 0)
+                            RoundtableDiagnostics.LogError(
+                                $"[立族·积压清理] 一次性迁移完成：作废 {purgedPending + purgedApproved} 条历史动议"
+                                + $"（待批 {purgedPending} / 已批准未执行 {purgedApproved}）"
+                                + $"｜裁决日 {RoundtableEngine.CurrentDay}"
+                                + "｜口径：修复前 AI 侧自批不执行（Found 无调用点），存量不清会在下次会议集体爆发");
+
+                        if (playerHadMotion)
+                            RoundtableDiagnostics.Notify(Localizer.Get("motion_purge_notice"));
+                    }
                 }
 
                 // 分封圆桌（变更案 §2）：据点易主 diff → 排期竞标，并处理进行中的竞标与贷款还款

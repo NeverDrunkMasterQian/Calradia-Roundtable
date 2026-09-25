@@ -70,6 +70,31 @@ namespace CalradiaRoundtable.Core
         public const int SourceOfferFiefMinFiefs = 3;
 
         /// <summary>
+        /// **动议时效**（2026-09-25 订正）：动议提出后超过本天数仍无人裁决 ⇒ **超时作废**。
+        ///
+        /// 口径来自用户裁决（2026-09-25）：**10 个游戏日**（约 1/8 年）。理由：家族会议的决定
+        /// 只该在**下一次**御前会议被处理；长期挂着说明该国根本没开会再议，留着只会变成积压
+        /// （修复前实测积压 342 条）。作废后族中可随时重提（不设冷却，同 §3.5）。
+        /// </summary>
+        private const int MotionExpiryDays = 10;
+
+        /// <summary>
+        /// **每次会议每国的裁决上限**（2026-09-25 订正）：一次会议最多裁决并执行这么多条动议。
+        ///
+        /// 口径来自用户裁决（2026-09-25）：**2 条**。防的是"积压一次性爆发"——若一次会议把
+        /// 几百条存量全批下去，世界上会凭空冒出几百个家族。
+        /// </summary>
+        private const int MaxMotionsPerCouncil = 2;
+
+        /// <summary>
+        /// **君主划地后必须自留的封地数**（2026-09-25 订正）：钱轨下君主从自己名下划地，
+        /// 划完至少还要留这么多块——否则"为了给别人立族，把自己变成无地家族"，
+        /// 与 §4.9 C-1（必须给原家族留一块）的立意正好相反。
+        /// ⚠️ 划不出 ⇒ 动议**否决**，不再记"已批准（封地未定，待执行时补选）"——执行侧没有"补选"这一步。
+        /// </summary>
+        private const int RulerFiefKeepMin = 1;
+
+        /// <summary>
         /// AI 准入判据的**求值结果**——把"算过什么值"一并带出来。
         ///
         /// 为什么不让判据只返回 `bool`（**红线 4：日志必须打印真正算出的数**）：
@@ -372,6 +397,17 @@ namespace CalradiaRoundtable.Core
             if (!ClanMeetingEngine.Enabled) return;   // 关态零新增（口径 8）
             if (kingdom == null || isReload) return;  // 读档首帧只重算，不算会议窗口
 
+            // ① **产出**：评估判据 → 挑一个 AI 家族产出动议（候选里**不含玩家家族**，见 ProduceAiPropose）；
+            // ② **受理**：结算**别的来源**留下的待批动议——**玩家（封臣）提的立族请求就在这里被 AI 君主受理**
+            //    （2026-09-25 订正：修复前这一步根本不存在，玩家封臣的动议永远停在"待批"）。
+            //    ⚠️ 玩家是**君主**时 ② 内部直接跳过：审批权在玩家手上，AI 不代行。
+            ProduceAiPropose(kingdom);
+            ResolvePendingMotions(kingdom);
+        }
+
+        /// <summary>AI 侧的**动议产出**（<see cref="ProduceAiMotions"/> 的第 ① 步）。</summary>
+        private static void ProduceAiPropose(Kingdom kingdom)
+        {
             var verdict = EvaluateAiPropose(kingdom);
 
             // 红线 4：打印**真正算出的**判据值，并标明命中的是规模还是战局维（§6.3 的验收要求）
@@ -421,13 +457,178 @@ namespace CalradiaRoundtable.Core
                 bool payInGold = string.IsNullOrEmpty(offered);
                 string fiefId = payInGold ? PickRulerFief(kingdom) : offered;
 
+                // 2026-09-25 订正：钱轨**划不出地就否决**。旧版记为"已批准（封地未定，待执行时补选）"——
+                // 但执行侧根本没有"补选"这一步（`Found` 拿到 null 封地只能中止）⇒ 那只是一纸空头批文，
+                // 也正是 354 条"自批通过"里一批无地批文的来源。
+                if (string.IsNullOrEmpty(fiefId))
+                {
+                    ClanMotionRegistry.Decide(motion, false, null, day);
+                    RoundtableDiagnostics.LogError(
+                        $"[立族·审批] {kingdom.Name} 的 AI 君主**否决**动议 {motion.Id}"
+                        + $"｜来源 {source.Name}｜**钱轨**但君主名下无可划拨的封地"
+                        + $"（须自留 ≥ {RulerFiefKeepMin} 块）｜**否决**");
+                    return;
+                }
+
                 ClanMotionRegistry.Decide(motion, true, fiefId, day, payInGold);
                 RoundtableDiagnostics.LogError(
                     $"[立族·审批] {kingdom.Name} 的 AI 君主自批通过动议 {motion.Id}"
-                    + $"｜授封地 {(string.IsNullOrEmpty(fiefId) ? "（未定，待执行时补选）" : fiefId)}"
+                    + $"｜授封地 {fiefId}"
                     + $"｜**代价轨 {(payInGold ? $"主家出钱 {SourceSupportGold}" : "主家出地（准其拆）")}**"
-                    + "｜**待执行**");
+                    + "｜**执行建族**");
+                ExecuteMotion(kingdom, motion, fiefId, payInGold);
             }
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  两级链第二级 · **AI 君主受理待批动议**（2026-09-25 订正 · 补齐断链）
+        // ══════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// **AI 君主受理待批动议**——两级链第二级在"非玩家君主"一侧的落地。
+        ///
+        /// ⚠️ **为什么必须有**（2026-09-25 实测断链）：修复前，AI 侧唯一的裁决点是
+        /// <see cref="ProduceAiPropose"/> 里那句"自己产、自己批"，而它挑源家族时**显式跳过
+        /// `Clan.PlayerClan`**；玩家侧的审批界面又要 `IsPlayerRuler` 才出现（`PrivyCouncilUI`
+        /// 的「待批动议」项）⇒ **玩家（封臣）提的立族动议没有任何审批者**，永远停在"待批"
+        /// （实测 `player_faction_26481_6` / `player_faction_26489_8`，提案日 26481 与 26489）。
+        ///
+        /// 受理口径（用户 2026-09-25 裁决）：
+        ///   · **玩家是该国君主时一律不介入**——审批权在玩家手上，AI 不得代行；
+        ///   · **超时作废**：提案日距今 &gt; <see cref="MotionExpiryDays"/> ⇒ 标为过期
+        ///     （**不是"否决"**：没人裁与君主不准，责任方不同，故状态分开记）；
+        ///   · **每国每次至多裁决 <see cref="MaxMotionsPerCouncil"/> 条**，其余顺延下次会议；
+        ///   · **玩家家族的动议优先**——否则 AI 的历史积压会把玩家的请求一直挤在队尾；
+        ///   · **地轨**：准其拆（主家出地、不出钱）；**钱轨**：君主划得出地才批，划不出**否决**。
+        ///
+        /// ⚠️ **红线 7**：仍然只搭已有会议的顺风车（由 <see cref="ProduceAiMotions"/> 调用），不新增触发源。
+        /// </summary>
+        private static void ResolvePendingMotions(Kingdom kingdom)
+        {
+            if (!ClanMeetingEngine.Enabled) return;                // 关态零新增（口径 8）
+            if (kingdom == null) return;
+            if (RoundtableEngine.IsPlayerRuler(kingdom)) return;   // 审批权在玩家手上，AI 不代行
+
+            int day = RoundtableEngine.CurrentDay;
+            var pending = ClanMotionRegistry.PendingFor(kingdom);
+            if (pending.Count == 0) return;
+
+            // ── ① 超时作废：**不受条数上限约束**——清账不是裁决，攒着只会继续积压 ──
+            var live = new List<ClanMotionRecord>();
+            foreach (var m in pending)
+            {
+                int age = day - m.ProposedDay;
+                if (age > MotionExpiryDays)
+                {
+                    ClanMotionRegistry.Expire(m, day);
+                    RoundtableDiagnostics.LogError(
+                        $"[立族·审批] {kingdom.Name} 的动议 {m.Id} **超时作废**"
+                        + $"｜来源 {ClanMotionRegistry.ResolveClan(m.SourceClanId)?.Name}"
+                        + $"｜提案日 {m.ProposedDay}（距今 {age} 天 > 时效 {MotionExpiryDays} 天）"
+                        + "｜族中可再提，不设冷却");
+                    if (m.IsFromPlayerClan)
+                        RoundtableDiagnostics.Notify(
+                            Localizer.Get("motion_ruler_expired", m.ProposedDay, MotionExpiryDays));
+                    continue;
+                }
+                live.Add(m);
+            }
+            if (live.Count == 0) return;
+
+            // ── ② 排序：玩家家族优先（他被 AI 积压挤到队尾，就等于这条断链没修），同级先提先裁 ──
+            live.Sort((a, b) =>
+            {
+                int mine = (b.IsFromPlayerClan ? 1 : 0).CompareTo(a.IsFromPlayerClan ? 1 : 0);
+                return mine != 0 ? mine : a.ProposedDay.CompareTo(b.ProposedDay);
+            });
+
+            // ── ③ 逐条裁决并**立即执行**（为什么必须执行，见 ExecuteMotion 注释）──
+            int acted = 0;
+            foreach (var m in live)
+            {
+                if (acted >= MaxMotionsPerCouncil)
+                {
+                    RoundtableDiagnostics.LogError(
+                        $"[立族·审批] {kingdom.Name} 本轮已达上限 {MaxMotionsPerCouncil} 条，"
+                        + $"余 {live.Count - acted} 条顺延至下次会议（防积压一次性爆发）");
+                    return;
+                }
+
+                var source = ClanMotionRegistry.ResolveClan(m.SourceClanId);
+                bool payInGold = string.IsNullOrEmpty(m.OfferedSettlementId);
+                string fiefId = payInGold ? PickRulerFief(kingdom) : m.OfferedSettlementId;
+
+                if (string.IsNullOrEmpty(fiefId))
+                {
+                    ClanMotionRegistry.Decide(m, false, null, day);
+                    RoundtableDiagnostics.LogError(
+                        $"[立族·审批] {kingdom.Name} 的 AI 君主**否决**动议 {m.Id}"
+                        + $"｜来源 {source?.Name}｜**钱轨**但君主名下无可划拨的封地"
+                        + $"（须自留 ≥ {RulerFiefKeepMin} 块）｜**否决**"
+                        + (m.IsFromPlayerClan ? "｜**玩家家族所提**" : ""));
+                    if (m.IsFromPlayerClan)
+                        RoundtableDiagnostics.Notify(Localizer.Get("motion_ruler_rejected",
+                            kingdom.Name, Localizer.Get("motion_reason_no_ruler_fief")));
+                    acted++;
+                    continue;
+                }
+
+                ClanMotionRegistry.Decide(m, true, fiefId, day, payInGold);
+                RoundtableDiagnostics.LogError(
+                    $"[立族·审批] {kingdom.Name} 的 AI 君主自批通过动议 {m.Id}"
+                    + $"｜来源 {source?.Name}｜随迁 {m.MemberIds.Count} 人｜授封地 {fiefId}"
+                    + $"｜**代价轨 {(payInGold ? $"主家出钱 {SourceSupportGold}" : "主家出地（准其拆）")}**"
+                    + "｜**执行建族**"
+                    + (m.IsFromPlayerClan ? "｜**玩家家族所提**" : ""));
+                ExecuteMotion(kingdom, m, fiefId, payInGold);
+                acted++;
+            }
+        }
+
+        /// <summary>
+        /// **AI 裁决后的执行**——`Found()` 的**第二个调用点**（第一个是玩家审批界面
+        /// `ClanMotionUI.DecideApprove`）。
+        ///
+        /// ⚠️ **为什么必须有**：修复前 `Found()` 全仓**只有一个调用点**（玩家界面），而 AI 那一路
+        /// 只 `Decide()` 一句就写"待执行" ⇒ **354 条自批全是空头批文、一条家族都没建出来**
+        /// （实测 `[立族·成立]` 自 2026-09-21 起归零，而动议积到 342 条）。
+        ///
+        /// 执行失败的处置与玩家路径一致：`Found` 内部**整段回滚**、批文**不撤回**（审批与执行是两件事），
+        /// 但**必须留痕**；来源是玩家家族时**同时告知玩家**——否则又是"点了没反应"。
+        /// </summary>
+        private static void ExecuteMotion(Kingdom kingdom, ClanMotionRecord motion, string fiefId, bool payInGold)
+        {
+            var fief = Settlement.All.FirstOrDefault(s => s != null && s.StringId == fiefId);
+            if (fief == null)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[立族·成立] 中止：动议 {motion.Id} 的封地 {fiefId} 解析不到——**未执行**"
+                    + "（批文保留，且**不静默改授别的封地**）");
+                if (motion.IsFromPlayerClan) RoundtableDiagnostics.Notify(Localizer.Get("motion_exec_failed"));
+                return;
+            }
+
+            bool ok = false;
+            try
+            {
+                ok = Found(kingdom, motion, fief, payInGold);
+            }
+            catch (Exception ex)
+            {
+                // Found 内部已回滚；这里兜住"连回滚都抛"的极端情况，绝不冒泡进会议主流程
+                RoundtableDiagnostics.LogError(
+                    $"[立族·成立] 执行异常（Found 内部应已回滚）：{ex.GetType().Name}: {ex.Message}");
+            }
+
+            // AI 家族的成立不必逐个打扰玩家（会议播报会带出）；只有**玩家自己提的**才必须回报。
+            if (!motion.IsFromPlayerClan) return;
+
+            string fiefName = fief.Name?.ToString() ?? fiefId;
+            RoundtableDiagnostics.Notify(ok
+                ? (payInGold
+                    ? Localizer.Get("motion_ruler_approved_gold", kingdom.Name, fiefName, SourceSupportGold)
+                    : Localizer.Get("motion_ruler_approved_fief", kingdom.Name, fiefName))
+                : Localizer.Get("motion_exec_failed"));
         }
 
         /// <summary>
@@ -457,7 +658,10 @@ namespace CalradiaRoundtable.Core
         private static string PickRulerFief(Kingdom kingdom)
         {
             var ruler = kingdom?.RulingClan?.Fiefs?.Where(s => s != null && (s.IsTown || s.IsCastle)).ToList();
-            if (ruler != null && ruler.Count > 0)
+            // 2026-09-25 订正：**划完仍须自留 <see cref="RulerFiefKeepMin"/> 块**——君主只剩一座城时，
+            // 不该为了给别人立族而把自己变成无地家族（用户 2026-09-25 指出的场景）。
+            // 划不出 ⇒ 返回空串 ⇒ 调用方**否决**动议（不写空头批文）。
+            if (ruler != null && ruler.Count > RulerFiefKeepMin)
             {
                 ruler.Sort((a, b) => string.CompareOrdinal(a.StringId, b.StringId));
                 return ruler[0].StringId;
