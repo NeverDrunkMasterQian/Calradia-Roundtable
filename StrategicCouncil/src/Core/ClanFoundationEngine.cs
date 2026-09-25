@@ -1698,24 +1698,33 @@ namespace CalradiaRoundtable.Core
                         template, settlement, newClan, null, CustomNpcAge);
                     if (hero == null) continue;
 
-                    // ⚠️ **必须立刻激活**（2026-09-21 修，见 ㉝）：`HeroCreator.CreateSpecialHero`
-                    //    造出的 Hero 停在 `CharacterStates.NotSpawned`（`Hero` 构造函数给的默认值，
-                    //    只有 `ChangeState` 能改），而**家族页的成员列表过滤 `!IsNotSpawned`**
-                    //    （`KingdomClanItemVM.Refresh`：`Clan.Heroes.Where(h => !h.IsDisabled
-                    //    && !h.IsNotSpawned && h.IsAlive && !h.IsChild)`）⇒ 不激活就是
-                    //    "人在家族里、却不算成员"：王国页该家族成员数永远只有族长那 1 人。
-                    //    放最前面：后面几步（取名 / 已知悉 / 装备）都希望他已是"活人"。
-                    if (hero.IsNotSpawned) hero.ChangeState(Hero.CharacterStates.Active);
+                    // ⚠️⚠️ **2026-09-25 顺序订正（用户指正 · 反编译实证）**：
+                    //    `ChangeState(Active)` **不是**"本地改个标志位"——反编译 `Hero.ChangeState`：
+                    //      · `_clan?.OnHeroChangedState(this, heroState)`（**家族侧**）
+                    //      · `Campaign.Current.CampaignObjectManager.HeroStateChanged(this, heroState)`（**对象管理器侧**）
+                    //      · `case Active: CampaignEventDispatcher.Instance.OnHeroActivated(this, heroState)`（**全局事件广播**）
+                    //    ⇒ 它等于**向整个世界宣告"此人已就位"**。旧版把它放在**造人后的第一步**，于是原生各方
+                    //    收到的是"**文化＝模板占位(empire)、名字＝模板名、装备＝模板自带、性格＝0**"的半成品；
+                    //    而此后我们再改文化 / 外观 / 名字 / 装备时**再没有任何事件通知**（原生缓存 / 百科 / 家族 VM
+                    //    不会刷新）⇒ 这正是"名字与文化对不上、面板数据看着怪、家族页异常"这类症状**反复出现**的机制来源。
+                    //    ⇒ 现在**把激活挪到最后**（本段末尾），使**一次广播就是一个成品**。
+                    //    ⚠️ 唯一硬约束仍是"**玩家打开家族页之前必须已激活**"（家族页过滤 `!IsNotSpawned`，见 ㉝）——
+                    //    本方法是同一个调用里跑完，天然满足 ✓。
+                    //    ⚠️ 残留（原生不可控）：`CreateSpecialHero` 内部就会 `hero.Clan = clan` 并派发家族级通知，
+                    //    那一次广播时他仍是半成品——那一段在原生内部，MOD 无法延后。
 
                     hero.Culture = culture ?? hero.Culture;   // 幂等保险
                     ApplyCultureAppearance(hero, culture);    // 外貌绑文化：模板里的脸 key 只算占位，这里按母家文化重设
                     ApplyFounderTraits(hero, usedTraitCombos); // 三正两负随机；否则性格全 0、且三人会同质
-                    SettleNpcInSettlement(hero, settlement);  // 有地址、能被对话/宴请等按聚落取到
                     RenameHeroByCulture(hero, culture);       // ⚠️ 必须紧跟 Culture 覆盖：取名只认 hero.Culture
-                    MarkKnownToPlayer(hero);                  // ⚠️ 必须排在取名之后（会发生成一条带名字的快讯）；漏了则家族详情页**只有名字没有头像**（见方法注释）
                     // 复刻本文化顶级兵种装备（三档尽量不撞款）——**传入上面已选定的兵种**，
                     // 避免重挑一次（也让"技能模板按该兵类别选"与"实装装备"必然同源）。
                     AssignNpcEquipment(hero, culture, role, usedTroopIds, troop);
+
+                    // ★ **全部设定完成，最后才"面世"**（顺序订正见上）：先成品、再广播。
+                    if (hero.IsNotSpawned) hero.ChangeState(Hero.CharacterStates.Active);
+                    SettleNpcInSettlement(hero, settlement);  // 有地址、能被对话/宴请等按聚落取到
+                    MarkKnownToPlayer(hero);                  // ⚠️ 必须排在取名之后（会发生成一条带名字的快讯）；漏了则家族详情页**只有名字没有头像**（见方法注释）
 
                     list.Add(hero);
 

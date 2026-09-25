@@ -475,3 +475,40 @@
 
 ---
 
+**同日追加 ⑥（用户指正「**C 段流程前后反了**」· 2026-09-25）**
+
+用户给的顺序：**`4-6-7-8-10-1-3-2-12-5-9-11-13`**（造人→文化→外观→性格→取名→档位→模板→兵种→装备→**激活**→落位→已知悉→日志）。逐项核对结论：
+
+| 项 | 代码原状 | 判定 |
+|---|---|---|
+| 4 / 6 / 7 / 8 / 12 / 13（造人 / 文化 / 外观 / 性格 / 装备 / 日志） | 一致 | ✅ |
+| **5 激活（`ChangeState(Active)`）** | 原在**造人后的第一步** | ❌ **用户指正成立** —— 见下方反编译实证 |
+| 1 / 2 / 3（档位 / 选兵 / 选模板） | 在**造人之前** | ⚠️ **不能挪**：模板是 `HeroCreator.CreateSpecialHero` 的**入参**，没有它造不出人（若要"先造人再定技能"，那是把技能从模板搬到运行时的**另一条路线**，需另立批次） |
+| 9 落位 / 11 已知悉 | 9 在取名前、11 在装备前 | ✅ 位置自由：`SettleNpcInSettlement` 只写 `StayingInSettlement`；`MarkKnownToPlayer` 只要求"在取名之后" |
+
+**反编译实证（本轮修复依据）** —— `Hero.ChangeState`（`TaleWorlds.CampaignSystem.dll`）：
+```csharp
+_heroState = newState;
+_clan?.OnHeroChangedState(this, heroState);                                // 家族侧
+Campaign.Current.CampaignObjectManager.HeroStateChanged(this, heroState);  // 对象管理器侧
+switch (newState) { case Active:
+    CampaignEventDispatcher.Instance.OnHeroActivated(this, heroState);     // ★ 全局事件广播
+}
+```
+⇒ **它不是"改个标志位"，而是向整个世界宣告"此人已就位"**。旧版把它放在造人后**第一步** ⇒ 原生各方收到的是"**文化＝模板占位 `empire`、名字＝模板名、装备＝模板自带、性格＝0**"的**半成品**；而此后我们再改文化 / 外观 / 名字 / 装备时**再没有任何事件通知**（原生缓存 / 百科 / 家族 VM 不会刷新）⇒ 这正是"**名字与文化对不上、面板数据看着怪、家族页异常**"这类症状**反复出现**的机制来源（前几轮我们一直在治它的下游表现）。
+
+**修法**（`InjectCustomNpcs` 每人循环内）：
+档位 → 选兵 → 选模板 → **造人** → `hero.Culture` → 外观 → 性格 → **取名** → **装备** → **激活** → 落位 → 已知悉 → 日志。
+即"**先成品、再面世**"——一次广播就是一个成品。
+
+**安全性验证（两处，均反编译确认）**：
+- 原生 `Helpers.EquipmentHelper.AssignHeroEquipmentFromEquipment` 是**纯槽位拷贝**（`for (i<12) target[i] = new EquipmentElement(...)`），**不读 `HeroState`、不触发事件** ⇒ 装备排在激活之前**安全** ✓；
+- 取名依赖 `hero.Clan.AliveLords` 与 `HomeSettlement`，两者在 `CreateSpecialHero` 内部即已就绪 ⇒ 取名无需等待激活 ✓；
+- 家族页过滤 `!IsNotSpawned` 的硬要求仍在**同一次调用内**满足（㉝ 不受影响）✓。
+
+⚠️ **残留（原生不可控）**：`CreateSpecialHero` **内部**就会 `hero.Clan = clan` 并派发**家族级**通知，那一次广播时他仍是半成品——该段在原生内部，MOD 无法延后。
+**产物**：`CalradiaRoundtable.dll` **521728** B / SHA256 `663814F04B93D1AC8BD9EFAD…`（2026-09-25 18:09:21）。构建 **0 警告 0 错误**；已部署、两侧 SHA256 逐位一致，`_audit_deploy.ps1` ⇒ `[1]/[2]` 全 none。
+**实机验收口径**：新立一族 ⇒ 日志 `定制 NPC[n] …｜战装/平装槽位满 · 性格三正两负 · 状态 Active`（同前）；**关键差别**：立刻打开家族页 / 百科，应**一次性显示正确**的名字、文化、装备与性格（"先广播半成品、再改属性"的窗口已消除）。
+
+---
+
