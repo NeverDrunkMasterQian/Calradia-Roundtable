@@ -522,6 +522,8 @@ namespace CalradiaRoundtable.Core
             ["politics_block_faction_no_leader"] = "{0} 已无族长，无从结派",
             ["politics_block_not_in_realm"] = "{0} 已不在本国",
             ["politics_block_pact_exists"] = "你与 {0} 已有盟约在身",
+        ["politics_block_pact_full"] = "你已有 {0} 份盟约（私盟上限 {1} 家）——先撕毁一份再谈",
+        ["politics_block_pact_target_full"] = "{0} 的盟约已达上限（{1} 家），轮不到与你结新盟",
             ["politics_block_pact_relation"] = "你与 {0} 的关系为 {1}，低于 {2}，谈不成",
             ["politics_block_pact_influence"] = "影响力不足（需 {0}，现有 {1}）",
             ["politics_block_pact_gold"] = "第纳尔不足（需 {0}，现有 {1}）",
@@ -659,6 +661,7 @@ namespace CalradiaRoundtable.Core
             ["clan_found_pay_gold_detail"] = "不拆自家封地，改为由你家向新族输纳 {0} 第纳尔立族钱；封地由君主从他名下划一块。",
             ["clan_found_no_qualify"] = "无法提起立族动议：雇佣军服役期内不得立族（立族须先入国）。",
             ["clan_found_no_companion"] = "无法提起立族动议：队伍里没有可指派的同伴。",
+        ["clan_found_no_family"] = "无法提起立族动议：迁走这户人之后，你家就再没有完整家庭了（立族后源家族至少要留下一户夫妻）。",
 
             // ── 待批动议的审批（2026-09-21 · P3a · 两级链**第二级** · 御前会议）──────────
             // 君主在此批准（并**指定封地**）或否决。⚠️ 本批批准后只转"已批准待执行"，
@@ -1218,6 +1221,8 @@ namespace CalradiaRoundtable.Core
             ["politics_block_faction_no_leader"] = "{0} has no clan leader left; no faction can be formed.",
             ["politics_block_not_in_realm"] = "{0} is no longer in this realm.",
             ["politics_block_pact_exists"] = "You already have a pact with {0}.",
+        ["politics_block_pact_full"] = "You already hold {0} pact(s) (private pacts are capped at {1} houses) - break one first.",
+        ["politics_block_pact_target_full"] = "{0} is already at the pact cap ({1} houses) and cannot take a new one.",
             ["politics_block_pact_relation"] = "Your relation with {0} is {1}, below {2}; no deal can be struck.",
             ["politics_block_pact_influence"] = "Not enough influence (needs {0}, have {1}).",
             ["politics_block_pact_gold"] = "Not enough denars (needs {0}, have {1}).",
@@ -1352,6 +1357,7 @@ namespace CalradiaRoundtable.Core
             ["clan_found_pay_gold_detail"] = "Do not split off a fief of your own; instead your house endows the new clan with {0} denars of founding money, and the fief is assigned by the ruler from his own lands.",
             ["clan_found_no_qualify"] = "Cannot raise a motion to found a clan: a mercenary in service may not found one (founding requires joining a kingdom).",
             ["clan_found_no_companion"] = "Cannot raise a motion to found a clan: no companions in your party to send.",
+        ["clan_found_no_family"] = "Cannot raise a motion to found a clan: sending these kin would leave your house without a single complete family (the source house must keep at least one married couple).",
 
             // ── Approving pending motions (2026-09-21 · P3a · stage 2 · Privy Council) ──
             // The ruler approves (and assigns a fief) or rejects. NOTE: approval here only

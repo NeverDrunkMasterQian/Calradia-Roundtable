@@ -303,6 +303,23 @@ namespace CalradiaRoundtable.Core
         ///
         /// ⚠️ 取数用 `AliveLords` 而**不是** `Clan.Heroes`：后者的 `_heroesCache` 里同伴也会加人
         /// （`OnCompanionAdded`），会把同伴误当家族成员（§4.3.1 A 的显式告诫）。
+        ///
+        /// ⚠️⚠️ **2026-09-26 三条硬判据（用户裁决，同日三次追加）**：
+        ///   · **涉及族长的家庭整户不可分**：上面只排除了"**被挑中的那一位**是族长"，
+        ///     却漏了"**配偶是族长**"——而 `BuildMigrateSet` 会把"本人 ＋ 配偶 ＋ 子女"**整户**带走
+        ///     ⇒ 族长的配偶一旦被挑中，**族长本人就被一起迁走**。
+        ///     实证（09-25 15:19 `拉西律斯`）：提议"夫妻 阿林匹娅 × 约戎"，而 **约戎 正是源家族
+        ///     `列奥尼帕得斯` 的族长**；当日 16:33 的自愈日志显示 `约戎` 已属 `拉西律斯` ⇒ 源家族当场
+        ///     失去族长（`Clan.Leader` 仍指向他、人已在他族 = 悬空；其后为空则是"残壳"，
+        ///     而 `Clan.Leader == null` 正是让原版 `OnClanChangedKingdom` 必崩的那颗地雷）。
+        ///   · **新族长取家庭内的男性角色**（用户原话："以家庭内的男性角色为新家族族长，这样逻辑才通顺"）：
+        ///     旧实现按"等级最高"挑 `best` 并把 `best` 当 `husband` ⇒ 挑中女性时会出现
+        ///     "**女主当家、源家族族长当配偶被带走**"的错位。现要求 `best` **必须是男性**，
+        ///     `migrated[0]`（= `best`）即新族长，配偶与子女随迁。
+        ///   · **本户迁走后源家族至少还得剩一个完整家庭**（用户原话："分家以后源家族**至少要保留一个
+        ///     完整家庭**，如果不能满足的话**不能提起动议**"）⇒ 见 <see cref="CountIntactFamilies"/>。
+        ///     这条是"分家的下限"：**宁可这个家族本次不分家，也不许把它掏成没有家庭可言的残壳**
+        ///     （只剩族长一个光杆、或只剩孩子 —— 那正是"莫名被灭族"的温床）。
         /// </summary>
         public static bool PickCouple(Clan clan, out Hero husband, out Hero wife)
         {
@@ -315,9 +332,16 @@ namespace CalradiaRoundtable.Core
             {
                 if (h == null || h == clan.Leader) continue;   // 硬约束：不得迁走领袖
                 if (h.IsChild) continue;                       // 成年
+                if (h.IsFemale) continue;                      // 2026-09-26：新族长取家庭内**男性**（见上）
                 if (h.PartyBelongedTo?.Army != null) continue; // 部队不在军团中
                 if (h.Spouse == null || h.Spouse.Clan != clan) continue;  // 必须"有同族配偶"
+                if (h.Spouse == clan.Leader) continue;         // 2026-09-26：配偶是族长 ⇒ **整户不可分**（见上）
                 if (h.Spouse.IsChild) continue;
+
+                // 2026-09-26 第三条硬判据：**本户整户迁走后，源家族必须还剩 ≥1 个完整家庭**。
+                // 逐候选判定（不同候选带走的户不同）⇒ 不满足就跳过这一户、看下一户；
+                // 全部候选都不满足 ⇒ 返回 false ⇒ AI 不提这条动议 / 界面显示"不可立族"。
+                if (CountIntactFamilies(clan, new HashSet<Hero>(BuildMigrateSet(h, clan))) < 1) continue;
 
                 if (best == null || h.Level > best.Level) best = h;       // 同条件按等级降序
             }
@@ -329,12 +353,54 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
+        /// **源家族"完整家庭"计数**（**2026-09-26 用户裁决**）——
+        /// 「分家以后源家族**至少要保留一个完整家庭**，如果不能满足的话**不能提起动议**」。
+        ///
+        /// 口径：**完整家庭 = 同族夫妻**（`h.Spouse != null && h.Spouse.Clan == clan`，双方都在
+        /// `AliveLords` 里）。凡是"有任一成员被本次随迁带走"的家庭**一律不计**——
+        /// 只迁走一半同样叫拆散，也不完整。
+        /// ⚠️ 只看夫妻、**不数子女**：子女随户走（`BuildMigrateSet` 整户迁），
+        ///    若把子女也当"户"，就会出现"留下一个只剩孩子的残户也算数"的误判。
+        /// ⚠️ **只做判据、不改数据**：本方法纯读（`AliveLords` ＋ `Spouse`），可在提议、界面提示、
+        ///    执行前复查等任意位置调用。
+        /// </summary>
+        /// <param name="clan">源家族。</param>
+        /// <param name="leaving">本次分家要迁走的人；`null` = 只数"现在有几户"（不扣减）。</param>
+        public static int CountIntactFamilies(Clan clan, ICollection<Hero> leaving = null)
+        {
+            if (clan?.AliveLords == null) return 0;
+
+            int count = 0;
+            var seen = new HashSet<Hero>();
+            foreach (var h in clan.AliveLords)
+            {
+                if (h == null || seen.Contains(h)) continue;
+                var spouse = h.Spouse;
+                if (spouse == null || spouse.Clan != clan) continue;   // 外族配偶不算"本族一户"
+                seen.Add(h);
+                seen.Add(spouse);
+                if (leaving != null && (leaving.Contains(h) || leaving.Contains(spouse)))
+                    continue;                                          // 这一户会被整户迁走 ⇒ 不计
+                count++;
+            }
+            return count;
+        }
+
+        /// <summary>
         /// **随迁集合**（§4.3.1 共同条）：主候选本人 ＋ 同族配偶 ＋ 同族的子女（**成年与未成年一律随迁**）。
         ///
-        /// ⚠️ **唯一排除条件就是 `Clan == 原家族`**：Bannerlord 里外嫁 / 入赘会改家族归属，
-        /// 故"已成年的子女若已外嫁"的 `Clan` 已非原家族、**天然被这条排除**，无需另写分支（正是口径四的本意）。
+        /// ⚠️ **两条排除条件**：
+        ///   ① `Clan == 原家族`——Bannerlord 里外嫁 / 入赘会改家族归属，故"已成年的子女若已外嫁"的
+        ///      `Clan` 已非原家族、**天然被这条排除**，无需另写分支（正是口径四的本意）；
+        ///   ② **`h != sourceClan.Leader`（2026-09-26 新增 · 硬闸）**——**族长永不随迁**，
+        ///      哪怕被别的路径带进候选集。这是"整户不可分"之外的第二道保险：
+        ///      第一道在 <see cref="PickCouple"/>（选家庭时就避开涉及族长的家庭），这一道保证**任何调用方**
+        ///      都带不走族长。
+        ///      ⚠️ 缺了它的后果（实证）：源家族当场失去族长 ⇒ `Clan.Leader` 悬空 / 为空 ⇒ 轻则家族被
+        ///      原版判为待清理（百科上"莫名被灭族"、成员"已失踪"），重则触发原版
+        ///      `OnClanChangedKingdom` 的空首领 NRE（见 `ClanChangedKingdomNullGuardPatch`）。
         ///
-        /// B 路径（玩家指定同伴）走**同一份逻辑**，不写第二套。
+        /// B 路径（玩家指定同伴）走**同一份逻辑**，不写第二套——两道排除对它同样生效。
         /// </summary>
         public static List<Hero> BuildMigrateSet(Hero main, Clan sourceClan)
         {
@@ -343,7 +409,9 @@ namespace CalradiaRoundtable.Core
 
             void Add(Hero h)
             {
-                if (h != null && h.IsAlive && h.Clan == sourceClan && !set.Contains(h)) set.Add(h);
+                if (h == null || !h.IsAlive || h.Clan != sourceClan) return;
+                if (h == sourceClan.Leader) return;             // 2026-09-26 硬闸：族长永不随迁
+                if (!set.Contains(h)) set.Add(h);
             }
 
             Add(main);
@@ -385,7 +453,9 @@ namespace CalradiaRoundtable.Core
         {
             if (clan == null) return "?";
             if ((clan.Fiefs?.Count() ?? 0) < 2) return "封地不足 2（须给原家族留一块）";
-            if (!PickCouple(clan, out _, out _)) return "找不到合规的一对夫妻（领袖/未成年/军团中/无同族配偶）";
+            if (!PickCouple(clan, out _, out _))
+                return "找不到合规的一对夫妻（领袖 / 未成年 / **涉及族长的家庭** / 女性候选 / 军团中 / 无同族配偶"
+                     + " / **分家后将留不下一个完整家庭**）";
             return "可立族";
         }
 
@@ -427,6 +497,61 @@ namespace CalradiaRoundtable.Core
             ProduceAiPropose(kingdom);
         }
 
+        // ══════════════════════════════════════════════════════════════════
+        //  §4.11 **降触发面**（B 项 · 2026-09-26 收口：限速 ＋ 退盟保护期）
+        // ══════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// **立族限速天数**：同一王国在这么多天内**已成立过新家族** ⇒ 不再产出 AI 立族动议。
+        ///
+        /// 为什么需要：立族一旦成立就**永久改变世界结构**（多一个家族 ＋ 一份封地归属 ＋ 3 名定制 NPC），
+        /// 而"**降触发面**"是用户 2026-09-26 的口径。实测成立日确实成簇（`26602/26605/26607` 三天三家、
+        /// `26663/26666/26667/26670` 四天四家）⇒ 没有限速时观感就是"**新家族一窝蜂冒出来**"。
+        ///
+        /// ⚠️ **只限 AI 提议**：玩家自己的动议（`ClanMeetingUI` 那条路）**不受本闸约束**——
+        ///    限速目的是降 AI 触发面，不是替玩家做决定（同 §3.5"玩家不受冷却限制"的口径）。
+        /// ⚠️ 计数依据是**成立记录**（<see cref="ClanFoundationRecord.KingdomIdAtFounding"/> ＋ `FoundedDay`），
+        ///    随存档持久化 ⇒ 读档后依然有效；旧档里没有该字段的旧记录**一律跳过**（值空 = 不匹配）。
+        /// </summary>
+        private const int FoundRateLimitDays = 7;
+
+        /// <summary>
+        /// **新家族退盟保护期**（天）：新立的家族在这段时间内不得退盟
+        /// （写 `Clan.ShouldStayInKingdomUntil`——**反射实证 get / set 均为 public**，类型 `CampaignTime`）。
+        ///
+        /// 直接由来（实证）：用户那一族 **`巴努·亚塔什`** —— 09-25 23:17 成立，
+        /// **13 小时后**（09-26 12:30）就退了瓦兰迪亚（`Kingdom = null`）、且当时**该家族没有首领**，
+        /// 正是被「退盟加固」补丁拦下的那次**原版必崩**（`council_debug.log` L108268）。
+        /// 30 天 = 覆盖"新家族刚立、族长与成员都还没站稳"的危险期。
+        /// ⚠️ 该字段只影响原版"要不要走"的判据，**不是绝对禁止**（君主驱逐等路径不受它约束）
+        ///    ⇒ 口径是"**显著降低**刚立族就退盟"，不是"杜绝"。
+        /// </summary>
+        private const int LeaveProtectionDays = 30;
+
+        /// <summary>
+        /// 限速判据（**纯读**）：允许 ⇒ true；被限 ⇒ false，并经 `out` 带出"最近一次成立"的家族 id 与日子
+        /// （供调用方留痕——红线 4：打印**真正算出的**值，而不是"被限了"三个字）。
+        /// </summary>
+        private static bool RateLimitAllows(Kingdom kingdom, out string lastClanId, out int lastFoundDay)
+        {
+            lastClanId = null;
+            lastFoundDay = int.MinValue;
+            if (kingdom == null || string.IsNullOrEmpty(kingdom.StringId)) return true;
+
+            foreach (var r in ClanFoundationRegistry.All)
+            {
+                if (r == null || r.KingdomIdAtFounding != kingdom.StringId) continue;
+                if (r.FoundedDay > lastFoundDay)
+                {
+                    lastFoundDay = r.FoundedDay;
+                    lastClanId = r.NewClanId;
+                }
+            }
+
+            if (lastFoundDay == int.MinValue) return true;      // 该王国还没立过族（或旧记录无王国字段）
+            return (int)CampaignTime.Now.ToDays - lastFoundDay >= FoundRateLimitDays;
+        }
+
         /// <summary>AI 侧的**动议产出**（<see cref="ProduceAiMotions"/> 的第 ① 步）。</summary>
         private static void ProduceAiPropose(Kingdom kingdom)
         {
@@ -440,6 +565,18 @@ namespace CalradiaRoundtable.Core
                 + $"｜结论={(verdict.ShouldPropose ? "提议" : "不提议")}");
 
             if (!verdict.ShouldPropose) return;
+
+            // **降触发面 ①：立族限速**（B 项 · 2026-09-26）——同一王国 N 天内已成立过新家族 ⇒ 不提议。
+            // 位置刻意放在"判据说该提议"**之后**：这样日志能区分"不该提"与"该提但被限速"两种情形
+            // （若把闸放在判据日志之前，`结论=提议` 那一行会被一起吞掉，事后分不清是世界条件不足还是被闸住）。
+            if (!RateLimitAllows(kingdom, out var lastClanId, out var lastFoundDay))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[立族·AI 提议] {kingdom.Name}｜**限速**：{FoundRateLimitDays} 天内已成立过新家族"
+                    + $"（最近一家 `{lastClanId}`，第 {lastFoundDay} 天；今天第 {(int)CampaignTime.Now.ToDays} 天）"
+                    + "⇒ 本窗口不提议（⚠️ 限速只约束 AI；玩家自己的动议不受此闸影响）");
+                return;
+            }
 
             // 挑一个合规家族——**排除玩家家族**（那是玩家自己的 B 路径）
             Clan source = null;
@@ -1422,6 +1559,26 @@ namespace CalradiaRoundtable.Core
                 return false;
             }
 
+            // **执行期复查：拆出后源家族仍须留一个完整家庭**（**2026-09-26 收口**）。
+            // 提议期已在两处把关（A 路径 `PickCouple` / B 路径 `ClanMeetingUI.CreateFoundMotion`）；
+            // 这里补的是**动议提出后那 3 天窗口里的状态漂移**（有人阵亡 / 再婚 ⇒ 家庭数变了）。
+            // ⚠️ 触发条件与提议期**逐字同规**："**本来有、迁完没了**"（`before ≥ 1 && after < 1`），
+            //    **不是** `after < 1`——后者会在"源家族本来就没有完整家庭"时误拦（那时随迁者多是无家的
+            //    同伴，根本不是在掏空家庭，而"禁止孤身贵族立族"会把 B 路径直接堵死）。
+            // ⚠️ 失败**沿用既有预检的处置**（与上面地轨两条同规）：**不执行 → 退回待批**，不另造机制。
+            //    条件若已永久消失，重试会继续失败、直至时效作废；若只是本次人选不合适，重试即可能通过。
+            int familiesBefore = CountIntactFamilies(source);
+            int familiesAfter = CountIntactFamilies(source, members);
+            if (familiesBefore >= 1 && familiesAfter < 1)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[立族·成立] 中止：拆出后主家 {source.Name} 将**不剩一个完整家庭**"
+                    + $"（完整家庭 {familiesBefore} → {familiesAfter}｜随迁 {members.Count} 人："
+                    + $"{string.Join(",", members.Select(m => m.Name?.ToString()))}）"
+                    + $"——动议 {motion.Id} 未执行；如需继续，应由提议方**改选一户**再提");
+                return false;
+            }
+
             // ③ 用哪门文化：**认家主（新族长）的文化**（**2026-09-25 订正**）。
             //
             //    ⚠️ **旧口径 `source.Culture`（母家文化）是错的**——它默认"家主 = 母家一员、文化同源"，
@@ -1490,6 +1647,17 @@ namespace CalradiaRoundtable.Core
                 // ⑥ 入国（public setter 自带全套副作用：AddClanInternal / OnHeroAdded / 领地与部队登记 /
                 //    **旗色按王国配色刷新**（内部调 UpdateBannerColorsAccordingToKingdom）/ 记 LastFactionChangeTime）
                 newClan.Kingdom = kingdom;
+
+                // ⑥.5 **退盟保护期**（**降触发面 ②** · B 项 · 2026-09-26）——新家族在
+                //     `LeaveProtectionDays` 天内不得退盟（原版 `Clan.ShouldStayInKingdomUntil`，
+                //     **反射实证 get / set 均 public**、类型 `CampaignTime`；工厂 `CampaignTime.DaysFromNow`）。
+                //     实证由来：用户那一族 `巴努·亚塔什` 09-25 23:17 成立、**13 小时后**就退了瓦兰迪亚
+                //     （`Kingdom = null`）而当时**该家族无首领** ⇒ 原版 `OnClanChangedKingdom` 空首领必崩，
+                //     被「退盟加固」补丁拦下（`council_debug.log` L108268）——本行是**从源头**少制造这种局面。
+                //     ⚠️ **刻意排在 ⑥ 之后**：入国是一整套副作用（`EnterKingdomInternal` 等），本字段放在
+                //     **最后设**可确保不被入国流程中的任何写入覆盖（顺序写反会**静默失效**：字段被覆盖 ⇒
+                //     保护期等于没设，且日志上完全看不出来）。
+                newClan.ShouldStayInKingdomUntil = CampaignTime.DaysFromNow(LeaveProtectionDays);
 
                 // ⑦ 等级 = 2（**用原生常数，不写魔数**；这是口径 7 的必要条件，不是装饰值）
                 //    ⚠️ `Clan.Tier` 实为 **`public int Tier { get; private set; }`——外部只读**
@@ -1587,6 +1755,9 @@ namespace CalradiaRoundtable.Core
                     Tier = newClan.Tier,
                     MotionId = motion.Id ?? "",
                     AdultCountAtFounding = adults,
+                    // **成立当时的王国**（2026-09-26 新增）：立族限速按它计数——不能拿 `newClan.Kingdom` 现算，
+                    // 家族后来会退盟 / 转投，那样"同一份存档两次求值"就会不同（违反可复现口径）。
+                    KingdomIdAtFounding = kingdom.StringId ?? "",
                 };
                 foreach (var h in migrated) if (h?.StringId != null) record.MigratedMemberIds.Add(h.StringId);
                 foreach (var h in injected) if (h?.StringId != null) record.InjectedNpcIds.Add(h.StringId);
@@ -1600,6 +1771,10 @@ namespace CalradiaRoundtable.Core
                     // 故把"采用的族性 / 家主是谁 / 母家文化"三者一并打印（红线 4：打印真正算出的值）。
                     + $"｜**族性文化 {culture?.StringId}（认家主 {members[0]?.Name}／母家 {source.Culture?.StringId}）**"
                     + $"｜成立日 {day}｜由动议 {motion.Id} 执行"
+                    // 退盟保护期留痕（2026-09-26）：**读回字段本身**（而不是打印 `day + 常量`）——
+                    // 这样"字段真被写进去了"当场可验（若 ⑥.5 的顺序写错、被入国流程覆盖，读数会立刻对不上）。
+                    + $"｜**退盟保护至第 {(int)newClan.ShouldStayInKingdomUntil.ToDays} 天**"
+                    + $"（成立第 {day} 天 ＋ {LeaveProtectionDays}）"
                     + (chargeGold
                         ? $"｜**钱轨**：主家资金支援 {supportPaid}/{SourceSupportGold}（{source.Name} → {newClan.Name}）"
                         : $"｜**地轨**：主家出地（{source.Name} 拆 {settlement.Name}），不出钱"));
@@ -3078,6 +3253,20 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
+        /// 该英雄是否**由本 MOD 生成**（**最严判据**：模板 id 带本 MOD 前缀）。
+        ///
+        /// 凡"**改数据**"的地方只能用这一条，**不得**用 <see cref="IsOurInjectedNpc"/>——后者含
+        /// "所属家族在立族账本里"这条宽判据，会把**原版真人**一起卷进来（实证与理由见
+        /// <see cref="HealInjectedNpcKnowledge"/> 的判据说明）。
+        /// </summary>
+        private static bool IsOurGeneratedNpc(Hero hero)
+        {
+            var templateId = hero?.Template?.StringId;
+            return !string.IsNullOrEmpty(templateId)
+                && templateId.StartsWith(CustomNpcTemplatePrefix, StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// **自愈：把"我们造的、却还没进入世界 / 仍处于信息受限"的 NPC 补正**（2026-09-21 新增，见 ㉜② / ㉝）。
         ///
         /// 修三件事（同一趟循环做完，都是**幂等**的）：
@@ -3093,8 +3282,17 @@ namespace CalradiaRoundtable.Core
         /// **已经立在档里的老家族不会自愈** —— 而这两种症状恰恰是老档里**已经存在**的状态。
         /// 由 `RoundtableBehavior` 在**读档后首帧**调用（与另两个自愈同处）。
         ///
-        /// ⚠️ **只认我们自己造的**（<see cref="IsOurInjectedNpc"/>），不碰别人的：
-        /// 别的英雄"未被告知"是**正常的游戏状态**，替他标已知悉等于篡改玩家的探索进度。
+        /// ⚠️⚠️ **判据在 2026-09-26 收紧为"只认我们**生成**的"**（`hero.Template` 带本 MOD 前缀）。
+        ///
+        /// 旧实现用 <see cref="IsOurInjectedNpc"/>——它的**第二条判据**是"所属家族出现在立族账本里"
+        /// ⇒ 把**我们建的族里的原版真人**也一并纳入，于是：
+        ///   · ⓷ 那一步会**改写真人的五维特质**（触发条件只是"负特质数 != 2"）——实证：09-26 15:04 的日志里，
+        ///     `拉西律斯` 的**真人族长 阿林匹娅**、以及从源家族迁来的**真人 约戎** 都被"性格重刷"过，
+        ///     且**每次读档都可能再刷一次**（读回旧档 ⇒ 特质回到旧值 ⇒ 又判定"需重刷"）；
+        ///   · ⓶ 还会替真人标 `IsKnownToPlayer`——按本方法自己的口径，那等于**篡改玩家的探索进度**。
+        /// ⇒ 现改为**只对我们生成的那几名生效**（真人一个都不碰）。
+        /// `IsOurInjectedNpc` **保留原样**，供 `HealBlankHeroNames` 这类"宁松勿紧"的**认领**场景用
+        /// （那里认不出来才是硬故障）；凡**改数据**的地方一律用 <see cref="IsOurGeneratedNpc"/>。
         /// </summary>
         public static void HealInjectedNpcKnowledge()
         {
@@ -3110,7 +3308,7 @@ namespace CalradiaRoundtable.Core
                 try
                 {
                     if (hero == null) continue;
-                    if (!IsOurInjectedNpc(hero)) continue;
+                    if (!IsOurGeneratedNpc(hero)) continue;   // 2026-09-26：改数据只认"我们生成的"，真人一律不碰
 
                     // ⓵ 先补状态（⓶ 的快讯/头像都希望他已经是"活人"）
                     if (hero.IsNotSpawned)

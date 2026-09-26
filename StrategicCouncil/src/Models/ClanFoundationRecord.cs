@@ -46,5 +46,16 @@ namespace CalradiaRoundtable.Models
 
         /// <summary>成立时新家族的成年成员数（**验收读数**：口径一要求 ≥ 3，§8.2 要查它）。</summary>
         [SaveableProperty(10)] public int AdultCountAtFounding { get; set; }
+
+        /// <summary>
+        /// 成立时**所属王国**的 `StringId`（**2026-09-26 新增**，`保存` 序号 11）。
+        ///
+        /// 用途单一：**立族限速**（`ClanFoundationEngine.FoundRateLimitDays`）——"**同一王国**在 N 天内
+        /// 已成立过新家族就不再产出 AI 立族动议"要按**成立当时**的王国计数。
+        /// ⚠️ 不能拿 `newClan.Kingdom` 现算：家族**后来可能退盟 / 转投**，那会让限速判据随时间漂移
+        /// （同一份存档两次求值结果不同 = 违反"同一存档可复现"）。
+        /// ⚠️ 旧档 / 旧记录里本字段为空串 ⇒ 限速判据**跳过**它（等价于"不计入"），不会误限。
+        /// </summary>
+        [SaveableProperty(11)] public string KingdomIdAtFounding { get; set; } = "";
     }
 }

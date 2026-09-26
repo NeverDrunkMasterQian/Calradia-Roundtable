@@ -467,6 +467,27 @@ namespace CalradiaRoundtable.UI
             }
 
             var members = ClanFoundationEngine.BuildMigrateSetForCompanions(chosen);
+
+            // ⚠️ **2026-09-26 用户裁决**：「分家以后源家族**至少要保留一个完整家庭**，如果不能满足的话
+            //    **不能提起动议**」。A 路径（AI 分家）的同一判据在 `ClanFoundationEngine.PickCouple` 里
+            //    （取人时就卡死）；**B 路径（玩家指派同伴）走的是另一条取人函数**，故在这里单独把关——
+            //    否则玩家可以用"指定同伴"绕开这条下限，把自家掏成残壳。
+            //    ⚠️ 触发条件必须是"**本来有、迁完就没了**"（`before ≥ 1 && after < 1`），**不是** `after < 1`：
+            //    玩家自家若**本来就没有完整家庭**（孤身一人 ＋ 只有同伴），B 路径**不该**因此被禁——
+            //    那不是在掏空源家族，而"禁止孤身贵族立族"会把本功能直接堵死。
+            //    A 路径（`PickCouple`）不需要这一层：候选本身必是同族夫妻 ⇒ `before` 天然 ≥ 1。
+            int familiesBefore = ClanFoundationEngine.CountIntactFamilies(clan);
+            int familiesAfter = ClanFoundationEngine.CountIntactFamilies(clan, members);
+            if (familiesBefore >= 1 && familiesAfter < 1)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[家族会议] 立族动议未产出：**分家后源家族将不剩一个完整家庭**"
+                    + $"（{clan.Name}｜完整家庭 {familiesBefore} → {familiesAfter}"
+                    + $"｜随迁 {members.Count} 人：{string.Join(",", members.Select(m => m.Name?.ToString()))}）");
+                RoundtableDiagnostics.Notify(Localizer.Get("clan_found_no_family"));
+                return;
+            }
+
             int day = (int)CampaignTime.Now.ToDays;
 
             var motion = ClanMotionRegistry.Create(clan, clan.Leader, members, day, offeredSettlementId);

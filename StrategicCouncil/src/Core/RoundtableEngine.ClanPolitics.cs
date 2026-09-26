@@ -248,6 +248,7 @@ namespace CalradiaRoundtable.Core
             if (kingdom == null || state == null) return;
             if (StrategicCulture.IsKingdomAtWar(kingdom)) return;
             state.Pacts ??= new List<ClanPactRecord>();
+            int skippedByCap = 0;   // 本日因"任一方盟约已满"而跳过的组数（循环后一次性留痕，避免 n² 行刷屏）
 
             var gov = GetGovernment(kingdom);
             int threshold = gov.Type == GovernmentType.Federation
@@ -262,6 +263,15 @@ namespace CalradiaRoundtable.Core
                     var a = clans[i];
                     var b = clans[j];
                     if (a == b || HasPact(state, a, b)) continue;
+
+                    // **私盟排他**（**2026-09-26 用户裁决**）：任一方**已达 MaxPactsPerClan 家**就跳过这一对。
+                    // 旧实现没有这条 ⇒ 关系够好的家族会一路结下去，出现"**一家同时和好几家有私盟**"的怪相
+                    // （用户原话："也太怪了"）。判据与玩家路径、AI 私人行为**共用同一方法**（单一数据源）。
+                    if (!CanClanFormNewPact(state, a) || !CanClanFormNewPact(state, b))
+                    {
+                        skippedByCap++;
+                        continue;
+                    }
 
                     int rel = a.GetRelationWithClan(b);
                     if (rel < threshold) continue;
@@ -289,6 +299,12 @@ namespace CalradiaRoundtable.Core
                     }
                 }
             }
+
+            // **私盟排他**（2026-09-26）：本日因"任一方满员"而未结的**组数**——一次性留痕（红线 4：读数可验）。
+            if (skippedByCap > 0)
+                RoundtableDiagnostics.Log(
+                    $"[私盟] {kingdom.Name}：{skippedByCap} 组家族因**盟约已达上限（{MaxPactsPerClan} 家）**"
+                    + "本日未结盟（私盟排他，2026-09-26）");
         }
 
         /// <summary>
@@ -463,6 +479,46 @@ namespace CalradiaRoundtable.Core
             return left > 0 ? left : 0;
         }
 
+        // ══════════════════════════════════════════════════════════════════
+        //  **私盟排他**（**2026-09-26 用户裁决**）
+        // ══════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// **一家能同时持有的私盟份数上限**。
+        ///
+        /// 用户原话：「私盟排他化，要不然**一个家族同时和很多个家族有私盟也太怪了**，要排他，
+        /// 或者**最多脚踩两只船**」。用户给的是一个**区间**（严格排他 ↔ 最多两只船）
+        /// ⇒ 取**上界 2**（两种读法都在用户接受的范围内）。改 `1` 即严格排他 —— **判据只在本处**，
+        /// 三处创建点全部经由 <see cref="CanClanFormNewPact"/>，不存在"改了一处漏一处"。
+        ///
+        /// ⚠️ **只拦"新结"、不清算旧账**：老档里已经超额的家族（旧版本可无限结）**不会被强行撕约**，
+        ///    它们只是**不能再结新的**，等旧盟到期自然回落到 ≤ 上限。
+        ///    理由：读档即改数据是最容易被当成"存档坏了"的一类改动（同本项目既有的"自愈不动真人"口径）。
+        /// </summary>
+        public const int MaxPactsPerClan = 2;
+
+        /// <summary>
+        /// 该家族**当前仍在有效期内**的盟约份数（过期条目不计数——判据与 <see cref="HasPact"/> /
+        /// <see cref="ActivePacts"/> **同源**，都用 `today - StartDay &lt; DurationDays`）。
+        /// </summary>
+        public static int PactCountOf(KingdomState state, Clan clan)
+        {
+            if (state == null || clan == null || string.IsNullOrEmpty(clan.StringId)) return 0;
+            return ActivePacts(state)
+                .Count(p => p.ClanAId == clan.StringId || p.ClanBId == clan.StringId);
+        }
+
+        /// <summary>
+        /// 该家族**还能不能再结一份**盟约（已达 <see cref="MaxPactsPerClan"/> ⇒ false）。
+        ///
+        /// **三处创建点共用本判据**（单一数据源，缺一处就会从那里漏出去）：
+        ///   ① AI 自动结盟 `TryFormPacts`；② 玩家亲缔 `PlayerForgePact`（经 `PlayerPactBlockReason`）；
+        ///   ③ AI 私人行为 `StateManager.TriggerPrivateAction` 的 PrivatePact 分支。
+        /// ⚠️ 判据是"**此刻有效**"而非"历史累计"：撕毁（`BreakPact`）或到期后立刻就有余量。
+        /// </summary>
+        public static bool CanClanFormNewPact(KingdomState state, Clan clan)
+            => clan != null && PactCountOf(state, clan) < MaxPactsPerClan;
+
         /// <summary>派系成员家族名（含领袖），供界面展示。</summary>
         public static string FactionMembersLine(ClanFaction f)
         {
@@ -564,6 +620,15 @@ namespace CalradiaRoundtable.Core
             if (other.Leader == null) return Localizer.Get("politics_block_pact_no_leader", other.Name);
             if (other.Kingdom != kingdom) return Localizer.Get("politics_block_not_in_realm", other.Name);
             if (HasPact(state, playerClan, other)) return Localizer.Get("politics_block_pact_exists", other.Name);
+
+            // **私盟排他**（**2026-09-26 用户裁决**）：**两侧都要还有余量**才能谈 ——
+            //   ① 自己已满 ⇒ 先撕一份再来；② **对方已满** ⇒ 同样不能结（只拦玩家自己等于白拦：
+            //   AI 之间照样能把某一家堆成"多盟在身"）。两条判据与 AI 两处创建点**同源**（`CanClanFormNewPact`）。
+            // ⚠️ 放在"是否已有盟约"（上一行）**之后**：同一对家族重复结盟的提示更具体，优先报那条。
+            if (!CanClanFormNewPact(state, playerClan))
+                return Localizer.Get("politics_block_pact_full", MaxPactsPerClan, PactCountOf(state, playerClan));
+            if (!CanClanFormNewPact(state, other))
+                return Localizer.Get("politics_block_pact_target_full", other.Name, MaxPactsPerClan);
 
             int rel = playerClan.GetRelationWithClan(other);
             if (rel < PlayerPactMinRelation)

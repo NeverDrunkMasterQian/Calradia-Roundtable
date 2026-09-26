@@ -423,6 +423,12 @@ namespace CalradiaRoundtable.Core
                 RoundtableWarTracker.TakeDiff(out var opened, out var ended);
                 LogWarChanges(opened, ended);
 
+                // **我们建的族 · 每日观测 diff**（2026-09-26 新增）——追"家族莫名被灭族"的因果：
+                // 只在"王国 / 族长 / 封地数 / 成员数"发生变化时记一条（首帧只建基线）。
+                // 配套的四个"谁干的"探针见 `HarmonyPatches/FoundedClanObserverPatch.cs`。
+                // ⚠️ 该方法自带 try/catch 自兜：观测失败绝不影响会议与立族。
+                CalradiaRoundtable.HarmonyPatches.FoundedClanObserver.ObserveDaily();
+
                 // 读档/开局首帧：只把各国决议静默补齐，不弹界面、不播报。
                 // 关键——静默不等于作废：玩家本场会议的界面挂起为 PlayerCouncilPending，
                 // 等玩家回到大地图后补弹（见 RoundtableEngine.ProcessPendingPlayerCouncil）。

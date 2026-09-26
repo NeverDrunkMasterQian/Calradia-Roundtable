@@ -382,23 +382,42 @@ namespace CalradiaRoundtable.Core
             }
             else
             {
-                var peer = kingdom.Clans.FirstOrDefault(c => c != clan && c != kingdom.RulingClan);
+                // **私盟排他**（**2026-09-26 用户裁决**：「一个家族同时和很多个家族有私盟也太怪了」）。
+                // ⚠️ 旧实现 `FirstOrDefault(c => c != clan && c != RulingClan)` 是在**无序集合**上取第一个，
+                //    等于随机抓一个对象，且**根本不看双方是否已有盟在身** ⇒ 同一家能攒下好几份盟约。
+                //    现改为"**只挑双方都还有余量的人**"，判据与另两处创建点共用（`CanClanFormNewPact`）。
+                var st = RoundtableEngine.GetOrCreateState(kingdom);
+
+                if (!RoundtableEngine.CanClanFormNewPact(st, clan))
+                {
+                    RoundtableDiagnostics.Log(
+                        $"[私人行为] {kingdom.Name} 的 {clan.Name} 想结私盟，但自己的盟约已达上限"
+                        + $"（{RoundtableEngine.MaxPactsPerClan} 家）⇒ 本次不动作（私盟排他，2026-09-26）");
+                    return;   // 本次私人行为作废；冷却仍由调用方照常设定 ⇒ 不会天天重试
+                }
+
+                var peer = kingdom.Clans.FirstOrDefault(c => c != clan && c != kingdom.RulingClan
+                                                          && RoundtableEngine.CanClanFormNewPact(st, c));
+                if (peer == null)
+                {
+                    RoundtableDiagnostics.Log(
+                        $"[私人行为] {kingdom.Name} 的 {clan.Name} 想结私盟，但朝中已无还有余量的对象"
+                        + $"（各家都满 {RoundtableEngine.MaxPactsPerClan} 家）⇒ 本次不动作");
+                    return;
+                }
+
                 target = peer;
                 action = PrivateActionType.PrivatePact;
 
                 // 记下盟约：此前只广播事件、不留痕，于是"结了盟"对投票毫无影响。
                 // 有记录后，盟友才会在裁定中互相背书（见 DraftGenerator.BuildClanSupport）。
-                if (peer != null)
+                st.Pacts ??= new List<ClanPactRecord>();
+                st.Pacts.Add(new ClanPactRecord
                 {
-                    var st = RoundtableEngine.GetOrCreateState(kingdom);
-                    st.Pacts ??= new List<ClanPactRecord>();
-                    st.Pacts.Add(new ClanPactRecord
-                    {
-                        ClanAId = clan.StringId,
-                        ClanBId = peer.StringId,
-                        StartDay = RoundtableEngine.CurrentDay,
-                    });
-                }
+                    ClanAId = clan.StringId,
+                    ClanBId = peer.StringId,
+                    StartDay = RoundtableEngine.CurrentDay,
+                });
             }
 
             RoundtableDiagnostics.Log(
