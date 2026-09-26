@@ -554,3 +554,57 @@ XML `ModuleData/clanfound_npc_templates.xml` **39420** B / `6161AC54F4283764169F
 
 ---
 
+## [Unreleased] - 2026-09-26（家族退盟**空引用加固**：原版地雷 ＋ 本 MOD 的放大效应）
+
+> **来源**：用户报「报错了，现在比较频繁」（ExceptionSentry `Crash_Report_20260926_120249.html`）。
+> **结论**：崩溃点**完全是原版**（栈里没有一帧是本 MOD），但**是本 MOD 把它踩响的** —— 立族量级从 0 涨到 ~1000 条/天，
+> 世界家族数暴增 ⇒ 每日"家族退盟"随机事件暴增 ⇒ 撞上这颗原版地雷的概率暴增。用户裁决 **A（治本：给原版打空值补丁）**。
+
+**症状与证据**
+
+| 项 | 内容 |
+|---|---|
+| 异常 | `System.NullReferenceException` · 09-26 12:02:49（09-25 15:40 / 16:13 / 16:31、09-26 10:18 / 11:43 同栈） |
+| 调用链 | `DiplomaticBartersBehavior.DailyTickClan` → `ConsiderClanLeaveKingdom` → `LeaveKingdomAsClanBarterable.Apply()` → `ChangeKingdomAction.ApplyInternal` → `CampaignEventDispatcher.OnClanChangedKingdom` → **`CharacterRelationCampaignBehavior.OnClanChangedKingdom`（抛出点）** |
+| 时序 | 立族成立/中止行：09-24 = **0** → 09-25 = **1810** → 09-26 = **982**；崩溃自 **09-25 15:40** 起（09-25 之前的报告是**另一种**签名 `TargetInvocationException`，与本条无关） |
+| 旁证 | 同期 `地轨失效：拟拆封地已不在主家手里（现属 X）` **673 / 470** 条 —— 原生退盟会把该家族封地**收归王国君主**，正是"家族在成批退盟"的指纹 |
+
+**根因（反编译 `TaleWorlds.CampaignSystem.dll`，两处叠加）**
+
+```csharp
+// ① 抛出点：对首领不做空值保护
+Hero leader = clan.Leader;                                  // Clan.Leader => _leader，可为 null
+foreach (Clan clan2 in oldKingdom.Clans)
+    ChangeRelationAction.ApplyRelationChangeBetweenHeroes(leader, clan2.Leader, relationChange);
+// ② 被调方同样不防（第一行就直接用它）
+relationChange = Campaign.Current.Models.DiplomacyModel.GetEffectiveRelationChange(originalHero, originalGainedRelationWith, relationChange);
+```
+⇒ 只要旧王国里**任一家族没有首领**（"族长已死/被清除而家族仍在册"的残壳），该王国**每次**有家族退盟都会崩；
+而残壳**长期存在** ⇒ 一踩再踩、**读档重开也没用**。
+（**不是** `oldKingdom` 为 null：`ApplyInternal` 第 37 行先捕获旧王国、第 161 行派发的正是它，退盟判据里也有 `clan.Kingdom != null`。）
+
+**修法（本轮只加 1 个文件，未改任何既有文件）**
+
+新增 **`src/HarmonyPatches/ClanChangedKingdomNullGuardPatch.cs`**（`[HarmonyPatch(typeof(CharacterRelationCampaignBehavior), "OnClanChangedKingdom")]`），
+前缀**三条分支**，只在会崩的那一种情形接管：
+
+| 分支 | 条件 | 行为 |
+|---|---|---|
+| ① | 非退盟（原版立刻 return） | **放行原版** |
+| ② | 退盟家族与旧王国**全体都有首领** | **放行原版**（正常世界里几乎 100% 命中此条 ⇒ **行为与不加补丁完全一致**） |
+| ③ | 存在空首领（＝崩溃情形） | 接管：**照原版语义补做**（同样的 ±40/−20、同样的逐家族配对），仅**跳过空首领的配对**并留痕（写出"哪一家族没首领"） |
+
+**绑定已硬验证（不改游戏任何文件）**：在独立进程里加载游戏程序集 ＋ `0Harmony.dll`（2.4.2）＋ 本 MOD 新 dll，
+跑 `CreateClassProcessor(...).Patch()` ⇒ **Harmony 真的生成了 `OnClanChangedKingdom_Patch1`**（目标解析与参数绑定均通过）。
+
+**产物**：`CalradiaRoundtable.dll` **528384** B / SHA256 `255119A6A71C92A7EA6F23C7CB308E19B579F36B287DFD8929C2142EF0937AA2`（2026-09-26 12:22:00；`.pdb` **136308** / `28C1A868244CFC1804C6DE5CAF3B9ED898223054EF1CBDF1829000EC80E445F2`）。构建 **0 警告 0 错误**。
+**部署**：首次复制时**启动器（`TaleWorlds.MountAndBlade.Launcher` PID 31364）仍在运行**、占用 dll ⇒ 关掉后重试成功；`dll` / `pdb` **两侧 SHA256 逐位一致**。⚠️ **`SubModule.xml` `<Version>` 一字未动**；**未对外发版**。
+（顺带记档：这是本项目第二次踩"**部署时宿主进程占用 dll**"——第一次是游戏本体，这次是**启动器自己**，它崩溃/关游戏后仍驻留。）
+
+**实机验收口径**：崩溃应**不再复现**；`grep "退盟加固" council_debug.log` 应见 `[退盟加固] 拦下一次**原版必崩**的家族退盟…｜跳过 N 个「旧王国里没有首领的家族」｜首个残壳 = X（id=…，成员 N 人）`。
+**反证**：若世界里**没有**空首领家族，则这条日志**一条都不该有**（分支 ② 放行原版、不写日志）——出现即说明确有残壳，且补丁正按设计接管。
+
+**未闭环 / 下一批**：① **B 项（降触发面）未做**——「地轨失效 ⇒ 不再无限重试」「立族限速」「新家族设退盟保护期 `ShouldStayInKingdomUntil`」三件仍待办；② 空首领残壳**本身**未修（补丁只让它不再致命；是否给残壳补一个族长待定）；③ 本轮改动**未提交**、**未发版**。
+
+---
+
