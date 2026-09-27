@@ -201,7 +201,13 @@ namespace CalradiaRoundtable.Core
             return a.GetRelationWithClan(b) <= RivalRelation;
         }
 
-        /// <summary>结派（或入派）所需的关系。</summary>
+        /// <summary>
+        /// ⚠️ **已退役（2026-09-27）**：旧口径"结派（或入派）所需的关系 = 40"的**两个出口**已被
+        /// <see cref="FactionJoinRelation"/>（**入派** 25）与 <see cref="FactionPairRelation"/>（**结新派** 25）取代。
+        ///
+        /// **保留本常量只为历史注释可读**（下方多处注释用它说明"旧口径是什么"——改数值会让那些注释变成假话）。
+        /// **代码中已零引用** ⇒ 不要再用它做判据；"与自动路径同一把尺"指的是上面那两个常量，不是本值。
+        /// </summary>
         private const int FactionRelation = 40;
 
         /// <summary>派系瓦解阈值：成员与领袖关系低于此值即退出派系（反目成仇，便不再同派）。</summary>
@@ -209,6 +215,414 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>派系人数上限：再大就成国中之国了。</summary>
         private const int MaxFactionSize = 4;
+
+        // ══════════════════════════════════════════════════════════════════
+        //  **派系立场体系**（**2026-09-27** · 设计见 `docs/变更案-2026-09-27-派系立场体系.md`）
+        //
+        //  由来（用户原话）："拉帮结派是为了**守望相助**，在政治意义上是代表同一派系有**相近或者类似的政治诉求**，
+        //  那么反过来说，**和政治相关的内容都可以反向体现到派系中**，政治、军事、经济都一样"。
+        //  诊断（实证）：旧派系只是"关系俱乐部"——加入 4408 / 退出 4052（净增 356，**天天进出**）、
+        //  `[训示]` 全量日志仅 2 行、加成只比私盟高 4% ⇒ 存在感≈0。故补上"诉求"这一半。
+        // ══════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// **本体系总开关**（默认关 ＝ 既有行为；与在制的 v1.3.0 / v1.4.0 / v1.5.0 三条同规）。
+        /// **关态零新增**：不推导立场、不按立场给加成、不写 `[派系·立场]` 日志。
+        /// ⚠️ 例外：**入退门槛与判定频率（治抖动）不受本开关控制**——那是缺陷修复，不是新功能。
+        /// </summary>
+        public static bool StanceEnabled => RoundtableSettings.Instance?.FactionStanceEnabled == true;
+
+        /// <summary>
+        /// **入派关系门槛**（**治抖动 · 2026-09-27**）——与 `FactionBreakRelation`(15) 构成**滞回带**：
+        /// **进需 ≥25、出需 &lt;15，15~24 之间不动**。
+        ///
+        /// ⚠️ 旧口径是"**与任一成员** ≥ `FactionRelation`(40)"，这正是抖动的**直接成因**：
+        ///    由"与成员 A 的关系"进来，却由"与**领袖**的关系"（&lt;15）被清出去 ⇒ 实证加入 4408 / 退出 4052。
+        /// ⇒ 现统一为"**只看与领袖的关系**"：**入口与出口同一把尺** ＋ 中间留滞回带。
+        /// </summary>
+        private const int FactionJoinRelation = 25;
+
+        /// <summary>
+        /// **结为新派**的关系门槛（**2026-09-27 派系立场体系 · 设计 §六**原文："与对方 ≥ 25 ＋ **立场距离 = 0**"）。
+        ///
+        /// ⚠️ **本条是"派系级抖动"的直接成因**（09-27 实机实证：新建 **52/h ≈ 解散 51/h**、退出里"立场不合" **128** 次）：
+        ///    此前只有**入派**判据接了立场（距离 ≤1），而"**结为新派**"这条路仍按 `FactionRelation`(40) 结
+        ///    ⇒ **按关系建、按立场清** —— 建一个被清一个，于是派系在"新建 ≈ 解散"之间天天空转 ✗
+        /// ⇒ 现与入派**同一把尺**（25）＋ 开关开时**额外要求立场距离 = 0**
+        ///    （比入派的 ≤1 更严：**另立门户得同心**，凑合的一对不如各自等着并入现成的派）。
+        /// </summary>
+        private const int FactionPairRelation = 25;
+
+        /// <summary>
+        /// **立场背离退出**的阈值（**2026-09-27 (c) 抗漂移：3 → 4**）：成员与派系立场距离 ≥ 它 ⇒ 退出。
+        /// 与入派（距离 ≤1）构成**滞回带 2~3**（中间区**不动**）；再配合派系档位滞回（<see cref="StepStance"/>）双保险。
+        /// ⚠️ 提到 4 的依据（实机）：退出原因 **立场不合 128 ／ 关系恶化 6** ⇒ 距离在 2~3 之间反复跨线
+        ///    （源头是**国情项**里的"交战数"——它在一天内就能变，一变压着整轴翻面）。
+        /// </summary>
+        private const int FactionStanceExitDistance = 4;
+
+        /// <summary>
+        /// **派系判定频率（天）**：成员进出与解散判定不再每日执行（治抖动）。
+        /// 每日判定会让"擦线关系"天天翻面；改 3 日一次后，一次波动不足以引发进出。
+        /// ⚠️ 用 `CurrentDay % N == 0` 判定 ⇒ **不新增存档字段**，读档后行为可复现。
+        /// </summary>
+        private const int FactionUpdateIntervalDays = 3;
+
+        /// <summary>立场推导的**死区**：三轴得分绝对值低于它 ⇒ 判 **0 中庸**（不硬凑立场）。</summary>
+        private const float StanceDeadZone = 0.25f;
+
+        /// <summary>
+        /// **国情项 · 战事沉降期（天）**（**2026-09-27 用户「再稳定一些」**）。
+        ///
+        /// 口径（对称，**纯读原版 `StanceLink`，零存档字段**）：
+        ///   · **开战侧**：只数"**已持续 ≥ 本值**"的战争 —— 刚开打的仗还不算"国情"；
+        ///   · **停战侧**：**近本值天内刚停**的战事**仍计入**（厌战余波，不会一停战就翻面）。
+        ///
+        /// ⚠️ **为什么改**（实机 09-27）：直接数"当前交战数"时，一次开战/停战就让 `wars` 跳 1~2
+        ///    ⇒ 军事轴在 `+0.4 / −0.6` 之间来回 ⇒ 整轴翻面 ⇒ **全王国的派系标签一起翻**
+        ///    （实测：瓦兰迪亚 3.6 小时内 守成→主战）。
+        /// ⚠️ **与提案的口径差异（已记录）**：原提案是"交战数取 **7 日均值**"（要新增存档字段 + 每日结算），
+        ///    实现改为**沉降窗**（读 `WarStartDate` / `PeaceDeclarationDate`）—— 效果等价（滤掉单日波动）
+        ///    且**读档天然可复现、不新增任何存档字段**，故取此路。
+        /// </summary>
+        private const float StanceWarSettleDays = 3f;
+
+        /// <summary>**家族三轴立场**（政治 / 军事 / 经济，各 −1/0/+1）。⚠️ **不存档**，每日由 `ClanStanceOf` 重算。</summary>
+        public struct ClanStance
+        {
+            public int Pol;   // −1 集权 / 0 中庸 / +1 分权
+            public int Mil;   // −1 守成 / 0 中庸 / +1 主战
+            public int Eco;   // −1 功绩 / 0 中庸 / +1 出价
+        }
+
+        /// <summary>两族立场的**曼哈顿距离**（0~6）——入派、退出、背离三条判据共用。</summary>
+        public static int StanceDistance(in ClanStance a, in ClanStance b)
+            => Math.Abs(a.Pol - b.Pol) + Math.Abs(a.Mil - b.Mil) + Math.Abs(a.Eco - b.Eco);
+
+        private static int Sign(float v)
+            => v >= StanceDeadZone ? 1 : (v <= -StanceDeadZone ? -1 : 0);
+
+        private static string StanceText(int v) => v > 0 ? "+" + v : v < 0 ? v.ToString() : "0";
+
+        /// <summary>派系档位**翻面**所需的最小力度（成员立场的**影响力加权均值**；0.5 ＝ 需**过半**影响力反向）。</summary>
+        private const float StanceFlipMargin = 0.5f;
+
+        /// <summary>
+        /// **派系档位的滞回推进**（**2026-09-27 (c) 抗漂移**）：`raw` = 成员族级立场的**影响力加权均值**（−1~+1）。
+        ///
+        /// 规则：① 新符号与旧档**同向**（含两侧都判中庸）⇒ 不动；② 反方向但 **`|raw| &lt; StanceFlipMargin`** ⇒
+        /// **维持旧档**；③ 只有反方向且力度够 ⇒ 翻面。
+        ///
+        /// ⚠️ **为什么不用 3:1 均值**（用户选的 (c) 原话是"派系立场 3:1 平滑"，同凝聚力那条
+        ///    `(f.Cohesion * 3 + adherence) / 4`）：凝聚力是 **0~100 的连续量**，那个式子才成立；
+        ///    而三轴是 **−1/0/+1 的三值量** —— 照搬会形成**固定点**：旧=+1、新恒=−1 ⇒ `(3−1)/4 = 0.5` ⇒
+        ///    仍判 +1 ⇒ **数学上永不翻面**（不是笔误，是该式对离散标签必然失效）✗
+        ///    ⇒ 对**离散标签**而言，**滞回**就是"3:1 平滑"的等价物：单日波动不足以翻面，真转向（成员大换血）照样翻 ✓
+        ///
+        /// ⚠️ 本方法**无状态**：唯一状态是 `f.StancePol / StanceMil / StanceEco` 自身（已在档 ⇒ 不新增存档字段、读档可复现）。
+        /// </summary>
+        private static int StepStance(int old, float raw)
+        {
+            int fresh = Sign(raw);
+            if (fresh == old) return old;                        // 同向（含两侧都判中庸）⇒ 维持
+            if (Math.Abs(raw) < StanceFlipMargin) return old;    // 力度不足（含落在死区内）⇒ 维持旧档（滞回）
+            return fresh;                                        // 反向且力度够 ⇒ 翻面
+        }
+
+        /// <summary>
+        /// **族级立场推导**——**画像给倾向、处境给权重**（本设计的**第一红线**）。
+        ///
+        /// ⚠️ 若让性格单独决定立场，派系会退化成"**性格分组**"（玩家看到"勇武的人都在一派"），
+        ///    那就不是政治集团了 ⇒ **处境项**（封地多寡 / 大族还是小族 / 是否无地）才是把
+        ///    "**同性格的人分到不同派**"的那一项。
+        ///
+        /// 取数（全部现成，不新造）：画像 `GetClanTraitProfile(...).Spread(DraftGenerator.DecisionSpreadFactor)`、
+        /// 处境 `Fiefs.Count()` / `Influence` 占比、国情 `Kingdom.All` 上的交战数。
+        /// 三轴各自算分后过死区取符号（`Sign`）。
+        /// </summary>
+        public static ClanStance ClanStanceOf(Clan clan)
+        {
+            var s = new ClanStance { Pol = 0, Mil = 0, Eco = 0 };
+            if (clan?.Leader == null) return s;
+
+            var p = GetClanTraitProfile(clan).Spread(DraftGenerator.DecisionSpreadFactor);
+            float valor = p.Valor - TraitProfile.Neutral;
+            float calc = p.Calculating - TraitProfile.Neutral;
+            float honor = p.Honor - TraitProfile.Neutral;
+            float mercy = p.Mercy - TraitProfile.Neutral;
+            float gen = p.Generosity - TraitProfile.Neutral;
+
+            // —— 画像项（倾向）——
+            float pol = (honor + mercy) * 1.2f;                    // 重名节/仁慈 ⇒ 反专断 ⇒ **分权**
+            float mil = valor * 1.2f - calc * 0.8f;                // 勇武 ⇒ **主战**；算计 ⇒ **守成**
+            float eco = calc * 1.2f - (honor + gen) * 0.9f;        // 算计 ⇒ **出价**；荣誉/慷慨 ⇒ **功绩**
+
+            // —— 处境项（权重；让同性格也能分派）——
+            int fiefs = clan.Fiefs?.Count() ?? 0;
+            float inflShare = 0f;
+            if (clan.Kingdom?.Clans != null)
+            {
+                float total = 0f;
+                foreach (var c in clan.Kingdom.Clans) total += c?.Influence ?? 0f;
+                if (total > 0f) inflShare = clan.Influence / total;
+            }
+            if (fiefs >= 3) { pol -= 0.7f; eco += 0.5f; }                    // 多封地：求稳（集权）＋ 有资本出价
+            else if (fiefs == 0) { pol += 0.7f; mil += 0.6f; eco -= 0.5f; }   // 无地：要话语权/战功，没钱只能拼功
+            if (inflShare >= 0.25f) pol -= 0.5f;                              // 大族：维持现有秩序
+            else if (inflShare <= 0.05f) pol += 0.4f;                         // 小族：要分权
+
+            // —— 国情项（同国相同 ⇒ 分化靠画像与处境）——
+            // **2026-09-27「再稳定一些」**：不再直接数"当前交战数"，改用**战事沉降**口径
+            // （开战侧要"已持续 ≥ 3 天"、停战侧"近 3 天内刚停的仍计入"）——判据与理由见 `StanceWarSettleDays`。
+            // ⚠️ 从原版 `StanceLink` 现读（`WarStartDate` / `PeaceDeclarationDate`），**不新增存档字段**。
+            int wars = 0;
+            if (clan.Kingdom != null && Kingdom.All != null)
+            {
+                double today = CampaignTime.Now.ToDays;    // ⚠️ `CampaignTime.ToDays` 是 **double**（不是 float）
+                foreach (var k in Kingdom.All)
+                {
+                    if (k == null || k == clan.Kingdom) continue;
+                    var stance = clan.Kingdom.GetStanceWith(k);
+                    if (stance == null) continue;
+
+                    if (clan.Kingdom.IsAtWarWith(k))
+                    {
+                        if (today - stance.WarStartDate.ToDays >= StanceWarSettleDays) wars++;
+                    }
+                    else
+                    {
+                        // **停战余波**：刚停的战事仍计入"近来战事"。
+                        // ⚠️ 三重护栏（缺一会误计）：`peace >= 1`（0＝从未有过战事/`CampaignTime.Zero`）、
+                        //    `peace <= today`（排除"Never"那种超大值）、窗口 ≤ 3 天。
+                        double peace = stance.PeaceDeclarationDate.ToDays;
+                        if (peace >= 1f && peace <= today && today - peace <= StanceWarSettleDays) wars++;
+                    }
+                }
+            }
+            if (wars >= 2) mil -= 0.6f;          // 多线作战 ⇒ 厌战 ⇒ 守成
+            else if (wars == 0) mil += 0.4f;     // 无外敌 ⇒ 扩张冲动
+
+            s.Pol = Sign(pol);
+            s.Mil = Sign(mil);
+            s.Eco = Sign(eco);
+            return s;
+        }
+
+        /// <summary>某家族所在派系（无派 ⇒ null）。</summary>
+        public static ClanFaction FactionOf(KingdomState state, Clan clan)
+        {
+            if (state?.Factions == null || clan == null) return null;
+            return state.Factions.FirstOrDefault(f => f?.MemberClanIds != null
+                && f.MemberClanIds.Contains(clan.StringId));
+        }
+
+        /// <summary>派系三轴立场（读成 <see cref="ClanStance"/>，便于算距离）。</summary>
+        public static ClanStance FactionStanceOf(ClanFaction f)
+            => new ClanStance { Pol = f?.StancePol ?? 0, Mil = f?.StanceMil ?? 0, Eco = f?.StanceEco ?? 0 };
+
+        /// <summary>某成员**离本派立场多远**（0 = 完全一致）。</summary>
+        public static int StanceDistanceToFaction(ClanFaction faction, Clan clan)
+            => (faction == null || clan == null) ? 0 : StanceDistance(FactionStanceOf(faction), ClanStanceOf(clan));
+
+        /// <summary>
+        /// **重算全部派系的三轴立场**（成员族级立场按**影响力加权**合成；平票/死区 ⇒ 0 中庸）。
+        /// ⚠️ **关态直接返回**（不推导、不写日志）——双轨并行的前提见 <see cref="StanceEnabled"/>。
+        /// </summary>
+        public static void RefreshFactionStances(Kingdom kingdom, KingdomState state)
+        {
+            if (!StanceEnabled || kingdom == null || state?.Factions == null) return;
+
+            foreach (var f in state.Factions)
+            {
+                if (f?.MemberClanIds == null || f.MemberClanIds.Count == 0) continue;
+
+                float wPol = 0f, wMil = 0f, wEco = 0f, wSum = 0f;
+                foreach (var id in f.MemberClanIds)
+                {
+                    var c = Clan.All.FirstOrDefault(x => x?.StringId == id);
+                    if (c?.Leader == null) continue;
+                    var st = ClanStanceOf(c);
+                    float w = Math.Max(1f, c.Influence);      // 影响力加权（下限 1，避免零权成员被忽略）
+                    wPol += st.Pol * w; wMil += st.Mil * w; wEco += st.Eco * w; wSum += w;
+                }
+                if (wSum <= 0f) continue;
+
+                // ── **抗立场漂移：档位滞回**（**2026-09-27 (c)**）──
+                // ⚠️ 原设计写的是"3:1 平滑"，但**三值量不能照搬连续量的均值式**（会形成固定点、永不翻面）
+                //    ⇒ 改用**离散等价物** `StepStance`（规则与理由见其注释）。
+                // ⚠️ 为什么非做不可（实机）：退出原因 **立场不合 128 ／ 关系恶化 6** ⇒ 现象级抖动的主因是**立场漂移**，
+                //    而漂移源头在**国情项**（"交战数"一天内可变：多线作战 ⇒ 军事轴 −0.6、无外敌 ⇒ +0.4）——
+                //    它一动，整轴就可能翻 ⇒ 成员刚进来就被判"背离"⇒ 派系被掏空 ⇒ 解散 ⇒ 又新建（新建 52/h ≈ 解散 51/h）。
+                f.StancePol = StepStance(f.StancePol, wPol / wSum);
+                f.StanceMil = StepStance(f.StanceMil, wMil / wSum);
+                f.StanceEco = StepStance(f.StanceEco, wEco / wSum);
+
+                // ── ⑤ **凝聚力**：成员族级立场与本派立场的**平均一致度**（0~100）──
+                // ⚠️ 设计原话是"成员**投票**与派系立场的一致率"，**实现改为"立场齐整度"**：
+                //    前者要给投票过程加副作用与落库，而本值已足以表达"这一派是不是一条心"。
+                //    （口径差异已记入变更案；日后要精确到投票行为，可在决议落定时再补一条留痕。）
+                var fs = FactionStanceOf(f);
+                float distSum = 0f; int distN = 0;
+                foreach (var id in f.MemberClanIds)
+                {
+                    var c = Clan.All.FirstOrDefault(x => x?.StringId == id);
+                    if (c?.Leader == null) continue;
+                    distSum += StanceDistance(fs, ClanStanceOf(c));
+                    distN++;
+                }
+                int adherence = distN > 0 ? (int)Math.Round(100f * (6 - distSum / distN) / 6f) : 0;
+                f.Adherence = adherence;
+                f.Cohesion = (f.Cohesion * 3 + adherence) / 4;   // 平滑：不让单日波动直接决定纪律档位
+            }
+
+            // 红线 4：读数必须可核对（标签 + 三轴 + 凝聚力 + 纪律档）
+            RoundtableDiagnostics.Log(
+                $"[派系·立场] {kingdom.Name}："
+                + string.Join("｜", state.Factions
+                    .Where(f => f?.MemberClanIds != null && f.MemberClanIds.Count > 0)
+                    .Select(f => $"{ClanNameOf(f.LeaderClanId)}【{FactionStanceLabel(f)}】"
+                                 + $"(政{StanceText(f.StancePol)}/军{StanceText(f.StanceMil)}"
+                                 + $"/经{StanceText(f.StanceEco)} 凝聚{f.Cohesion}"
+                                 + $" {DisciplineName(f.Cohesion)})")));
+        }
+
+        /// <summary>纪律档位阈值（⑤）：凝聚力 ≥ 它 ⇒ **强制**（成员票一律按派系立场走）。</summary>
+        public const int CohesionStrict = 70;
+
+        /// <summary>纪律档位阈值（⑤）：≥ 它（且低于强制线）⇒ **半强制**；低于它 ⇒ **自由**。</summary>
+        public const int CohesionLoose = 40;
+
+        /// <summary>纪律档位名（⑤）：强制 / 半强制 / 自由（本地化，UI 与日志共用）。</summary>
+        public static string DisciplineName(int cohesion)
+            => Localizer.Get(cohesion >= CohesionStrict ? "discipline_strict"
+                : cohesion >= CohesionLoose ? "discipline_half" : "discipline_free");
+
+        /// <summary>
+        /// 派系立场的**自然聚类标签**（拍板 7：不显式命名"激进/保守/中立"，按三轴拼短语）。
+        /// 例：`分权·主战·功绩`（本地化三段拼接；中庸即"中庸"）。
+        /// </summary>
+        public static string FactionStanceLabel(ClanFaction f)
+        {
+            if (f == null) return Localizer.Get("stance_mid");
+
+            string pol = Localizer.Get(f.StancePol > 0 ? "stance_pol_split"
+                : f.StancePol < 0 ? "stance_pol_central" : "stance_mid");
+            string mil = Localizer.Get(f.StanceMil > 0 ? "stance_mil_war"
+                : f.StanceMil < 0 ? "stance_mil_hold" : "stance_mid");
+            string eco = Localizer.Get(f.StanceEco > 0 ? "stance_eco_bid"
+                : f.StanceEco < 0 ? "stance_eco_merit" : "stance_mid");
+
+            return pol + "·" + mil + "·" + eco;
+        }
+
+        /// <summary>某家族所在派系是否为**功绩派**（经济轴 −1）—— 角逐中"**拒绝收买**"的判据（④-1）。</summary>
+        public static bool IsMeritStance(Clan clan)
+        {
+            if (!StanceEnabled || clan?.Kingdom == null) return false;
+            var f = FactionOf(GetOrCreateState(clan.Kingdom), clan);
+            return f != null && f.StanceEco < 0;
+        }
+
+        /// <summary>
+        /// **政体在"集权 → 分权"光谱上的秩**（④-3）——显式映射，**不依赖枚举数值顺序**
+        /// （枚举值改了也不会静默把"改革方向"判反）。
+        /// </summary>
+        private static int GovRank(GovernmentType t)
+            => t == GovernmentType.Autocracy ? 0
+             : t == GovernmentType.Oligarchy ? 1
+             : t == GovernmentType.Senate ? 2
+             : t == GovernmentType.Federation ? 3
+             : 1;   // None / 未知 ⇒ 视为中层，不影响方向判定
+
+        /// <summary>
+        /// **改革方向是否被朝中派系阻挠（④-3）**（开关默认关）：按**影响力加权**汇总国内各派的政治立场，
+        /// **反对派权重 &gt; 支持派权重** ⇒ 返回"为什么"的可读串；不阻挠 ⇒ null。
+        ///
+        /// 方向 = `GovRank(target) − GovRank(current)`（正 = 朝**分权**改、负 = 朝**集权**改）；
+        /// 某派 `StancePol × 方向 &gt; 0` 即支持、`&lt; 0` 即反对（中庸派不站边、计入总派数）。
+        /// ⚠️ 这是"**派系真的能挡住国策**"的落点：改革不再只是"有钱+有影响力就能推"。
+        /// </summary>
+        public static string ReformBlockReason(Kingdom kingdom, KingdomState state, GovernmentType target)
+        {
+            if (!StanceEnabled || kingdom == null || state?.Factions == null) return null;
+
+            // ⚠️ 取 `state.Government`（持久化的**真实**政体），**不用** `GetGovernment().Type` ——
+            //    后者在"政体从未启用"时返回 Neutral，而该 profile 的 `Type` 复用 `Autocracy`，
+            //    会把"未启用"错判成"专制"，从而把改革方向判反（同 `Apply` 里那条注释的坑）。
+            // ⚠️ 它是 **`GovernmentType?`**：`null` = 政体未启用 ⇒ **不判方向、不阻挠**（保守处理，宁可不拦）。
+            if (!state.Government.HasValue) return null;
+            int dir = GovRank(target) - GovRank(state.Government.Value);
+            if (dir == 0) return null;                 // 同层改动（或未知）⇒ 不涉方向
+
+            float with = 0f, against = 0f;
+            int againstCount = 0, total = 0;
+            foreach (var f in state.Factions)
+            {
+                if (f?.MemberClanIds == null || f.MemberClanIds.Count == 0) continue;
+
+                float w = 0f;
+                foreach (var id in f.MemberClanIds)
+                {
+                    var c = Clan.All.FirstOrDefault(x => x?.StringId == id);
+                    if (c != null) w += Math.Max(1f, c.Influence);
+                }
+                if (w <= 0f) continue;
+
+                total++;
+                if (f.StancePol * dir > 0) with += w;
+                else if (f.StancePol * dir < 0) { against += w; againstCount++; }
+            }
+
+            if (total == 0 || against <= with) return null;
+            return Localizer.Get("gov_block_faction_opposed", againstCount, total);
+        }
+
+        /// <summary>**草案档位 → 军事轴方向**（守成 −1 / 中庸 0 / 主战 +1）——立场兑现的唯一映射。</summary>
+        public static int DraftAxisOf(MobilizationLevel level)
+        {
+            switch (level)
+            {
+                case MobilizationLevel.Build:
+                case MobilizationLevel.Defend: return -1;
+                case MobilizationLevel.Harass:
+                case MobilizationLevel.Raid: return 0;
+                default: return 1;   // Expedition / GreatExpedition
+            }
+        }
+
+        /// <summary>立场一致度三档乘数（**拍板 4：照用**——一致 ×1.5 / 中性 ×1.3 / 相悖 ×0.6）。</summary>
+        private const float StanceBonusAligned = 1.5f;
+        private const float StanceBonusNeutral = 1.3f;
+        private const float StanceBonusOpposed = 0.6f;
+
+        /// <summary>
+        /// 若该家族**有派且本体系开启** ⇒ 按"**派系军事立场 vs 草案方向**"的一致度给出乘数。
+        /// **无派 / 关态 ⇒ 返回 false**，调用方继续走既有分支（同派 ×`FactionBonus` → 私盟 ×`PactBonus` → …）
+        /// —— 这就是"双轨并行、关态零新增"的落点。
+        /// </summary>
+        public static bool TryDraftStanceBonus(KingdomState state, Clan clan, MobilizationLevel level, out float multiplier)
+        {
+            multiplier = 1f;
+            if (!StanceEnabled) return false;
+            var f = FactionOf(state, clan);
+            if (f == null) return false;
+
+            // **⑤ 纪律分级：决定"用谁的立场"** —— 这是纪律唯一的可感差异，也是它存在的意义：
+            //   · 凝聚力 ≥ `CohesionStrict`(70) ⇒ **强制**：一律按**派系立场**（个人立场不计）；
+            //   · 40 ~ 69 ⇒ **半强制**：派系与个人立场**取平均后取整**（个人仍影响，但被拉向派系）；
+            //   · &lt; 40 ⇒ **自由**：按**个人立场**（派系只是名分）。
+            // ⇒ 同一派内部也会因**个人立场**不同而分化，这正是"派系不是铁板一块"的体现。
+            var mine = ClanStanceOf(clan);
+            int effectiveMil = f.Cohesion >= CohesionStrict
+                ? f.StanceMil
+                : f.Cohesion >= CohesionLoose
+                    ? (int)Math.Round((f.StanceMil + mine.Mil) / 2.0, MidpointRounding.AwayFromZero)
+                    : mine.Mil;
+
+            int gap = Math.Abs(effectiveMil - DraftAxisOf(level));
+            multiplier = gap == 0 ? StanceBonusAligned : (gap == 1 ? StanceBonusNeutral : StanceBonusOpposed);
+            return true;
+        }
 
         /// <summary>该家族是否已属于某个派系。</summary>
         public static bool HasFaction(KingdomState state, Clan clan)
@@ -318,6 +732,12 @@ namespace CalradiaRoundtable.Core
             if (kingdom == null || state == null) return;
             state.Factions ??= new List<ClanFaction>();
 
+            // **治抖动 ①：判定频率降为 3 日一次**（**2026-09-27**）。
+            // 实证（全量日志）：加入 4408 / 退出 4052（净增仅 356）⇒ 成员**天天进出**，派系连"是谁的派"都不固定。
+            // 每日判定 + "擦线关系" ⇒ 一个人今天够、明天不够，于是日日翻面；改 3 日一次后，单次波动不足以引发进出。
+            // ⚠️ 用绝对天数取模 ⇒ **不新增存档字段**、读档后行为可复现（同 §4.11 限速那条口径）。
+            if (CurrentDay % FactionUpdateIntervalDays != 0) return;
+
             // 成员不足 2 人的派系名存实亡：先清掉，避免空壳派系永久占位
             state.Factions.RemoveAll(f => f == null || f.MemberClanIds == null || f.MemberClanIds.Count < 2);
 
@@ -329,17 +749,33 @@ namespace CalradiaRoundtable.Core
                 if (leader == null)
                 {
                     // 领袖已亡/覆灭：刷新领袖，无人可领则解散
+                    string oldLeaderId = faction.LeaderClanId;
+                    string oldLeaderName = ClanNameOf(oldLeaderId);
                     RefreshFactionLeader(faction);
                     leader = Clan.All.FirstOrDefault(c => c.StringId == faction.LeaderClanId);
                     if (leader == null)
                     {
                         state.Factions.Remove(faction);
-                        RoundtableDiagnostics.Log("[派系] 一派因领袖覆灭而解散");
+                        RoundtableDiagnostics.Log($"[派系] 以 {oldLeaderName} 为首的派系因领袖覆灭而解散");
+                        // 显示侧（**2026-09-27**）：**解散必须播报**——此前只写日志，
+                        // 玩家在游戏里完全看不到"朝中少了一派"（"派系存在感差"的显示侧原因之一）。
+                        if (kingdom == Clan.PlayerClan?.Kingdom)
+                            RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_dissolve",
+                                oldLeaderName, Localizer.Get("faction_gone_leader")));
                         continue;
+                    }
+                    // **首领更替**同样要播报（此前只有"有人加入并当选"时才顺带说一句）
+                    if (faction.LeaderClanId != oldLeaderId)
+                    {
+                        RoundtableDiagnostics.Log(
+                            $"[派系] 以 {oldLeaderName} 为首的派系改由 {leader.Name} 领头（原首领已亡）");
+                        if (kingdom == Clan.PlayerClan?.Kingdom)
+                            RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_new_leader",
+                                oldLeaderName, leader.Name));
                     }
                 }
 
-                // 与领袖反目的成员退出
+                // 成员退出：**与领袖反目**（关系）或**与派系立场背离**（立场，开关开时）
                 foreach (var id in faction.MemberClanIds.ToList())
                 {
                     if (id == faction.LeaderClanId) continue;
@@ -349,19 +785,37 @@ namespace CalradiaRoundtable.Core
                         faction.MemberClanIds.Remove(id);
                         continue;
                     }
-                    if (m.GetRelationWithClan(leader) < FactionBreakRelation)
-                    {
-                        faction.MemberClanIds.Remove(id);
-                        RoundtableDiagnostics.Log(
-                            $"[派系] {m.Name} 退出以 {leader.Name} 为首的派系（关系恶化）");
-                    }
+
+                    bool relationBreak = m.GetRelationWithClan(leader) < FactionBreakRelation;
+                    // **立场背离**（拍板 3）：进需距离 ≤1、出需 ≥ `FactionStanceExitDistance`(4) ⇒ 中间区**不动**（滞回，治抖动）
+                    int stanceDist = StanceEnabled ? StanceDistanceToFaction(faction, m) : -1;
+                    bool stanceBreak = StanceEnabled && stanceDist >= FactionStanceExitDistance;
+                    if (!relationBreak && !stanceBreak) continue;
+
+                    faction.MemberClanIds.Remove(id);
+
+                    // 红线 4 ＋ 显示侧（2026-09-27）：**退出必须写明理由并播报**——
+                    // 此前只有"详细日志"级的一行，玩家在游戏里根本看不到派系在变（"存在感差"的显示侧原因之一）。
+                    // ⚠️ 2026-09-27：把**真正算出的距离**打进日志（红线 4）——只写"立场不合"四个字，事后无法核对。
+                    string why = Localizer.Get(stanceBreak ? "faction_leave_stance" : "faction_leave_relation");
+                    RoundtableDiagnostics.Log(
+                        $"[派系] {m.Name} 退出以 {leader.Name} 为首的派系"
+                        + $"（{(stanceBreak ? $"立场不合，距离 {stanceDist} ≥ {FactionStanceExitDistance}" : "关系恶化")}）");
+                    if (kingdom == Clan.PlayerClan?.Kingdom)
+                        RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_leave",
+                            m.Name, leader.Name, why));
                 }
 
                 if (faction.MemberClanIds.Count < 2)
                 {
+                    string goneLeader = ClanNameOf(faction.LeaderClanId);
                     state.Factions.Remove(faction);
                     RoundtableDiagnostics.Log(
-                        $"[派系] 以 {ClanNameOf(faction.LeaderClanId)} 为首的派系因内部分裂而解散");
+                        $"[派系] 以 {goneLeader} 为首的派系因内部分裂而解散");
+                    // 显示侧（**2026-09-27**）：解散播报（此前只写日志）
+                    if (kingdom == Clan.PlayerClan?.Kingdom)
+                        RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_dissolve",
+                            goneLeader, Localizer.Get("faction_gone_split")));
                 }
             }
 
@@ -379,12 +833,17 @@ namespace CalradiaRoundtable.Core
                 {
                     if (f.MemberClanIds.Count >= MaxFactionSize) return false;
                     var fLeader = Clan.All.FirstOrDefault(c => c.StringId == f.LeaderClanId);
-                    if (fLeader == null || clan.GetRelationWithClan(fLeader) < FactionBreakRelation) return false;
-                    return f.MemberClanIds.Any(id =>
-                    {
-                        var member = Clan.All.FirstOrDefault(c => c.StringId == id);
-                        return member != null && clan.GetRelationWithClan(member) >= FactionRelation;
-                    });
+                    if (fLeader == null) return false;
+
+                    // **治抖动 ②：入口与出口同一把尺**（**2026-09-27**）。
+                    // ⚠️ 旧口径是"**与任一成员** ≥ `FactionRelation`(40)" —— 由"与成员 A 的关系"进来、
+                    //    却由"与**领袖**的关系"（< 15）被清出去 ⇒ 一进一出立刻发生，这就是抖动的根因。
+                    //    现改为"**只看与领袖的关系** ≥ `FactionJoinRelation`(25)"，与退出线 15 之间留出**滞回带**。
+                    if (clan.GetRelationWithClan(fLeader) < FactionJoinRelation) return false;
+
+                    // **立场优先**（拍板 3，开关默认关）：立场距离 ≤1 才进（进 ≤1 / 出 ≥ `FactionStanceExitDistance`(4) ⇒ 滞回）。
+                    if (StanceEnabled && StanceDistanceToFaction(f, clan) > 1) return false;
+                    return true;
                 });
 
                 if (faction != null)
@@ -392,12 +851,19 @@ namespace CalradiaRoundtable.Core
                     // 先记下旧首领：RefreshFactionLeader 会把影响力最高者选为首领，
                     // 若加入者本人当选，旧写法就会打出「X 加入以 X 为首的派系」这种自指怪话。
                     string leaderBefore = ClanNameOf(faction.LeaderClanId);
+                    // 红线 4（**2026-09-27 补**）：**入派也要写理由**（设计 §九："进/出/立/散都写明理由"）。
+                    // ⚠️ 必须在 `Add` **之前**算：加入者若影响力最高会被选为新首领，那时再算就成了"与自己比关系"（恒 0）。
+                    var leaderBeforeClan = Clan.All.FirstOrDefault(c => c.StringId == faction.LeaderClanId);
+                    int joinRel = leaderBeforeClan != null ? clan.GetRelationWithClan(leaderBeforeClan) : 0;
                     faction.MemberClanIds.Add(clan.StringId);
                     RefreshFactionLeader(faction);
                     bool becameLeader = faction.LeaderClanId == clan.StringId;
+                    string joinWhy = StanceEnabled
+                        ? $"（与首领关系 {joinRel} ≥ {FactionJoinRelation}｜立场距离 {StanceDistanceToFaction(faction, clan)} ≤ 1）"
+                        : $"（与首领关系 {joinRel} ≥ {FactionJoinRelation}）";
                     RoundtableDiagnostics.Log(becameLeader
-                        ? $"[派系] {clan.Name} 加入以 {leaderBefore} 为首的派系，并凭影响力成为新首领"
-                        : $"[派系] {clan.Name} 加入以 {leaderBefore} 为首的派系");
+                        ? $"[派系] {clan.Name} 加入以 {leaderBefore} 为首的派系，并凭影响力成为新首领{joinWhy}"
+                        : $"[派系] {clan.Name} 加入以 {leaderBefore} 为首的派系{joinWhy}");
                     if (kingdom == Clan.PlayerClan?.Kingdom)
                         RoundtableDiagnostics.Notify(Localizer.Get(becameLeader
                             ? "notify_faction_join_new_leader"
@@ -406,10 +872,14 @@ namespace CalradiaRoundtable.Core
                 }
 
                 // 其二：与另一个同样无派的家族结为新派
+                // ⚠️ **2026-09-27 修复"派级抖动"**：本条必须与入派**同一把尺**（`FactionPairRelation` 25），
+                //    且开关开时**立场必须同心（距离 = 0）** —— 否则"**按关系建、按立场清**"，建一个被清一个
+                //    （实机：新建 52/h ≈ 解散 51/h）。理由与依据见 `FactionPairRelation` 注释与设计 §六。
                 var partner = kingdom.Clans.FirstOrDefault(c =>
                     c?.Leader != null && c != clan && c != kingdom.RulingClan
                     && !HasFaction(state, c)
-                    && clan.GetRelationWithClan(c) >= FactionRelation);
+                    && clan.GetRelationWithClan(c) >= FactionPairRelation
+                    && (!StanceEnabled || StanceDistance(ClanStanceOf(clan), ClanStanceOf(c)) == 0));
 
                 if (partner == null) continue;
 
@@ -421,11 +891,20 @@ namespace CalradiaRoundtable.Core
                     MemberClanIds = new List<string> { leader.StringId, other.StringId },
                     StartDay = CurrentDay,
                 });
-                RoundtableDiagnostics.Log($"[派系] {leader.Name} 与 {other.Name} 结为新派系");
+                // 红线 4（**2026-09-27 补**）：**立派也要写理由**（设计 §九"进/出/立/散都写明理由"）。
+                int pairRel = leader.GetRelationWithClan(other);
+                RoundtableDiagnostics.Log(StanceEnabled
+                    ? $"[派系] {leader.Name} 与 {other.Name} 结为新派系"
+                      + $"（关系 {pairRel} ≥ {FactionPairRelation}｜立场距离 0，同心）"
+                    : $"[派系] {leader.Name} 与 {other.Name} 结为新派系（关系 {pairRel} ≥ {FactionPairRelation}）");
                 if (kingdom == Clan.PlayerClan?.Kingdom)
                     RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_realm_new",
                         leader.Name, other.Name));
             }
+
+            // **立场刷新**（**2026-09-27 派系立场体系**）：成员变动之后重算各派三轴立场。
+            // ⚠️ 开关关着时该函数**第一行就返回**（不推导、不写日志）⇒ 关态零新增。
+            RefreshFactionStances(kingdom, state);
         }
 
         /// <summary>派系领袖取派内影响力最高者——实力即话语权。</summary>
@@ -564,11 +1043,11 @@ namespace CalradiaRoundtable.Core
         private const int BreakPactRelationPenalty = 10;
 
         /// <summary>
-        /// 玩家结派所需的关系门槛——**与自动路径同一把尺子**（<see cref="FactionRelation"/>）。
+        /// 玩家结派所需的关系门槛——**与自动路径同一把尺子**（<see cref="FactionPairRelation"/>，2026-09-27 由 40 调为 25）。
         /// 此处只作对外暴露，不给任何折扣：结盟可以花钱补人情（见 PlayerPactMinRelation），
         /// 结派不行——那是政治认同，买来的派系一遇风浪就散，不如不给玩家这条捷径。
         /// </summary>
-        public static int PlayerFactionRelation => FactionRelation;
+        public static int PlayerFactionRelation => FactionPairRelation;
 
         /// <summary>
         /// 玩家**能否做"缔结私盟"这件事**——与具体对象无关的那部分前置条件。
@@ -712,7 +1191,7 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>
         /// 玩家能否与 <paramref name="other"/> 结派（与它结为新派，或加入它所在的派）；
-        /// 能则返回 null，不能则返回原因。判据与自动路径同一套阈值（<see cref="FactionRelation"/> 等），
+        /// 能则返回 null，不能则返回原因。判据与自动路径同一套阈值（<see cref="FactionPairRelation"/> 等），
         /// 不做付费折扣——结派是政治认同，买不来。
         /// </summary>
         public static string PlayerFactionBlockReason(Kingdom kingdom, KingdomState state, Clan other)
@@ -728,8 +1207,8 @@ namespace CalradiaRoundtable.Core
             if (other == kingdom.RulingClan) return Localizer.Get("politics_block_faction_ruling", other.Name);
 
             int rel = playerClan.GetRelationWithClan(other);
-            if (rel < FactionRelation)
-                return Localizer.Get("politics_block_faction_relation", other.Name, rel, FactionRelation);
+            if (rel < PlayerFactionRelation)
+                return Localizer.Get("politics_block_faction_relation", other.Name, rel, PlayerFactionRelation);
 
             // 对方已在派中 → 走"加入"的判据：派未满、与派领袖未反目
             var hisFaction = state.Factions?.FirstOrDefault(f => f?.MemberClanIds != null
@@ -1003,6 +1482,28 @@ namespace CalradiaRoundtable.Core
                             + $"{DirectiveDurationDays} 日，自然失效");
                         faction.Directive = 0;
                         faction.DirectiveDay = 0;
+                    }
+
+                    // ── **⑥ AI 训示**（**2026-09-27 派系立场体系** · 开关默认关）──
+                    //   非玩家统治的国家里，AI 派系**按自己的军事立场自主行事**：主战派下「主动出击」、
+                    //   守成派下「固守本土」（与 `PlayerIssueDirective` 用**同一套落地逻辑**，只是没有"婉拒"）。
+                    //   ⇒ 这才让"**派系能指挥部队**"在 AI 世界里真正发生——此前全量日志里 `[训示]` **只有 2 行**
+                    //     （且都是玩家当君主时点的），派系最强的这条影响实际上一场空。
+                    if (StanceEnabled
+                        && !RoundtableEngine.IsPlayerRuler(kingdom)
+                        && faction.LeaderClanId != Clan.PlayerClan?.StringId
+                        && faction.StanceMil != 0)
+                    {
+                        var auto = faction.StanceMil > 0
+                            ? FactionDirective.Aggressive : FactionDirective.Defensive;
+                        faction.Directive = (int)auto;
+                        faction.DirectiveDay = CurrentDay;
+                        int moved = ApplyDirective(kingdom, faction, auto, true);
+
+                        RoundtableDiagnostics.LogError(
+                            $"[训示] **AI 派系自主**：{ClanNameById(faction.LeaderClanId)} 一派"
+                            + $"（{(faction.StanceMil > 0 ? "主战" : "守成")}立场）自行下达"
+                            + $"「{DirectiveName(auto)}」，调度 {moved} 支部队，有效 {DirectiveDurationDays} 日");
                     }
                     continue;
                 }

@@ -133,11 +133,23 @@ namespace CalradiaRoundtable.UI
                     : string.Format(Localizer.Get("politics_row_faction_directive"),
                         RoundtableEngine.DirectiveName(activeDirective),
                         RoundtableEngine.DirectiveRemainingDays(f));
+                // **⑤ 立场标签与凝聚力**（2026-09-27 派系立场体系 · 开关默认关）：
+                //   行标题带**自然聚类标签**（拍板 7：不显式命名三派，如"集权·主战·功绩"），
+                //   副行带**纪律档位与凝聚力/从属度**——这正是"派系存在感差"的显示侧补丁：
+                //   玩家一眼能看出"朝中有哪几派、各自主张什么、内部齐不齐"。
+                string stanceTitle = RoundtableEngine.StanceEnabled
+                    ? "【" + RoundtableEngine.FactionStanceLabel(f) + "】" : "";
+                string stanceHint = RoundtableEngine.StanceEnabled
+                    ? " · " + RoundtableEngine.DisciplineName(f.Cohesion)
+                      + $"（凝聚 {f.Cohesion}／从属 {f.Adherence}）"
+                    : "";
+
                 items.Add(new M2ChoiceItem(
                     "faction_" + f.LeaderClanId,
-                    string.Format(Localizer.Get("politics_row_faction"), leaderName)
+                    stanceTitle + string.Format(Localizer.Get("politics_row_faction"), leaderName)
                         + (mine ? Localizer.Get("politics_row_mine") : ""),
                     string.Format(Localizer.Get("politics_row_faction_hint"), f.MemberClanIds.Count)
+                        + stanceHint
                         + directiveNote,
                     false, readOnlyReason,
                     string.Format(Localizer.Get("politics_row_faction_detail"),

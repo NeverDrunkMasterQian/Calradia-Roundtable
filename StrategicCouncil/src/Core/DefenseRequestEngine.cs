@@ -364,6 +364,37 @@ namespace CalradiaRoundtable.Core
         {
             if (provider == null) return 1f;
 
+            // **2026-09-27**：拆成"性格/决策模块核" ＋ "**军事轴立场调制（④-2）**"两层。
+            // ⚠️ 立场这一层**独立于**性格与决策模块两个开关 —— 否则三个开关互相依赖，验收时根本验不动。
+            return ClampWillingness(ReliefWillingnessScaleCore(provider) * StanceReliefFactor(provider));
+        }
+
+        /// <summary>
+        /// **军事轴立场对驰援意愿的调制（④-2）**（派系立场体系开关 · **默认关**）：
+        /// **守成派 ×1.2**（协防＝守土，正合其意）、**主战派 ×0.9**（更想自己出击，不愿被动守）、中庸 1.0。
+        /// ⚠️ 与设计原话的一处差异：设计写的是"主战派对**进攻性**请求加成"，但本 mod 的协防**只有"守土"这一类请求**
+        ///    （`DefenseRequestEngine` 的语义就是"某城告急、请人驰援"）⇒ 按"**守成派更愿守土**"落地，口径记录在案。
+        /// </summary>
+        private static float StanceReliefFactor(Clan provider)
+        {
+            if (!RoundtableEngine.StanceEnabled || provider?.Kingdom == null) return 1f;
+            var f = RoundtableEngine.FactionOf(
+                RoundtableEngine.GetOrCreateState(provider.Kingdom), provider);
+            if (f == null) return 1f;
+
+            return f.StanceMil < 0 ? StanceReliefHoldBonus
+                 : f.StanceMil > 0 ? StanceReliefWarPenalty
+                 : 1f;
+        }
+
+        private const float StanceReliefHoldBonus = 1.2f;
+        private const float StanceReliefWarPenalty = 0.9f;
+
+        /// <summary>驰援意愿的**性格/决策模块核**（原有逻辑，一字未改；四条早退分支即"关态零新增"）。</summary>
+        private static float ReliefWillingnessScaleCore(Clan provider)
+        {
+            if (provider == null) return 1f;
+
             // ── 五特质画像轨（变更案 v1.5.0，总开关）────────────────────────────────
             // 优先级最高：本开关开启时领主线整体走五维，不再看 v1.3.0 的三维决策模块开关。
             // 与三维轨完全同构，只是契合度换成五维（已换算回同一尺度）。

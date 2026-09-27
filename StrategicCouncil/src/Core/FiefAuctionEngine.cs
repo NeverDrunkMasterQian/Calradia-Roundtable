@@ -1247,6 +1247,17 @@ namespace CalradiaRoundtable.Core
             int ask = seller.BuyoutPrice;   // 心理价位；0 ＝ 不可收买（荣誉型已在 ④ 分流，其余是死对头）
             if (ask <= 0) return false;
 
+            // **经济轴立场兑现（④-1）**（**2026-09-27 派系立场体系** · 开关默认关）：
+            //   **功绩派**（经济轴 −1）主张"**按战功分地**"⇒ **拒绝用钱买让位**——收买等于把分地规则卖了。
+            //   这是"派系立场真的会挡你的路"的第一个落点（比抽象加成更容易被玩家感知）。
+            if (RoundtableEngine.IsMeritStance(sellerClan))
+            {
+                RoundtableDiagnostics.Log(
+                    $"[分封·桌下] {buyerClan.Name} 想收买 {sellerClan.Name}（心理价位 {ask}），"
+                    + "但后者属**功绩派**（按战功分地）⇒ **拒绝收买**，谈崩");
+                return false;
+            }
+
             int budget = BribeBudgetV2(buyerClan, buyer);
             if (budget <= 0) return false;
 

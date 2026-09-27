@@ -157,10 +157,16 @@ namespace CalradiaRoundtable.UI
             if (playerClan?.Leader == null) { Reset(); return; }
 
             var profile = GovernmentTypes.ByType(target);
-            bool canAfford = playerClan.Influence >= ReformInfluenceCost && playerClan.Gold >= ReformGoldCost;
-            string affordDetail = canAfford
-                ? Localizer.Pick(profile.Summary, profile.SummaryEn) + " " + Localizer.Get("gov_reform_shock")
-                : string.Format(Localizer.Get("gov_afford_fail"), ReformInfluenceCost, ReformGoldCost);
+            // **④-3**：先问朝中派系肯不肯（开关默认关 ⇒ 返回 null ⇒ 与旧版逐字一致）。
+            string reformBlock = RoundtableEngine.ReformBlockReason(
+                kingdom, RoundtableEngine.GetOrCreateState(kingdom), target);
+            bool canAfford = reformBlock == null
+                && playerClan.Influence >= ReformInfluenceCost && playerClan.Gold >= ReformGoldCost;
+            string affordDetail = reformBlock != null
+                ? reformBlock
+                : canAfford
+                    ? Localizer.Pick(profile.Summary, profile.SummaryEn) + " " + Localizer.Get("gov_reform_shock")
+                    : string.Format(Localizer.Get("gov_afford_fail"), ReformInfluenceCost, ReformGoldCost);
 
             if (M2Ui.Enabled)
             {
@@ -237,6 +243,18 @@ namespace CalradiaRoundtable.UI
             if (kingdom == null) return;
             var playerClan = Clan.PlayerClan;
             if (playerClan?.Leader == null) return;
+
+            // **④-3 派系立场兑现**（**2026-09-27 派系立场体系** · 开关默认关）：
+            //   朝中**反对派权重高于支持派** ⇒ **改革推不动**（硬阻挠）。
+            // ⚠️ 必须在**扣费之前**拦下 —— 否则就是"钱花了、制度没改"（本项目最忌的一种半成品）。
+            var stanceState = RoundtableEngine.GetOrCreateState(kingdom);
+            string reformBlock = RoundtableEngine.ReformBlockReason(kingdom, stanceState, target);
+            if (reformBlock != null)
+            {
+                RoundtableDiagnostics.Notify(reformBlock);
+                RoundtableDiagnostics.LogError($"[政体] 改革被朝中派系阻挠：{reformBlock}");
+                return;
+            }
 
             if (playerClan.Influence < ReformInfluenceCost || playerClan.Gold < ReformGoldCost)
             {

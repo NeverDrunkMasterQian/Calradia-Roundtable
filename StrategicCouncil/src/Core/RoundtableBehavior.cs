@@ -481,6 +481,19 @@ namespace CalradiaRoundtable.Core
                 // 分封圆桌（变更案 §2）：据点易主 diff → 排期竞标，并处理进行中的竞标与贷款还款
                 TickFiefAuctions(silent);
 
+                // **我们立的家族 · 流离失所自救**（**2026-09-27**）——原版对"**无国＋无地**"的家族按
+                // `FactionDiscontinuationCampaignBehavior` 给 **28 天**（反射读值 `SurvivalDurationForIndependentClanInDays = 28`）
+                // 找东家，到期 `DiscontinueClan` ⇒ `DestroyClanAction.Apply` ⇒ **整族消失**（实机 3 家：
+                // 速尼特 / 南浑特 / 巴努·亚塔什，栈已抓到）。本调用每天替它们找东家（优先母家国）；
+                // 找不到时由 `FoundedClanDiscontinueGuardPatch` 兜底保命（**不再"莫名"消失**）。
+                // ⚠️ 自带 try/catch 自兜：自救失败绝不影响会议与立族。
+                try { ClanFoundationEngine.RescueHomelessFoundedClans(); }
+                catch (Exception ex)
+                {
+                    RoundtableDiagnostics.LogError(
+                        $"[立族·自救] 异常（已吞）：{ex.GetType().Name}: {ex.Message}");
+                }
+
                 foreach (var kingdom in Kingdom.All)
                 {
                     var state = RoundtableEngine.GetOrCreateState(kingdom);

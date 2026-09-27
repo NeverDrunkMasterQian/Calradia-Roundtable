@@ -69,6 +69,19 @@ namespace CalradiaRoundtable.Core.Settings
         [SettingPropertyGroup("{=crt_grp_general}通用", GroupOrder = 0)]
         public bool ModEnabled { get; set; } = true;
 
+        /// <summary>
+        /// **派系立场体系**总开关（**2026-09-27** · 默认**关** ＝ 既有行为）。
+        ///
+        /// 开：派系按三轴立场（政治 / 军事 / 经济）聚拢成员，并把立场**兑现**到各政治系统
+        /// （决议加成按"立场 vs 草案方向"的一致度、训示由立场驱动…）；关：一切照旧（同派一律 ×`FactionBonus`）。
+        /// ⇒ **双轨并行**，与在制的 v1.3.0 / v1.4.0 / v1.5.0 三条同规；**关态零新增**（不推导、不读立场、不写新日志）。
+        /// ⚠️ 例外：**派系抖动治理（入退门槛与判定频率）不受本开关控制**——那是缺陷修复，不是新功能（见 CHANGELOG 2026-09-27）。
+        /// </summary>
+        [SettingPropertyBool("{=crt_set_faction_stance}派系立场体系", Order = 40, RequireRestart = false,
+            HintText = "{=crt_hint_faction_stance}开启后：派系按政治/军事/经济三轴立场聚拢成员，并在决议中按立场一致度加成（一致 ×1.5、中性 ×1.3、相悖 ×0.6）。关闭＝沿用旧行为（同派一律 ×1.3）。")]
+        [SettingPropertyGroup("{=crt_grp_general}通用", GroupOrder = 0)]
+        public bool FactionStanceEnabled { get; set; } = false;
+
         /// <summary>MOD 语言下拉的选项值；顺序即下拉顺序，索引 0 为默认。</summary>
         public const string LanguageZh = "简体中文";
         public const string LanguageEn = "English";

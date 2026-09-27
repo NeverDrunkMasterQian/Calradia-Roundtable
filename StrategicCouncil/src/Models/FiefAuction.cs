@@ -25,6 +25,29 @@ namespace CalradiaRoundtable.Models
 
         /// <summary>训示下达的游戏内天数（用于判到期、算剩余天数）。</summary>
         [SaveableProperty(5)] public int DirectiveDay { get; set; }
+
+        // ══ **三轴立场 ＋ 凝聚力**（**2026-09-27 派系立场体系** · 见 `docs/变更案-2026-09-27-派系立场体系.md`）══
+        // 设计要点：派系不只是"关系俱乐部"，还要有**政治诉求**——三轴立场即该诉求的坐标；
+        // 成员由"立场距离"聚拢（不再靠"和某个人关系好"），立场再**兑现**到决议 / 训示 / 角逐 / 协防 / 政体改革 / 立族。
+        // ⚠️ 全部走 `SaveableProperty`：**老档读出即 0＝中庸**，不会凭空变成同立场集团（存档安全）。
+
+        /// <summary>政治立场：**−1 集权 / 0 中庸 / +1 分权**（对应四政体的集权↔分权光谱）。</summary>
+        [SaveableProperty(6)] public int StancePol { get; set; }
+
+        /// <summary>军事立场：**−1 守成 / 0 中庸 / +1 主战**（六档动员 `建设…大远征` 是它的兑现落点）。</summary>
+        [SaveableProperty(7)] public int StanceMil { get; set; }
+
+        /// <summary>经济立场：**−1 功绩 / 0 中庸 / +1 出价**（"地该怎么分"的偏好；本 mod 无税制，不新造）。</summary>
+        [SaveableProperty(8)] public int StanceEco { get; set; }
+
+        /// <summary>
+        /// **凝聚力 0~100**（纪律分级的唯一输入）：成员"投票与派系立场一致率"的平滑值。
+        /// ≥70 该派可**强制纪律**、40~69 **半强制**、&lt;40 **自由**（见设计 §八）。
+        /// </summary>
+        [SaveableProperty(9)] public int Cohesion { get; set; }
+
+        /// <summary>**从属度 0~100**：成员立场与派系立场的一致率（平滑），逐日喂给 <see cref="Cohesion"/>。</summary>
+        [SaveableProperty(10)] public int Adherence { get; set; }
     }
 
     /// <summary>

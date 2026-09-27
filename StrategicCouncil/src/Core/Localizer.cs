@@ -503,6 +503,31 @@ namespace CalradiaRoundtable.Core
             ["notify_faction_player_join"] = "[派系] 你已加入以 {0} 为首的派系。",
             ["notify_faction_player_form_self_leader"] = "[派系] 你与 {0} 结为新派系，由你为首。",
             ["notify_faction_player_form_other_leader"] = "[派系] 你与 {0} 结为新派系，以 {0} 为首。",
+        // —— **派系抖动治理**（2026-09-27）：退出 / 解散 / 首领更替 三条播报 ——
+        //    此前这三件事**只写日志**（且退出还是"详细日志"级），玩家在游戏里感知不到派系在变，
+        //    正是"派系存在感差"的显示侧原因之一（见 `docs/变更案-2026-09-27-派系立场体系.md` §九）。
+        ["notify_faction_leave"] = "[派系] {0} 退出了以 {1} 为首的派系（{2}）。",
+        ["faction_leave_relation"] = "与首领关系转差",
+        ["faction_leave_stance"] = "与派系立场不合",
+        ["notify_faction_dissolve"] = "[派系] 以 {0} 为首的派系解散了：{1}",
+        ["faction_gone_leader"] = "首领已亡、无人接班",
+        ["faction_gone_split"] = "与首领反目者众，内部分裂",
+        ["notify_faction_new_leader"] = "[派系] 以 {0} 为首的派系改由 {1} 领头。",
+        // —— **派系立场标签 + 纪律档位**（2026-09-27 派系立场体系 ⑤）——
+        //    标签是**三轴拼短语**（拍板 7：不显式命名"激进/保守/中立"，让立场自然聚类）；
+        //    纪律三档是"凝聚力"的可读化（≥70 强制 / 40~69 半强制 / <40 自由）。
+        ["stance_pol_split"] = "分权",
+        ["stance_pol_central"] = "集权",
+        ["stance_mil_war"] = "主战",
+        ["stance_mil_hold"] = "守成",
+        ["stance_eco_bid"] = "出价",
+        ["stance_eco_merit"] = "功绩",
+        ["stance_mid"] = "中庸",
+        ["discipline_strict"] = "强制纪律",
+        ["discipline_half"] = "半强制",
+        ["discipline_free"] = "各凭本心",
+        // —— 政体改革被派系阻挠（④-3）——
+        ["gov_block_faction_opposed"] = "朝中多数派系反对这个方向（{0}/{1} 派）——改革推不动",
             ["notify_directive_block"] = "[训示] {0}",
             ["notify_directive_no_leader"] = "[训示] 该派首领已不复存在，无从训示。",
             ["notify_directive_declined"] = "[训示] 你令 {0} 一派「{1}」，对方婉拒了——交情（{2}）还不足以开这个口。",
@@ -662,6 +687,14 @@ namespace CalradiaRoundtable.Core
             ["clan_found_no_qualify"] = "无法提起立族动议：雇佣军服役期内不得立族（立族须先入国）。",
             ["clan_found_no_companion"] = "无法提起立族动议：队伍里没有可指派的同伴。",
         ["clan_found_no_family"] = "无法提起立族动议：迁走这户人之后，你家就再没有完整家庭了（立族后源家族至少要留下一户夫妻）。",
+        // —— 立族：成立公告 ＋ **初始关系态度五档**（2026-09-27 用户拍板）——
+        //    公告第 6 项 = 新家族**对玩家家族的态度**（用户口径：不必长篇，提这一句就够）。
+        ["notify_clan_founded"] = "[立族] {0} 的「{1}」自立门户——由「{2}」分家，族长 {3}，封地「{4}」｜对你家的态度：**{5}**。",
+        ["attitude_hate"] = "仇恨",
+        ["attitude_hostile"] = "敌视",
+        ["attitude_neutral"] = "中立",
+        ["attitude_friendly"] = "友善",
+        ["attitude_warm"] = "热情",
 
             // ── 待批动议的审批（2026-09-21 · P3a · 两级链**第二级** · 御前会议）──────────
             // 君主在此批准（并**指定封地**）或否决。⚠️ 本批批准后只转"已批准待执行"，
@@ -1202,6 +1235,27 @@ namespace CalradiaRoundtable.Core
             ["notify_faction_player_join"] = "[Faction] You have joined the faction led by {0}.",
             ["notify_faction_player_form_self_leader"] = "[Faction] You and {0} have formed a new faction, with you at its head.",
             ["notify_faction_player_form_other_leader"] = "[Faction] You and {0} have formed a new faction, led by {0}.",
+        // -- Faction churn fix (2026-09-27): broadcasts for leave / dissolve / new leader --
+        ["notify_faction_leave"] = "[Faction] {0} has left the faction led by {1} ({2}).",
+        ["faction_leave_relation"] = "relations with its leader soured",
+        ["faction_leave_stance"] = "no longer agrees with the faction's stance",
+        ["notify_faction_dissolve"] = "[Faction] The faction led by {0} has dissolved: {1}",
+        ["faction_gone_leader"] = "its leader is dead and nobody took over",
+        ["faction_gone_split"] = "too many fell out with its leader; it split apart",
+        ["notify_faction_new_leader"] = "[Faction] The faction led by {0} is now led by {1}.",
+        // -- Faction stance labels + discipline tiers (2026-09-27, step 5) --
+        ["stance_pol_split"] = "Decentralist",
+        ["stance_pol_central"] = "Centralist",
+        ["stance_mil_war"] = "Pro-war",
+        ["stance_mil_hold"] = "Defensive",
+        ["stance_eco_bid"] = "Bid-based",
+        ["stance_eco_merit"] = "Merit-based",
+        ["stance_mid"] = "Moderate",
+        ["discipline_strict"] = "strict discipline",
+        ["discipline_half"] = "loose discipline",
+        ["discipline_free"] = "free hand",
+        // -- Reform blocked by factions (step 4-3) --
+        ["gov_block_faction_opposed"] = "Most factions in court oppose this direction ({0}/{1} factions) - the reform cannot be pushed through.",
             ["notify_directive_block"] = "[Directive] {0}",
             ["notify_directive_no_leader"] = "[Directive] That faction's leader no longer exists; there is no one to direct.",
             ["notify_directive_declined"] = "[Directive] You bade {0}'s faction \"{1}\", and they declined - your relation ({2}) is too slight to ask this of them.",
@@ -1358,6 +1412,12 @@ namespace CalradiaRoundtable.Core
             ["clan_found_no_qualify"] = "Cannot raise a motion to found a clan: a mercenary in service may not found one (founding requires joining a kingdom).",
             ["clan_found_no_companion"] = "Cannot raise a motion to found a clan: no companions in your party to send.",
         ["clan_found_no_family"] = "Cannot raise a motion to found a clan: sending these kin would leave your house without a single complete family (the source house must keep at least one married couple).",
+        ["notify_clan_founded"] = "[Founding] In {0}, the house \"{1}\" has been founded - split off from \"{2}\", led by {3}, holding \"{4}\" | their attitude toward your house: **{5}**.",
+        ["attitude_hate"] = "Hatred",
+        ["attitude_hostile"] = "Hostile",
+        ["attitude_neutral"] = "Neutral",
+        ["attitude_friendly"] = "Friendly",
+        ["attitude_warm"] = "Warm",
 
             // ── Approving pending motions (2026-09-21 · P3a · stage 2 · Privy Council) ──
             // The ruler approves (and assigns a fief) or rejects. NOTE: approval here only

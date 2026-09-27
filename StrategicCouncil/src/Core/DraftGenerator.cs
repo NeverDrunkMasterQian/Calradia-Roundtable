@@ -337,11 +337,12 @@ namespace CalradiaRoundtable.Core
         /// <summary>提案者的仇敌：支持度打此折扣——政见之外还有私怨。</summary>
         private const float RivalSupportPenalty = 0.6f;
 
-        /// <summary>提案者的盟友：支持度乘此加成——私盟在此刻兑现为选票。</summary>
-        private const float PactSupportBonus = 1.25f;
-
-        /// <summary>提案者的**同派**：支持度乘此加成——派系集体背书，强于两人私盟。</summary>
-        private const float FactionSupportBonus = 1.3f;
+        // ⚠️ **2026-09-27 删除两个死常量**（实现漂移收口）：`PactSupportBonus = 1.25f` 与
+        //    `FactionSupportBonus = 1.3f` —— 全仓**无人引用**，真正生效的是**政体表**
+        //    `GovernmentType.PactBonus` / `FactionBonus`（见下方 `value *= gov.PactBonus` /
+        //    `value *= gov.FactionBonus`）。留着它们就是"**假单一数据源**"陷阱：
+        //    有人改这里的数、行为却毫无变化（与 `RoundtableConstants` 那条同类）。
+        //    ⇒ 私盟 ／ 派系的背书加成**只认政体表一处**（默认 1.25 / 1.30；联邦 1.40 / 1.50）。
 
         /// <summary>
         /// 联邦专属：既非盟友也非同派的"孤家寡人"支持度打折。
@@ -380,6 +381,13 @@ namespace CalradiaRoundtable.Core
                 if (proposer != null && clan != proposer && value > 0f)
                 {
                     if (RoundtableEngine.AreRivals(clan, proposer)) value *= RivalSupportPenalty;
+                    // **派系立场兑现**（**2026-09-27 派系立场体系** · 开关默认关）：
+                    //   加成不再看"**跟谁一伙**"，改看"**主张什么**" —— 投票者所在派系的**军事立场**
+                    //   与**草案方向**（动员档位映射）的一致度：一致 ×1.5 / 中性 ×1.3 / 相悖 ×0.6（拍板 4）。
+                    //   ⚠️ 无派或开关关着 ⇒ `TryDraftStanceBonus` 返回 false ⇒ 落到下面的既有分支，
+                    //   于是**关态与无派者行为与旧版逐字一致**（双轨并行）。
+                    else if (RoundtableEngine.TryDraftStanceBonus(state, clan, level, out float stanceMul))
+                        value *= stanceMul;
                     else if (RoundtableEngine.SameFaction(state, clan, proposer)) value *= gov.FactionBonus;
                     else if (RoundtableEngine.HasPact(state, clan, proposer)) value *= gov.PactBonus;
                     // 联邦专属：既非盟友也非同派的"孤家寡人"说服力减半——联邦里人脉就是权力

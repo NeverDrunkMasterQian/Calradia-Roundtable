@@ -62,7 +62,10 @@ namespace CalradiaRoundtable.HarmonyPatches
                      + $"｜王国={clan.Kingdom?.Name?.ToString() ?? "**无**"}"
                      + $"｜族长={clan.Leader?.Name?.ToString() ?? "**空**"}"
                      + $"｜封地={clan.Fiefs?.Count ?? 0}"
-                     + $"｜成员={clan.Heroes?.Count ?? 0}（成年领主 {clan.AliveLords?.Count ?? 0}）"
+                     // ⚠️ 2026-09-27 措辞订正：此栏打的是 `Clan.AliveLords`（**活着的领主**），
+                     //    不是"成年领主"——`成员` 走 `Clan.Heroes`（**含子女与同伴**）⇒ 旧标签会让人误读成
+                     //    "这家族没有成年人"，实际含义是"**已无存活领主**（仅剩子女/同伴）"。
+                     + $"｜成员={clan.Heroes?.Count ?? 0}（存活领主 {clan.AliveLords?.Count ?? 0}）"
                      + $"｜Tier={clan.Tier}｜已消灭={clan.IsEliminated}";
             }
             catch (Exception ex) { return $"(读家族状态出错: {ex.GetType().Name})"; }
@@ -114,7 +117,8 @@ namespace CalradiaRoundtable.HarmonyPatches
                             now = $"王国={(clan.Kingdom?.StringId ?? "**无**")}"
                                 + $"｜族长={(clan.Leader?.StringId ?? "**空**")}"
                                 + $"｜封地={clan.Fiefs?.Count ?? 0}"
-                                + $"｜成员={clan.Heroes?.Count ?? 0}／成年领主 {clan.AliveLords?.Count ?? 0}"
+                                // 同上：`AliveLords` ＝ **存活领主**（2026-09-27 措辞订正）
+                                + $"｜成员={clan.Heroes?.Count ?? 0}／存活领主 {clan.AliveLords?.Count ?? 0}"
                                 + $"｜Tier={clan.Tier}｜消灭={clan.IsEliminated}";
                         }
                         catch (Exception ex) { now = $"（读状态异常 {ex.GetType().Name}）"; }

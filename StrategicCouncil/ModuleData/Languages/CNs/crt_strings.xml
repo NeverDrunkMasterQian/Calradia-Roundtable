@@ -30,6 +30,8 @@
 
     <!-- 通用 -->
     <string id="crt_set_mod_enabled" text="启用模组" />
+<string id="crt_set_faction_stance" text="派系立场体系" />
+<string id="crt_hint_faction_stance" text="开启后：派系按政治/军事/经济三轴立场聚拢成员，并在决议中按立场一致度加成（一致 ×1.5、中性 ×1.3、相悖 ×0.6）。关闭＝沿用旧行为（同派一律 ×1.3）。" />
     <string id="crt_hint_mod_enabled" text="关闭后 MOD 不再运行圆桌会议与每日状态管理。" />
 
     <string id="crt_hint_mod_language" text="本 MOD 面板 / 界面 / 对话 / 播报的语言；改完立即生效，MCM 面板条目在下次打开时刷新。" />

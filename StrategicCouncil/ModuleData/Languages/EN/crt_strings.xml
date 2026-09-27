@@ -37,6 +37,8 @@
 
     <!-- General -->
     <string id="crt_set_mod_enabled" text="Enable Mod" />
+<string id="crt_set_faction_stance" text="Faction Stance System" />
+<string id="crt_hint_faction_stance" text="On: factions gather members by a 3-axis stance (political / military / economic) and votes scale by how well a draft matches the faction's stance (aligned x1.5, neutral x1.3, opposed x0.6). Off: legacy behaviour (same faction always x1.3)." />
     <string id="crt_hint_mod_enabled" text="When off, the mod no longer runs the roundtable or the daily state management." />
 
     <string id="crt_hint_mod_language" text="Language of this mod's panel, screens, dialogue and notifications. Applies immediately; MCM panel entries refresh the next time the panel is opened." />
