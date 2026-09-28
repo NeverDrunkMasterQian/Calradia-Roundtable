@@ -1978,6 +1978,15 @@ namespace CalradiaRoundtable.Core
                 //    此时易主等于给"影子家族"发地（§4.4.2 顺序订正 ②）
                 ChangeOwnerOfSettlementAction.ApplyByDefault(newClan.Leader, settlement);
 
+                // ⑭.5 **与分封圆桌对账**（**2026-09-28**）：这块地**可能还挂在"待处置表"里**
+                //      （若它先前是一次真实攻城的战果、圆桌尚未落槌）⇒ 必须**当场撤下**，否则每日
+                //      `FiefAuctionEngine.ReassertCrownOwnership` 会把它拉回王室、再由圆桌拍给别家
+                //      ⇒ 新家族**刚拿到地就变无地**（实机：`芬·布拉查` 14:06:46 成立拿到「雷索斯堡」，
+                //      14:09:31 被拉回王室、14:14:13 被 `森民` 拍走 ⇒ 14:10:49 `[族观测]` 封地=0）。
+                //      ⚠️ 顺序：必须在 ⑭ 易主**之后**（此时归属者才是新家族，日志读得出真值）。
+                FiefAuctionEngine.CancelPendingDistribution(
+                    kingdom, settlement, newClan, "立族授地即落定（地轨/钱轨同规）");
+
                 // ⑮ 族长独立化（2026-09-21 新增）——**脱队 ＋ 给族长建一支领主队伍**。
                 //    **必须放在这里**：B 路径族长来自**玩家队伍**，⑧ 迁移只改了他的 Clan / Occupation，
                 //    人还在 `MobileParty.MainParty` 花名册里 ⇒ 进场景仍跟在玩家身边，不像独立贵族。

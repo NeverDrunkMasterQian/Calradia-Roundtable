@@ -364,14 +364,31 @@ namespace CalradiaRoundtable.UI
                 .ToList();
         }
 
-        /// <summary>受封候选：本国封臣里领地尚不算多者，按影响力排序，最多 8 个（避免列表过长）。</summary>
+        /// <summary>
+        /// 受封候选：本国封臣里**领地尚不算多者**（`Fiefs.Count &lt;` <see cref="FiefAuctionEngine.MaxFiefsForBid"/>），
+        /// **无地 / 少地者优先**，同级按影响力降序。
+        ///
+        /// ⚠️ **2026-09-27 修复**（用户实机反馈："**新立族家族在君主分配城市时没出现在列表里，第一页没有，第二页也没有**"）：
+        ///    旧实现是 `OrderByDescending(Influence)` ＋ **`Take(8)`** —— 两个问题叠加：
+        ///      · **`Take(8)` 是硬上限**，而分页页大小是 `M2ChoiceScreen.SlotsPerPage = 7` ⇒ 列表恒为"最多 2 页"，
+        ///        第 9 名以后**根本不进列表**；
+        ///      · 新立的家族**影响力≈0**，按影响力降序必然排在末尾 ⇒ **无论翻几页都看不到**。
+        ///    **登记侧无问题**（已反解实证，故不是"没写联动"）：`Clan.Kingdom` setter → `SetKingdomInternal`
+        ///      → `EnterKingdomInternal` → `Kingdom.AddClanInternal` → `Kingdom._clans.Add`，而 `Kingdom.Clans`
+        ///      直接返回 `_clans` ⇒ 新家族**本来就在** `kingdom.Clans` 里；同口径的原版
+        ///      `KingdomGiftFiefPopupVM.RefreshClanList` 遍历 `Kingdom.Clans`、只过滤
+        ///      `FactionHelper.CanClanBeGrantedFief`（＝非雇佣兵、非玩家家族）⇒ **原版那个弹窗当时就能看到它**。
+        /// ⇒ 现改为：**去掉硬上限**（分页已能承载任意长度），排序改为 **封地数升序 → 影响力降序** ——
+        ///    正好落在本方法自己的口径"领地尚不算多者"上，**新家族（0 封地）排最前**，君主一眼就能分出去。
+        /// </summary>
         private static List<Clan> GrantCandidates(Kingdom kingdom)
         {
             if (kingdom?.Clans == null) return new List<Clan>();
             return kingdom.Clans
-                .Where(c => c?.Leader != null && c != kingdom.RulingClan && (c.Fiefs?.Count ?? 0) < 5)
-                .OrderByDescending(c => c.Influence)
-                .Take(8)
+                .Where(c => c?.Leader != null && c != kingdom.RulingClan
+                            && (c.Fiefs?.Count ?? 0) < FiefAuctionEngine.MaxFiefsForBid)
+                .OrderBy(c => c.Fiefs?.Count ?? 0)               // 无地/少地者优先（本方法口径）
+                .ThenByDescending(c => c.Influence)              // 同级按影响力
                 .ToList();
         }
     }

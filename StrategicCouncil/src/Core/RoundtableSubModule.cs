@@ -352,11 +352,19 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>
         /// 御前会议对话项的显示条件：按玩家身份区分该找谁议事。
-        ///   · 统治者家族（君主）→ 本国**任意**家族族长皆可召见（君主召见诸卿）；
+        ///   · 统治者家族（君主）→ 本国**任意家族族长**皆可召见（君主召见诸卿）；
+        ///     **2026-09-28 起新增一条**：**君主与"自家人"（族中领主 / 流浪者同伴）**对话也可召集；
         ///   · 封臣 → 只能觐见**统治者家族的族长**请其代为召集（封臣无权自行召集诸卿）。
-        /// 两者都要求：对方是家族族长，且与玩家同属一国。
+        /// 除新加那条外，其余都要求：对方是家族族长，且与玩家同属一国。
         ///
-        /// **内含诊断日志（排查用）**：只要和本国任一家族族长对话就会留一行。
+        /// ⚠️⚠️ **2026-09-28（用户诉求）**：原话「再给玩家为君主时加一个**和开家族会议一样的**
+        ///    御前会议接口，要不然每次开会都要**国王找族长**太麻烦了」——
+        ///    旧条件下，君主**必须满世界去堵一位本国族长**才能开会；而"家族会议"的入口条件是
+        ///    **自家人**（族中领主或同伴），**同伴天天跟在身边** ⇒ 现实中"最常用的那个"反而最难达到。
+        ///    ⇒ 现按家族会议**逐字同规**放宽：**君主 × 自家人** ⇒ 显示并可直接召集。
+        ///    **只在君主身份放宽**：封臣**照旧**只能觐见统治者家族的族长（《两级体系》口径不变）。
+        ///
+        /// **内含诊断日志（排查用）**：只要和本国任一家族族长（或君主与自家人）对话就会留一行。
         /// 若日志里**完全看不到**「[御前会议] 对话判定」行，说明是输入 token 没对上
         /// （选项压根没被构建），而非条件不满足。
         /// </summary>
@@ -373,18 +381,28 @@ namespace CalradiaRoundtable.Core
             bool playerRuler = playerClan == playerClan.Kingdom.RulingClan;  // 我方是君主？
             bool isRulerClan = partner.Clan == playerClan.Kingdom.RulingClan;// 对方是统治家族？
 
+            // **自家人**（**2026-09-28 新增**）：与 `ClanMeetingCondition` **两个取数口分别判、
+            // 不用 `Clan.Heroes`**（后者把同伴混进领主口径，见《立族稿》§4.3.1 A）。
+            bool isOwnFamily = (playerClan.AliveLords != null && playerClan.AliveLords.Contains(partner))
+                            || (playerClan.Companions != null && playerClan.Companions.Contains(partner));
+
             // ⚠️ 雇佣军基线（2026-09-21 · 《两级体系》§3.8）：雇佣军**不得进任何国事入口**。
             //    改走单一判据 IsPlayerProposer —— 它**关态与旧口径逐字等价**，故关态行为一行不变。
             bool proposer = RoundtableEngine.IsPlayerProposer(playerClan.Kingdom);
-            bool ok = isLeader && sameKingdom && (playerRuler || isRulerClan) && proposer;
 
-            // 只在本国族长这一"近失"情形下留痕，避免与无关 NPC 的对话把日志刷爆。
+            bool viaLord = isLeader && sameKingdom && (playerRuler || isRulerClan);
+            bool viaOwnFamily = playerRuler && isOwnFamily;    // 新入口（仅君主）
+            bool ok = proposer && (viaLord || viaOwnFamily);
+
+            // 只在"近失"情形下留痕，避免与无关 NPC 的对话把日志刷爆。
             // **务必带上 token 名**：这正是判定"哪个 token 真正生效"的唯一依据。
-            if (isLeader && sameKingdom)
+            // ⚠️ 2026-09-28：把**自家人那条**也纳入留痕范围（否则"君主对同伴不显示"时无从取证）。
+            if ((isLeader && sameKingdom) || (playerRuler && isOwnFamily))
             {
                 RoundtableDiagnostics.LogError(
                     $"[御前会议] 对话判定(token={token})：对方={partner.Name}"
                     + $" 我方是君主={playerRuler} 对方是统治家族={isRulerClan}"
+                    + $" 自家人={isOwnFamily}（族长路径={viaLord} 自家人路径={viaOwnFamily}）"
                     + $" → {(ok ? "显示" : "不显示")}");
             }
             return ok;
@@ -470,8 +488,13 @@ namespace CalradiaRoundtable.Core
         /// <summary>
         /// 把「召开家族会议」注册到 `hero_main_options`（与御前会议**同一套机制、同一优先级口径**）。
         ///
-        /// 为什么要有对话入口：家族会议是"**家事**"，**跟家里人谈**最自然；
-        /// 据点菜单那条是**兜底**（家里没人时也能开，见 <see cref="RegisterClanMeetingMenuOptions"/>）。
+        /// 为什么要有对话入口：家族会议是"**家事**"，**跟家里人谈**最自然。
+        ///
+        /// ⚠️ **2026-09-28 订正**：此处原先写"据点菜单那条是**兜底**（见 `RegisterClanMeetingMenuOptions`）"——
+        ///    经全仓核对，**那个方法从来不存在**（只出现在这条注释里，属悬空引用／文档失真）。
+        ///    事实是：家族会议**只有对话这一条入口**。若日后需要"据点菜单也能开"，
+        ///    再照 `CampaignGameStarter.AddGameMenuOption` 正式补一条（届时需同时补
+        ///    `Localizer` 的中英键，因为菜单项文案同对话行一样是**注册时取一次的字符串**）。
         /// </summary>
         private static void AddClanMeetingLine(CampaignGameStarter starter, string lineId, string token,
             string text, bool english)

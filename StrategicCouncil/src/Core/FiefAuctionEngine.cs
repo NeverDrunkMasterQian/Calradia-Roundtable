@@ -181,6 +181,23 @@ namespace CalradiaRoundtable.Core
                 if (settlement == null || settlement.OwnerClan == ruler) continue;
 
                 var driftedTo = settlement.OwnerClan;   // 须在易主前取，改完就变成统治家族了
+
+                // ⚠️⚠️ **2026-09-28 豁免：立族授给新家族的那块地，圆桌不许抢回来**。
+                //   实机证据（同日）：`芬·布拉查` 14:06:46 成立并拿到「雷索斯堡」，而该堡**本来还挂在
+                //   待处置表里**（更早一次真实攻城的排期）⇒ 14:09:31 被本方法判为
+                //   `被原版裁决分给 芬·布拉查，已拉回王室`、14:14:13 由 `森民` 以 320880 拍走
+                //   ⇒ **成立 4 分钟后变成无地家族**（`[族观测]` 同日 14:10:49 `封地=0` 印证）。
+                //   口径：该据点正是**当前归属家族成立时获授的那一块**（`ClanFoundationRecord.GrantedSettlementId`）
+                //   ⇒ 视为**已落定**，既不拉回、也不再进圆桌。
+                if (IsFoundingGrant(settlement, driftedTo))
+                {
+                    RoundtableDiagnostics.LogError(
+                        $"[分封] 「{settlement.Name}」现属 {ClanName(driftedTo?.StringId)}——"
+                        + "**那是我们立族授给该家族的地**（记录 `GrantedSettlementId` 一致）"
+                        + "⇒ 圆桌**不拉回**、不重新分封（2026-09-28 豁免）");
+                    continue;
+                }
+
                 try
                 {
                     ChangeOwnerOfSettlementAction.ApplyByDefault(ruler.Leader, settlement);
@@ -193,6 +210,49 @@ namespace CalradiaRoundtable.Core
                     RoundtableDiagnostics.Log($"[分封] 拉回王室失败（{settlement.Name}）：{ex.Message}");
                 }
             }
+        }
+
+        /// <summary>
+        /// 该据点是否是**我们立族授给"当前归属家族"的那一块**（供"圆桌不抢立族授地"的豁免用）。
+        /// 两条件缺一不可：① `ClanFoundationRecord.GrantedSettlementId == settlement.StringId`；
+        /// ② 该记录的新家族**就是当前归属者**（地被转手/被夺后不再豁免 ⇒ 回归正常处置）。
+        /// </summary>
+        private static bool IsFoundingGrant(Settlement settlement, Clan owner)
+        {
+            if (settlement?.StringId == null || owner?.StringId == null) return false;
+            var rec = ClanFoundationRegistry.FindByClan(owner.StringId);
+            return rec != null && !string.IsNullOrEmpty(rec.GrantedSettlementId)
+                && rec.GrantedSettlementId == settlement.StringId;
+        }
+
+        /// <summary>
+        /// **立族授地专用：把该据点从"待处置"表撤下**（**2026-09-28**）——**授地即落定**。
+        ///
+        /// 存在理由（实机实证）：立族把君主划出的那块地给新家族时，那块地**可能还挂在
+        /// `state.ActiveAuctions` 里**（它先前是一次真实攻城的战果、圆桌尚未落槌）⇒ 若不管它，
+        /// 每日 `ReassertCrownOwnership` 会把它**拉回王室**、随后由圆桌**拍给别家** ⇒
+        /// 新家族**刚拿到地就变无地**（`芬·布拉查`：成立 14:06:46 → 14:10:49 `封地=0`）。
+        ///
+        /// ⚠️ 与 `GrantSettlementTo` 的"**落定即撤下**"（`if (auction.Finalized) Remove(...)`）同一口径，
+        ///    区别只在于**立族授地不走圆桌那条路** ⇒ 由本方法显式撤下。
+        /// ⚠️ 只撤"待处置"条目，**不改任何归属**（易主已由调用方 ⑭ 完成）。
+        /// </summary>
+        public static bool CancelPendingDistribution(Kingdom kingdom, Settlement settlement,
+            Clan newOwner, string reason)
+        {
+            if (kingdom == null || settlement?.StringId == null) return false;
+
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            if (state?.ActiveAuctions == null) return false;
+            if (!state.ActiveAuctions.TryGetValue(settlement.StringId, out var pending)) return false;
+
+            state.ActiveAuctions.Remove(settlement.StringId);
+            RoundtableDiagnostics.LogError(
+                $"[分封] 「{settlement.Name}」本已挂在**待处置表**（原定第 {pending.AuctionStartDay} 天开圆桌，"
+                + $"当前出价 {pending.CurrentBid}）⇒ **因立族授地给 {newOwner?.Name} 而撤下**（{reason}）；"
+                + "不撤的话每日 `ReassertCrownOwnership` 会把它拉回王室、再被圆桌拍给别家"
+                + "（实机：芬·布拉查 成立 4 分钟后丢地）");
+            return true;
         }
 
         /// <summary>
@@ -1041,8 +1101,17 @@ namespace CalradiaRoundtable.Core
                 });
             }
 
+            // **2026-09-28（用户口径）**：影响力排序本身没问题（**大家族优先拿地、小家族后置**），
+            // **唯一需要真正优先的是"无地家族"** ⇒ 0 封地者**一律先占名单**，余额再按权重补齐。
+            // （动机：新立族走**钱轨**时"只有钱、没有地"，影响力≈0 ⇒ 旧口径下连参选名单都进不去；
+            //   本日另一处同口径的修复见 `FiefCouncilUI.GrantCandidates`（受封名单"无地者排最前"）。）
+            var landlessIds = new HashSet<string>(kingdom.Clans
+                .Where(c => c?.Leader != null && c != kingdom.RulingClan && (c.Fiefs?.Count ?? 0) == 0)
+                .Select(c => c.StringId));
+
             auction.Contestants = auction.Contestants
-                .OrderByDescending(c => c.Weight)
+                .OrderByDescending(c => landlessIds.Contains(c.ClanId))
+                .ThenByDescending(c => c.Weight)
                 .Take(MaxContestants)
                 .ToList();
         }
