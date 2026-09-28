@@ -47,6 +47,8 @@ namespace CalradiaRoundtable.Core.Save
             // P3b（2026-09-21）：立族记录——编号 **10**（《立族稿》§六 早已占位，本批补上）。
             // ⚠️ 编号**只追加、绝不复用**：复用会让旧档里的数字指向另一个类型（静默错读）。
             AddClassDefinition(typeof(ClanFoundationRecord), 10, null);
+            // **战争目标账本**（2026-09-28）：只有 string / List<string> / int ⇒ 容器可枚举、可注册
+            AddClassDefinition(typeof(Models.WarObjective), 12, null);
         }
 
         protected override void DefineContainerDefinitions()

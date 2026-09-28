@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Settlements;
 
@@ -44,7 +45,18 @@ namespace CalradiaRoundtable.Models
         /// 注意：若玩家点名的据点不属于 TargetKingdom，则以点名据点所属国为准重设 TargetKingdom，
         /// 避免"决议打 A 国、却宣战 B 国"的矛盾（宣战逻辑读的是 TargetKingdom）。
         /// </summary>
-        public Settlement TargetSettlement { get; set; }
+        /// <summary>
+        /// 玩家点名的**目标列表**（**2026-09-28 由单个扩为多个** · 用户口径"单一多选"）。
+        /// 空列表 ⇒ "只定矛头类型，具体打哪由 AI 按类型自选"（既有行为）。
+        /// </summary>
+        public List<Settlement> TargetSettlements { get; set; } = new List<Settlement>();
+
+        /// <summary>
+        /// **兼容读取**：取点名的**第一个**目标（旧代码与本模型其余部分都按"单个目标"写就）。
+        /// ⚠️ **只读**——写入一律走 <see cref="TargetSettlements"/>。
+        /// </summary>
+        public Settlement TargetSettlement
+            => TargetSettlements != null ? TargetSettlements.FirstOrDefault(s => s != null) : null;
 
         /// <summary>
         /// **采用本决议时**，其矛头（<see cref="TargetKingdom"/>）是否已与我交战。

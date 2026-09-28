@@ -99,6 +99,9 @@ namespace CalradiaRoundtable.Core
             // 属于"状态变更"而不是"观测"，与 Observer 的只读职责分开——
             // 免得后人以为观察者不该写状态，把这个订阅挪走而悄悄掐断战功来源。
             CampaignEvents.MapEventEnded.AddNonSerializedListener(this, WarMeritTracker.OnMapEventEnded);
+            // **战争目标 · 掠夺记账**（**2026-09-28**）：骚扰档的"搞定"＝预定村镇**全被掠夺**，
+            // 而"被掠夺"是会随时间恢复的**状态** ⇒ 必须在事件里**记一次就留在账本**（每日轮询会漏）。
+            CampaignEvents.MapEventEnded.AddNonSerializedListener(this, WarObjectiveEngine.OnMapEventEnded);
         }
 
         /// <summary>
@@ -250,13 +253,21 @@ namespace CalradiaRoundtable.Core
                     });
                 }
 
+                // **战争目标账本**（2026-09-28）：与决议无关的**跨会议**状态，单独存
+                // （"保留每次开会的既定目标，直到停战才一次性清空"）。
+                snap.WarObjectives = state.WarObjectives ?? new List<WarObjective>();
+                snap.PendingPeaceEnemyId = state.PendingPeaceEnemyId;
+                snap.PeaceDeclinedDay = state.PeaceDeclinedDay;
+
                 var res = state.CurrentResolution;
                 if (res != null)
                 {
                     snap.HasResolution = true;
                     snap.ResolutionLevel = (int)res.Level;
                     snap.TargetKingdomId = res.TargetKingdom?.StringId;
-                    snap.TargetSettlementId = res.TargetSettlement?.StringId;
+                    snap.TargetSettlementId = res.TargetSettlement?.StringId;   // 兼容字段：写首个
+                    snap.TargetSettlementIds = (res.TargetSettlements ?? new List<Settlement>())
+                        .Where(s => s?.StringId != null).Select(s => s.StringId).ToList();
                     snap.ResolutionStartDay = res.StartDay;
                     snap.ResolutionPassedScore = res.PassedScore;
                 }
@@ -308,13 +319,33 @@ namespace CalradiaRoundtable.Core
                     });
                 }
 
+                // **战争目标账本**（2026-09-28）：与决议无关的跨会议状态，**先于**决议恢复
+                // （否则"没决议但有账本"的情形会被下面的 continue 跳过而丢账）。
+                state.WarObjectives = snap.WarObjectives ?? new List<WarObjective>();
+                // **停战复核**（2026-09-28）：与账本同理，必须随档（否则读档后问询消失 / 同一天反复弹）
+                state.PendingPeaceEnemyId = snap.PendingPeaceEnemyId;
+                state.PeaceDeclinedDay = snap.PeaceDeclinedDay;
+
                 if (!snap.HasResolution) continue;
+
+                // 点名目标：新档读列表；**老档**只有单个 `TargetSettlementId` ⇒ 由它回填（平滑迁移）
+                var restoredTargets = new List<Settlement>();
+                foreach (var id in snap.TargetSettlementIds ?? new List<string>())
+                {
+                    var s = FindSettlement(id);
+                    if (s != null) restoredTargets.Add(s);
+                }
+                if (restoredTargets.Count == 0)
+                {
+                    var legacy = FindSettlement(snap.TargetSettlementId);
+                    if (legacy != null) restoredTargets.Add(legacy);
+                }
 
                 state.CurrentResolution = new StrategicResolution
                 {
                     Level = (MobilizationLevel)snap.ResolutionLevel,
                     TargetKingdom = DraftGenerator.FindKingdom(snap.TargetKingdomId),
-                    TargetSettlement = FindSettlement(snap.TargetSettlementId),
+                    TargetSettlements = restoredTargets,
                     // TargetWasEnemy（"采用时矛头是否已是敌国"）**刻意不持久化**：
                     // RoundtableSaveState 是已注册的存档类型，给它加字段可能让读档时字段错位
                     // （项目历史上踩过"类型定义不匹配→点'是'即卡死"）。故该标记仅存活于运行期：
@@ -481,6 +512,19 @@ namespace CalradiaRoundtable.Core
                 // 分封圆桌（变更案 §2）：据点易主 diff → 排期竞标，并处理进行中的竞标与贷款还款
                 TickFiefAuctions(silent);
 
+                // **族长唯一化**（**2026-09-28 · 用户口径**）——必须排在"流离失所自救"**之前**：
+                // 先把"一人兼两家 / 空 / 已故 / 外族"的族长整好，下一步才谈得上归国。
+                // 由来（用户实机）：南帝国「波罗斯」30 个游戏年无人管理 —— 病根是**同一位英雄（约戎）
+                // 同时被「列奥尼帕得斯」与「拉西律斯」当作族长**（立族迁移只改了他本人的 `Clan`、
+                // 没清原家族的 `_leader` 指针），他 1105 年去世后另一家就永远挂着已故外族族长。
+                // ⇒ 按用户口径「**把族长唯一化**」处置（**绝不复活已故者**）。详见 `UniqueizeClanLeaders` 的 doc。
+                try { ClanFoundationEngine.UniqueizeClanLeaders(); }
+                catch (Exception ex)
+                {
+                    RoundtableDiagnostics.LogError(
+                        $"[族·自愈] 异常（已吞）：{ex.GetType().Name}: {ex.Message}");
+                }
+
                 // **我们立的家族 · 流离失所自救**（**2026-09-27**）——原版对"**无国＋无地**"的家族按
                 // `FactionDiscontinuationCampaignBehavior` 给 **28 天**（反射读值 `SurvivalDurationForIndependentClanInDays = 28`）
                 // 找东家，到期 `DiscontinueClan` ⇒ `DestroyClanAction.Apply` ⇒ **整族消失**（实机 3 家：
@@ -529,11 +573,13 @@ namespace CalradiaRoundtable.Core
                         // 冷却不可省，否则停战后"目标失效"天天成立，会每天重开一次会议。
                         RoundtableEngine.TriggerCouncil(kingdom, RoundtableReason.TargetLost, true, true);
                     }
-                    else if (RoundtableEngine.IsGreatExpeditionExpired(state))
+                    else if (RoundtableEngine.IsResolutionExpired(state))
                     {
-                        // 大远征已达三年上限：强制重开圆桌会议重新定夺，
-                        // 打破"目标唯一且打不死"时王国被永久钉死在战争状态、且永不停战的死锁。
-                        RoundtableEngine.TriggerCouncil(kingdom, RoundtableReason.GreatExpeditionExpired, true, true);
+                        // **决议到期**（**2026-09-28**：由"仅大远征三年"推广为"按档位期限"）——
+                        // 骚扰 42 天 / 袭击 84 / 远征 168 / 大远征 252（建设·防御**无期限**）。
+                        // 到期**不是停战**，而是"这一仗打到什么程度"的**定期复核** ⇒ 强制重开圆桌会议重定方针。
+                        // （原先该位置只处理大远征 ⇒ 其余档位落定后永不复核，王国长期挂着旧档位的国耗。）
+                        RoundtableEngine.TriggerCouncil(kingdom, RoundtableReason.TargetExpired, true, true);
                     }
                     else if (RoundtableEngine.IsPeacetimeCouncilDue(state))
                     {
@@ -542,7 +588,15 @@ namespace CalradiaRoundtable.Core
                         RoundtableEngine.TriggerCouncil(kingdom, RoundtableReason.Peacetime, true, true);
                     }
 
-                    // 每日状态更新（轻量，蓝图 §4.2）——对所有王国每日执行，与是否召开圆桌会议无关
+                    // **战争目标账本 · 每日收口**（2026-09-28）：与某敌国已不再交战 ⇒ 清空其目标
+                    // （＝用户口径"**停战以后一次性清空，不论达成还是没达成**"的落地）。
+                    RoundtableEngine.PruneWarObjectives(kingdom, state);
+
+                    // **战争目标 · 停战复核**（**2026-09-28**）：既定目标"全部搞定"⇒ 举手开会
+                    // （会期名「停战复核」）；AI 王国当场按**派系立场票决**收口，玩家君主那一支由界面问。
+                    WarObjectiveEngine.TickPeaceQuestions(kingdom, state);
+
+                    // 每日状态更新（轻量，蓝图 §4.2）——对所有王国每日执行，是否召开圆桌会议无关
                     StateManager.DailyUpdate(kingdom);
                 }
 

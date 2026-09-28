@@ -1941,6 +1941,14 @@ namespace CalradiaRoundtable.Core
                 // ⑩ 设领袖（内部 leader.Clan = this）
                 newClan.SetLeader(migrated[0]);
 
+                // ⑩.5 **族长唯一化护栏**（**2026-09-28 · 用户口径**）：一个英雄**只能是**一个家族的族长。
+                //      ⚠️ 病根就在这一行附近：迁移只改了**英雄本人的 `Clan`**，**没有清原家族的 `_leader` 指针**
+                //      ⇒ 若 `migrated[0]` 原本还是别家的族长（2026-09-25 的 `约戎` 即是），当场就成了"一人两家"
+                //      （实机后果：南帝国「波罗斯」30 个游戏年无人管理）。
+                //      ⚠️ 源头已由 2026-09-26 的三条硬判据堵住（**涉及族长的家庭整户不可分**），
+                //      这里是**保险丝**：真出现"他还在别家当家"，**当场把那一家的族长换成本族活人**。
+                ClanFoundationEngine.EnsureLeaderUnique(newClan.Leader);
+
                 // ⑪ 贵族标记（原生同伴晋升路径必设 true）
                 newClan.IsNoble = true;
 

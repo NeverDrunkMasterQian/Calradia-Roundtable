@@ -217,10 +217,130 @@ namespace CalradiaRoundtable.Core
         /// <summary>骑砍2 日历：一年四季、每季 21 天。</summary>
         private const int DaysPerYear = 84;
 
-        /// <summary>大远征最长持续年数：超过则强制重开圆桌会议重新定夺（安全阀门，防止永不停战）。</summary>
+        /// <summary>
+        /// **大远征最长持续年数**：超过则强制重开圆桌会议重新定夺（安全阀门，防止永不停战）。
+        /// ⚠️ 2026-09-28 起它只是 <see cref="ResolutionTermDays"/> 表中**那一行**的取值，**不再是唯一上限**。
+        /// </summary>
         public const int GreatExpeditionMaxDurationYears = 3;
-        /// <summary>大远征最长持续天数 = 每年 84 天 × 3 年。</summary>
-        private const int GreatExpeditionMaxDurationDays = DaysPerYear * GreatExpeditionMaxDurationYears;
+
+        /// <summary>
+        /// **各档位的"时间上限"（天）**——**只有大远征有**（**2026-09-28 用户口径订正**）。
+        ///
+        /// ⚠️⚠️ **订正说明**：本表一度给骚扰/袭击/远征也设了时间期限（42/84/168），**已按用户口径撤回**——
+        /// 用户原话：「**每个决策的类型也不一样，所以不能单纯看时间**，大远征看时间是因为
+        /// **大远征不能提休战**；其他挡位都有明确的目标……」
+        /// ⇒ **时间不是它们的出口，目标达成才是**（骚扰＝预定村镇全被掠夺、袭击＝预定城堡全拿下、
+        ///    远征＝预定城市全拿下 ⇒ 触发一次"要不要停战"的御前会议）。
+        ///    至于"目标永远打不成"的兜底：用户口径是「**时间打长了自然会有原版的休战兜底**，
+        ///    再不行可以开御前会议改目标」⇒ **不设兜底时限**。
+        ///
+        /// | 档位 | 时间上限 | 出口 |
+        /// |---|---|---|
+        /// | 建设 / 防御 | 0（无期限） | 只由战况/和平期兜底重议 |
+        /// | 骚扰 / 袭击 / 远征 | **0（无时间上限）** | **目标达成 ⇒ 停战会议**（见 `WarObjective` 账本） |
+        /// | **大远征** | **252 天（3 年）** | 到期强制重议（**因为它不能议和，没有别的出口**） |
+        /// </summary>
+        private static int ResolutionTermDays(MobilizationLevel level)
+        {
+            switch (level)
+            {
+                case MobilizationLevel.GreatExpedition:
+                    return DaysPerYear * GreatExpeditionMaxDurationYears;                 // 252 天（既有三年，唯一有时间上限的档）
+                default: return 0;                                                        // 其余档位：无时间上限
+            }
+        }
+
+        /// <summary>该档位**是否有期限**（供界面 / 日志 / 计时判断）。</summary>
+        public static bool HasTerm(MobilizationLevel level) => ResolutionTermDays(level) > 0;
+
+        /// <summary>该档位的期限（天）；0 ＝ 无期限。</summary>
+        public static int TermDays(MobilizationLevel level) => ResolutionTermDays(level);
+
+        // ══════════════════════════════════════════════════════════════════
+        //  **战争目标账本**（**2026-09-28 · 用户口径**）
+        //
+        //  用户原话：「**单一多选，但是要保留每次开会的既定目标，直到停战以后一次性清空——
+        //  不论达成还是没达成**，以防多次宣战/被宣战造成的目标覆盖」。
+        //  ⇒ 目标**不挂在决议上**（决议每次开会都会被重算覆盖 ✗），而是按**敌国**记账：
+        //     会议结论里的目标**并入**（只增不改）；与该敌**停战**时整条**一次性清掉**。
+        // ══════════════════════════════════════════════════════════════════
+
+        /// <summary>取该王国针对某敌国的既定目标（没有则 null）。</summary>
+        public static WarObjective GetWarObjective(KingdomState state, Kingdom enemy)
+        {
+            if (state == null || enemy?.StringId == null) return null;
+            state.WarObjectives ??= new List<WarObjective>();
+            return state.WarObjectives.FirstOrDefault(o => o != null && o.EnemyKingdomId == enemy.StringId);
+        }
+
+        /// <summary>
+        /// 把本次会议定下的目标**并入**该敌国的既定账本（**只增不改**）。
+        /// ⚠️ 这就是"**保留每次开会的既定目标**"的落点：新会议只会**加**，不会覆盖旧目标。
+        /// </summary>
+        public static void MergeWarObjective(KingdomState state, Kingdom enemy, IEnumerable<Settlement> targets, int day)
+        {
+            if (state == null || enemy?.StringId == null || targets == null) return;
+
+            state.WarObjectives ??= new List<WarObjective>();
+            var obj = GetWarObjective(state, enemy);
+            if (obj == null)
+            {
+                obj = new WarObjective { EnemyKingdomId = enemy.StringId, AgreedDay = day };
+                state.WarObjectives.Add(obj);
+            }
+
+            int added = 0;
+            foreach (var s in targets)
+            {
+                if (s?.StringId == null) continue;
+                if (obj.TargetSettlementIds.Contains(s.StringId)) continue;
+
+                obj.TargetSettlementIds.Add(s.StringId);
+                added++;
+            }
+
+            // **目标更新过** ⇒ 允许再复核一次停战（见 `KingdomState.PeaceDeclinedDay`）
+            if (added > 0) obj.LastMergedDay = day;
+
+            if (added > 0)
+                RoundtableDiagnostics.LogError(
+                    $"[战争目标] {enemy.Name} 的目标账本**并入 {added} 个**（共 {obj.TargetSettlementIds.Count} 个"
+                    + $"｜首定于第 {obj.AgreedDay} 天｜第 {day} 天并入）"
+                    + "｜口径：既定目标**只增不改**，与该敌**停战**时才一次性清空");
+        }
+
+        /// <summary>与该敌**停战** ⇒ **一次性清空**它的目标账本（不论达成与否）。</summary>
+        public static void ClearWarObjective(KingdomState state, Kingdom enemy)
+        {
+            if (state?.WarObjectives == null || enemy?.StringId == null) return;
+            var obj = GetWarObjective(state, enemy);
+            if (obj == null) return;
+
+            state.WarObjectives.Remove(obj);
+            RoundtableDiagnostics.LogError(
+                $"[战争目标] 与 {enemy.Name} **已停战** ⇒ 清空其目标账本"
+                + $"（原有 {obj.TargetSettlementIds.Count} 个目标，**不论达成与否一律清掉**）"
+                + "｜口径：目标只在该敌**停战**时清空（用户 2026-09-28）");
+        }
+
+        /// <summary>
+        /// **每日收口**：对已经**不再交战**的敌国，清掉其目标账本（＝"停战以后一次性清空"的落地）。
+        /// ⚠️ 读档后也跑 ⇒ 老档里"仗早打完了却还挂着目标"的残账会被自然清掉。
+        /// </summary>
+        public static void PruneWarObjectives(Kingdom kingdom, KingdomState state)
+        {
+            if (kingdom == null || state?.WarObjectives == null || state.WarObjectives.Count == 0) return;
+
+            foreach (var obj in state.WarObjectives.ToList())
+            {
+                if (obj == null) { state.WarObjectives.Remove(obj); continue; }
+                var enemy = DraftGenerator.FindKingdom(obj.EnemyKingdomId);
+                if (enemy == null) continue;                      // 国已亡：账本留着（下次开会自然重定）
+                if (kingdom.IsAtWarWith(enemy)) continue;         // 仍在交战 ⇒ 保留
+
+                ClearWarObjective(state, enemy);
+            }
+        }
 
         /// <summary>MCM 未就绪时的默认和平期议会间隔：每 1 年一次。</summary>
         private const int DefaultPeaceCouncilIntervalYears = 1;
@@ -288,19 +408,30 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
-        /// 大远征是否已达三年上限、需强制重开圆桌会议重新定夺。
-        /// 安全阀门：原设计大远征"永不停止宣战"，但当目标唯一、可选国极少、且目标迟迟打不死时，
-        /// 既不会触发 TargetLost（仍在交战），也无新战线触发重议，王国会被永久钉死在战争状态。
-        /// 三年一到即强制重开会议，让玩家/AI 重新定夺——是"这一仗打到什么程度"的定期复核，而非强制停战。
-        /// 计时基准为决议的 StartDay（每次重议刷新为当前召开日）。P4 起随决议一并持久化，
-        /// 故三年上限跨读档连续——否则反复读档即可无限续期。
+        /// **当前决议是否已到期、需强制重开圆桌会议重新定夺**（**2026-09-28 由"仅大远征三年"推广为"按档位期限"**）。
+        ///
+        /// **由来（用户口径）**：「要不要给每个政策一个结束？就是**除了防御和建设以外**，剩下的目标都给一个结束期限」——
+        /// 原先只有大远征有三年上限，其余档位（骚扰/袭击/远征）一旦落定就**永不复核**：
+        /// 战线还在打（不触发 `TargetLost`）、又没有新战线（不触发 `WarOpened`）时，
+        /// 王国会一直挂着那个档位的国耗，直到天荒地老。
+        ///
+        /// 安全阀门语义（**与既有大远征口径逐字一致，只是推广到各档**）：
+        ///   · 到期即**强制重开会议**，让玩家/AI 重新定夺"这一仗打到什么程度"——**不是**强制停战；
+        ///   · 计时基准为决议的 `StartDay`（每次重议刷新为当前召开日）；
+        ///   · `StartDay` 随决议持久化（`RoundtableSaveState.ResolutionStartDay`）⇒ **跨读档连续**，
+        ///     否则反复读档即可无限续期，上限形同虚设；
+        ///   · `StartDay <= 0` 视为**未计时**（尚未初始化 / 无期限档）⇒ 不算到期；
+        ///   · 期限表见 <see cref="ResolutionTermDays"/>（建设 / 防御 = 0 = 无期限）。
         /// </summary>
-        public static bool IsGreatExpeditionExpired(KingdomState state)
+        public static bool IsResolutionExpired(KingdomState state)
         {
             var res = state?.CurrentResolution;
             if (res == null || res.StartDay <= 0) return false;
-            if (!IsTotalWarLevel(res.Level)) return false;
-            return CurrentDay - res.StartDay >= GreatExpeditionMaxDurationDays;
+
+            int term = ResolutionTermDays(res.Level);
+            if (term <= 0) return false;                       // 建设 / 防御：无期限
+
+            return CurrentDay - res.StartDay >= term;
         }
 
         /// <summary>本届会议的显示名（"战时会议"/"常设会议"/"战后重整"），由召开原因推出。</summary>
@@ -312,6 +443,8 @@ namespace CalradiaRoundtable.Core
                 case RoundtableReason.TargetLost: return Localizer.Get("term_postwar");
                 case RoundtableReason.Peacetime: return Localizer.Get("term_peacetime");
                 case RoundtableReason.GreatExpeditionExpired: return Localizer.Get("term_ge_expired");
+                case RoundtableReason.TargetExpired: return Localizer.Get("term_policy_review");
+                case RoundtableReason.ObjectiveReached: return Localizer.Get("term_peace_review");
                 case RoundtableReason.Manual: return Localizer.Get("term_manual");
                 default: return Localizer.Get("term_annual");
             }
@@ -502,12 +635,26 @@ namespace CalradiaRoundtable.Core
             // 封锁期即本决议的有效期：战争结束（目标失效）后会自动重开会议重定方针，届时封锁自然解除，
             // 故无需任何额外状态——这与"战况驱动"的架构是一致的。
             var finalResolution = state.CurrentResolution;
-            // 大远征计时：每次重议刷新为当前召开日（P4 起随决议持久化，跨读档连续，
-            // 故反复读档无法续期——见 IsGreatExpeditionExpired 注释）。
-            if (finalResolution != null && IsTotalWarLevel(finalResolution.Level))
-                finalResolution.StartDay = state.CouncilDay;
-            else if (finalResolution != null)
-                finalResolution.StartDay = 0;
+            // **计时起点**（**2026-09-28 推广**）：凡**有期限**的档位（骚扰/袭击/远征/大远征）都刷为当前召开日，
+            // 无期限档（建设/防御）置 0（表示不参与到期判定）。
+            // ⚠️ 旧口径只对"大远征"刷 StartDay ⇒ 其余档位永远不到期，"给了期限"等于没给。
+            // （P4 起随决议持久化，跨读档连续 ⇒ 反复读档无法续期，见 IsResolutionExpired 注释。）
+            if (finalResolution != null)
+                finalResolution.StartDay = HasTerm(finalResolution.Level) ? state.CouncilDay : 0;
+
+            // **战争目标入账**（**2026-09-28 · 用户口径**）：本次会议点名的目标**并入**该敌国的账本
+            // （**只增不改**——这就是"保留每次开会的既定目标、直到停战才一次性清空"的落点）。
+            // ⚠️ 只有**进攻档**（骚扰/袭击/远征/大远征）且**有矛头国**时才入账；
+            //    建设/防御是内政档，不产生对外目标。
+            if (finalResolution != null
+                && finalResolution.TargetKingdom != null
+                && finalResolution.Level >= MobilizationLevel.Harass
+                && finalResolution.TargetSettlements != null
+                && finalResolution.TargetSettlements.Count > 0)
+            {
+                MergeWarObjective(state, finalResolution.TargetKingdom,
+                    finalResolution.TargetSettlements, state.CouncilDay);
+            }
             if (finalResolution != null
                 && IsTotalWarLevel(finalResolution.Level)
                 && finalResolution.TargetKingdom != null)
@@ -558,6 +705,16 @@ namespace CalradiaRoundtable.Core
 
                 case RoundtableReason.GreatExpeditionExpired:
                     return Localizer.Get("reason_great_expedition_expired");
+
+                case RoundtableReason.TargetExpired:
+                    // **2026-09-28**：由"仅大远征"推广到各档 ⇒ 文案带上**档位名**（红线 4：说得清是哪一档到期）
+                    return Localizer.Get("reason_policy_expired",
+                        DraftGenerator.NameOf(state?.CurrentResolution?.Level ?? MobilizationLevel.Build));
+
+                case RoundtableReason.ObjectiveReached:
+                    // **2026-09-28 新增**：目标达成 ⇒ 停战复核（带上**对手国名**，红线 4）
+                    return Localizer.Get("reason_objective_reached",
+                        DraftGenerator.FindKingdom(state?.PendingPeaceEnemyId)?.Name?.ToString() ?? "");
 
                 case RoundtableReason.Manual:
                     return Localizer.Get("reason_manual");

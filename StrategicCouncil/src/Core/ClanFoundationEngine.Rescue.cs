@@ -1,12 +1,202 @@
 using System;
+using System.Collections.Generic;                   // Dictionary / HashSet（族长唯一化用）
 using System.Linq;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Actions;            // ChangeClanLeaderAction（族长唯一化）
 using CalradiaRoundtable.Models;                    // ClanFoundationRecord
 
 namespace CalradiaRoundtable.Core
 {
     public static partial class ClanFoundationEngine
     {
+        // ══════════════════════════════════════════════════════════════════
+        //  **族长唯一化**（**2026-09-28 · 用户口径订正**）
+        //
+        //  ⚠️ 订正说明：上一版我按"**族长已故 ⇒ 补一位新族长**"来治（用户评：
+        //     「你直接复活 NPC 逻辑不符」）——**那是结果，不是病根**。
+        //     用户原话：「这个问题是**同一个 NPC 是两个家族的族长**造成的，
+        //     **把族长唯一化**才是正确的解决方式」。
+        //
+        //  病根（与三张百科截图完全吻合）：**立族迁移只改了英雄本人的 `Clan`，
+        //     没有清掉原家族的 `_leader` 指针** ⇒ 一位英雄同时被两家当作族长 ✗。
+        //     2026-09-25 的实例：`约戎`（`列奥尼帕得斯` 族长）被当"配偶"迁进新家族 `拉西律斯`，
+        //     又因当时"取等级最高者当 husband"而**同时**成了新家族的族长 ⇒ **一人兼两家**。
+        //     他 1105 年去世后，原版补位只作用在**他当时所属**的那一家，
+        //     另一家（`列奥尼帕得斯`）就此**挂着已故外族族长** ⇒ 家族无主
+        //     ⇒ 其城「波罗斯」**30 个游戏年无人管理**。
+        //
+        //  处置原则：**唯一化优先，补位只是后果**；**绝不复活任何人**（只改 `Clan.Leader` 指针）。
+        // ══════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// 挑一位可以当家的**本族活人**（成年优先，其次等级降序）；已被派去别家的人（`taken`）不再入选。
+        /// ⚠️ 只认 `IsAlive`——**绝不把已故英雄重新写回任何一家**。
+        /// </summary>
+        private static Hero PickSuccessor(Clan clan, HashSet<Hero> taken)
+        {
+            if (clan?.Heroes == null) return null;
+            return clan.Heroes
+                .Where(h => h != null && h.IsAlive && h.Clan == clan && !taken.Contains(h))
+                .OrderByDescending(h => h.IsChild ? 0 : 1)          // 成年优先
+                .ThenByDescending(h => h.Level)
+                .FirstOrDefault();
+        }
+
+        /// <summary>当前"正健康地领着自己家族"的人——他们不能再被派去第二家（唯一化的另一半）。</summary>
+        private static HashSet<Hero> TakenHealthyLeaders()
+        {
+            var taken = new HashSet<Hero>();
+            var all = Clan.All?.ToList();
+            if (all == null) return taken;
+            foreach (var c in all)
+            {
+                var l = c?.Leader;
+                if (l != null && l.IsAlive && l.Clan == c) taken.Add(l);
+            }
+            return taken;
+        }
+
+        /// <summary>把"一人兼领多家"拆开：他保留**自己的家族**（已故/无归属 ⇒ 哪家都不留），其余各家改立本族活人。</summary>
+        private static int EnsureLeaderUnique(Hero hero, List<Clan> clans, HashSet<Hero> taken,
+            out int filled, out int stuck)
+        {
+            filled = 0;
+            stuck = 0;
+            if (hero == null || clans == null || clans.Count == 0) return 0;
+
+            bool canKeep = hero.IsAlive && hero.Clan != null && clans.Contains(hero.Clan);
+            var keepClan = canKeep ? hero.Clan : null;
+            int detached = 0;
+
+            foreach (var c in clans)
+            {
+                if (c == null || (keepClan != null && c == keepClan)) continue;
+                if (c.Leader != hero) continue;                        // 已被别处改过 ⇒ 幂等跳过
+
+                var pick = PickSuccessor(c, taken);
+                if (pick != null)
+                {
+                    ChangeClanLeaderAction.ApplyWithSelectedNewLeader(c, pick);
+                    taken.Add(pick);
+                    filled++;
+                }
+                else
+                {
+                    stuck++;
+                }
+                detached++;
+
+                RoundtableDiagnostics.LogError(
+                    $"[族·唯一化] 「{c.Name}」的族长 **{hero.Name}** 同时领 {clans.Count} 家"
+                    + (canKeep
+                        ? $"（他本人属「{keepClan.Name}」⇒ **他留在那一家**）"
+                        : "（他已故 / 无归属 ⇒ **哪家都不留**）")
+                    + $" ⇒ {(pick != null
+                        ? $"改立 **{pick.Name}**（本族{(pick.IsChild ? "未成年" : "成年")}｜等级 {pick.Level}）"
+                        : "**族内无活人可立**（保持现状、**不复活任何人**，留待原版或日后新成员）")}"
+                    + $"｜成员 {c.Heroes?.Count ?? 0}");
+            }
+            return detached;
+        }
+
+        /// <summary>
+        /// **族长唯一化（每日）**——一个英雄**只能是**一个家族的族长；顺带收拾"空 / 已故 / 外族"族长。
+        ///
+        /// 两遍：
+        ///   ① **拆分双族长**：一人领多家 ⇒ 保留**他自己的家族**，其余各家改立本族活人；
+        ///   ② **残余补位**：唯一化之后仍异常（`Leader == null` / 已故 / 不是本族人）的家族 ⇒ 改立本族活人。
+        /// ⚠️ **不复活任何人**：只改指针，已故英雄哪家都不留；同一轮用 `taken` 保证新人不会被派去第二家。
+        /// ⚠️ 覆盖**所有家族**（不止我们立的）：一人兼两家本身就是坏态，且是"家族莫名消失 / 原版崩溃"的上游。
+        /// ⚠️ 与 <see cref="RescueHomelessFoundedClans"/> 的**顺序**：本方法必须**先**跑
+        ///    （残壳先有主，下一步才谈得上归国）。
+        /// </summary>
+        public static void UniqueizeClanLeaders()
+        {
+            var all = Clan.All?.ToList();           // ⚠️ 先快照：改族长会触发事件，可能改动集合
+            if (all == null || all.Count == 0) return;
+
+            // 全貌：每个英雄当前被哪些家族当作族长
+            var leadBy = new Dictionary<Hero, List<Clan>>();
+            foreach (var c in all)
+            {
+                var l = c?.Leader;
+                if (l == null) continue;
+                if (!leadBy.TryGetValue(l, out var list)) { list = new List<Clan>(); leadBy[l] = list; }
+                list.Add(c);
+            }
+
+            var taken = TakenHealthyLeaders();
+            int dupFixed = 0, filled = 0, stuck = 0;
+
+            // ── ① 唯一化：一人最多领一家 ──
+            foreach (var kv in leadBy)
+            {
+                if (kv.Value.Count < 2) continue;               // 只领一家 ⇒ 无病
+                dupFixed += EnsureLeaderUnique(kv.Key, kv.Value, taken, out int f, out int s);
+                filled += f;
+                stuck += s;
+            }
+
+            // ── ② 残余补位 ──
+            foreach (var c in all)
+            {
+                if (c == null) continue;
+                var l = c.Leader;
+                if (l != null && l.IsAlive && l.Clan == c) continue;
+
+                var pick = PickSuccessor(c, taken);
+                if (pick == null)
+                {
+                    stuck++;
+                    RoundtableDiagnostics.LogError(
+                        $"[族·唯一化] 「{c.Name}」族长异常（{DescribeBadLeader(l)}），但**族内无活人可立**"
+                        + $"（成员 {c.Heroes?.Count ?? 0}）⇒ 本日不动（**不复活任何人**）");
+                    continue;
+                }
+
+                ChangeClanLeaderAction.ApplyWithSelectedNewLeader(c, pick);
+                taken.Add(pick);
+                filled++;
+                RoundtableDiagnostics.LogError(
+                    $"[族·唯一化] 「{c.Name}」族长异常（{DescribeBadLeader(l)}）⇒ 改立 **{pick.Name}**"
+                    + $"（本族{(pick.IsChild ? "未成年" : "成年")}｜等级 {pick.Level}｜成员 {c.Heroes?.Count ?? 0}）");
+            }
+
+            if (dupFixed > 0 || filled > 0 || stuck > 0)
+                RoundtableDiagnostics.LogError(
+                    $"[族·唯一化] 本日小结：**双族长**拆 {dupFixed} 处｜改立族长 {filled} 家｜无活人可立 {stuck} 家"
+                    + "（口径：**一个英雄只能是一家的族长**；已故者哪家都不留，**绝不复活**）");
+        }
+
+        /// <summary>
+        /// **立族侧护栏**（**2026-09-28**）：新族长**不得同时在别家当家**——
+        /// 万一他还是别家的族长，当场把**那一家**改立本族活人（保留他作**自己家族**的族长）。
+        /// ⚠️ 源头其实已被 2026-09-26 的三条硬判据堵住（涉及族长的家庭整户不可分）；
+        ///    这里是**保险丝**：第三方 MOD / 老档残壳等其它路径仍可能造出"一人两家"。
+        /// </summary>
+        public static void EnsureLeaderUnique(Hero hero)
+        {
+            if (hero == null) return;
+            try
+            {
+                var all = Clan.All?.ToList();
+                if (all == null) return;
+                var clans = all.Where(c => c != null && c.Leader == hero).ToList();
+                if (clans.Count < 2) return;                    // 只领一家 ⇒ 无事
+                EnsureLeaderUnique(hero, clans, TakenHealthyLeaders(), out _, out _);
+            }
+            catch (Exception ex)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[族·唯一化] 立族护栏异常（已吞）：{ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        /// <summary>把"坏族长"描述成人话（供留痕）。</summary>
+        private static string DescribeBadLeader(Hero l)
+            => l == null ? "**空**"
+             : !l.IsAlive ? $"**已故**（{l.Name}）"
+             : $"**外族**（{l.Name} 属「{l.Clan?.Name?.ToString() ?? "?"}」）";
         /// <summary>
         /// **我们立的家族 · 流离失所自救**（**2026-09-27**）——原版"独立家族 28 天"的**正面解法**。
         ///

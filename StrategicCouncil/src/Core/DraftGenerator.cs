@@ -121,13 +121,14 @@ namespace CalradiaRoundtable.Core
         /// 君主玩家在界面上选定的提案：直接采用所选等级作为决议（玩家即君主，已明确决断，
         /// 不再被全局重打分覆盖），仅做可行性兜底与贵族支持度统计用于展示。
         ///
-        /// <paramref name="targetSettlement"/> 为玩家第二阶段点名的具体据点（可空）：
-        ///   - 非空：矛头锁定该据点，且目标国以该据点所属国为准（保证决议与宣战对象一致）；
+        /// <paramref name="targetSettlements"/> 为玩家第二阶段点名的具体据点（**可多选**，可为空）：
+        ///   - 非空：矛头锁定这些据点（**全部达成**才算完成既定任务），目标国以**首个**据点所属国为准（保证决议与宣战对象一致）；
         ///   - 为空：退化为按等级自动选定最弱敌国，由 AI 按"矛头类型"自行挑具体目标（既有行为）。
+        /// ⚠️ 2026-09-28：形参由"**单个**据点"扩为**列表**（用户口径"**单一多选**"）。
         /// </summary>
         public static StrategicResolution GeneratePlayerResolution(
             Kingdom kingdom, KingdomState state, Clan proposer, MobilizationLevel level,
-            Settlement targetSettlement = null, Kingdom targetKingdom = null, List<Clan> lobbiedClans = null)
+            List<Settlement> targetSettlements = null, Kingdom targetKingdom = null, List<Clan> lobbiedClans = null)
         {
             if (!IsFeasible(kingdom, state, level)) level = MobilizationLevel.Build;
 
@@ -137,11 +138,14 @@ namespace CalradiaRoundtable.Core
             {
                 // 大远征由玩家直接选定远征哪一国（targetKingdom）；其余档点名具体据点（targetSettlement，以据点所属国为准）。
                 // 两者都为空时退回"最弱敌国"的自动判定
-                if (targetSettlement != null)
+                // **2026-09-28 多选**：点名的目标是一**组**据点（用户口径"单一多选"）。
+                var picked = (targetSettlements ?? new List<Settlement>()).Where(s => s != null).ToList();
+                if (picked.Count > 0)
                 {
-                    resolution.TargetSettlement = targetSettlement;
-                    resolution.TargetKingdom = targetSettlement.MapFaction as Kingdom
-                                               ?? targetKingdom ?? FindWeakestEnemy(kingdom, state);
+                    resolution.TargetSettlements.AddRange(picked);
+                    // 矛头国以**首个**点名据点所属国为准（保证"决议 ≠ 宣战对象"的矛盾不出现）
+                    resolution.TargetKingdom = picked[0].MapFaction as Kingdom
+                    ?? targetKingdom ?? FindWeakestEnemy(kingdom, state);
                 }
                 else
                 {

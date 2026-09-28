@@ -65,6 +65,29 @@ namespace CalradiaRoundtable.Models
         public List<ClanFaction> Factions { get; set; } = new List<ClanFaction>();
 
         /// <summary>
+        /// **战争目标账本**（**2026-09-28** · 用户口径：「**保留每次开会的既定目标，
+        /// 直到停战以后一次性清空——不论达成还是没达成**，以防多次宣战/被宣战造成的目标覆盖」）。
+        ///
+        /// 按**敌国**一组（`WarObjective`）；会议结论里的目标**并入**（只增不改），
+        /// 与该敌**停战**时整条清掉（每日由 `RoundtableEngine.PruneWarObjectives` 收口）。
+        /// 随存档持久化（`RoundtableSaveState.WarObjectives` ⇒ `[SaveableProperty(15)]`）。
+        /// </summary>
+        public List<WarObjective> WarObjectives { get; set; } = new List<WarObjective>();
+
+        /// <summary>
+        /// **待表决的停战对手**（**2026-09-28**）：既定目标"全部搞定"⇒ 开一次「**停战复核**」会议，
+        /// 议题只有"要不要停战"。此处存的是**那一场会议的对手国 id**（空串＝没有待表决）。
+        /// ⚠️ 玩家是君主 ⇒ 由界面问（`RoundtableUI`）；AI 王国 ⇒ 由 `WarObjectiveEngine` 票决收口。
+        /// </summary>
+        public string PendingPeaceEnemyId { get; set; }
+
+        /// <summary>
+        /// **玩家/AI 否决停战的游戏日**（**2026-09-28**）：同一批目标**不再天天问** ——
+        /// 只有"目标被更新过"（`WarObjective.LastMergedDay` 更晚）才值得再复核一次。
+        /// </summary>
+        public int PeaceDeclinedDay { get; set; }
+
+        /// <summary>
         /// 协防请求（2026-09-09 新增，⑨）：封臣据点遭敌威胁时向君主请援。
         /// 运行期状态，不进存档（下次威胁出现会重新生成）。
         /// </summary>

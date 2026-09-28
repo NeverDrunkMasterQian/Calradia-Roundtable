@@ -45,6 +45,21 @@ namespace CalradiaRoundtable.Models
 
         // —— 家族不忠记录（原设计即随存档，SaveDefiner 早已为其注册容器）——
         [SaveableProperty(14)] public List<ClanObedienceRecord> ObedienceRecords { get; set; } = new List<ClanObedienceRecord>();
+
+        // —— **战争目标账本**（**2026-09-28** · 用户口径：既定目标要跨会议保留，**停战才一次性清空**）——
+        // 只含 string / List<string> / int ⇒ 容器可枚举、可注册；对象引用一律降级为 StringId。
+        [SaveableProperty(15)] public List<WarObjective> WarObjectives { get; set; } = new List<WarObjective>();
+
+        // —— 决议点名的目标（**2026-09-28 由"单个"扩为"多个"**）——
+        // ⚠️ `TargetSettlementId`（单个）**保留不动**（老档读回要用它，且写档时同步写首个），
+        //    新增本列表承载多选；读档时若列表为空而单值非空 ⇒ 由单值回填（老档平滑）。
+        [SaveableProperty(16)] public List<string> TargetSettlementIds { get; set; } = new List<string>();
+
+        // —— **停战复核**（**2026-09-28**）：目标全部搞定 ⇒ 开一次会问"要不要停战" ——
+        // 两者都必须持久化：不存 `PendingPeaceEnemyId` ⇒ 读档后玩家再也看不到那次问询（问题凭空消失）；
+        // 不存 `PeaceDeclinedDay` ⇒ 读档后同一天反复弹同一个问题（否决形同没否决）。
+        [SaveableProperty(17)] public string PendingPeaceEnemyId { get; set; }
+        [SaveableProperty(18)] public int PeaceDeclinedDay { get; set; }
     }
 
     /// <summary>

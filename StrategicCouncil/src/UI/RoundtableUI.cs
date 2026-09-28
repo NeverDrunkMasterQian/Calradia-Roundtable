@@ -89,6 +89,64 @@ namespace CalradiaRoundtable.UI
         {
             var playerClan = Clan.PlayerClan;
 
+            // ══════════════════════════════════════════════════════════════
+            //  **停战复核**（**2026-09-28** · 用户口径：「达成既定目标 ⇒ 触发一次停战；
+            //  这个停战要**先开御前会议讨论要不要停战**，再看**会议结果决定要不要引用原版停战裁定**」）。
+            //
+            //  ⚠️ 必须**先于** `CurrentResolution == null` 的守卫：目标达成时决议可能是空/旧的，
+            //     那条守卫会让这届会议的问询**凭空消失**（玩家永远看不到"要不要停战"）。
+            //  ⚠️ 只在**玩家是本国君主**时问；AI 王国由 `WarObjectiveEngine` 按派系立场票决收口。
+            // ══════════════════════════════════════════════════════════════
+            if (kingdom != null && state != null
+                && WarObjectiveEngine.TryGetPendingPeaceEnemy(state, out var peaceFoe)
+                && WarObjectiveEngine.IsPlayerRulerOf(kingdom))
+            {
+                if (M2Ui.Enabled)
+                {
+                    var peaceItems = new List<M2ChoiceItem>
+                    {
+                        new M2ChoiceItem("peace", Localizer.Get("peace_q_yes"),
+                            Localizer.Get("peace_q_yes_hint"), true, null, Localizer.Get("peace_q_yes_detail")),
+                        new M2ChoiceItem("war", Localizer.Get("peace_q_no"),
+                            Localizer.Get("peace_q_no_hint"), true, null, Localizer.Get("peace_q_no_detail")),
+                    };
+                    M2ChoiceScreen.Request(new M2ChoiceRequest
+                    {
+                        Title = Localizer.Get("peace_q_title"),
+                        HeadLine = Localizer.Get("peace_q_head", peaceFoe.Name),
+                        SubLine = Localizer.Get("peace_q_sub"),
+                        FootNote = Localizer.Get("peace_q_foot"),
+                        Items = peaceItems,
+                        MultiSelect = false,
+                        PrimaryLabel = Localizer.Get("peace_q_confirm"),
+                        CancelLabel = Localizer.Get("peace_q_no"),
+                        LogTag = "[停战复核]",
+                        OnConfirm = ids => WarObjectiveEngine.DecidePeaceByPlayer(
+                            kingdom, state, ids != null && ids.Count > 0 && ids[0] == "peace"),
+                        OnCancel = () => WarObjectiveEngine.DecidePeaceByPlayer(kingdom, state, false),
+                    });
+                    return;
+                }
+
+                // 原生兜底（MCM 关掉自绘界面时）——与自绘路**同一口径**：两个选项，1~1 选
+                var peaceOptions = new List<InquiryElement>
+                {
+                    new InquiryElement("peace", Localizer.Get("peace_q_yes"), null, true, Localizer.Get("peace_q_yes_hint")),
+                    new InquiryElement("war", Localizer.Get("peace_q_no"), null, true, Localizer.Get("peace_q_no_hint")),
+                };
+                var peaceData = new MultiSelectionInquiryData(
+                    Localizer.Get("peace_q_title"),
+                    Localizer.Get("peace_q_head", peaceFoe.Name) + "　" + Localizer.Get("peace_q_sub"),
+                    peaceOptions, false, 1, 1,
+                    Localizer.Get("peace_q_confirm"), Localizer.Get("peace_q_no"),
+                    (List<InquiryElement> sel) => WarObjectiveEngine.DecidePeaceByPlayer(
+                        kingdom, state, sel != null && sel.Count > 0 && (sel[0].Identifier as string) == "peace"),
+                    (List<InquiryElement> sel) => WarObjectiveEngine.DecidePeaceByPlayer(kingdom, state, false),
+                    "", false);
+                MBInformationManager.ShowMultiSelectionInquiry(peaceData, true, false);
+                return;
+            }
+
             if (state.CurrentResolution == null) return;
             // 君主与封臣玩家都可看到界面：君主决断、封臣提案（最终决定权在 AI 君主）
             if (playerClan == null || playerClan.Kingdom != kingdom) return;
@@ -832,14 +890,17 @@ namespace CalradiaRoundtable.UI
                     SubLine = Localizer.Get("target_subline", MaxTargetOptions),
                     FootNote = Localizer.Get("target_footnote"),
                     Items = items,
-                    MultiSelect = false,
+                    MultiSelect = true,      // **2026-09-28**：目标**可多选**（"单一多选"：矛头仍单一，据点多选）
                     PrimaryLabel = Localizer.Get("target_confirm"),
                     CancelLabel = Localizer.Get("target_back"),
                     LogTag = "[提案目标]",
                     OnConfirm = ids =>
                     {
-                        var target = Settlement.All.FirstOrDefault(x => x.StringId == ids[0]);
-                        FinalizeResolution(kingdom, state, playerClan, level, target, true, influenceCost, goldCost);
+                        // 多选：把选中的**全部**据点交给决议（**全部达成**才算完成既定任务）
+                        var picked = (ids ?? new List<string>())
+                            .Select(id => Settlement.All.FirstOrDefault(x => x.StringId == id))
+                            .Where(x => x != null).ToList();
+                        FinalizeResolution(kingdom, state, playerClan, level, picked, true, influenceCost, goldCost);
                     },
                     OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
                 });
@@ -861,13 +922,14 @@ namespace CalradiaRoundtable.UI
                 options,
                 false,  // 不显示"退出"
                 1,      // 至少选一项
-                1,      // 至多选一项 —— 单选一个主攻目标
+                candidates.Count,   // **至多 = 候选数**（**2026-09-28**：目标由"单选"改为**可多选**）
                 Localizer.Get("target_confirm"),
                 Localizer.Get("target_back"),
                 (List<InquiryElement> sel) =>
                 {
                     if (sel == null || sel.Count == 0) return;
-                    FinalizeResolution(kingdom, state, playerClan, level, sel[0].Identifier as Settlement, true,
+                    var picked = sel.Select(e => e?.Identifier as Settlement).Where(s => s != null).ToList();
+                    FinalizeResolution(kingdom, state, playerClan, level, picked, true,
                         influenceCost, goldCost);
                 },
                 (List<InquiryElement> sel) => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
@@ -966,19 +1028,19 @@ namespace CalradiaRoundtable.UI
         ///   - 君主（isRuler=true）：玩家提案即决议，直接采用其选择（不再被全局重打分覆盖）；
         ///   - 封臣（isRuler=false）：提案押上家族影响力，与 AI 君主的提案竞争裁定，最终决定权在君主。
         /// </summary>
-        /// <param name="target">君主点名的具体据点；封臣不点名（null），由 AI 按类型自行挑选。</param>
+        /// <param name="targets">君主点名的具体据点（**可多选**）；封臣不点名（null），由 AI 按类型自行挑选。</param>
         private static void FinalizeResolution(
             Kingdom kingdom, KingdomState state, Clan playerClan,
-            MobilizationLevel level, Settlement target, bool isRuler,
+            MobilizationLevel level, List<Settlement> targets, bool isRuler,
             int influenceCost, int goldCost, Kingdom targetKingdom = null)
         {
             var lobbiedClans = ResolveLobbiedClans();
 
             if (isRuler)
             {
-                // 君主：玩家提案即决议（大远征传 targetKingdom，其余档传 target）
+                // 君主：玩家提案即决议（大远征传 targetKingdom，其余档传 targets＝**可多选**的据点列表）
                 state.CurrentResolution =
-                    DraftGenerator.GeneratePlayerResolution(kingdom, state, playerClan, level, target, targetKingdom, lobbiedClans);
+                    DraftGenerator.GeneratePlayerResolution(kingdom, state, playerClan, level, targets, targetKingdom, lobbiedClans);
             }
             else
             {
@@ -991,12 +1053,13 @@ namespace CalradiaRoundtable.UI
                     kingdom, state, monarch, monarchProposal, playerClan, level, lobbiedClans);
             }
 
-            // 大远征计时起点：玩家在 UI 落定决议时直接写 CurrentResolution、不经过 TriggerCouncil，
-            // 故必须在此补刷 StartDay；否则玩家亲选的大远征 StartDay 恒为 0、三年上限永不触发。
-            if (state.CurrentResolution != null && RoundtableEngine.IsTotalWarLevel(state.CurrentResolution.Level))
-                state.CurrentResolution.StartDay = state.CouncilDay;
-            else if (state.CurrentResolution != null)
-                state.CurrentResolution.StartDay = 0;
+            // **决议计时起点**（**2026-09-28**）：玩家在 UI 落定决议时直接写 CurrentResolution、
+            // 不经过 TriggerCouncil，故必须在此补刷 StartDay。
+            // ⚠️ 按用户口径，**只有大远征**有时间上限（它不能议和、没有别的出口）；
+            //    骚扰/袭击/远征的出口是"**目标达成**"（见 `WarObjective` 账本），**不设时间**。
+            if (state.CurrentResolution != null)
+                state.CurrentResolution.StartDay =
+                    RoundtableEngine.HasTerm(state.CurrentResolution.Level) ? state.CouncilDay : 0;
 
             // 代价在决议**真正落定**时才扣。
             // 此前扣在"代价确认"那一步，但后面还有选国/选目标两步且允许返回，
@@ -1008,7 +1071,9 @@ namespace CalradiaRoundtable.UI
                 : "";
             RoundtableDiagnostics.Log(
                 $"[提案] {playerClan.Name}（影响力 {playerClan.Influence:F0}）提出「{DraftGenerator.NameOf(level)}」"
-                + (target != null ? $"，点名目标 {target.Name}" : "（未点名具体目标）")
+                + (targets != null && targets.Count > 0
+                    ? $"，点名目标 {string.Join("、", targets.Select(t => t.Name?.ToString()))}（{targets.Count} 个）"
+                    : "（未点名具体目标）")
                 + (lobbiedClans.Count > 0 ? $"，游说 {lobbiedClans.Count} 家" : "")
                 + $" → 决议 {DraftGenerator.Describe(state.CurrentResolution)}{supportLine}");
             RoundtableDiagnostics.Notify(Localizer.Get("notify_council_resolution",
