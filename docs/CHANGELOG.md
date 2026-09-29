@@ -1721,7 +1721,11 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
 **发版记录**：`release-notes\steam_20260929.md`（Steam 工坊：含 `ChangeNotes` 文案与上传命令模板）＋ `release-notes\github_20260929.md`（GitHub：tag / 附件 / `digest` 口径）。
 **本版实现提交**：`d5d066b`（32 文件，+1109/−2474）；发版同步提交见 `github_20260929.md`。
 
-**未闭环**：① **Steam 上传 ＋ 线上核验**（需用户执行；预期 `file_size` = 3368197）；② **GitHub 建 tag / Release / 传附件**；③ 工坊**正文**仍为 v1.2.0 内容（按指示只动 `ChangeNotes`）。
+**已上线（2026-09-29 实测）**：
+① **Steam 工坊**：上传器 `Uploading done!`（`k_EItemUpdateStatusCommittingChanges` 后）＋ **线上核验**（公开 API）`result=1` / `time_updated` **2026-09-29 15:27:25** / `file_size` **3368197**（**＝本地包解压总字节**）/ `visibility=0`（公开）/ 描述 **7804 B 未变**（两条首行 `v1.2.0`→`v1.2.2` **等长** ⇒ 未触及第 5 个坑的体积上限）；上传末尾那行 `Console.ReadKey` 堆栈是**"按任意键退出"在无控制台下的噪声**，非失败（线上已核验）。
+② **GitHub Releases**：tag **`v1.2.2`**（annotated `c1ca6fc3…`）→ `d73b877`；Release **`398911537`**（正文取本节，1,997 字符）；附件 **`597580374`**，`digest` 与本地 SHA256 **逐位相符**。
+
+**未闭环**：工坊**正文内容**仍为 v1.2.0 的描述（按指示**只升首行版本号**；「■ v1.2.0 新增」段保持原样 —— 那是 **v1.2.0 功能**的标题）。
 
 ---
 
