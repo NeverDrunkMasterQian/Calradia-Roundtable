@@ -34,8 +34,6 @@ namespace CalradiaRoundtable.UI
     /// </summary>
     public static class RoundtableUI
     {
-        /// <summary>指数文本条长度（一格代表 10 点）。</summary>
-        private const int BarLength = 10;
 
         /// <summary>界面上展示的关键领主提案数量（定义已上移 RoundtableUIConstants，M2 自绘界面共用）。</summary>
         private const int SummaryProposalCount = RoundtableUIConstants.SummaryProposalCount;
@@ -101,49 +99,30 @@ namespace CalradiaRoundtable.UI
                 && WarObjectiveEngine.TryGetPendingPeaceEnemy(state, out var peaceFoe)
                 && WarObjectiveEngine.IsPlayerRulerOf(kingdom))
             {
-                if (M2Ui.Enabled)
+                // **2026-09-29 转正（统一）**：删掉原生问询兜底 ⇒ 只剩自绘（M2）这一条路
+                //（原"关掉自绘界面就走原生两选项"的分支已不存在；口径未变：两个选项、1~1 选）。
+                var peaceItems = new List<M2ChoiceItem>
                 {
-                    var peaceItems = new List<M2ChoiceItem>
-                    {
-                        new M2ChoiceItem("peace", Localizer.Get("peace_q_yes"),
-                            Localizer.Get("peace_q_yes_hint"), true, null, Localizer.Get("peace_q_yes_detail")),
-                        new M2ChoiceItem("war", Localizer.Get("peace_q_no"),
-                            Localizer.Get("peace_q_no_hint"), true, null, Localizer.Get("peace_q_no_detail")),
-                    };
-                    M2ChoiceScreen.Request(new M2ChoiceRequest
-                    {
-                        Title = Localizer.Get("peace_q_title"),
-                        HeadLine = Localizer.Get("peace_q_head", peaceFoe.Name),
-                        SubLine = Localizer.Get("peace_q_sub"),
-                        FootNote = Localizer.Get("peace_q_foot"),
-                        Items = peaceItems,
-                        MultiSelect = false,
-                        PrimaryLabel = Localizer.Get("peace_q_confirm"),
-                        CancelLabel = Localizer.Get("peace_q_no"),
-                        LogTag = "[停战复核]",
-                        OnConfirm = ids => WarObjectiveEngine.DecidePeaceByPlayer(
-                            kingdom, state, ids != null && ids.Count > 0 && ids[0] == "peace"),
-                        OnCancel = () => WarObjectiveEngine.DecidePeaceByPlayer(kingdom, state, false),
-                    });
-                    return;
-                }
-
-                // 原生兜底（MCM 关掉自绘界面时）——与自绘路**同一口径**：两个选项，1~1 选
-                var peaceOptions = new List<InquiryElement>
-                {
-                    new InquiryElement("peace", Localizer.Get("peace_q_yes"), null, true, Localizer.Get("peace_q_yes_hint")),
-                    new InquiryElement("war", Localizer.Get("peace_q_no"), null, true, Localizer.Get("peace_q_no_hint")),
+                    new M2ChoiceItem("peace", Localizer.Get("peace_q_yes"),
+                        Localizer.Get("peace_q_yes_hint"), true, null, Localizer.Get("peace_q_yes_detail")),
+                    new M2ChoiceItem("war", Localizer.Get("peace_q_no"),
+                        Localizer.Get("peace_q_no_hint"), true, null, Localizer.Get("peace_q_no_detail")),
                 };
-                var peaceData = new MultiSelectionInquiryData(
-                    Localizer.Get("peace_q_title"),
-                    Localizer.Get("peace_q_head", peaceFoe.Name) + "　" + Localizer.Get("peace_q_sub"),
-                    peaceOptions, false, 1, 1,
-                    Localizer.Get("peace_q_confirm"), Localizer.Get("peace_q_no"),
-                    (List<InquiryElement> sel) => WarObjectiveEngine.DecidePeaceByPlayer(
-                        kingdom, state, sel != null && sel.Count > 0 && (sel[0].Identifier as string) == "peace"),
-                    (List<InquiryElement> sel) => WarObjectiveEngine.DecidePeaceByPlayer(kingdom, state, false),
-                    "", false);
-                MBInformationManager.ShowMultiSelectionInquiry(peaceData, true, false);
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Get("peace_q_title"),
+                    HeadLine = Localizer.Get("peace_q_head", peaceFoe.Name),
+                    SubLine = Localizer.Get("peace_q_sub"),
+                    FootNote = Localizer.Get("peace_q_foot"),
+                    Items = peaceItems,
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("peace_q_confirm"),
+                    CancelLabel = Localizer.Get("peace_q_no"),
+                    LogTag = "[停战复核]",
+                    OnConfirm = ids => WarObjectiveEngine.DecidePeaceByPlayer(
+                        kingdom, state, ids != null && ids.Count > 0 && ids[0] == "peace"),
+                    OnCancel = () => WarObjectiveEngine.DecidePeaceByPlayer(kingdom, state, false),
+                });
                 return;
             }
 
@@ -174,16 +153,10 @@ namespace CalradiaRoundtable.UI
             // 确认/退出分别接回 `ProposeFromExternal` / `AbstainFromExternal`，
             // 与原生**共用同一条下游链路**（游说 → 代价确认 → 目标选择 → 落定），
             // 保证"同一输入同一输出"。MCM「新版自绘界面」关闭即回退下面的原生路径。
-            if (M2Ui.Enabled)
-            {
-                // 新一轮会议：清空上次的游说记录（原生路径在 ShowProposalSelection 里清）
-                _lobbiedClans.Clear();
-                M2CouncilSelectScreen.Request(kingdom, state);
-                return;
-            }
-
-            // —— 原生路径（兜底，原样保留）——
-            ShowProposalSelection(kingdom, state);
+            // **2026-09-29 转正（统一）**：本入口**只走自绘**——原"关掉自绘就回退原生六选一"那条
+            //（`ShowProposalSelection`）已删；新一轮会议清空上次游说记录的口径不变。
+            _lobbiedClans.Clear();
+            M2CouncilSelectScreen.Request(kingdom, state);
         }
 
         /// <summary>
@@ -210,84 +183,9 @@ namespace CalradiaRoundtable.UI
         /// </summary>
         private static void ReturnToProposalSelection(Kingdom kingdom, KingdomState state)
         {
-            if (M2Ui.Enabled)
-            {
-                // 与 ShowCouncil 的自绘分支同口径：新一轮选档要清掉上一轮的游说记录
-                //（原生路径在 ShowProposalSelection 里清，自绘路径在这里清）
-                _lobbiedClans.Clear();
-                M2CouncilSelectScreen.Request(kingdom, state);
-                return;
-            }
-
-            ShowProposalSelection(kingdom, state);
-        }
-
-        /// <summary>
-        /// 第一阶段：动员等级六选一（"打什么仗"）。
-        /// 单独成法，是因为第二阶段点"返回"要回到这里——回到时不再重播过场动画。
-        /// ⚠ 调用方一律走 <see cref="ReturnToProposalSelection"/>，不要直接调本方法。
-        /// </summary>
-        private static void ShowProposalSelection(Kingdom kingdom, KingdomState state)
-        {
-            _lobbiedClans.Clear();   // 新一轮会议：清空上次的游说记录
-            bool isRuler = RoundtableEngine.IsPlayerRuler(kingdom);
-
-            var data = new MultiSelectionInquiryData(
-                isRuler ? Localizer.Get("council_title_ruler") : Localizer.Get("council_title_vassal"),
-                BuildCouncilText(kingdom, state, isRuler),
-                BuildProposalOptions(kingdom, state),
-                true,   // 显示"退出"：有提案的自由，也有不提案的自由（直接关闭，沿用默认裁定）
-                1,      // 至少选一项
-                1,      // 至多选一项 —— 单选，即提案六选一
-                isRuler ? Localizer.Get("propose_ruler") : Localizer.Get("propose_vassal"),
-                isRuler ? Localizer.Get("abstain_ruler") : Localizer.Get("abstain_vassal"),
-                (List<InquiryElement> selected) => OnPropose(kingdom, state, selected),
-                (List<InquiryElement> selected) => OnAbstain(kingdom, state),
-                "",     // 音效路径
-                false); // 不插队
-
-            // 注意：多选问询走 MBInformationManager（TaleWorlds.Core），
-            // InformationManager 只提供 ShowInquiry / ShowTextInquiry。
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
-        }
-
-        /// <summary>构造提案选项：只列出当前具备可行性的草案。</summary>
-        private static List<InquiryElement> BuildProposalOptions(Kingdom kingdom, KingdomState state)
-        {
-            var options = new List<InquiryElement>();
-
-            foreach (MobilizationLevel level in Enum.GetValues(typeof(MobilizationLevel)))
-            {
-                if (!DraftGenerator.IsFeasible(kingdom, state, level)) continue;
-
-                var target = DraftGenerator.GetTargetFor(kingdom, state, level);
-                // kindId 只用于逻辑判断（语言无关标识，不随语言变）；显示一律取 kindLabel（本地化）。
-                // 两者分工见 DraftGenerator.TargetKindIdOf / TargetKindOf 的注释。
-                string kindId = DraftGenerator.TargetKindIdOf(level);
-                string kindLabel = DraftGenerator.TargetKindOf(level);
-                // 各挡位是**跷跷板**（2026-09-24）：悬浮提示点明本档每日效果——内政端会**增益**、
-                // 中线全零、军事端才下滑，让玩家看清"选这一档我拿什么、付什么"。
-                string cost = StateManager.DescribeMobilizationCost(level);
-                // 战争欲望是战况驱动后挡位的核心语义：选挡位即等于定下"这仗打到什么程度才收手"，
-                // 必须在玩家做决定时就摊开讲明，而不是等他发现国家死活不肯议和。
-                string desire = DraftGenerator.WarDesireText(level);
-                // 进攻性提案补一句"下一步"提示：大远征是选国家，其余档是点名具体据点
-                string nextStep = kindId == "kingdom"
-                    ? Localizer.Get("proposal_next_kingdom")
-                    : Localizer.Get("proposal_next_target");
-                string hint = target != null
-                    ? Localizer.Get("proposal_option_with_target", kindLabel, target.Name, desire, cost, nextStep)
-                    : Localizer.Get("proposal_option_no_target", desire, cost);
-
-                // 变更案 §6.3：拍板前就看清谁站哪边，而不是等落定日志才知道
-                string stance = DescribeSupportFor(kingdom, state, level);
-                if (!string.IsNullOrEmpty(stance)) hint += "\n" + stance;
-
-                // 签名：InquiryElement(标识, 标题, 图标, 是否可选, 悬浮提示)
-                options.Add(new InquiryElement(level, DraftGenerator.NameOf(level), null, true, hint));
-            }
-
-            return options;
+            // **2026-09-29 转正（统一）**：只走自绘——"回到第一阶段"不再需要回退原生。
+            _lobbiedClans.Clear();
+            M2CouncilSelectScreen.Request(kingdom, state);
         }
 
         /// <summary>
@@ -306,176 +204,58 @@ namespace CalradiaRoundtable.UI
             int perInfluence = RoundtableSettings.Instance?.GoldPerInfluence ?? 1000;
 
             // —— 自绘路径（默认）：通用界面的**数字键盘模式**（第二套组件）——
-            if (M2Ui.Enabled)
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                M2ChoiceScreen.Request(new M2ChoiceRequest
+                Title = Localizer.Get("substitute_title"),
+                HeadLine = Localizer.Get("substitute_head", DraftGenerator.NameOf(level),
+                    baseInfluence, maxSubstitute, perInfluence,
+                    lobbyGold > 0 ? Localizer.Get("substitute_lobby_note", lobbyGold) : ""),
+                SubLine = Localizer.Get("substitute_subline"),
+                FootNote = Localizer.Get("substitute_footnote"),
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("substitute_confirm"),
+                CancelLabel = Localizer.Get("substitute_cancel"),
+                LogTag = "[提案代价]",
+                NumberInput = new M2NumberInputSpec
                 {
-                    Title = Localizer.Get("substitute_title"),
-                    HeadLine = Localizer.Get("substitute_head", DraftGenerator.NameOf(level),
-                        baseInfluence, maxSubstitute, perInfluence,
-                        lobbyGold > 0 ? Localizer.Get("substitute_lobby_note", lobbyGold) : ""),
-                    SubLine = Localizer.Get("substitute_subline"),
-                    FootNote = Localizer.Get("substitute_footnote"),
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("substitute_confirm"),
-                    CancelLabel = Localizer.Get("substitute_cancel"),
-                    LogTag = "[提案代价]",
-                    NumberInput = new M2NumberInputSpec
+                    Min = 0,
+                    Max = maxSubstitute,
+                    Initial = 0,
+                    UnitLabel = Localizer.Get("unit_points"),
+                    StepSmall = 1,
+                    StepLarge = 10,
+                    // ⚠ Preview 必须是纯函数：ApplySubstitute 只做算术、无副作用（已核验源码）
+                    Preview = v =>
                     {
-                        Min = 0,
-                        Max = maxSubstitute,
-                        Initial = 0,
-                        UnitLabel = Localizer.Get("unit_points"),
-                        StepSmall = 1,
-                        StepLarge = 10,
-                        // ⚠ Preview 必须是纯函数：ApplySubstitute 只做算术、无副作用（已核验源码）
-                        Preview = v =>
-                        {
-                            ResolutionCost.ApplySubstitute(state, playerClan, level, v, lobbyGold,
-                                out int inf, out int gold);
-                            bool ok = ResolutionCost.CanAfford(playerClan, inf, gold);
-                            return Localizer.Get("substitute_preview", v, inf, gold)
-                                 + (ok ? "" : Localizer.Get("substitute_preview_short"));
-                        },
-                        OnConfirm = v =>
-                        {
-                            ResolutionCost.ApplySubstitute(state, playerClan, level, v, lobbyGold,
-                                out int influence, out int gold);
-                            if (!ResolutionCost.CanAfford(playerClan, influence, gold))
-                            {
-                                NotifySubstituteShortfall(playerClan, influence, gold);
-                                ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state));
-                                return;
-                            }
-                            ContinueProposal(kingdom, state, playerClan, level, isRuler, influence, gold);
-                        },
+                        ResolutionCost.ApplySubstitute(state, playerClan, level, v, lobbyGold,
+                            out int inf, out int gold);
+                        bool ok = ResolutionCost.CanAfford(playerClan, inf, gold);
+                        return Localizer.Get("substitute_preview", v, inf, gold)
+                             + (ok ? "" : Localizer.Get("substitute_preview_short"));
                     },
-                    // 取消：回到重选档位（与原生 TextInquiryData 的取消语义一致）
-                    OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
-                });
-                return;
-            }
-
-            var sb = new StringBuilder();
-            sb.AppendLine(Localizer.Get("substitute_native_head", DraftGenerator.NameOf(level), baseInfluence));
-            sb.AppendLine(Localizer.Get("substitute_native_max", maxSubstitute, perInfluence));
-            if (lobbyGold > 0) sb.AppendLine(Localizer.Get("substitute_native_lobby", lobbyGold));
-            sb.AppendLine();
-            sb.AppendLine(Localizer.Get("substitute_native_prompt", maxSubstitute));
-
-            ShowInquiryNextFrame(() => InformationManager.ShowTextInquiry(new TextInquiryData(
-                Localizer.Get("substitute_title"),
-                sb.ToString(),
-                true,
-                true,
-                Localizer.Get("substitute_confirm"),
-                Localizer.Get("substitute_cancel"),
-                input =>
-                {
-                    int substituted;
-                    if (!int.TryParse(input?.Trim(), out substituted)) substituted = 0;
-
-                    ResolutionCost.ApplySubstitute(state, playerClan, level, substituted, lobbyGold,
-                        out int influence, out int gold);
-
-                    if (!ResolutionCost.CanAfford(playerClan, influence, gold))
+                    OnConfirm = v =>
                     {
-                        NotifySubstituteShortfall(playerClan, influence, gold);
-                        ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state));
-                        return;
-                    }
-
-                    ContinueProposal(kingdom, state, playerClan, level, isRuler, influence, gold);
+                        ResolutionCost.ApplySubstitute(state, playerClan, level, v, lobbyGold,
+                            out int influence, out int gold);
+                        if (!ResolutionCost.CanAfford(playerClan, influence, gold))
+                        {
+                            NotifySubstituteShortfall(playerClan, influence, gold);
+                            ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state));
+                            return;
+                        }
+                        ContinueProposal(kingdom, state, playerClan, level, isRuler, influence, gold);
+                    },
                 },
-                // 取消：回到重选档位（代价确认的局部变量不在本方法作用域，故不回弹它）
-                () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
-                false)));
+                // 取消：回到重选档位（与原生 TextInquiryData 的取消语义一致）
+                OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
+            });
+            return;
         }
 
-        /// <summary>
-        /// 某档位的支持/反对名单（变更案 §6.3）：列出影响力最大的若干家族各自站哪边。
-        /// 让玩家在拍板前就看清"谁支持、谁反对"，而不是等落定日志才看到——
-        /// 这也直接影响他要不要花钱去游说。
-        /// </summary>
-        private static string DescribeSupportFor(Kingdom kingdom, KingdomState state, MobilizationLevel level)
-        {
-            var supporters = new List<string>();
-            var opposers = new List<string>();
-
-            foreach (var c in kingdom.Clans.OrderByDescending(x => x.Influence).Take(5))
-            {
-                if (c?.Leader == null) continue;
-                float s = DraftGenerator.CalculateClanSupportForDraft(state, c, level);
-                if (s >= SupportThreshold) supporters.Add(c.Name.ToString());
-                else opposers.Add(c.Name.ToString());
-            }
-
-            if (supporters.Count == 0 && opposers.Count == 0) return "";
-            return $"{RoundtableUIConstants.SupportPrefix}{string.Join("、", supporters)}"
-                 + $" / {RoundtableUIConstants.OpposePrefix}{string.Join("、", opposers)}";
-        }
-
-        /// <summary>
-        /// 拼装圆桌会议正文：三角指数条 + 国情倾向 + 关键领主提案摘要 + 身份说明。
-        /// 对应蓝图 §4.1 第三步的"显示三角指数仪表盘 / 显示关键领主提案摘要"。
-        /// </summary>
-        private static string BuildCouncilText(Kingdom kingdom, KingdomState state, bool isRuler)
-        {
-            var sb = new StringBuilder();
-            // 战况驱动后会议不再按会期排队，标题要点明"第几届、为何而开"，
-            // 否则同一年里的数场会议看起来毫无区别，玩家无从判断这次要决断什么
-            string termLabel = string.IsNullOrEmpty(state.CouncilTermLabel)
-                ? Localizer.Get("term_annual")
-                : state.CouncilTermLabel;
-            sb.AppendLine(Localizer.Get("council_term_line",
-                kingdom.Name, state.CouncilYear, state.CouncilTerm, termLabel));
-
-            string reason = RoundtableEngine.ReasonPhrase(state.RoundtableReason, state);
-            if (!string.IsNullOrEmpty(reason)) sb.AppendLine(reason.TrimEnd('，', '：'));
-
-            // 和平期常设会议务必讲清"不会替你宣战"，否则玩家选了进攻档却发现没开战会一头雾水
-            if (state.RoundtableReason == RoundtableReason.Peacetime)
-            {
-                sb.AppendLine();
-                sb.AppendLine(Localizer.Get("note_peacetime"));
-            }
-
-            // 政体（2026-09-11）：先讲清"本国是怎么议事的"。
-            // 提案者权重、通过门槛、提案代价全都随政体变；不先亮制度，
-            // 玩家随后看到的支持度与代价会显得莫名其妙（"为什么我的提案比别人贵"）。
-            var gov = RoundtableEngine.GetGovernment(kingdom);
-            sb.AppendLine($"{Localizer.Get("gov_label")}{Localizer.Pick(gov.Name, gov.NameEn)}"
-                          + $"{Localizer.Get("gov_summary_sep")}{Localizer.Pick(gov.Summary, gov.SummaryEn)}");
-
-            sb.AppendLine();
-            sb.AppendLine(Localizer.Get("council_index_id", Bar(state.IdIndex), state.IdIndex));
-            sb.AppendLine(Localizer.Get("council_index_ego", Bar(state.EgoIndex), state.EgoIndex));
-            sb.AppendLine(Localizer.Get("council_index_superego", Bar(state.SuperEgoIndex), state.SuperEgoIndex));
-            sb.AppendLine();
-            sb.AppendLine($"{Localizer.Get("national_tendency")}{DraftGenerator.NameOf(DraftGenerator.GetNationalTendency(state))}");
-            sb.AppendLine();
-            sb.AppendLine(Localizer.Get("key_clan_proposals"));
-
-            foreach (var proposal in DraftGenerator.BuildProposals(kingdom, state, SummaryProposalCount))
-            {
-                sb.AppendLine($"  {ClanName(proposal.ClanId)}：{DraftGenerator.Describe(proposal)}");
-            }
-
-            sb.AppendLine();
-            sb.AppendLine(isRuler
-                ? Localizer.Get("identity_ruler")
-                : Localizer.Get("identity_vassal"));
-
-            return sb.ToString();
-        }
-
-        /// <summary>把 0-100 的指数画成文本进度条；无仪表盘时用它直观比较三项指数。</summary>
-        private static string Bar(float value)
-        {
-            int filled = (int)Math.Round(value / 100f * BarLength);
-            filled = Math.Max(0, Math.Min(BarLength, filled));
-            return new string('█', filled) + new string('░', BarLength - filled);
-        }
+        // ⚠️ **2026-09-29 全量审核（死代码清理见 CHANGELOG (十)）**：此处原有 `DescribeSupportFor`
+        //   与 `Bar` 两个私有辅助方法 —— 它们的**唯一调用方是被删掉的原生提案界面链
+        //   （`BuildProposalOptions` / `BuildCouncilText`）** ⇒ 属"级联死代码"，已随本批删除。
+        //   自绘屏（`M2CouncilSelectScreen`）自带同类展示，不需要它们。
 
         private static string ClanName(string clanId)
         {
@@ -539,70 +319,25 @@ namespace CalradiaRoundtable.UI
             }
 
             // —— 自绘路径（默认）：多选列表，右下「确认游说」/「不游说，直接提案」——
-            if (M2Ui.Enabled)
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Get("lobby_title"),
-                    HeadLine = Localizer.Get("lobby_head", DraftGenerator.NameOf(level), perVote),
-                    SubLine = Localizer.Get("lobby_subline", ResolutionCost.DescribeCost(influenceCost, goldCost)),
-                    FootNote = Localizer.Get("lobby_footnote"),
-                    Items = lobbyable,
-                    MultiSelect = true,
-                    PrimaryLabel = Localizer.Get("lobby_confirm"),
-                    CancelLabel = Localizer.Get("lobby_skip"),
-                    LogTag = "[游说]",
-                    OnConfirm = ids => ConfirmLobby(kingdom, state, playerClan, level,
-                        influenceCost, goldCost, opponents, isRuler, ids),
-                    // 「不游说，直接提案」：跳过游说、直接进入代价确认（ShowCostConfirmation 内部已挂到下一帧）。
-                    // 这里若退回第一阶段重选档位，就与按钮文案不符了——属最伤信任的文案/行为漂移。
-                    OnCancel = () => ShowCostConfirmation(kingdom, state, playerClan, level,
-                        influenceCost, goldCost, opponents, isRuler),
-                });
-                return;
-            }
-
-            // —— 原生兜底（MCM「新版自绘界面」关闭时走这条）——
-            var nativeOptions = new List<InquiryElement>();
-            foreach (var item in lobbyable)
-            {
-                var clan = Clan.All.FirstOrDefault(x => x.StringId == item.Id);
-                if (clan != null)
-                    nativeOptions.Add(new InquiryElement(clan, item.Title, null, true, item.Detail));
-            }
-
-            var sb = new StringBuilder();
-            sb.AppendLine(Localizer.Get("lobby_native_head", DraftGenerator.NameOf(level)));
-            sb.AppendLine(Localizer.Get("lobby_native_price", ResolutionCost.LobbyGoldCost(1)));
-            sb.AppendLine(Localizer.Get("lobby_native_cost", ResolutionCost.DescribeCost(influenceCost, goldCost)));
-            sb.AppendLine(Localizer.Get("lobby_native_hint"));
-
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("lobby_title"),
-                sb.ToString(),
-                nativeOptions,
-                true,   // 允许退出
-                0,      // 至少 0 项（可不选 = 不游说）
-                nativeOptions.Count,
-                Localizer.Get("lobby_confirm"),
-                Localizer.Get("lobby_skip"),
-                (List<InquiryElement> sel) => ConfirmLobby(kingdom, state, playerClan, level,
-                    influenceCost, goldCost, opponents, isRuler, ToClanIds(sel)),
-                (List<InquiryElement> sel) => ShowCostConfirmation(
-                    kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler),
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
-        }
-
-        /// <summary>原生勾选结果 → 家族 StringId 列表（自绘与原生两条路径的统一入参口径）。</summary>
-        private static List<string> ToClanIds(List<InquiryElement> selected)
-        {
-            var ids = new List<string>();
-            if (selected == null) return ids;
-            foreach (var e in selected)
-                if (e.Identifier is Clan c && c != null) ids.Add(c.StringId);
-            return ids;
+                Title = Localizer.Get("lobby_title"),
+                HeadLine = Localizer.Get("lobby_head", DraftGenerator.NameOf(level), perVote),
+                SubLine = Localizer.Get("lobby_subline", ResolutionCost.DescribeCost(influenceCost, goldCost)),
+                FootNote = Localizer.Get("lobby_footnote"),
+                Items = lobbyable,
+                MultiSelect = true,
+                PrimaryLabel = Localizer.Get("lobby_confirm"),
+                CancelLabel = Localizer.Get("lobby_skip"),
+                LogTag = "[游说]",
+                OnConfirm = ids => ConfirmLobby(kingdom, state, playerClan, level,
+                    influenceCost, goldCost, opponents, isRuler, ids),
+                // 「不游说，直接提案」：跳过游说、直接进入代价确认（ShowCostConfirmation 内部已挂到下一帧）。
+                // 这里若退回第一阶段重选档位，就与按钮文案不符了——属最伤信任的文案/行为漂移。
+                OnCancel = () => ShowCostConfirmation(kingdom, state, playerClan, level,
+                    influenceCost, goldCost, opponents, isRuler),
+            });
+            return;
         }
 
         /// <summary>
@@ -749,76 +484,45 @@ namespace CalradiaRoundtable.UI
             // ⚠ 文案要压进三层（会议头 2 行 / 信息行 1 行 / 详情带 ≈4 行），比原生 sb 紧：
             //   详情带高度由 prefab 定死（SuggestedHeight 118），超出的会被裁，
             //   故反对派只列前 4 家 + 计数（与原生同口径，只是更紧）。
-            if (M2Ui.Enabled)
+            string oppLine = Localizer.Get("costconfirm_opp_line",
+                string.Join("、", opponents.Take(4).Select(c => c.Name.ToString()))
+                + (opponents.Count > 4 ? Localizer.Get("costconfirm_opp_more", opponents.Count) : ""));
+
+            var detail = new StringBuilder();
+            detail.Append(Localizer.Get("costconfirm_total", ResolutionCost.DescribeCost(influenceCost, totalGold)));
+            detail.Append("\n" + Localizer.Get("costconfirm_wealth",
+                playerClan.Influence, playerClan.Leader?.Gold ?? playerClan.Gold));
+            if (lobbyCount > 0)
+                detail.Append("\n" + Localizer.Get("costconfirm_lobby_compact", lobbyCount, lobbyGold)
+                    + (previewScore.HasValue
+                        ? Localizer.Get("costconfirm_lobby_preview_inline", previewScore.Value) : ""));
+            detail.Append(affordable
+                ? Localizer.Get("costconfirm_detail_confirm")
+                : Localizer.Get("costconfirm_detail_unaffordable"));
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                string oppLine = Localizer.Get("costconfirm_opp_line",
-                    string.Join("、", opponents.Take(4).Select(c => c.Name.ToString()))
-                    + (opponents.Count > 4 ? Localizer.Get("costconfirm_opp_more", opponents.Count) : ""));
-
-                var detail = new StringBuilder();
-                detail.Append(Localizer.Get("costconfirm_total", ResolutionCost.DescribeCost(influenceCost, totalGold)));
-                detail.Append("\n" + Localizer.Get("costconfirm_wealth",
-                    playerClan.Influence, playerClan.Leader?.Gold ?? playerClan.Gold));
-                if (lobbyCount > 0)
-                    detail.Append("\n" + Localizer.Get("costconfirm_lobby_compact", lobbyCount, lobbyGold)
-                        + (previewScore.HasValue
-                            ? Localizer.Get("costconfirm_lobby_preview_inline", previewScore.Value) : ""));
-                detail.Append(affordable
-                    ? Localizer.Get("costconfirm_detail_confirm")
-                    : Localizer.Get("costconfirm_detail_unaffordable"));
-
-                M2ChoiceScreen.Request(new M2ChoiceRequest
+                Title = Localizer.Get("proposal_cost_title"),
+                HeadLine = Localizer.Get("costconfirm_head", DraftGenerator.NameOf(level), oppLine),
+                SubLine = Localizer.Get("costconfirm_total", ResolutionCost.DescribeCost(influenceCost, totalGold))
+                          + (lobbyCount > 0 ? Localizer.Get("costconfirm_subline_lobby", lobbyGold) : ""),
+                FootNote = affordable
+                    ? Localizer.Get("costconfirm_foot_ok")
+                    : Localizer.Get("costconfirm_foot_no"),
+                Items = new List<M2ChoiceItem>
                 {
-                    Title = Localizer.Get("proposal_cost_title"),
-                    HeadLine = Localizer.Get("costconfirm_head", DraftGenerator.NameOf(level), oppLine),
-                    SubLine = Localizer.Get("costconfirm_total", ResolutionCost.DescribeCost(influenceCost, totalGold))
-                              + (lobbyCount > 0 ? Localizer.Get("costconfirm_subline_lobby", lobbyGold) : ""),
-                    FootNote = affordable
-                        ? Localizer.Get("costconfirm_foot_ok")
-                        : Localizer.Get("costconfirm_foot_no"),
-                    Items = new List<M2ChoiceItem>
-                    {
-                        new M2ChoiceItem("ok",
-                            affordable ? Localizer.Get("costconfirm_item_ok") : Localizer.Get("costconfirm_item_no"),
-                            affordable ? ResolutionCost.DescribeCost(influenceCost, totalGold) : Localizer.Get("costconfirm_item_pay_no"),
-                            affordable,
-                            Localizer.Get("costconfirm_item_pay_no_detail", ResolutionCost.DescribeCost(influenceCost, totalGold)),
-                            detail.ToString()),
-                    },
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("proposal_cost_confirm"),
-                    CancelLabel = Localizer.Get("proposal_cost_cancel"),
-                    LogTag = "[提案代价]",
-                    OnConfirm = ids =>
-                    {
-                        // 该档位允许用钱替代时，先让玩家自己决定替代多少（变更案 §6.1 第 2 步）。
-                        // 此前是按档位的固定比例自动替代，玩家只能全盘接受。
-                        if (ResolutionCost.MaxSubstituteInfluence(state, playerClan, level) > 0)
-                        {
-                            ShowSubstituteInput(kingdom, state, playerClan, level, totalGold, opponents, isRuler);
-                            return;
-                        }
-                        // 二次核验：即使按钮可见（或将来改动绕过界面）也不放行付不起的提案
-                        if (!ResolutionCost.CanAfford(playerClan, influenceCost, totalGold)) return;
-                        // 此处**只放行、不扣费**：后面还有"选国 / 选具体目标"两步，玩家在那里点"返回"合法；
-                        // 若此刻就扣，中途退出即成"钱花了、决议没定"（实测：付了 42636 却没落定大远征）。
-                        ContinueProposal(kingdom, state, playerClan, level, isRuler, influenceCost, totalGold);
-                    },
-                    OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
-                });
-                return;
-            }
-
-            // 挂到下一帧再弹：与 ShowInquiryNextFrame 同理——当前问询（六选一）的回调里直接弹新框，
-            // 新框会被紧接着的"关闭旧框"动作一并关掉/卡住，须避开同帧时序。
-            ShowInquiryNextFrame(() => InformationManager.ShowInquiry(new InquiryData(
-                Localizer.Get("proposal_cost_title"),
-                sb.ToString(),
-                affordable,   // 付不起时不显示"确认"按钮，只能返回重选
-                true,
-                Localizer.Get("proposal_cost_confirm"),
-                Localizer.Get("proposal_cost_cancel"),
-                () =>
+                    new M2ChoiceItem("ok",
+                        affordable ? Localizer.Get("costconfirm_item_ok") : Localizer.Get("costconfirm_item_no"),
+                        affordable ? ResolutionCost.DescribeCost(influenceCost, totalGold) : Localizer.Get("costconfirm_item_pay_no"),
+                        affordable,
+                        Localizer.Get("costconfirm_item_pay_no_detail", ResolutionCost.DescribeCost(influenceCost, totalGold)),
+                        detail.ToString()),
+                },
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("proposal_cost_confirm"),
+                CancelLabel = Localizer.Get("proposal_cost_cancel"),
+                LogTag = "[提案代价]",
+                OnConfirm = ids =>
                 {
                     // 该档位允许用钱替代时，先让玩家自己决定替代多少（变更案 §6.1 第 2 步）。
                     // 此前是按档位的固定比例自动替代，玩家只能全盘接受。
@@ -827,18 +531,15 @@ namespace CalradiaRoundtable.UI
                         ShowSubstituteInput(kingdom, state, playerClan, level, totalGold, opponents, isRuler);
                         return;
                     }
-
                     // 二次核验：即使按钮可见（或将来改动绕过界面）也不放行付不起的提案
                     if (!ResolutionCost.CanAfford(playerClan, influenceCost, totalGold)) return;
-
-                    // 此处**只放行、不扣费**：后面还有"选国 / 选具体目标"两步，
-                    // 玩家在那里点"返回"是合法操作；若此刻就扣，中途退出即成"钱花了、决议没定"
-                    // （实测：玩家付了 42636 后并未落定大远征决议）。
-                    // 扣费推迟到 FinalizeResolution 真正落定决议时。
+                    // 此处**只放行、不扣费**：后面还有"选国 / 选具体目标"两步，玩家在那里点"返回"合法；
+                    // 若此刻就扣，中途退出即成"钱花了、决议没定"（实测：付了 42636 却没落定大远征）。
                     ContinueProposal(kingdom, state, playerClan, level, isRuler, influenceCost, totalGold);
                 },
-                () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
-                ""), true, false));
+                OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
+            });
+            return;
         }
 
         /// <summary>
@@ -872,71 +573,37 @@ namespace CalradiaRoundtable.UI
             }
 
             // —— 自绘路径（默认）：一屏列出候选据点，单行一项 ——
-            if (M2Ui.Enabled)
+            var items = candidates.Select(s => new M2ChoiceItem(
+                s.StringId,
+                s.Name?.ToString() ?? "",
+                DraftGenerator.TargetKindOf(level),
+                true, null,
+                Localizer.Get("target_item_hint", DraftGenerator.TargetKindOf(level),
+                    s.MapFaction?.Name?.ToString() ?? "", s.Name))).ToList();
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                var items = candidates.Select(s => new M2ChoiceItem(
-                    s.StringId,
-                    s.Name?.ToString() ?? "",
-                    DraftGenerator.TargetKindOf(level),
-                    true, null,
-                    Localizer.Get("target_item_hint", DraftGenerator.TargetKindOf(level),
-                        s.MapFaction?.Name?.ToString() ?? "", s.Name))).ToList();
-
-                M2ChoiceScreen.Request(new M2ChoiceRequest
+                Title = Localizer.Get("target_title"),
+                HeadLine = Localizer.Get("target_desc", DraftGenerator.NameOf(level),
+                    DraftGenerator.TargetKindOf(level)),
+                SubLine = Localizer.Get("target_subline", MaxTargetOptions),
+                FootNote = Localizer.Get("target_footnote"),
+                Items = items,
+                MultiSelect = true,      // **2026-09-28**：目标**可多选**（"单一多选"：矛头仍单一，据点多选）
+                PrimaryLabel = Localizer.Get("target_confirm"),
+                CancelLabel = Localizer.Get("target_back"),
+                LogTag = "[提案目标]",
+                OnConfirm = ids =>
                 {
-                    Title = Localizer.Get("target_title"),
-                    HeadLine = Localizer.Get("target_desc", DraftGenerator.NameOf(level),
-                        DraftGenerator.TargetKindOf(level)),
-                    SubLine = Localizer.Get("target_subline", MaxTargetOptions),
-                    FootNote = Localizer.Get("target_footnote"),
-                    Items = items,
-                    MultiSelect = true,      // **2026-09-28**：目标**可多选**（"单一多选"：矛头仍单一，据点多选）
-                    PrimaryLabel = Localizer.Get("target_confirm"),
-                    CancelLabel = Localizer.Get("target_back"),
-                    LogTag = "[提案目标]",
-                    OnConfirm = ids =>
-                    {
-                        // 多选：把选中的**全部**据点交给决议（**全部达成**才算完成既定任务）
-                        var picked = (ids ?? new List<string>())
-                            .Select(id => Settlement.All.FirstOrDefault(x => x.StringId == id))
-                            .Where(x => x != null).ToList();
-                        FinalizeResolution(kingdom, state, playerClan, level, picked, true, influenceCost, goldCost);
-                    },
-                    OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
-                });
-                return;
-            }
-
-            var options = new List<InquiryElement>();
-            foreach (var settlement in candidates)
-            {
-                string owner = settlement.MapFaction?.Name?.ToString() ?? "";
-                // 悬浮提示补上所属国与类型，同名据点也能区分
-                string hint = Localizer.Get("target_native_hint", DraftGenerator.TargetKindOf(level), owner);
-                options.Add(new InquiryElement(settlement, settlement.Name?.ToString() ?? "", null, true, hint));
-            }
-
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("target_title"),
-                Localizer.Get("target_desc", DraftGenerator.NameOf(level), DraftGenerator.TargetKindOf(level)),
-                options,
-                false,  // 不显示"退出"
-                1,      // 至少选一项
-                candidates.Count,   // **至多 = 候选数**（**2026-09-28**：目标由"单选"改为**可多选**）
-                Localizer.Get("target_confirm"),
-                Localizer.Get("target_back"),
-                (List<InquiryElement> sel) =>
-                {
-                    if (sel == null || sel.Count == 0) return;
-                    var picked = sel.Select(e => e?.Identifier as Settlement).Where(s => s != null).ToList();
-                    FinalizeResolution(kingdom, state, playerClan, level, picked, true,
-                        influenceCost, goldCost);
+                    // 多选：把选中的**全部**据点交给决议（**全部达成**才算完成既定任务）
+                    var picked = (ids ?? new List<string>())
+                        .Select(id => Settlement.All.FirstOrDefault(x => x.StringId == id))
+                        .Where(x => x != null).ToList();
+                    FinalizeResolution(kingdom, state, playerClan, level, picked, true, influenceCost, goldCost);
                 },
-                (List<InquiryElement> sel) => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
-                "",     // 音效路径
-                false); // 不插队
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+                OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
+            });
+            return;
         }
 
         /// <summary>
@@ -960,67 +627,35 @@ namespace CalradiaRoundtable.UI
             }
 
             // —— 自绘路径（默认）：一屏列出可远征的敌国，单行一项 ——
-            if (M2Ui.Enabled)
-            {
-                var items = candidates.Select(k =>
-                {
-                    int fiefs = k.Fiefs != null ? k.Fiefs.Count : 0;
-                    return new M2ChoiceItem(k.StringId, k.Name?.ToString() ?? "",
-                        Localizer.Get("target_kingdom_item_hint", fiefs),
-                        true, null,
-                        Localizer.Get("target_kingdom_item_detail", fiefs));
-                }).ToList();
-
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Get("target_title"),
-                    HeadLine = Localizer.Get("target_kingdom_desc"),
-                    SubLine = Localizer.Get("target_kingdom_subline"),
-                    FootNote = Localizer.Get("target_kingdom_footnote"),
-                    Items = items,
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("target_confirm"),
-                    CancelLabel = Localizer.Get("target_back"),
-                    LogTag = "[提案目标]",
-                    OnConfirm = ids =>
-                    {
-                        var target = Kingdom.All.FirstOrDefault(x => x.StringId == ids[0]);
-                        FinalizeResolution(kingdom, state, playerClan, MobilizationLevel.GreatExpedition,
-                            null, true, influenceCost, goldCost, target);
-                    },
-                    OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
-                });
-                return;
-            }
-
-            var options = new List<InquiryElement>();
-            foreach (var k in candidates)
+            var items = candidates.Select(k =>
             {
                 int fiefs = k.Fiefs != null ? k.Fiefs.Count : 0;
-                string hint = Localizer.Get("target_kingdom_native_hint", fiefs);
-                options.Add(new InquiryElement(k, k.Name?.ToString() ?? "", null, true, hint));
-            }
+                return new M2ChoiceItem(k.StringId, k.Name?.ToString() ?? "",
+                    Localizer.Get("target_kingdom_item_hint", fiefs),
+                    true, null,
+                    Localizer.Get("target_kingdom_item_detail", fiefs));
+            }).ToList();
 
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("target_title"),
-                Localizer.Get("target_kingdom_desc"),
-                options,
-                false,  // 不显示"退出"
-                1,      // 至少选一项
-                1,      // 至多选一项 —— 单选一个主攻国
-                Localizer.Get("target_confirm"),
-                Localizer.Get("target_back"),
-                (List<InquiryElement> sel) =>
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Get("target_title"),
+                HeadLine = Localizer.Get("target_kingdom_desc"),
+                SubLine = Localizer.Get("target_kingdom_subline"),
+                FootNote = Localizer.Get("target_kingdom_footnote"),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("target_confirm"),
+                CancelLabel = Localizer.Get("target_back"),
+                LogTag = "[提案目标]",
+                OnConfirm = ids =>
                 {
-                    if (sel == null || sel.Count == 0) return;
+                    var target = Kingdom.All.FirstOrDefault(x => x.StringId == ids[0]);
                     FinalizeResolution(kingdom, state, playerClan, MobilizationLevel.GreatExpedition,
-                        null, true, influenceCost, goldCost, sel[0].Identifier as Kingdom);
+                        null, true, influenceCost, goldCost, target);
                 },
-                (List<InquiryElement> sel) => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
-                "",     // 音效路径
-                false); // 不插队
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+                OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
+            });
+            return;
         }
 
         /// <summary>

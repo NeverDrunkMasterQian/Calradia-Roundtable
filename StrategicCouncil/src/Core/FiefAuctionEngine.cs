@@ -607,13 +607,13 @@ namespace CalradiaRoundtable.Core
         /// <summary>收买可动用的资金上限比例：可动用 ＝（资金 − 自己那笔出价）× 该值。</summary>
         private const float MaxBribeShareRatio = 0.8f;
 
-        /// <summary>
-        /// 「分封角逐重构」总开关（**单一来源**）。
-        ///
-        /// 各处一律读这里，不要再各自写一遍 `RoundtableSettings.Instance?.FiefAuctionV2Enabled == true`：
-        /// 口径分散是这套双轨最容易出事的地方——改一处漏一处，行为就静默分叉了。
-        /// </summary>
-        public static bool V2Enabled => RoundtableSettings.Instance?.FiefAuctionV2Enabled == true;
+        // ⚠️ **2026-09-29 转正（已删项）**：原「分封角逐重构」总开关 `V2Enabled`
+        //   （＝`RoundtableSettings.FiefAuctionV2Enabled`）**已删** —— 分封角逐经实机验证通过 ⇒ **常开**：
+        //   · MCM 的「分封角逐重构（实验）」项已移除（`RoundtableSettings` 属性 ＋ EN/CNs 两个 `crt_*` 键同步删）；
+        //   · 原"每日公开出价 + 到期货款结算 + 当场落槌"的 **V1 旧状态机**（`AuctionAI.RunBidding`／
+        //     `FiefAuctionEngine.PlaceBid`／`RoundtableBehavior` 里那一整段）**已整段删除**；
+        //   · ⚠️ **保留**的件（V2 路径仍在用，别顺手删）：`DecideGrantMode` / `ApplyGrantMode` /
+        //     `ResolveContest` / `GrantToBest` / `StartContest` / `Expedite` / `FinalizeAuction` / `GrantFree`。
 
         /// <summary>密封出价占家族资金的比例（MCM，默认一成）。</summary>
         public static float BidWealthRatio => (RoundtableSettings.Instance?.FiefBidWealthPercent ?? 10) / 100f;
@@ -1003,59 +1003,26 @@ namespace CalradiaRoundtable.Core
         private static readonly TraitProfile HonorStanceTrait =
             TraitProfile.Normalize(0.25f, 0.15f, 0.30f, 0.20f, 0.10f);
 
-        /// <summary>该家族是否"荣誉型"（超我主导）：不吃收买，但会给关系好的领跑者让位。</summary>
+        /// <summary>该家族是否"荣誉型"：不吃收买，但会给关系好的领跑者让位。</summary>
         public static bool IsHonorable(Clan clan)
         {
             if (clan == null) return false;
 
-            // ── 五特质画像轨（变更案 v1.5.0，双轨并行 · 总开关）──────────────────────
-            // 优先级最高：本开关开启时领主决策线整体走五维，不再看 v1.3.0 那个 3 维决策模块开关。
-            // 判据与 3 维决策模块轨同构——只是点积换成 5 维、中性线换成 1/5。
-            if (RoundtableSettings.Instance?.TraitProfileEnabled == true)
-            {
-                var profile = RoundtableEngine.GetClanTraitProfile(clan);
-                float affinity = DecisionModule.Score(
-                    profile.Spread(DraftGenerator.DecisionSpreadFactor), HonorStanceTrait);
-                bool honorable = affinity > DecisionModule.TraitNeutralBase;
+            // ── 荣誉型判定（**2026-09-28 转正（统一）**）────────────────────────────
+            // 原**两条**实验轨（v1.5.0 五特质画像 / v1.3.0 三维决策模块）与各自的旧路**一并删除**，
+            // 只剩这一条：按**五特质**与「荣誉立场」的契合度判（高于中性线即荣誉型，中性线 1/5）。
+            // ⚠️ 三维轨那条裸比较 `Super > Ego` 已不存在 ⇒ 日志里也**不再有"三维轨=…"的对照项**
+            //    （对照项的存在前提是"有两条路"；路只剩一条后它只会误导）。
+            var profile = RoundtableEngine.GetClanTraitProfile(clan);
+            float affinity = DecisionModule.Score(
+                profile.Spread(DraftGenerator.DecisionSpreadFactor), HonorStanceTrait);
+            bool honorable = affinity > DecisionModule.TraitNeutralBase;
 
-                // 埋点：写出契合度与**三维轨**的结论，供 `grep "决策·荣誉"` 统计
-                // "本变更把多少家族的荣誉型判定改掉了"（变更案 §四·4.6）。
-                var legacy = RoundtableEngine.GetClanTraitWeights(clan);
-                RoundtableDiagnostics.LogTraitProfileSwitchOnce();
-                RoundtableDiagnostics.Log(
-                    $"[决策·荣誉] {clan.Name}性格{profile} 契合={affinity:F4}"
-                    + $" → 五维轨={(honorable ? "荣誉型" : "非荣誉型")}"
-                    + $"（三维轨={(legacy.Super > legacy.Ego ? "荣誉型" : "非荣誉型")}）");
+            RoundtableDiagnostics.Log(
+                $"[决策·荣誉] {clan.Name}性格{profile} 契合={affinity:F4}"
+                + $" → {(honorable ? "荣誉型" : "非荣誉型")}");
 
-                return honorable;
-            }
-
-            var traits = RoundtableEngine.GetClanTraitWeights(clan);
-
-            // ── 决策模块轨（变更案 v1.3.0，双轨并行 · 实验轨）────────────────────────
-            // 旧轨是一条裸比较 `Super > Ego`：与家族提案、国情倾向的口径不统一，
-            //   也没有走决策侧的离差放大，所以"量纲补偿是否到位"会直接影响该判定的准头。
-            // 新轨改用统一的决策模块：与"荣誉立场"的契合度高于中性线即为荣誉型，
-            //   超我量纲由同一套 Spread 统一处理，不再各处各写一条裸比较。
-            if (RoundtableSettings.Instance?.DecisionModuleEnabled == true)
-            {
-                float affinity = DecisionModule.Score(
-                    traits.Spread(DraftGenerator.DecisionSpreadFactor), HonorStance);
-                bool honorable = affinity > DecisionModule.NeutralBase;
-
-                // 埋点（2026-09-15 补）：同协防——写出契合度与新旧轨各自的结论，
-                // 供 `grep "决策·荣誉"` 统计"新轨把多少家族的荣誉型判定改掉了"。
-                RoundtableDiagnostics.LogDecisionModuleSwitchOnce();
-                RoundtableDiagnostics.Log(
-                    $"[决策·荣誉] {clan.Name}性格{traits} 契合={affinity:F4}"
-                    + $" → 新轨={(honorable ? "荣誉型" : "非荣誉型")}"
-                    + $"（旧轨={(traits.Super > traits.Ego ? "荣誉型" : "非荣誉型")}）");
-
-                return honorable;
-            }
-
-            // 旧轨：不改动
-            return traits.Super > traits.Ego;
+            return honorable;
         }
 
         /// <summary>
@@ -1542,25 +1509,19 @@ namespace CalradiaRoundtable.Core
             int fiefs = clan.Fiefs != null ? clan.Fiefs.Count : 0;
             if (fiefs >= MaxFiefsForBid) return false;    // 已有大片领地：不再贪求
 
-            if (RoundtableSettings.Instance?.TraitProfileEnabled == true)
-            {
-                var profile = RoundtableEngine.GetClanTraitProfile(clan);
-                float affinity = DecisionModule.Score(
-                    profile.Spread(DraftGenerator.DecisionSpreadFactor), LandHungerStance);
-                bool wants = affinity > DecisionModule.TraitNeutralBase;
+            // **2026-09-28 转正（统一）**：原五维/三维两轨与开关判据**一并删除** ⇒ 一律按五特质判：
+            // 与"重实利"立场的契合度高于中性线（1/5）即为想要更多领地。
+            // （原裸比较旧轨 `Ego >= Super` 已删 ⇒ 日志里也**不再有"三维轨=…"对照项**。）
+            var profile = RoundtableEngine.GetClanTraitProfile(clan);
+            float affinity = DecisionModule.Score(
+                profile.Spread(DraftGenerator.DecisionSpreadFactor), LandHungerStance);
+            bool wants = affinity > DecisionModule.TraitNeutralBase;
 
-                var legacy = RoundtableEngine.GetClanTraitWeights(clan);
-                RoundtableDiagnostics.LogTraitProfileSwitchOnce();
-                RoundtableDiagnostics.Log(
-                    $"[决策·参拍] {clan.Name}性格{profile} 契合={affinity:F4}"
-                    + $" → 五维轨={(wants ? "参拍" : "不参拍")}"
-                    + $"（三维轨={(legacy.Ego >= legacy.Super ? "参拍" : "不参拍")}）");
+            RoundtableDiagnostics.Log(
+                $"[决策·参拍] {clan.Name}性格{profile} 契合={affinity:F4}"
+                + $" → {(wants ? "参拍" : "不参拍")}");
 
-                return wants;
-            }
-
-            var traits = RoundtableEngine.GetClanTraitWeights(clan);
-            return traits.Ego >= traits.Super;
+            return wants;
         }
 
         /// <summary>
@@ -1606,24 +1567,6 @@ namespace CalradiaRoundtable.Core
         /// <summary>是否负担得起（Clan.Gold 只读，扣款走 Hero.ChangeHeroGold）。</summary>
         public static bool CanAfford(Clan clan, int amount)
             => clan != null && clan.Gold >= amount;
-
-        /// <summary>出价：必须高于当前价，且家族负担得起（不足请先申请军功贷款）。</summary>
-        public static bool PlaceBid(FiefAuctionState auction, Clan clan, int amount)
-        {
-            if (auction == null || clan == null || auction.Finalized) return false;
-            if (amount <= auction.CurrentBid) return false;
-            if (!CanAfford(clan, amount)) return false;
-
-            auction.CurrentBid = amount;
-            auction.CurrentBidderClanId = clan.StringId;
-            auction.BidHistory ??= new List<FiefBidEntry>();
-            auction.BidHistory.Add(new FiefBidEntry
-            {
-                ClanId = clan.StringId,
-                BidAmount = amount,
-            });
-            return true;
-        }
 
         /// <summary>
         /// 申请军功贷款：钱记在族长身上（Clan.Gold 只读），并登记还款计划。

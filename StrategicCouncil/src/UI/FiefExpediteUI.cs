@@ -68,73 +68,38 @@ namespace CalradiaRoundtable.UI
                 return;
             }
 
-            if (M2Ui.Enabled)
-            {
-                var items = pending.Select(a =>
-                {
-                    var s = Settlement.All.FirstOrDefault(x => x.StringId == a.SettlementId);
-                    string name = s != null ? s.Name.ToString() : a.SettlementName;
-                    return new M2ChoiceItem(a.SettlementId, name, StageText(a), true, null,
-                        string.Format(Localizer.Get("privy_expedite_item_detail"),
-                            a.BasePrice, StageText(a)));
-                }).ToList();
-
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Get("privy_expedite_title"),
-                    HeadLine = Localizer.Get("privy_expedite_desc"),
-                    SubLine = Localizer.Get("ui_choice_hint_line"),
-                    FootNote = Localizer.Get("ui_choice_footnote"),
-                    Items = items,
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("privy_expedite_confirm"),
-                    CancelLabel = Localizer.Get("privy_agenda_cancel"),
-                    LogTag = "[分封]",
-                    OnConfirm = ids =>
-                    {
-                        try { Expedite(kingdom, state, ids[0]); }
-                        catch (Exception ex)
-                        {
-                            RoundtableDiagnostics.LogError($"[分封] 催办异常：{ex.GetType().Name}: {ex.Message}");
-                        }
-                        finally { Reset(); }
-                    },
-                    OnCancel = Reset,
-                });
-                return;
-            }
-
-            var options = pending.Select(a =>
+            var items = pending.Select(a =>
             {
                 var s = Settlement.All.FirstOrDefault(x => x.StringId == a.SettlementId);
                 string name = s != null ? s.Name.ToString() : a.SettlementName;
-                return new InquiryElement(a, name, null, true,
-                    string.Format(Localizer.Get("privy_expedite_item_hint"),
+                return new M2ChoiceItem(a.SettlementId, name, StageText(a), true, null,
+                    string.Format(Localizer.Get("privy_expedite_item_detail"),
                         a.BasePrice, StageText(a)));
             }).ToList();
 
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("privy_expedite_title"),
-                Localizer.Get("privy_expedite_desc"),
-                options, true, 1, 1,
-                Localizer.Get("privy_expedite_confirm"), Localizer.Get("privy_agenda_cancel"),
-                (List<InquiryElement> sel) =>
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Get("privy_expedite_title"),
+                HeadLine = Localizer.Get("privy_expedite_desc"),
+                SubLine = Localizer.Get("ui_choice_hint_line"),
+                FootNote = Localizer.Get("ui_choice_footnote"),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("privy_expedite_confirm"),
+                CancelLabel = Localizer.Get("privy_agenda_cancel"),
+                LogTag = "[分封]",
+                OnConfirm = ids =>
                 {
-                    try
-                    {
-                        if (sel != null && sel.Count > 0 && sel[0].Identifier is FiefAuctionState a)
-                            ExpediteByState(kingdom, state, a);
-                    }
+                    try { Expedite(kingdom, state, ids[0]); }
                     catch (Exception ex)
                     {
                         RoundtableDiagnostics.LogError($"[分封] 催办异常：{ex.GetType().Name}: {ex.Message}");
                     }
                     finally { Reset(); }
                 },
-                (List<InquiryElement> sel) => { Reset(); },
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+                OnCancel = Reset,
+            });
+            return;
         }
 
         /// <summary>催办某城（自绘路径：按 SettlementId 找回状态对象）。</summary>

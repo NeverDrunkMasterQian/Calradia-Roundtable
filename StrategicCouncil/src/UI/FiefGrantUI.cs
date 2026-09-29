@@ -47,92 +47,46 @@ namespace CalradiaRoundtable.UI
 
         private static void ShowGrantMenu(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
         {
-            if (M2Ui.Enabled)
+            var items = new List<M2ChoiceItem>
             {
-                var items = new List<M2ChoiceItem>
-                {
-                    new M2ChoiceItem(IdKeep, Localizer.Get("fief_grant_keep"),
-                        Localizer.Get("fief_grant_keep_hint"), true, null,
-                        Localizer.Get("fief_grant_keep_detail")),
-                    new M2ChoiceItem(IdAuction, Localizer.Get("fief_grant_auction"),
-                        string.Format(Localizer.Get("fief_grant_auction_hint"),
-                            FiefAuctionEngine.AuctionDurationDays), true, null,
-                        string.Format(Localizer.Get("fief_grant_auction_detail"),
-                            FiefAuctionEngine.AuctionDurationDays, auction.BasePrice)),
-                };
-
-                foreach (var clan in CandidateClans(kingdom, auction))
-                {
-                    bool isTop = clan.StringId == auction.TopContributorClanId;
-                    int fiefs = clan.Fiefs != null ? clan.Fiefs.Count : 0;
-                    string topMark = isTop ? Localizer.Get("fief_grant_top_mark") : "";
-                    items.Add(new M2ChoiceItem(ClanPrefix + clan.StringId,
-                        Localizer.Get("fief_grant_to", clan.Name.ToString()),
-                        topMark + string.Format(Localizer.Get("fief_grant_clan_hint"), clan.Influence),
-                        true, null,
-                        topMark + string.Format(Localizer.Get("fief_grant_clan_detail"),
-                            clan.Influence, fiefs)));
-                }
-
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Get("fief_grant_title"),
-                    HeadLine = Localizer.Get("fief_grant_desc", auction.SettlementName, auction.BasePrice),
-                    SubLine = Localizer.Get("ui_choice_hint_line"),
-                    FootNote = Localizer.Get("fief_grant_footnote"),
-                    Items = items,
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("fief_grant_confirm"),
-                    CancelLabel = Localizer.Get("fief_grant_later"),
-                    LogTag = "[分封]",
-                    OnConfirm = ids => OnChosen(kingdom, state, auction, ids[0]),
-                    OnCancel = () => { /* 稍后决定：不改状态，明日再问 */ },
-                });
-                return;
-            }
-
-            var options = new List<InquiryElement>();
-
-            options.Add(new InquiryElement(FiefGrantMode.KeepByRuler,
-                Localizer.Get("fief_grant_keep"), null, true,
-                Localizer.Get("fief_grant_keep_detail")));
-
-            options.Add(new InquiryElement(FiefGrantMode.Auction,
-                Localizer.Get("fief_grant_auction"), null, true,
-                string.Format(Localizer.Get("fief_grant_auction_detail"),
-                    FiefAuctionEngine.AuctionDurationDays, auction.BasePrice)));
+                new M2ChoiceItem(IdKeep, Localizer.Get("fief_grant_keep"),
+                    Localizer.Get("fief_grant_keep_hint"), true, null,
+                    Localizer.Get("fief_grant_keep_detail")),
+                new M2ChoiceItem(IdAuction, Localizer.Get("fief_grant_auction"),
+                    string.Format(Localizer.Get("fief_grant_auction_hint"),
+                        FiefAuctionEngine.AuctionDurationDays), true, null,
+                    string.Format(Localizer.Get("fief_grant_auction_detail"),
+                        FiefAuctionEngine.AuctionDurationDays, auction.BasePrice)),
+            };
 
             foreach (var clan in CandidateClans(kingdom, auction))
             {
                 bool isTop = clan.StringId == auction.TopContributorClanId;
                 int fiefs = clan.Fiefs != null ? clan.Fiefs.Count : 0;
-                string hint = (isTop ? Localizer.Get("fief_grant_top_mark") : "")
-                              + string.Format(Localizer.Get("fief_grant_clan_short"),
-                                  clan.Influence, fiefs);
-                options.Add(new InquiryElement(clan,
-                    Localizer.Get("fief_grant_to", clan.Name.ToString()), null, true, hint));
+                string topMark = isTop ? Localizer.Get("fief_grant_top_mark") : "";
+                items.Add(new M2ChoiceItem(ClanPrefix + clan.StringId,
+                    Localizer.Get("fief_grant_to", clan.Name.ToString()),
+                    topMark + string.Format(Localizer.Get("fief_grant_clan_hint"), clan.Influence),
+                    true, null,
+                    topMark + string.Format(Localizer.Get("fief_grant_clan_detail"),
+                        clan.Influence, fiefs)));
             }
 
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("fief_grant_title"),
-                Localizer.Get("fief_grant_desc", auction.SettlementName, auction.BasePrice),
-                options,
-                true,   // 允许"稍后决定"
-                1,      // 至少选一项
-                1,      // 单选
-                Localizer.Get("fief_grant_confirm"),
-                Localizer.Get("fief_grant_later"),
-                (List<InquiryElement> sel) =>
-                {
-                    if (sel == null || sel.Count == 0) return;
-                    var id = sel[0].Identifier;
-                    OnChosen(kingdom, state, auction,
-                        id is Clan clan ? ClanPrefix + clan.StringId : id as string);
-                },
-                (List<InquiryElement> sel) => { /* 稍后决定：不改状态，明日再问 */ },
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Get("fief_grant_title"),
+                HeadLine = Localizer.Get("fief_grant_desc", auction.SettlementName, auction.BasePrice),
+                SubLine = Localizer.Get("ui_choice_hint_line"),
+                FootNote = Localizer.Get("fief_grant_footnote"),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("fief_grant_confirm"),
+                CancelLabel = Localizer.Get("fief_grant_later"),
+                LogTag = "[分封]",
+                OnConfirm = ids => OnChosen(kingdom, state, auction, ids[0]),
+                OnCancel = () => { /* 稍后决定：不改状态，明日再问 */ },
+            });
+            return;
         }
 
         /// <summary>落定选择：三种标识 —— `keep` / `auction` / `clan:&lt;StringId&gt;`。</summary>

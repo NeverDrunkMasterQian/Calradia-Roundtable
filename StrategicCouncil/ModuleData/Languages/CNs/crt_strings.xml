@@ -30,8 +30,6 @@
 
     <!-- 通用 -->
     <string id="crt_set_mod_enabled" text="启用模组" />
-<string id="crt_set_faction_stance" text="派系立场体系" />
-<string id="crt_hint_faction_stance" text="开启后：派系按政治/军事/经济三轴立场聚拢成员，并在决议中按立场一致度加成（一致 ×1.5、中性 ×1.3、相悖 ×0.6）。关闭＝沿用旧行为（同派一律 ×1.3）。" />
     <string id="crt_hint_mod_enabled" text="关闭后 MOD 不再运行圆桌会议与每日状态管理。" />
 
     <string id="crt_hint_mod_language" text="本 MOD 面板 / 界面 / 对话 / 播报的语言；改完立即生效，MCM 面板条目在下次打开时刷新。" />
@@ -42,8 +40,6 @@
     <string id="crt_set_enable_gov" text="启用国家政体" />
     <string id="crt_hint_enable_gov" text="开启后，各国按其政体（专制 / 寡头 / 议院 / 联邦）议事与执行：提案者权重、支持度聚合、通过门槛、提案代价、不忠容忍、军队执行强度、三角指数权重都会不同；君主还可通过御前会议改革政体。关闭则一律取中立值（与加入政体系统前一致），便于对比差异。" />
 
-    <string id="crt_set_m2_ui" text="新版自绘界面" />
-    <string id="crt_hint_m2_ui" text="开启后，御前会议议事单等界面改用 MOD 自绘界面（单屏显示、不滚动）；关闭则回退原生弹窗（旧版观感）。若自绘界面出现异常，可用它一键对照，无需重装模组。" />
 
     <string id="crt_set_peace_interval" text="和平期议会间隔（年）" />
     <string id="crt_hint_peace_interval" text="圆桌会议由战况驱动（宣战或被宣战后召开）。此值用于兜底：长期没有战事时，每隔这么多年仍召开一次常设会议，以免战略长期无法调整。常设会议只定决议方向，不会自动宣战——打不打始终由你或外交决定。" />
@@ -80,19 +76,13 @@
     <string id="crt_set_national_fit" text="国情参与定档" />
     <string id="crt_hint_national_fit" text="国情（本我/自我/超我）能在多大程度上左右「定哪一档」。同时作用于两条通道：①改变各家族的支持倾向 ②放大国情在最终裁定打分中的权重。0＝关闭（决议实由势力最大那家的性格独断，远征/大远征几乎不会出现）；200＝默认（远征与大远征都有机会）；300~400＝国情近乎独断（会偏向最极端的那一档）。调高＝AI 更听国情。" />
 
-    <string id="crt_set_decision_module" text="决策模块（实验）" />
-    <string id="crt_hint_decision_module" text="开启后，协防批准与「荣誉型」判定改走统一的决策模块：AI 按家族性格区别对待（重道义者更愿驰援、精算计者更会算账），不再所有王国共用同一条写死的线。关闭＝保持既有行为（默认关闭，便于对照）。" />
 
-    <string id="crt_set_trait_profile" text="五特质性格画像（实验）" />
-    <string id="crt_hint_trait_profile" text="开启后，领主决策改用「勇武／算计／荣誉／仁慈／慷慨」五项特质直算，不再把它们压成三维：不同性格的家族从此在提案、支持度、荣誉、参拍与协防判定上真正分开（此前仁慈／荣誉／慷慨会被平均掉，性格迥异的家族行为雷同）。本开关开启时，「决策模块（实验）」对领主决策线不再额外生效（两者同开＝仍只走五维）；国情相关计算在本开关的两种状态下都不变。关闭＝保持既有行为（默认关闭，便于对照）。" />
 
-    <string id="crt_set_fief_auction_v2" text="分封角逐重构（实验）" />
-    <string id="crt_hint_fief_auction_v2" text="开启后，分封拍卖改走「桌上密封出价 + 桌下双向收买/私盟让位 + 君主决断」的新流程：各家按家族资金的 10% 各写各的报价（不再互相覆盖），中标款进君主口袋（不再蒸发），盟约与派系在桌下真的能换来让位。关闭＝保持既有行为（默认关闭，便于对照）。" />
 
     <string id="crt_set_fief_bid_wealth" text="密封出价占家族资金（%）" />
-    <string id="crt_hint_fief_bid_wealth" text="仅「分封角逐重构」开启时生效。密封出价＝家族资金 × 该比例（默认 10，即一成家底），各家各写各的、互不覆盖。调高＝出价更贵、城池更易流向富家。" />
+    <string id="crt_hint_fief_bid_wealth" text="密封出价＝家族资金 × 该比例（默认 10，即一成家底），各家各写各的、互不覆盖。调高＝出价更贵、城池更易流向富家。" />
     <string id="crt_set_fief_bid_min" text="参拍资格线（第纳尔）" />
-    <string id="crt_hint_fief_bid_min" text="仅「分封角逐重构」开启时生效。绝对金额线，0＝不设线（人人可参拍）。自有出价（资金×一成）够不着这条线时：不愿背债的（荣誉型）弃权，愿背债的申请军功贷款把出价补到线上。此处必须是绝对金额——若写成「资金的百分比」会退化成常量比较（出价本身就是资金的一成），与贫富无关。建议实测本国各家族资金分布后再填。" />
+    <string id="crt_hint_fief_bid_min" text="绝对金额线，0＝不设线（人人可参拍）。自有出价（资金×一成）够不着这条线时：不愿背债的（荣誉型）弃权，愿背债的申请军功贷款把出价补到线上。此处必须是绝对金额——若写成「资金的百分比」会退化成常量比较（出价本身就是资金的一成），与贫富无关。建议实测本国各家族资金分布后再填。" />
 
     <string id="crt_set_gold_substitute" text="允许用钱替代影响力" />
     <string id="crt_hint_gold_substitute" text="开启后，远征可将 50%、大远征可将 100% 的影响力代价改用第纳尔支付；骚扰与袭击不可替代。关闭则一律只收影响力。" />
@@ -112,7 +102,5 @@
     <string id="crt_set_council_cutscene" text="圆桌会议过场演出" />
     <string id="crt_hint_council_cutscene" text="触发玩家圆桌会议时播放“建国议事”即时演算过场（贵族围桌议事）；关闭则不再播放，直接进入决议界面。" />
 
-    <string id="crt_set_clan_foundation" text="立族（实验）" />
-    <string id="crt_hint_clan_foundation" text="开启后，御前会议可提出「立族」议题：在王国中成立一个新家族并划拨一块封地，新家族此后像其它家族一样参与投票、结派与参拍；同时提案资格收口为「君主或封臣、且非雇佣军」的单一判定（此前雇佣军被误判为可提案）。关闭＝保持既有行为（默认关闭，便于对照）。" />
   </strings>
 </base>

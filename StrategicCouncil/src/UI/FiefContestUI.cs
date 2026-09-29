@@ -86,18 +86,15 @@ namespace CalradiaRoundtable.UI
         }
 
         /// <summary>
-        /// 角逐收口的**单一入口**：按总开关分派到新轨 / 旧轨。
-        ///
-        /// 以前这里四处直接调 `ResolveContest`（旧轨：先跑 AI 单向收买、再 `GrantToBest` **当场落槌**）。
-        /// V2 只做"交易"、**不落槌**——落槌归 Decide 段（`FinalizeAuction`），
-        /// 否则桌下交易会绕过分封日程，在 Backroom 当天就把城发掉。
+        /// 角逐收口的**单一入口**（**2026-09-29 转正（统一）**）：只走桌下交易
+        /// （`ResolveBackroomV2`，**不落槌**——落槌归 Decide 段 `FinalizeAuction`，
+        /// 否则桌下交易会绕过分封日程、在 Backroom 当天就把城发掉）。
+        /// 原"AI 单向收买 + `GrantToBest` 当场落槌"的旧轨调用已删；
+        /// ⚠️ `ResolveContest` 方法**本身保留**（V2 的 `TickAuctionV2` 仍用它兜底）。
         /// </summary>
         private static void Resolve(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
         {
-            if (FiefAuctionEngine.V2Enabled)
-                FiefAuctionEngine.ResolveBackroomV2(kingdom, state, auction);
-            else
-                FiefAuctionEngine.ResolveContest(kingdom, state, auction);
+            FiefAuctionEngine.ResolveBackroomV2(kingdom, state, auction);
         }
 
         private static void Show(Kingdom kingdom, KingdomState state, FiefAuctionState auction,
@@ -188,104 +185,50 @@ namespace CalradiaRoundtable.UI
                 return;
             }
 
-            if (M2Ui.Enabled)
-            {
-                var items = new List<M2ChoiceItem>();
-                foreach (var opt in buyouts)
-                {
-                    var clan = FindClan(opt.ClanId);
-                    if (clan == null) continue;
-                    items.Add(new M2ChoiceItem(
-                        $"{IdBuyPrefix}{opt.ClanId}:{opt.Price}",
-                        Localizer.Get("fief_contest_buy", clan.Name.ToString(), opt.Price),
-                        string.Format(Localizer.Get("fief_contest_price_hint"), opt.Price), true, null,
-                        string.Format(Localizer.Get("fief_contest_buy_detail"),
-                            opt.Price, clan.Name, auction.SettlementName)));
-                }
-
-                if (acceptOption != null)
-                {
-                    items.Add(new M2ChoiceItem(
-                        $"{IdAcceptPrefix}{acceptOption.Price}",
-                        Localizer.Get("fief_contest_accept", leaderClan.Name.ToString(), acceptOption.Price),
-                        string.Format(Localizer.Get("fief_contest_accept_hint"), acceptOption.Price),
-                        true, null,
-                        string.Format(Localizer.Get("fief_contest_accept_detail"),
-                            leaderClan.Name, acceptOption.Price)));
-                }
-
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Get("fief_contest_title"),
-                    HeadLine = string.Format(Localizer.Get("fief_contest_headline"),
-                        auction.SettlementName, auction.BasePrice),
-                    SubLine = Localizer.Get("fief_contest_subline"),
-                    FootNote = overview.ToString(),
-                    Items = items,
-                    MultiSelect = true,
-                    PrimaryLabel = Localizer.Get("fief_contest_confirm"),
-                    CancelLabel = Localizer.Get("fief_contest_skip"),
-                    LogTag = "[分封]",
-                    OnConfirm = ids => OnConfirm(kingdom, state, auction, ids, backroom),
-                    OnCancel = () =>
-                    {
-                        auction.PlayerRequestAsked = true;
-                        Resolve(kingdom, state, auction);
-                    },
-                });
-                return;
-            }
-
-            var options = new List<InquiryElement>();
+            var items = new List<M2ChoiceItem>();
             foreach (var opt in buyouts)
             {
                 var clan = FindClan(opt.ClanId);
                 if (clan == null) continue;
-                options.Add(new InquiryElement(opt,
-                    Localizer.Get("fief_contest_buy", clan.Name.ToString(), opt.Price), null, true,
-                    Localizer.Get("fief_contest_buy_native_detail")));
-            }
-            if (acceptOption != null)
-            {
-                options.Add(new InquiryElement(acceptOption,
-                    Localizer.Get("fief_contest_accept", leaderClan.Name.ToString(), acceptOption.Price), null, true,
-                    Localizer.Get("fief_contest_accept_native_detail")));
+                items.Add(new M2ChoiceItem(
+                    $"{IdBuyPrefix}{opt.ClanId}:{opt.Price}",
+                    Localizer.Get("fief_contest_buy", clan.Name.ToString(), opt.Price),
+                    string.Format(Localizer.Get("fief_contest_price_hint"), opt.Price), true, null,
+                    string.Format(Localizer.Get("fief_contest_buy_detail"),
+                        opt.Price, clan.Name, auction.SettlementName)));
             }
 
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("fief_contest_title"),
-                overview.ToString(),
-                options,
-                true,   // 允许"不介入"
-                0,      // 可以一项都不选（不做交易）
-                options.Count,
-                Localizer.Get("fief_contest_confirm"),
-                Localizer.Get("fief_contest_skip"),
-                (List<InquiryElement> sel) =>
-                    OnConfirm(kingdom, state, auction, ToEncodedIds(sel), backroom),
-                (List<InquiryElement> sel) =>
+            if (acceptOption != null)
+            {
+                items.Add(new M2ChoiceItem(
+                    $"{IdAcceptPrefix}{acceptOption.Price}",
+                    Localizer.Get("fief_contest_accept", leaderClan.Name.ToString(), acceptOption.Price),
+                    string.Format(Localizer.Get("fief_contest_accept_hint"), acceptOption.Price),
+                    true, null,
+                    string.Format(Localizer.Get("fief_contest_accept_detail"),
+                        leaderClan.Name, acceptOption.Price)));
+            }
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Get("fief_contest_title"),
+                HeadLine = string.Format(Localizer.Get("fief_contest_headline"),
+                    auction.SettlementName, auction.BasePrice),
+                SubLine = Localizer.Get("fief_contest_subline"),
+                FootNote = overview.ToString(),
+                Items = items,
+                MultiSelect = true,
+                PrimaryLabel = Localizer.Get("fief_contest_confirm"),
+                CancelLabel = Localizer.Get("fief_contest_skip"),
+                LogTag = "[分封]",
+                OnConfirm = ids => OnConfirm(kingdom, state, auction, ids, backroom),
+                OnCancel = () =>
                 {
                     auction.PlayerRequestAsked = true;
                     Resolve(kingdom, state, auction);
                 },
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
-        }
-
-        /// <summary>原生勾选结果 → 编码标识（与自绘路径统一入参口径）。</summary>
-        private static List<string> ToEncodedIds(List<InquiryElement> selected)
-        {
-            var ids = new List<string>();
-            if (selected == null) return ids;
-            foreach (var e in selected)
-            {
-                if (!(e.Identifier is BuyoutOption opt)) continue;
-                ids.Add(opt.IsAccepting
-                    ? $"{IdAcceptPrefix}{opt.Price}"
-                    : $"{IdBuyPrefix}{opt.ClanId}:{opt.Price}");
-            }
-            return ids;
+            });
+            return;
         }
 
         /// <summary>落定勾选的交易（字符串标识编码，处理顺序与原生一致：遇到 accept 即 break）。</summary>

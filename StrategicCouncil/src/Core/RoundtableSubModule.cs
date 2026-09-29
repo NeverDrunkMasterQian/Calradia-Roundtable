@@ -518,8 +518,6 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         private static bool ClanMeetingCondition()
         {
-            if (!ClanMeetingEngine.Enabled) return false;   // 关态：不显示
-
             var partner = Hero.OneToOneConversationHero;
             if (partner == null || partner == Hero.MainHero) return false;
 

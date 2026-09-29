@@ -109,82 +109,29 @@ namespace CalradiaRoundtable.UI
                 sName, need, willSend, myMilitia, cName, DefenseRequestEngine.DenarsPerMilitia,
                 willSend * DefenseRequestEngine.DenarsPerMilitia, BuildCostNote(sName, willSend, cName));
 
-            if (M2Ui.Enabled)
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                M2ChoiceScreen.Request(new M2ChoiceRequest
+                Title = Localizer.Get("defense_request_title"),
+                HeadLine = Localizer.Get("defense_request_desc", cName, sName),
+                SubLine = Localizer.Get("defense_request_subline", need, myMilitia, willSend),
+                FootNote = Localizer.Get("defense_request_footnote", threat),
+                Items = new List<M2ChoiceItem>
                 {
-                    Title = Localizer.Get("defense_request_title"),
-                    HeadLine = Localizer.Get("defense_request_desc", cName, sName),
-                    SubLine = Localizer.Get("defense_request_subline", need, myMilitia, willSend),
-                    FootNote = Localizer.Get("defense_request_footnote", threat),
-                    Items = new List<M2ChoiceItem>
-                    {
-                        new M2ChoiceItem("approve", Localizer.Get("defense_request_approve"),
-                            Localizer.Get("defense_request_approve_hint", willSend), true, null, approveDetail),
-                        new M2ChoiceItem("deny", Localizer.Get("defense_request_deny"),
-                            Localizer.Get("defense_request_deny_hint"), true, null,
-                            Localizer.Get("defense_request_deny_detail")),
-                    },
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("defense_request_confirm"),
-                    CancelLabel = Localizer.Get("defense_request_later"),
-                    LogTag = "[协防]",
-                    OnConfirm = ids =>
-                    {
-                        try
-                        {
-                            string id = (ids != null && ids.Count > 0) ? ids[0] : null;
-                            if (id == "approve")
-                            {
-                                // 同意出兵 → 转入第二步，由玩家挑"从哪几块领地抽兵"（暂不出队）
-                                _pendingKingdom = kingdom;
-                                _pendingState = state;
-                                _pendingReq = req;
-                                return;
-                            }
-                            DefenseRequestEngine.Resolve(kingdom, state, req, false);   // 驳回
-                        }
-                        catch (Exception ex)
-                        {
-                            RoundtableDiagnostics.LogError($"[协防] 裁定异常：{ex.GetType().Name}: {ex.Message}");
-                        }
-                        finally
-                        {
-                            _showing = false;
-                            if (_pendingReq != req) OnResolved(req);   // 进入第二步时不出队
-                        }
-                    },
-                    // 稍后：留作未裁决，次日再问
-                    OnCancel = () => OnResolved(req),
-                });
-                return;
-            }
-
-            var options = new List<InquiryElement>
-            {
-                new InquiryElement("approve",
-                    Localizer.Get("defense_request_approve"), null, true, approveDetail),
-                new InquiryElement("deny",
-                    Localizer.Get("defense_request_deny"), null, true,
-                    Localizer.Get("defense_request_deny_detail")),
-            };
-
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("defense_request_title"),
-                Localizer.Get("defense_request_desc", cName, sName)
-                + Localizer.Get("defense_request_threat_line", threat)
-                + BuildCostNote(sName, willSend, cName),
-                options,
-                true,   // 允许"稍后再议"
-                1,      // 至少选一项
-                1,      // 单选
-                Localizer.Get("defense_request_confirm"),
-                Localizer.Get("defense_request_later"),
-                (List<InquiryElement> sel) =>
+                    new M2ChoiceItem("approve", Localizer.Get("defense_request_approve"),
+                        Localizer.Get("defense_request_approve_hint", willSend), true, null, approveDetail),
+                    new M2ChoiceItem("deny", Localizer.Get("defense_request_deny"),
+                        Localizer.Get("defense_request_deny_hint"), true, null,
+                        Localizer.Get("defense_request_deny_detail")),
+                },
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("defense_request_confirm"),
+                CancelLabel = Localizer.Get("defense_request_later"),
+                LogTag = "[协防]",
+                OnConfirm = ids =>
                 {
                     try
                     {
-                        string id = (sel != null && sel.Count > 0) ? sel[0].Identifier as string : null;
+                        string id = (ids != null && ids.Count > 0) ? ids[0] : null;
                         if (id == "approve")
                         {
                             // 同意出兵 → 转入第二步，由玩家挑"从哪几块领地抽兵"（暂不出队）
@@ -205,10 +152,10 @@ namespace CalradiaRoundtable.UI
                         if (_pendingReq != req) OnResolved(req);   // 进入第二步时不出队
                     }
                 },
-                (List<InquiryElement> sel) => { OnResolved(req); },   // 稍后：留作未裁决，次日再问
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+                // 稍后：留作未裁决，次日再问
+                OnCancel = () => OnResolved(req),
+            });
+            return;
         }
 
         /// <summary>
@@ -243,79 +190,35 @@ namespace CalradiaRoundtable.UI
                 return;
             }
 
-            if (M2Ui.Enabled)
-            {
-                var items = mine.Select(s =>
-                {
-                    bool frontline = DefenseRequestEngine.IsSettlementThreatened(s, kingdom);
-                    string zone = Localizer.Get(frontline ? "defense_source_frontline" : "defense_source_rear");
-                    string note = frontline ? Localizer.Get("defense_source_frontline_note") : "";
-                    return new M2ChoiceItem(s.StringId, s.Name.ToString(),
-                        Localizer.Get("defense_source_row_hint", s.Militia, zone), true, null,
-                        Localizer.Get("defense_source_row_detail", s.Militia, zone, note));
-                }).ToList();
-
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Get("defense_source_title"),
-                    HeadLine = Localizer.Get("defense_source_desc"),
-                    SubLine = Localizer.Get("defense_source_subline"),
-                    FootNote = Localizer.Get("defense_source_footnote"),
-                    Items = items,
-                    MultiSelect = true,
-                    PrimaryLabel = Localizer.Get("defense_source_confirm"),
-                    CancelLabel = Localizer.Get("defense_source_cancel"),
-                    LogTag = "[协防]",
-                    OnConfirm = ids =>
-                    {
-                        try
-                        {
-                            var clanIds = (ids ?? new List<string>())
-                                .Where(x => !string.IsNullOrEmpty(x))
-                                .ToList();
-                            DefenseRequestEngine.Resolve(kingdom, state, req, true, clanIds);
-                        }
-                        catch (Exception ex)
-                        {
-                            RoundtableDiagnostics.LogError($"[协防] 出兵异常：{ex.GetType().Name}: {ex.Message}");
-                        }
-                        finally { FinishPending(req); }
-                    },
-                    OnCancel = () =>
-                    {
-                        // 取消＝放弃这次出兵，按驳回处理（会损关系）
-                        try { DefenseRequestEngine.Resolve(kingdom, state, req, false); }
-                        catch { }
-                        finally { FinishPending(req); }
-                    },
-                });
-                return;
-            }
-
-            var options = mine.Select(s =>
+            var items = mine.Select(s =>
             {
                 bool frontline = DefenseRequestEngine.IsSettlementThreatened(s, kingdom);
                 string zone = Localizer.Get(frontline ? "defense_source_frontline" : "defense_source_rear");
                 string note = frontline ? Localizer.Get("defense_source_frontline_note") : "";
-                return new InquiryElement(s.StringId, s.Name.ToString(), null, true,
+                return new M2ChoiceItem(s.StringId, s.Name.ToString(),
+                    Localizer.Get("defense_source_row_hint", s.Militia, zone), true, null,
                     Localizer.Get("defense_source_row_detail", s.Militia, zone, note));
             }).ToList();
 
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("defense_source_title"),
-                Localizer.Get("defense_source_desc"),
-                options,
-                true, 1, options.Count,      // 可多选，最多全选
-                Localizer.Get("defense_source_confirm"), Localizer.Get("defense_source_cancel"),
-                (List<InquiryElement> sel) =>
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Get("defense_source_title"),
+                HeadLine = Localizer.Get("defense_source_desc"),
+                SubLine = Localizer.Get("defense_source_subline"),
+                FootNote = Localizer.Get("defense_source_footnote"),
+                Items = items,
+                MultiSelect = true,
+                PrimaryLabel = Localizer.Get("defense_source_confirm"),
+                CancelLabel = Localizer.Get("defense_source_cancel"),
+                LogTag = "[协防]",
+                OnConfirm = ids =>
                 {
                     try
                     {
-                        var ids = (sel ?? new List<InquiryElement>())
-                            .Select(e => e.Identifier as string)
+                        var clanIds = (ids ?? new List<string>())
                             .Where(x => !string.IsNullOrEmpty(x))
                             .ToList();
-                        DefenseRequestEngine.Resolve(kingdom, state, req, true, ids);
+                        DefenseRequestEngine.Resolve(kingdom, state, req, true, clanIds);
                     }
                     catch (Exception ex)
                     {
@@ -323,16 +226,15 @@ namespace CalradiaRoundtable.UI
                     }
                     finally { FinishPending(req); }
                 },
-                (List<InquiryElement> sel) =>
+                OnCancel = () =>
                 {
                     // 取消＝放弃这次出兵，按驳回处理（会损关系）
                     try { DefenseRequestEngine.Resolve(kingdom, state, req, false); }
                     catch { }
                     finally { FinishPending(req); }
                 },
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+            });
+            return;
         }
 
         /// <summary>结束第二步：复位并出队（无论成败都要放行，避免卡住入口）。</summary>

@@ -133,16 +133,13 @@ namespace CalradiaRoundtable.UI
                     : string.Format(Localizer.Get("politics_row_faction_directive"),
                         RoundtableEngine.DirectiveName(activeDirective),
                         RoundtableEngine.DirectiveRemainingDays(f));
-                // **⑤ 立场标签与凝聚力**（2026-09-27 派系立场体系 · 开关默认关）：
+                // **⑤ 立场标签与凝聚力**（**常开**：2026-09-29 随派系立场体系转正，原开关已删）：
                 //   行标题带**自然聚类标签**（拍板 7：不显式命名三派，如"集权·主战·功绩"），
                 //   副行带**纪律档位与凝聚力/从属度**——这正是"派系存在感差"的显示侧补丁：
                 //   玩家一眼能看出"朝中有哪几派、各自主张什么、内部齐不齐"。
-                string stanceTitle = RoundtableEngine.StanceEnabled
-                    ? "【" + RoundtableEngine.FactionStanceLabel(f) + "】" : "";
-                string stanceHint = RoundtableEngine.StanceEnabled
-                    ? " · " + RoundtableEngine.DisciplineName(f.Cohesion)
-                      + $"（凝聚 {f.Cohesion}／从属 {f.Adherence}）"
-                    : "";
+                string stanceTitle = "【" + RoundtableEngine.FactionStanceLabel(f) + "】";
+                string stanceHint = " · " + RoundtableEngine.DisciplineName(f.Cohesion)
+                                    + $"（凝聚 {f.Cohesion}／从属 {f.Adherence}）";
 
                 items.Add(new M2ChoiceItem(
                     "faction_" + f.LeaderClanId,
@@ -174,50 +171,22 @@ namespace CalradiaRoundtable.UI
             string headLine = string.Format(Localizer.Get("politics_head"),
                 RoundtableEngine.ActivePacts(state).Count, (state.Factions?.Count ?? 0));
 
-            if (M2Ui.Enabled)
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Get("politics_title"),
-                    HeadLine = headLine,
-                    SubLine = Localizer.Get("politics_sub"),
-                    FootNote = Localizer.Get("politics_footnote"),
-                    Items = items,
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("politics_next"),
-                    CancelLabel = Localizer.Get("politics_close"),
-                    LogTag = "[政治生态]",
-                    OnConfirm = ids =>
-                    {
-                        try
-                        {
-                            RouteAction(kingdom, ids != null && ids.Count > 0 ? ids[0] : null);
-                            return;   // 交接到二级，本层不复位
-                        }
-                        catch (Exception ex)
-                        {
-                            RoundtableDiagnostics.LogError(
-                                $"[政治生态] 举措跳转异常：{ex.GetType().Name}: {ex.Message}");
-                        }
-                        Reset();
-                    },
-                    OnCancel = Reset,
-                });
-                return;
-            }
-
-            // —— 原生兜底（MCM「新版自绘界面」关闭时走这条）——
-            MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(
-                Localizer.Get("politics_title"),
-                headLine,
-                ToInquiryElements(items),
-                true, 1, 1,
-                Localizer.Get("politics_next"), Localizer.Get("politics_close"),
-                (List<InquiryElement> sel) =>
+                Title = Localizer.Get("politics_title"),
+                HeadLine = headLine,
+                SubLine = Localizer.Get("politics_sub"),
+                FootNote = Localizer.Get("politics_footnote"),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("politics_next"),
+                CancelLabel = Localizer.Get("politics_close"),
+                LogTag = "[政治生态]",
+                OnConfirm = ids =>
                 {
                     try
                     {
-                        RouteAction(kingdom, sel != null && sel.Count > 0 ? sel[0].Identifier as string : null);
+                        RouteAction(kingdom, ids != null && ids.Count > 0 ? ids[0] : null);
                         return;   // 交接到二级，本层不复位
                     }
                     catch (Exception ex)
@@ -227,8 +196,9 @@ namespace CalradiaRoundtable.UI
                     }
                     Reset();
                 },
-                (List<InquiryElement> sel) => { Reset(); },
-                "", false), true, false);
+                OnCancel = Reset,
+            });
+            return;
         }
 
         /// <summary>把一级选中的举措交接到二级。</summary>
@@ -514,60 +484,21 @@ namespace CalradiaRoundtable.UI
                 Reset();
             };
 
-            if (M2Ui.Enabled)
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = title,
-                    HeadLine = headLine,
-                    SubLine = Localizer.Get("ui_choice_hint_line"),
-                    FootNote = Localizer.Get("ui_choice_footnote"),
-                    Items = items,
-                    MultiSelect = false,
-                    PrimaryLabel = primaryLabel,
-                    CancelLabel = Localizer.Get("politics_close"),
-                    LogTag = "[政治生态]",
-                    OnConfirm = onConfirm,
-                    OnCancel = Reset,
-                });
-                return;
-            }
-
-            MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(
-                title, headLine,
-                ToInquiryElements(items),
-                true, 1, 1,
-                primaryLabel, Localizer.Get("politics_close"),
-                (List<InquiryElement> sel) =>
-                {
-                    try
-                    {
-                        if (sel != null && sel.Count > 0 && sel[0].Identifier is string id)
-                        {
-                            onConfirm(new List<string> { id });
-                            return;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        RoundtableDiagnostics.LogError($"[政治生态] 执行异常：{ex.GetType().Name}: {ex.Message}");
-                    }
-                    Reset();
-                },
-                (List<InquiryElement> sel) => { Reset(); },
-                "", false), true, false);
-        }
-
-        /// <summary>自绘项 → 原生 `InquiryElement`（仅兜底路径用）。</summary>
-        private static List<InquiryElement> ToInquiryElements(List<M2ChoiceItem> items)
-        {
-            var list = new List<InquiryElement>();
-            foreach (var it in items)
-            {
-                // 原生弹窗只有"标题 + 悬浮说明"两段，故长说明放第五参数
-                list.Add(new InquiryElement(it.Id, it.Title, null, it.Enabled, it.Detail));
-            }
-            return list;
+                Title = title,
+                HeadLine = headLine,
+                SubLine = Localizer.Get("ui_choice_hint_line"),
+                FootNote = Localizer.Get("ui_choice_footnote"),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = primaryLabel,
+                CancelLabel = Localizer.Get("politics_close"),
+                LogTag = "[政治生态]",
+                OnConfirm = onConfirm,
+                OnCancel = Reset,
+            });
+            return;
         }
     }
 }

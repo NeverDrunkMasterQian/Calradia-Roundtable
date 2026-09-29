@@ -66,75 +66,40 @@ namespace CalradiaRoundtable.UI
             string headLine = string.Format(Localizer.Get("gov_desc"),
                 kingdom.Name, Localizer.Pick(current.Name, current.NameEn), ReformInfluenceCost, ReformGoldCost);
 
-            if (M2Ui.Enabled)
-            {
-                var items = new List<M2ChoiceItem>();
-                foreach (var p in GovernmentTypes.All)
-                {
-                    bool isCurrent = p.Type == current.Type;
-                    items.Add(new M2ChoiceItem(
-                        p.Type.ToString(),
-                        Localizer.Pick(p.Name, p.NameEn) + (isCurrent ? Localizer.Get("gov_current_mark") : ""),
-                        isCurrent ? Localizer.Get("gov_state_current") : Localizer.Get("gov_state_changeable"),
-                        !isCurrent,
-                        isCurrent ? Localizer.Get("gov_current_reason") : null,
-                        Localizer.Pick(p.Summary, p.SummaryEn)));
-                }
-
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Get("gov_title"),
-                    HeadLine = headLine,
-                    SubLine = Localizer.Get("ui_choice_hint_line"),
-                    FootNote = Localizer.Get("ui_choice_footnote"),
-                    Items = items,
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("gov_confirm"),
-                    CancelLabel = Localizer.Get("gov_cancel"),
-                    LogTag = "[政体]",
-                    OnConfirm = ids =>
-                    {
-                        try
-                        {
-                            if (!Enum.TryParse(ids[0], out GovernmentType target))
-                            {
-                                RoundtableDiagnostics.LogError($"[政体] 无法识别的政体标识：{ids[0]}");
-                                Reset();
-                                return;
-                            }
-                            Confirm(kingdom, target);
-                            return;   // 交接到第二级，本层不复位
-                        }
-                        catch (Exception ex)
-                        {
-                            RoundtableDiagnostics.LogError($"[政体] 选择异常：{ex.GetType().Name}: {ex.Message}");
-                        }
-                        Reset();
-                    },
-                    OnCancel = Reset,
-                });
-                return;
-            }
-
-            var options = new List<InquiryElement>();
+            var items = new List<M2ChoiceItem>();
             foreach (var p in GovernmentTypes.All)
             {
                 bool isCurrent = p.Type == current.Type;
-                options.Add(new InquiryElement(p.Type,
+                items.Add(new M2ChoiceItem(
+                    p.Type.ToString(),
                     Localizer.Pick(p.Name, p.NameEn) + (isCurrent ? Localizer.Get("gov_current_mark") : ""),
-                    null, !isCurrent, Localizer.Pick(p.Summary, p.SummaryEn)));
+                    isCurrent ? Localizer.Get("gov_state_current") : Localizer.Get("gov_state_changeable"),
+                    !isCurrent,
+                    isCurrent ? Localizer.Get("gov_current_reason") : null,
+                    Localizer.Pick(p.Summary, p.SummaryEn)));
             }
 
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("gov_title"),
-                headLine,
-                options, true, 1, 1,
-                Localizer.Get("gov_confirm"), Localizer.Get("gov_cancel"),
-                (List<InquiryElement> sel) =>
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Get("gov_title"),
+                HeadLine = headLine,
+                SubLine = Localizer.Get("ui_choice_hint_line"),
+                FootNote = Localizer.Get("ui_choice_footnote"),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("gov_confirm"),
+                CancelLabel = Localizer.Get("gov_cancel"),
+                LogTag = "[政体]",
+                OnConfirm = ids =>
                 {
                     try
                     {
-                        if (sel == null || sel.Count == 0 || !(sel[0].Identifier is GovernmentType target)) return;
+                        if (!Enum.TryParse(ids[0], out GovernmentType target))
+                        {
+                            RoundtableDiagnostics.LogError($"[政体] 无法识别的政体标识：{ids[0]}");
+                            Reset();
+                            return;
+                        }
                         Confirm(kingdom, target);
                         return;   // 交接到第二级，本层不复位
                     }
@@ -144,10 +109,9 @@ namespace CalradiaRoundtable.UI
                     }
                     Reset();
                 },
-                (List<InquiryElement> sel) => { Reset(); },
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+                OnCancel = Reset,
+            });
+            return;
         }
 
         /// <summary>第二级：确认代价与后果（不忠震荡），确认后才真正切换。</summary>
@@ -168,58 +132,28 @@ namespace CalradiaRoundtable.UI
                     ? Localizer.Pick(profile.Summary, profile.SummaryEn) + " " + Localizer.Get("gov_reform_shock")
                     : string.Format(Localizer.Get("gov_afford_fail"), ReformInfluenceCost, ReformGoldCost);
 
-            if (M2Ui.Enabled)
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Get("gov_confirm_title"),
-                    HeadLine = string.Format(Localizer.Get("gov_confirm_desc"),
-                        Localizer.Pick(profile.Name, profile.NameEn),
-                        Localizer.Pick(profile.Summary, profile.SummaryEn)),
-                    SubLine = Localizer.Get("ui_choice_hint_line"),
-                    FootNote = Localizer.Get("ui_choice_footnote"),
-                    Items = new List<M2ChoiceItem>
-                    {
-                        new M2ChoiceItem("ok",
-                            string.Format(Localizer.Get("gov_apply"), Localizer.Pick(profile.Name, profile.NameEn)),
-                            canAfford
-                                ? string.Format(Localizer.Get("gov_pay_line"), ReformInfluenceCost, ReformGoldCost)
-                                : Localizer.Get("gov_pay_short"),
-                            canAfford, canAfford ? null : affordDetail, affordDetail),
-                    },
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("gov_apply_yes"),
-                    CancelLabel = Localizer.Get("gov_cancel"),
-                    LogTag = "[政体]",
-                    OnConfirm = ids =>
-                    {
-                        try { Apply(kingdom, target); }
-                        catch (Exception ex)
-                        {
-                            RoundtableDiagnostics.LogError($"[政体] 改革异常：{ex.GetType().Name}: {ex.Message}");
-                        }
-                        finally { Reset(); }
-                    },
-                    OnCancel = Reset,
-                });
-                return;
-            }
-
-            var options = new List<InquiryElement>
-            {
-                new InquiryElement("ok",
-                    string.Format(Localizer.Get("gov_apply"), Localizer.Pick(profile.Name, profile.NameEn)),
-                    null, canAfford, affordDetail),
-            };
-
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("gov_confirm_title"),
-                string.Format(Localizer.Get("gov_confirm_desc"),
+                Title = Localizer.Get("gov_confirm_title"),
+                HeadLine = string.Format(Localizer.Get("gov_confirm_desc"),
                     Localizer.Pick(profile.Name, profile.NameEn),
                     Localizer.Pick(profile.Summary, profile.SummaryEn)),
-                options, true, 1, 1,
-                Localizer.Get("gov_apply_yes"), Localizer.Get("gov_cancel"),
-                (List<InquiryElement> sel) =>
+                SubLine = Localizer.Get("ui_choice_hint_line"),
+                FootNote = Localizer.Get("ui_choice_footnote"),
+                Items = new List<M2ChoiceItem>
+                {
+                    new M2ChoiceItem("ok",
+                        string.Format(Localizer.Get("gov_apply"), Localizer.Pick(profile.Name, profile.NameEn)),
+                        canAfford
+                            ? string.Format(Localizer.Get("gov_pay_line"), ReformInfluenceCost, ReformGoldCost)
+                            : Localizer.Get("gov_pay_short"),
+                        canAfford, canAfford ? null : affordDetail, affordDetail),
+                },
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("gov_apply_yes"),
+                CancelLabel = Localizer.Get("gov_cancel"),
+                LogTag = "[政体]",
+                OnConfirm = ids =>
                 {
                     try { Apply(kingdom, target); }
                     catch (Exception ex)
@@ -228,10 +162,9 @@ namespace CalradiaRoundtable.UI
                     }
                     finally { Reset(); }
                 },
-                (List<InquiryElement> sel) => { Reset(); },
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+                OnCancel = Reset,
+            });
+            return;
         }
 
         /// <summary>

@@ -41,12 +41,12 @@ namespace CalradiaRoundtable.Core
         public const string StanceHold = "hold";
         public const string StanceOppose = "oppose";
 
-        /// <summary>
-        /// 总开关——**与立族总开关同一来源**（红线：单一数据源）。
-        /// `RoundtableSettings.ClanFoundationEnabled` 是本变更**全部新轨的总闸**，
-        /// 关态时家族会议、据点菜单项、御前会议的议题变动**一律不生效**（口径 8：关态逐行一致）。
-        /// </summary>
-        public static bool Enabled => RoundtableSettings.Instance?.ClanFoundationEnabled == true;
+        // ⚠️ **2026-09-28 转正**：原总开关 `Enabled`（＝`RoundtableSettings.ClanFoundationEnabled`）**已删**。
+        //   立族轨经实机验证通过 ⇒ **功能常开**，不再有"关态"这一路：
+        //   · MCM 的「立族（实验）」项已移除（`RoundtableSettings` 属性 ＋ EN/CNs 两个 `crt_*` 键同步删除）；
+        //   · 原"关态零新增"守卫（`ClanFoundationEngine` 5 处 ＋ 本文件 1 处 ＋ `RoundtableSubModule` 菜单条件）
+        //     与两条旧路（`PrivyCouncilUI` 旧政治议程块、`RoundtableEngine.IsPlayerProposer` 旧口径）**一并删除**；
+        //   · 保留本注释，是因为"这条轨曾经有开关"是读懂若干历史 CHANGELOG 段落的前提（别当它没存在过）。
 
         // ══════════════════════════════════════════════════════════════════
         //  参会者
@@ -227,12 +227,12 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
-        /// 家族会议日志行（`[家族会议]` 段）——**关态零新增**，故调用方须先判 <see cref="Enabled"/>。
+        /// 家族会议日志行（`[家族会议]` 段）——**常开**（2026-09-28 转正：原总开关已删）。
         /// 表态一律走 **`LogError`**（不受「详细日志」开关控制）：它是"族长为什么这么决断"的唯一事后依据。
         /// </summary>
         public static void LogMeeting(Clan clan, string agenda)
         {
-            if (!Enabled || clan == null) return;
+            if (clan == null) return;
 
             var all = BuildAttendees(clan, agenda);
             string detail = all.Count == 0

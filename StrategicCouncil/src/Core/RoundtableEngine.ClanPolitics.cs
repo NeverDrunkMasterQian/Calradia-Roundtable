@@ -184,9 +184,6 @@ namespace CalradiaRoundtable.Core
         /// <summary>视作"仇敌"的关系上限。</summary>
         private const int RivalRelation = -20;
 
-        /// <summary>视作"世仇"的关系上限。</summary>
-        private const int BloodFeudRelation = -50;
-
         /// <summary>
         /// 两族是否有仇（关系 ≤ -20）。
         ///
@@ -225,12 +222,12 @@ namespace CalradiaRoundtable.Core
         //  `[训示]` 全量日志仅 2 行、加成只比私盟高 4% ⇒ 存在感≈0。故补上"诉求"这一半。
         // ══════════════════════════════════════════════════════════════════
 
-        /// <summary>
-        /// **本体系总开关**（默认关 ＝ 既有行为；与在制的 v1.3.0 / v1.4.0 / v1.5.0 三条同规）。
-        /// **关态零新增**：不推导立场、不按立场给加成、不写 `[派系·立场]` 日志。
-        /// ⚠️ 例外：**入退门槛与判定频率（治抖动）不受本开关控制**——那是缺陷修复，不是新功能。
-        /// </summary>
-        public static bool StanceEnabled => RoundtableSettings.Instance?.FactionStanceEnabled == true;
+        // ⚠️ **2026-09-29 转正（已删项）**：原总开关 `StanceEnabled`（＝`RoundtableSettings.FactionStanceEnabled`）
+        //   **已删** —— 派系立场体系（三轴立场／决议按立场加成／纪律与标签／AI 训示）经实机验证通过 ⇒ **常开**：
+        //   · MCM 的「派系立场体系」项已移除（`RoundtableSettings` 属性 ＋ EN/CNs 两个 `crt_*` 键同步删除）；
+        //   · "关态零新增"的判据（不推导立场／不按立场给加成／不写 `[派系·立场]`）与"同派一律 ×1.3"旧路一并删除；
+        //   · 保留本注释，是因为历史 CHANGELOG 多处拿它当判据，别当它没存在过。
+        // ⚠️ **入退门槛与判定频率（治抖动）本来就不受本开关控制**（缺陷修复，非新功能）——转正后照旧生效。
 
         /// <summary>
         /// **入派关系门槛**（**治抖动 · 2026-09-27**）——与 `FactionBreakRelation`(15) 构成**滞回带**：
@@ -426,11 +423,11 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>
         /// **重算全部派系的三轴立场**（成员族级立场按**影响力加权**合成；平票/死区 ⇒ 0 中庸）。
-        /// ⚠️ **关态直接返回**（不推导、不写日志）——双轨并行的前提见 <see cref="StanceEnabled"/>。
+        /// **常开**（2026-09-29 转正：原"关态直接返回"的判据已随开关删除）。
         /// </summary>
         public static void RefreshFactionStances(Kingdom kingdom, KingdomState state)
         {
-            if (!StanceEnabled || kingdom == null || state?.Factions == null) return;
+            if (kingdom == null || state?.Factions == null) return;
 
             foreach (var f in state.Factions)
             {
@@ -518,7 +515,7 @@ namespace CalradiaRoundtable.Core
         /// <summary>某家族所在派系是否为**功绩派**（经济轴 −1）—— 角逐中"**拒绝收买**"的判据（④-1）。</summary>
         public static bool IsMeritStance(Clan clan)
         {
-            if (!StanceEnabled || clan?.Kingdom == null) return false;
+            if (clan?.Kingdom == null) return false;
             var f = FactionOf(GetOrCreateState(clan.Kingdom), clan);
             return f != null && f.StanceEco < 0;
         }
@@ -535,7 +532,7 @@ namespace CalradiaRoundtable.Core
              : 1;   // None / 未知 ⇒ 视为中层，不影响方向判定
 
         /// <summary>
-        /// **改革方向是否被朝中派系阻挠（④-3）**（开关默认关）：按**影响力加权**汇总国内各派的政治立场，
+        /// **改革方向是否被朝中派系阻挠（④-3）**（**常开**：2026-09-29 随派系立场体系转正）：按**影响力加权**汇总国内各派的政治立场，
         /// **反对派权重 &gt; 支持派权重** ⇒ 返回"为什么"的可读串；不阻挠 ⇒ null。
         ///
         /// 方向 = `GovRank(target) − GovRank(current)`（正 = 朝**分权**改、负 = 朝**集权**改）；
@@ -544,7 +541,7 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public static string ReformBlockReason(Kingdom kingdom, KingdomState state, GovernmentType target)
         {
-            if (!StanceEnabled || kingdom == null || state?.Factions == null) return null;
+            if (kingdom == null || state?.Factions == null) return null;
 
             // ⚠️ 取 `state.Government`（持久化的**真实**政体），**不用** `GetGovernment().Type` ——
             //    后者在"政体从未启用"时返回 Neutral，而该 profile 的 `Type` 复用 `Autocracy`，
@@ -596,14 +593,13 @@ namespace CalradiaRoundtable.Core
         private const float StanceBonusOpposed = 0.6f;
 
         /// <summary>
-        /// 若该家族**有派且本体系开启** ⇒ 按"**派系军事立场 vs 草案方向**"的一致度给出乘数。
-        /// **无派 / 关态 ⇒ 返回 false**，调用方继续走既有分支（同派 ×`FactionBonus` → 私盟 ×`PactBonus` → …）
-        /// —— 这就是"双轨并行、关态零新增"的落点。
+        /// 若该家族**有派** ⇒ 按"**派系军事立场 vs 草案方向**"的一致度给出乘数。
+        /// **无派 ⇒ 返回 false**，调用方继续走既有分支（同派 ×`FactionBonus` → 私盟 ×`PactBonus` → …）。
+        /// （2026-09-29 转正：原"关态 ⇒ 返回 false"的判据已随开关删除。）
         /// </summary>
         public static bool TryDraftStanceBonus(KingdomState state, Clan clan, MobilizationLevel level, out float multiplier)
         {
             multiplier = 1f;
-            if (!StanceEnabled) return false;
             var f = FactionOf(state, clan);
             if (f == null) return false;
 
@@ -788,8 +784,8 @@ namespace CalradiaRoundtable.Core
 
                     bool relationBreak = m.GetRelationWithClan(leader) < FactionBreakRelation;
                     // **立场背离**（拍板 3）：进需距离 ≤1、出需 ≥ `FactionStanceExitDistance`(4) ⇒ 中间区**不动**（滞回，治抖动）
-                    int stanceDist = StanceEnabled ? StanceDistanceToFaction(faction, m) : -1;
-                    bool stanceBreak = StanceEnabled && stanceDist >= FactionStanceExitDistance;
+                    int stanceDist = StanceDistanceToFaction(faction, m);
+                    bool stanceBreak = stanceDist >= FactionStanceExitDistance;
                     if (!relationBreak && !stanceBreak) continue;
 
                     faction.MemberClanIds.Remove(id);
@@ -842,7 +838,7 @@ namespace CalradiaRoundtable.Core
                     if (clan.GetRelationWithClan(fLeader) < FactionJoinRelation) return false;
 
                     // **立场优先**（拍板 3，开关默认关）：立场距离 ≤1 才进（进 ≤1 / 出 ≥ `FactionStanceExitDistance`(4) ⇒ 滞回）。
-                    if (StanceEnabled && StanceDistanceToFaction(f, clan) > 1) return false;
+                    if (StanceDistanceToFaction(f, clan) > 1) return false;
                     return true;
                 });
 
@@ -858,9 +854,9 @@ namespace CalradiaRoundtable.Core
                     faction.MemberClanIds.Add(clan.StringId);
                     RefreshFactionLeader(faction);
                     bool becameLeader = faction.LeaderClanId == clan.StringId;
-                    string joinWhy = StanceEnabled
-                        ? $"（与首领关系 {joinRel} ≥ {FactionJoinRelation}｜立场距离 {StanceDistanceToFaction(faction, clan)} ≤ 1）"
-                        : $"（与首领关系 {joinRel} ≥ {FactionJoinRelation}）";
+                    // 2026-09-29 转正：入派理由**一律**带上立场距离（原"关态只写关系"的分支已删）
+                    string joinWhy = $"（与首领关系 {joinRel} ≥ {FactionJoinRelation}"
+                                     + $"｜立场距离 {StanceDistanceToFaction(faction, clan)} ≤ 1）";
                     RoundtableDiagnostics.Log(becameLeader
                         ? $"[派系] {clan.Name} 加入以 {leaderBefore} 为首的派系，并凭影响力成为新首领{joinWhy}"
                         : $"[派系] {clan.Name} 加入以 {leaderBefore} 为首的派系{joinWhy}");
@@ -879,7 +875,7 @@ namespace CalradiaRoundtable.Core
                     c?.Leader != null && c != clan && c != kingdom.RulingClan
                     && !HasFaction(state, c)
                     && clan.GetRelationWithClan(c) >= FactionPairRelation
-                    && (!StanceEnabled || StanceDistance(ClanStanceOf(clan), ClanStanceOf(c)) == 0));
+                    && StanceDistance(ClanStanceOf(clan), ClanStanceOf(c)) == 0);
 
                 if (partner == null) continue;
 
@@ -893,10 +889,9 @@ namespace CalradiaRoundtable.Core
                 });
                 // 红线 4（**2026-09-27 补**）：**立派也要写理由**（设计 §九"进/出/立/散都写明理由"）。
                 int pairRel = leader.GetRelationWithClan(other);
-                RoundtableDiagnostics.Log(StanceEnabled
-                    ? $"[派系] {leader.Name} 与 {other.Name} 结为新派系"
-                      + $"（关系 {pairRel} ≥ {FactionPairRelation}｜立场距离 0，同心）"
-                    : $"[派系] {leader.Name} 与 {other.Name} 结为新派系（关系 {pairRel} ≥ {FactionPairRelation}）");
+                RoundtableDiagnostics.Log(
+                    $"[派系] {leader.Name} 与 {other.Name} 结为新派系"
+                    + $"（关系 {pairRel} ≥ {FactionPairRelation}｜立场距离 0，同心）");
                 if (kingdom == Clan.PlayerClan?.Kingdom)
                     RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_realm_new",
                         leader.Name, other.Name));
@@ -1484,13 +1479,12 @@ namespace CalradiaRoundtable.Core
                         faction.DirectiveDay = 0;
                     }
 
-                    // ── **⑥ AI 训示**（**2026-09-27 派系立场体系** · 开关默认关）──
+                    // ── **⑥ AI 训示**（**2026-09-27 派系立场体系**；**2026-09-29 转正·常开**）──
                     //   非玩家统治的国家里，AI 派系**按自己的军事立场自主行事**：主战派下「主动出击」、
                     //   守成派下「固守本土」（与 `PlayerIssueDirective` 用**同一套落地逻辑**，只是没有"婉拒"）。
                     //   ⇒ 这才让"**派系能指挥部队**"在 AI 世界里真正发生——此前全量日志里 `[训示]` **只有 2 行**
                     //     （且都是玩家当君主时点的），派系最强的这条影响实际上一场空。
-                    if (StanceEnabled
-                        && !RoundtableEngine.IsPlayerRuler(kingdom)
+                    if (!RoundtableEngine.IsPlayerRuler(kingdom)
                         && faction.LeaderClanId != Clan.PlayerClan?.StringId
                         && faction.StanceMil != 0)
                     {

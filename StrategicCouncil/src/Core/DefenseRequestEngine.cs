@@ -327,13 +327,6 @@ namespace CalradiaRoundtable.Core
         private const float MaxWillingness = 1.4f;
 
         /// <summary>
-        /// 协防性格契合度（决策模块轨）：被请求方性格与 <see cref="DefenseStance"/> 的归一化点积。
-        /// **门槛与派兵量共用此值**——同一份性格只算一次，两处口径由结构保证一致（红线：单一数据源）。
-        /// </summary>
-        private static float DefenseAffinity(IndexWeights traits)
-            => DecisionModule.Score(traits.Spread(DraftGenerator.DecisionSpreadFactor), DefenseStance);
-
-        /// <summary>
         /// 协防性格契合度 · **五特质轨**（变更案 v1.5.0）：与 <see cref="DefenseStanceTrait"/> 的归一化点积，
         /// 再乘 <see cref="DecisionModule.TraitToSharedScale"/> **换回与三维轨同一尺度**。
         ///
@@ -370,14 +363,14 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
-        /// **军事轴立场对驰援意愿的调制（④-2）**（派系立场体系开关 · **默认关**）：
+        /// **军事轴立场对驰援意愿的调制（④-2）**（**常开**：2026-09-29 随派系立场体系转正，原开关已删）：
         /// **守成派 ×1.2**（协防＝守土，正合其意）、**主战派 ×0.9**（更想自己出击，不愿被动守）、中庸 1.0。
         /// ⚠️ 与设计原话的一处差异：设计写的是"主战派对**进攻性**请求加成"，但本 mod 的协防**只有"守土"这一类请求**
         ///    （`DefenseRequestEngine` 的语义就是"某城告急、请人驰援"）⇒ 按"**守成派更愿守土**"落地，口径记录在案。
         /// </summary>
         private static float StanceReliefFactor(Clan provider)
         {
-            if (!RoundtableEngine.StanceEnabled || provider?.Kingdom == null) return 1f;
+            if (provider?.Kingdom == null) return 1f;
             var f = RoundtableEngine.FactionOf(
                 RoundtableEngine.GetOrCreateState(provider.Kingdom), provider);
             if (f == null) return 1f;
@@ -390,38 +383,22 @@ namespace CalradiaRoundtable.Core
         private const float StanceReliefHoldBonus = 1.2f;
         private const float StanceReliefWarPenalty = 0.9f;
 
-        /// <summary>驰援意愿的**性格/决策模块核**（原有逻辑，一字未改；四条早退分支即"关态零新增"）。</summary>
+        /// <summary>驰援意愿的**性格核**：按提供方家族的**五特质画像**与"驰援"立场的契合度缩放。</summary>
         private static float ReliefWillingnessScaleCore(Clan provider)
         {
             if (provider == null) return 1f;
 
-            // ── 五特质画像轨（变更案 v1.5.0，总开关）────────────────────────────────
-            // 优先级最高：本开关开启时领主线整体走五维，不再看 v1.3.0 的三维决策模块开关。
-            // 与三维轨完全同构，只是契合度换成五维（已换算回同一尺度）。
-            if (RoundtableSettings.Instance?.TraitProfileEnabled == true)
-            {
-                float traitAffinity = DefenseAffinityTrait(provider);
-                float traitScale = ClampWillingness(
-                    1f + (traitAffinity - DecisionModule.NeutralBase) * DefenseWillingnessGain);
+            // **2026-09-28 转正（统一）**：五特质／三维两轨与两代开关判据**一并删除** ⇒ 只剩这一条路
+            //（原"恒 1f、不随性格"与"三维决策模块"两条旧路都不复存在）。
+            float traitAffinity = DefenseAffinityTrait(provider);
+            float traitScale = ClampWillingness(
+                1f + (traitAffinity - DecisionModule.NeutralBase) * DefenseWillingnessGain);
 
-                // 埋点：同协防判定——写出五维与三维两轨的倍数，供 `grep "决策·协防·量"` 算分歧率
-                float legacyScale = ClampWillingness(
-                    1f + (DefenseAffinity(RoundtableEngine.GetClanTraitWeights(provider))
-                          - DecisionModule.NeutralBase) * DefenseWillingnessGain);
+            RoundtableDiagnostics.Log(
+                $"[决策·协防·量] 提供方={provider.Name}性格{RoundtableEngine.GetClanTraitProfile(provider)}"
+                + $" 契合={traitAffinity:F4} → 倍数={traitScale:F3}");
 
-                RoundtableDiagnostics.LogTraitProfileSwitchOnce();
-                RoundtableDiagnostics.Log(
-                    $"[决策·协防·量] 提供方={provider.Name}性格{RoundtableEngine.GetClanTraitProfile(provider)}"
-                    + $" 契合={traitAffinity:F4} → 五维轨倍数={traitScale:F3}（三维轨倍数={legacyScale:F3}）");
-
-                return traitScale;
-            }
-
-            if (RoundtableSettings.Instance?.DecisionModuleEnabled != true) return 1f;
-
-            float scale = 1f + (DefenseAffinity(RoundtableEngine.GetClanTraitWeights(provider))
-                                - DecisionModule.NeutralBase) * DefenseWillingnessGain;
-            return ClampWillingness(scale);
+            return traitScale;
         }
 
         /// <summary>AI 君主是否批准：与请求方关系尚可且国库付得起即批准。</summary>
@@ -450,44 +427,24 @@ namespace CalradiaRoundtable.Core
             // ── 五特质画像轨（变更案 v1.5.0，总开关）────────────────────────────────
             // 优先级最高，结构与三维轨完全同构，只是契合度换五维（已用 TraitToSharedScale
             // 换算回同一尺度，故 RelationToleranceScale 这类按 1/3 标定的常量无需改动）。
-            if (RoundtableSettings.Instance?.TraitProfileEnabled == true && provider != null)
+            // **2026-09-28 转正（统一）**：原五维/三维两轨与两代开关判据（v1.5.0 五特质 / v1.3.0 决策模块）
+            // **一并删除** ⇒ 一律按**五特质**算协防门槛（"所有 AI 君主共用同一条写死的线"的旧轨不复存在）。
+            if (provider != null)
             {
                 float traitAffinity = DefenseAffinityTrait(provider);
                 float traitThreshold = BaseApproveRelation
                                        + (DecisionModule.NeutralBase - traitAffinity) * RelationToleranceScale;
                 bool traitApprove = rel >= traitThreshold;
 
-                RoundtableDiagnostics.LogTraitProfileSwitchOnce();
                 RoundtableDiagnostics.Log(
                     $"[决策·协防] 提供方={provider.Name}性格{RoundtableEngine.GetClanTraitProfile(provider)}"
                     + $" 契合={traitAffinity:F4} 门槛={traitThreshold:F1} 关系={rel}"
-                    + $" → 五维轨={(traitApprove ? "批准" : "驳回")}"
-                    + $"（三维轨={(rel >= BaseApproveRelation ? "批准" : "驳回")}）");
+                    + $" → {(traitApprove ? "批准" : "驳回")}");
 
                 return traitApprove;
             }
 
-            if (RoundtableSettings.Instance?.DecisionModuleEnabled == true && provider != null)
-            {
-                var traits = RoundtableEngine.GetClanTraitWeights(provider);
-                float affinity = DefenseAffinity(traits);   // 与派兵量同源，只算一次
-                float threshold = BaseApproveRelation
-                                  + (DecisionModule.NeutralBase - affinity) * RelationToleranceScale;
-                bool approve = rel >= threshold;
-
-                // 埋点（2026-09-15 补）：新轨此前零日志 ⇒ 开关已开也无法验收。
-                // 逐条写出性格、契合度、浮动门槛、关系值，以及新旧两轨各自的结论，
-                // 便于 `grep "决策·协防"` 直接核对公式与分化程度（旧轨结论用于算分歧率）。
-                RoundtableDiagnostics.LogDecisionModuleSwitchOnce();
-                RoundtableDiagnostics.Log(
-                    $"[决策·协防] 提供方={provider.Name}性格{traits} 契合={affinity:F4} 门槛={threshold:F1}"
-                    + $" 关系={rel} → 新轨={(approve ? "批准" : "驳回")}"
-                    + $"（旧轨={(rel >= BaseApproveRelation ? "批准" : "驳回")}）");
-
-                return approve;
-            }
-
-            // 旧轨：不改动，仅把魔法数 −20 提取为具名常量（取值不变）
+            // **provider 为空时的兜底**（无从算性格 ⇒ 退回基准关系线）——原"旧轨"已随开关转正删除。
             return rel >= BaseApproveRelation;
         }
 
@@ -747,6 +704,10 @@ namespace CalradiaRoundtable.Core
 
             if (gold > 0 && payee?.Leader != null && payee != payer)
             {
+                // **静默 catch 的说明（2026-09-29 全量审核补）**：付款是**协防的后续动作**，
+                // 不是判定本身——主角/领主可能在协防生效与付款之间被原版移除（阵亡、被俘、
+                // 家族解散），此时 `ChangeHeroGold` 可能抛；吞掉它可保证**协防本身照常生效**，
+                // 且钱不动（无副作用），比"为了扣一笔钱让整条协防判定失败"更安全。
                 try { payee.Leader.ChangeHeroGold(gold); } catch { }
             }
 

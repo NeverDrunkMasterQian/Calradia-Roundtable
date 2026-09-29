@@ -68,60 +68,28 @@ namespace CalradiaRoundtable.UI
         {
             var items = BuildAgenda(kingdom);
 
-            if (M2Ui.Enabled)
+            // —— 自绘路径（默认）——
+            // 回调时机：M2ChoiceScreen 把"确认/取消"挂到**摘层后的下一帧**再执行，
+            // 故这里可以放心直接 Route（不会与自绘层同帧互踩）。
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                // —— 自绘路径（默认）——
-                // 回调时机：M2ChoiceScreen 把"确认/取消"挂到**摘层后的下一帧**再执行，
-                // 故这里可以放心直接 Route（不会与自绘层同帧互踩）。
-                M2ChoiceScreen.Request(new M2ChoiceRequest
+                Title = Localizer.Get("privy_agenda_title"),
+                HeadLine = Localizer.Get("privy_agenda_desc_full"),
+                SubLine = Localizer.Get("privy_agenda_hint_line"),
+                FootNote = Localizer.Get("privy_agenda_footnote"),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("privy_agenda_confirm"),
+                CancelLabel = Localizer.Get("privy_agenda_cancel"),
+                LogTag = "[御前会议]",
+                OnConfirm = ids =>
                 {
-                    Title = Localizer.Get("privy_agenda_title"),
-                    HeadLine = Localizer.Get("privy_agenda_desc_full"),
-                    SubLine = Localizer.Get("privy_agenda_hint_line"),
-                    FootNote = Localizer.Get("privy_agenda_footnote"),
-                    Items = items,
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("privy_agenda_confirm"),
-                    CancelLabel = Localizer.Get("privy_agenda_cancel"),
-                    LogTag = "[御前会议]",
-                    OnConfirm = ids =>
-                    {
-                        Reset();
-                        if (ids != null && ids.Count > 0) Route(kingdom, ids[0]);
-                    },
-                    OnCancel = Reset,
-                });
-                return;
-            }
-
-            // —— 原生兜底（MCM「新版自绘界面」关闭时走这条；全量迁移完成后再评估是否移除）——
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("privy_agenda_title"),
-                Localizer.Get("privy_agenda_desc"),
-                ToInquiryElements(items),
-                true, 1, 1,
-                Localizer.Get("privy_agenda_confirm"), Localizer.Get("privy_agenda_cancel"),
-                (List<InquiryElement> sel) =>
-                {
-                    try
-                    {
-                        if (sel != null && sel.Count > 0)
-                            Route(kingdom, sel[0].Identifier as string);
-                    }
-                    catch (Exception ex)
-                    {
-                        RoundtableDiagnostics.LogError(
-                            $"[御前会议] 议题跳转异常：{ex.GetType().Name}: {ex.Message}");
-                    }
-                    finally
-                    {
-                        Reset();   // 议题已交接到对应功能，本层到此为止
-                    }
+                    Reset();
+                    if (ids != null && ids.Count > 0) Route(kingdom, ids[0]);
                 },
-                (List<InquiryElement> sel) => { Reset(); },
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+                OnCancel = Reset,
+            });
+            return;
         }
 
         /// <summary>
@@ -181,20 +149,10 @@ namespace CalradiaRoundtable.UI
             // 而此前的私盟与派系对玩家完全不可见（只在详细日志里留痕），却实实在在影响投票背书与角逐让位。
             // "看"与"做"都收在这一项里（看：全貌列表；做：结盟 / 结派 / 解盟）。
             //
-            // ⚠️ 2026-09-21（《变更案-2026-09-21-两级会议体系》§3.3）：私盟 / 派系是**桌下的事**、属**家事**
-            //   ⇒ **开态下整项迁往家族会议**（入口只换，`PoliticalEcologyUI` 一字不改）；
-            //   **关态仍在原位**（口径 8：关态逐行一致——改动前什么样，关掉开关就还是什么样）。
-            if (!ClanMeetingEngine.Enabled)
-            {
-                var polState = RoundtableEngine.GetState(kingdom);
-                int pactCount = RoundtableEngine.ActivePacts(polState).Count;
-                int factionCount = polState?.Factions?.Count ?? 0;
-                items.Add(new M2ChoiceItem("politics", Localizer.Get("privy_agenda_politics"),
-                    Localizer.Get("privy_agenda_politics_hint", pactCount, factionCount),
-                    true, null,
-                    Localizer.Get("privy_agenda_politics_detail", pactCount, factionCount)));
-            }
-            else if (playerRuler)
+            // ⚠️ 2026-09-28 **转正（统一）**：私盟 / 派系是**桌下的事**、属**家事** ⇒ 整项**只留在家族会议**
+            //   （入口只换，`PoliticalEcologyUI` 一字不改）。此前这里还留着一条"关态旧路"
+            //   （把政治议程放回御前会议），随立族总开关转正**一并删除** ⇒ 同一件事只剩一个入口。
+            if (playerRuler)
             {
                 // ⚠️ 2026-09-21（P3a · 《两级会议体系》§3.5 **第二级**）：**待批立族动议**。
                 // 两级链的第二级就在这里——家族会议（家事）产出动议，**君主**在此批准 / 否决。
@@ -214,18 +172,6 @@ namespace CalradiaRoundtable.UI
             }
 
             return items;
-        }
-
-        /// <summary>自绘项 → 原生 `InquiryElement`（仅兜底路径用）。</summary>
-        private static List<InquiryElement> ToInquiryElements(List<M2ChoiceItem> items)
-        {
-            var list = new List<InquiryElement>();
-            foreach (var it in items)
-            {
-                // 原生弹窗只有"标题 + 悬浮说明"两段，故长说明放第五参数
-                list.Add(new InquiryElement(it.Id, it.Title, null, it.Enabled, it.Detail));
-            }
-            return list;
         }
 
         /// <summary>按所选议题跳到对应功能。</summary>

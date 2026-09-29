@@ -115,52 +115,32 @@ namespace CalradiaRoundtable.UI
                     DescribeMotion(m));
             }).ToList();
 
-            if (M2Ui.Enabled)
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                M2ChoiceScreen.Request(new M2ChoiceRequest
+                Title = Localizer.Get("motion_pick_title"),
+                HeadLine = Localizer.Get("motion_pick_head"),
+                SubLine = Localizer.Get("motion_pick_sub"),
+                FootNote = Localizer.Get("motion_pick_footnote"),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("motion_pick_confirm"),
+                CancelLabel = Localizer.Get("motion_pick_cancel"),
+                LogTag = "[御前会议]",
+                OnConfirm = ids =>
                 {
-                    Title = Localizer.Get("motion_pick_title"),
-                    HeadLine = Localizer.Get("motion_pick_head"),
-                    SubLine = Localizer.Get("motion_pick_sub"),
-                    FootNote = Localizer.Get("motion_pick_footnote"),
-                    Items = items,
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("motion_pick_confirm"),
-                    CancelLabel = Localizer.Get("motion_pick_cancel"),
-                    LogTag = "[御前会议]",
-                    OnConfirm = ids =>
-                    {
-                        // 只置位、不弹窗：下一级由下一帧的 ProcessPending 推进（一帧只弹一屏）
-                        _showing = false;
-                        var m = ClanMotionRegistry.Find(ids != null && ids.Count > 0 ? ids[0] : null);
-                        if (m != null && m.IsPending)
-                        {
-                            _motion = m;
-                            _stage = 1;
-                        }
-                        else Reset();
-                    },
-                    OnCancel = Reset,
-                });
-                return;
-            }
-
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("motion_pick_title"), Localizer.Get("motion_pick_head"),
-                items.Select(it => new InquiryElement(it.Id, it.Title, null, it.Enabled, it.Detail)).ToList(),
-                true, 1, 1,
-                Localizer.Get("motion_pick_confirm"), Localizer.Get("motion_pick_cancel"),
-                (List<InquiryElement> sel) =>
-                {
+                    // 只置位、不弹窗：下一级由下一帧的 ProcessPending 推进（一帧只弹一屏）
                     _showing = false;
-                    var m = ClanMotionRegistry.Find(sel != null && sel.Count > 0 ? sel[0].Identifier as string : null);
-                    if (m != null && m.IsPending) { _motion = m; _stage = 1; }
+                    var m = ClanMotionRegistry.Find(ids != null && ids.Count > 0 ? ids[0] : null);
+                    if (m != null && m.IsPending)
+                    {
+                        _motion = m;
+                        _stage = 1;
+                    }
                     else Reset();
                 },
-                (List<InquiryElement> sel) => { Reset(); },
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+                OnCancel = Reset,
+            });
+            return;
         }
 
         // ══════════════════════════════════════════════════════════════════
@@ -205,50 +185,29 @@ namespace CalradiaRoundtable.UI
                     Localizer.Get("motion_reject_detail")),
             };
 
-            if (M2Ui.Enabled)
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Get("motion_action_title"),
-                    HeadLine = DescribeMotion(_motion),
-                    SubLine = Localizer.Get("motion_action_sub"),
-                    FootNote = Localizer.Get("motion_action_footnote", ClanFoundationEngine.SourceSupportGold),
-                    Items = items,
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("motion_action_confirm"),
-                    CancelLabel = Localizer.Get("motion_action_cancel"),
-                    LogTag = "[御前会议]",
-                    OnConfirm = ids =>
-                    {
-                        _showing = false;
-                        string id = ids != null && ids.Count > 0 ? ids[0] : null;
-                        // 带了地 ⇒ 先问「准不准拆」（第 2 级）；没带地 ⇒ 直接进钱轨选地（第 3 级）
-                        if (id == "approve") { _action = "approve"; _stage = hasOffer ? 2 : 3; }
-                        else if (id == "reject") DecideReject(kingdom);
-                        else Reset();
-                    },
-                    OnCancel = Reset,
-                });
-                return;
-            }
-
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("motion_action_title"), DescribeMotion(_motion),
-                items.Select(it => new InquiryElement(it.Id, it.Title, null, it.Enabled, it.Detail)).ToList(),
-                true, 1, 1,
-                Localizer.Get("motion_action_confirm"), Localizer.Get("motion_action_cancel"),
-                (List<InquiryElement> sel) =>
+                Title = Localizer.Get("motion_action_title"),
+                HeadLine = DescribeMotion(_motion),
+                SubLine = Localizer.Get("motion_action_sub"),
+                FootNote = Localizer.Get("motion_action_footnote", ClanFoundationEngine.SourceSupportGold),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("motion_action_confirm"),
+                CancelLabel = Localizer.Get("motion_action_cancel"),
+                LogTag = "[御前会议]",
+                OnConfirm = ids =>
                 {
                     _showing = false;
-                    string id = sel != null && sel.Count > 0 ? sel[0].Identifier as string : null;
+                    string id = ids != null && ids.Count > 0 ? ids[0] : null;
+                    // 带了地 ⇒ 先问「准不准拆」（第 2 级）；没带地 ⇒ 直接进钱轨选地（第 3 级）
                     if (id == "approve") { _action = "approve"; _stage = hasOffer ? 2 : 3; }
                     else if (id == "reject") DecideReject(kingdom);
                     else Reset();
                 },
-                (List<InquiryElement> sel) => { Reset(); },
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+                OnCancel = Reset,
+            });
+            return;
         }
 
         // ══════════════════════════════════════════════════════════════════
@@ -297,54 +256,32 @@ namespace CalradiaRoundtable.UI
                         : Localizer.Get("motion_approve_poor", srcName, ClanFoundationEngine.SourceSupportGold)),
             };
 
-            if (M2Ui.Enabled)
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Get("motion_split_title"),
-                    HeadLine = Localizer.Get("motion_split_head", offeredName, ClanFoundationEngine.SourceSupportGold),
-                    SubLine = Localizer.Get("motion_split_sub"),
-                    FootNote = Localizer.Get("motion_split_footnote"),
-                    Items = items,
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("motion_split_confirm"),
-                    CancelLabel = Localizer.Get("motion_action_cancel"),
-                    LogTag = "[御前会议]",
-                    OnConfirm = ids =>
-                    {
-                        _showing = false;
-                        string id = ids != null && ids.Count > 0 ? ids[0] : null;
-                        if (id == "split_yes")
-                        {
-                            // 地轨：封地就是家主提议的那块，主家出地、不出钱
-                            DecideApprove(kingdom, _motion.OfferedSettlementId, false);
-                        }
-                        else if (id == "split_no") { _stage = 3; }   // 转钱轨：下一屏由君主选地
-                        else Reset();
-                    },
-                    OnCancel = Reset,
-                });
-                return;
-            }
-
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("motion_split_title"),
-                Localizer.Get("motion_split_head", offeredName, ClanFoundationEngine.SourceSupportGold),
-                items.Select(it => new InquiryElement(it.Id, it.Title, null, it.Enabled, it.Detail)).ToList(),
-                true, 1, 1,
-                Localizer.Get("motion_split_confirm"), Localizer.Get("motion_action_cancel"),
-                (List<InquiryElement> sel) =>
+                Title = Localizer.Get("motion_split_title"),
+                HeadLine = Localizer.Get("motion_split_head", offeredName, ClanFoundationEngine.SourceSupportGold),
+                SubLine = Localizer.Get("motion_split_sub"),
+                FootNote = Localizer.Get("motion_split_footnote"),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("motion_split_confirm"),
+                CancelLabel = Localizer.Get("motion_action_cancel"),
+                LogTag = "[御前会议]",
+                OnConfirm = ids =>
                 {
                     _showing = false;
-                    string id = sel != null && sel.Count > 0 ? sel[0].Identifier as string : null;
-                    if (id == "split_yes") DecideApprove(kingdom, _motion.OfferedSettlementId, false);
-                    else if (id == "split_no") { _stage = 3; }
+                    string id = ids != null && ids.Count > 0 ? ids[0] : null;
+                    if (id == "split_yes")
+                    {
+                        // 地轨：封地就是家主提议的那块，主家出地、不出钱
+                        DecideApprove(kingdom, _motion.OfferedSettlementId, false);
+                    }
+                    else if (id == "split_no") { _stage = 3; }   // 转钱轨：下一屏由君主选地
                     else Reset();
                 },
-                (List<InquiryElement> sel) => { Reset(); },
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+                OnCancel = Reset,
+            });
+            return;
         }
 
         // ══════════════════════════════════════════════════════════════════
@@ -385,43 +322,25 @@ namespace CalradiaRoundtable.UI
                 true, null,
                 Localizer.Get("motion_fief_row_detail", s.Name?.ToString() ?? "?"))).ToList();
 
-            if (M2Ui.Enabled)
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Get("motion_fief_title"),
-                    HeadLine = Localizer.Get("motion_fief_head"),
-                    SubLine = Localizer.Get("motion_fief_sub"),
-                    FootNote = Localizer.Get("motion_fief_footnote", ClanFoundationEngine.SourceSupportGold),
-                    Items = items,
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("motion_fief_confirm"),
-                    CancelLabel = Localizer.Get("motion_action_cancel"),
-                    LogTag = "[御前会议]",
-                    OnConfirm = ids =>
-                    {
-                        _showing = false;
-                        DecideApprove(kingdom, ids != null && ids.Count > 0 ? ids[0] : null, true);
-                    },
-                    OnCancel = Reset,
-                });
-                return;
-            }
-
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("motion_fief_title"), Localizer.Get("motion_fief_head"),
-                items.Select(it => new InquiryElement(it.Id, it.Title, null, it.Enabled, it.Detail)).ToList(),
-                true, 1, 1,
-                Localizer.Get("motion_fief_confirm"), Localizer.Get("motion_action_cancel"),
-                (List<InquiryElement> sel) =>
+                Title = Localizer.Get("motion_fief_title"),
+                HeadLine = Localizer.Get("motion_fief_head"),
+                SubLine = Localizer.Get("motion_fief_sub"),
+                FootNote = Localizer.Get("motion_fief_footnote", ClanFoundationEngine.SourceSupportGold),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("motion_fief_confirm"),
+                CancelLabel = Localizer.Get("motion_action_cancel"),
+                LogTag = "[御前会议]",
+                OnConfirm = ids =>
                 {
                     _showing = false;
-                    DecideApprove(kingdom, sel != null && sel.Count > 0 ? sel[0].Identifier as string : null, true);
+                    DecideApprove(kingdom, ids != null && ids.Count > 0 ? ids[0] : null, true);
                 },
-                (List<InquiryElement> sel) => { Reset(); },
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+                OnCancel = Reset,
+            });
+            return;
         }
 
         // ══════════════════════════════════════════════════════════════════

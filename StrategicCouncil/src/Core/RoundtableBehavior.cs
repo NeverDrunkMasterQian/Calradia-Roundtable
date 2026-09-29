@@ -701,56 +701,13 @@ namespace CalradiaRoundtable.Core
                     {
                         if (auction.Finalized) continue;
 
-                        // 变更案 v1.4.0：开关打开时改走「六段状态机」（默认关闭，旧轨一行未删）
-                        if (FiefAuctionEngine.V2Enabled)
-                        {
-                            FiefAuctionEngine.TickAuctionV2(kingdom, state, auction, today);
-                            continue;
-                        }
-
-                        if (today < auction.AuctionStartDay) continue;          // 尚未到分封圆桌日
-
-                        // 第一步：召开分封圆桌，决定处置方式（免费分封 / 拍卖 / 君主留下）
-                        if (!auction.GrantDecided)
-                        {
-                            if (RoundtableEngine.IsPlayerRuler(kingdom))
-                                UiPort.RequestFiefGrant(kingdom, state, auction);   // 玩家君主：交给玩家拍板
-                            else
-                                FiefAuctionEngine.DecideGrantMode(kingdom, state, auction);
-                            continue;   // 决策当日先不推进后续，等玩家选完或下一天
-                        }
-
-                        // 君主留下：过了持有期后进入"可申领"状态
-                        if (auction.GrantMode == FiefGrantMode.KeepByRuler)
-                        {
-                            if (!auction.RequestHandled && FiefAuctionEngine.IsRequestOpen(auction))
-                            {
-                                // 玩家是该国封臣时**先问玩家**——申领的决定权交还玩家，
-                                // 玩家放弃（或压根不是该国的人）才轮到 AI 封臣去争。
-                                // ⚠️ 雇佣军基线（2026-09-21 · 《两级体系》§3.8 第 5 处）：改走单一判据。
-                                //    关态 IsPlayerProposer 与旧写法逐字等价 ⇒ 关态行为一行不变。
-                                bool playerIsVassal = !RoundtableEngine.IsPlayerRuler(kingdom)
-                                                      && RoundtableEngine.IsPlayerProposer(kingdom);
-
-                                // 玩家参与角逐与利益交换；不是该国封臣则由 AI 自行角逐
-                                if (playerIsVassal && !auction.PlayerRequestAsked)
-                                    UiPort.RequestFiefContest(kingdom, state, auction);
-                                else
-                                    FiefAuctionEngine.ResolveContest(kingdom, state, auction);
-                            }
-                            continue;
-                        }
-
-                        if (today >= auction.AuctionEndDay)
-                        {
-                            FiefAuctionEngine.FinalizeAuction(kingdom, state, auction);
-                            continue;
-                        }
-
-                        // 拍卖进行中：AI 每日出价；玩家可参与时也通知一次（不代玩家出价）
-                        AuctionAI.RunBidding(kingdom, state, auction);
-                        if (!auction.PlayerNotified)
-                            UiPort.NotifyFiefAuction(kingdom, state, auction);
+                        // **2026-09-29 转正（统一）**：分封角逐只走 V2「六段状态机」——
+                        // 原 v1.4.0 之前那套"每日本轮出价 → 到期货款结算 → 当场落槌"的旧状态机
+                        // （含分封圆桌 decision、`KeepByRuler` 申领期、`AuctionAI.RunBidding` 每日出价、
+                        //  `UiPort.NotifyFiefAuction`）已**整段删除**，开关 `V2Enabled` 一并移除。
+                        // ⚠️ 保留的是 V2 真正复用的件：`DecideGrantMode` / `ApplyGrantMode` / `ResolveContest` /
+                        //    `StartContest` / `Expedite` / `FinalizeAuction` / `GrantFree`（它们仍在 V2 路径里被调用）。
+                        FiefAuctionEngine.TickAuctionV2(kingdom, state, auction, today);
                     }
                 }
 

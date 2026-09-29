@@ -69,18 +69,12 @@ namespace CalradiaRoundtable.Core.Settings
         [SettingPropertyGroup("{=crt_grp_general}通用", GroupOrder = 0)]
         public bool ModEnabled { get; set; } = true;
 
-        /// <summary>
-        /// **派系立场体系**总开关（**2026-09-27** · 默认**关** ＝ 既有行为）。
-        ///
-        /// 开：派系按三轴立场（政治 / 军事 / 经济）聚拢成员，并把立场**兑现**到各政治系统
-        /// （决议加成按"立场 vs 草案方向"的一致度、训示由立场驱动…）；关：一切照旧（同派一律 ×`FactionBonus`）。
-        /// ⇒ **双轨并行**，与在制的 v1.3.0 / v1.4.0 / v1.5.0 三条同规；**关态零新增**（不推导、不读立场、不写新日志）。
-        /// ⚠️ 例外：**派系抖动治理（入退门槛与判定频率）不受本开关控制**——那是缺陷修复，不是新功能（见 CHANGELOG 2026-09-27）。
-        /// </summary>
-        [SettingPropertyBool("{=crt_set_faction_stance}派系立场体系", Order = 40, RequireRestart = false,
-            HintText = "{=crt_hint_faction_stance}开启后：派系按政治/军事/经济三轴立场聚拢成员，并在决议中按立场一致度加成（一致 ×1.5、中性 ×1.3、相悖 ×0.6）。关闭＝沿用旧行为（同派一律 ×1.3）。")]
-        [SettingPropertyGroup("{=crt_grp_general}通用", GroupOrder = 0)]
-        public bool FactionStanceEnabled { get; set; } = false;
+        // ⚠️ **2026-09-29 转正（已删项）**：「派系立场体系」`FactionStanceEnabled` 开关已移除 ——
+        //   派系按三轴立场（政治/军事/经济）聚拢成员，并把立场**兑现**到各政治系统
+        //   （决议加成按"立场 vs 草案方向"的一致度、训示由立场驱动、纪律与标签常显…）
+        //   ⇒ **常开**；原"关态一切照旧（同派一律 ×1.3）"的旧路已删。
+        //   EN/CNs 的 `crt_set_/crt_hint_faction_stance` 键同步删除。
+        //   ⚠️ **派系抖动治理（入退门槛与判定频率）本来就不受本开关控制**（缺陷修复，非新功能）。
 
         /// <summary>MOD 语言下拉的选项值；顺序即下拉顺序，索引 0 为默认。</summary>
         public const string LanguageZh = "简体中文";
@@ -125,15 +119,12 @@ namespace CalradiaRoundtable.Core.Settings
         [SettingPropertyGroup("{=crt_grp_general}通用", GroupOrder = 0)]
         public bool EnableGovernment { get; set; } = true;
 
-        /// <summary>
-        /// 「新版自绘界面」开关（2026-09-12 全套 UI 重建）。
-        /// 开启：御前会议议事单等界面走 MOD 自绘的 Gauntlet 界面（单屏不滚动、层级统一）；
-        /// 关闭：回退原生问询弹窗（旧版观感）——**仅用于对照排查，不作为长期选项**。
-        /// </summary>
-        [SettingPropertyBool("{=crt_set_m2_ui}新版自绘界面", Order = 6, RequireRestart = false,
-            HintText = "{=crt_hint_m2_ui}开启后，御前会议议事单等界面改用 MOD 自绘界面（单屏显示、不滚动）；关闭则回退原生弹窗（旧版观感）。若自绘界面出现异常，可用它一键对照，无需重装模组。")]
-        [SettingPropertyGroup("{=crt_grp_general}通用", GroupOrder = 0)]
-        public bool M2UiEnabled { get; set; } = true;
+        // ⚠️ **2026-09-29 转正（已删项）**：「新版自绘界面」`M2UiEnabled` 开关已移除 ——
+        //   全套界面**一律**走 MOD 自绘的 Gauntlet 屏（单屏不滚动、层级统一），
+        //   原"关掉即回退原生弹窗"的 31 处兜底代码（15 个 UI 文件）已**全部删除**；
+        //   `UI/Gauntlet/M2Ui.cs`（开关类）与 EN/CNs 的 `crt_set_/crt_hint_m2_ui` 键同步删除。
+        //   ⚠️ 代价要说清：自绘屏是**唯一**路径了，出异常时没有"一键切回原生"的安全网
+        //      （这是用户 2026-09-29 明确拍板的取舍："原生界面删了吧"）。
 
         [SettingPropertyInteger("{=crt_set_peace_interval}和平期议会间隔（年）", 1, 5, "F0", Order = 3, RequireRestart = false,
             HintText = "{=crt_hint_peace_interval}圆桌会议由战况驱动（宣战或被宣战后召开）。此值用于兜底：长期没有战事时，每隔这么多年仍召开一次常设会议，以免战略长期无法调整。常设会议只定决议方向，不会自动宣战——打不打始终由你或外交决定。")]
@@ -226,41 +217,16 @@ namespace CalradiaRoundtable.Core.Settings
         [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
         public int NationalFitInfluence { get; set; } = 200;
 
-        /// <summary>
-        /// 「决策模块（实验）」（变更案 v1.3.0）：让协防批准与「荣誉型」判定改走统一的决策模块，
-        /// 从而**随性格分化**——超我（荣誉/仁慈/慷慨）主导者更重道义，自我（算计）主导者更精算。
-        ///
-        /// 为什么需要它：旧实现里协防批准写死 `rel >= -20`，所有 AI 君主共用同一条线，
-        /// 仁君与暴君在协防上表现**完全一致**——这正是反馈中「国家行为没有区别」的成因之一。
-        ///
-        /// **默认关闭**（代码规范 §九：新增设置项的默认值必须保持既有行为）。
-        /// 测试时请手动开启，并对照各王国的协防批准率：预期离散度上升、且与君主性格相关。
-        /// 开关**只影响这两处有行为变化的判定**；家族提案/国情倾向等处的收拢是等价重构，与本开关无关。
-        /// </summary>
-        [SettingPropertyBool("{=crt_set_decision_module}决策模块（实验）", Order = 14, RequireRestart = false,
-            HintText = "{=crt_hint_decision_module}开启后，协防批准与「荣誉型」判定改走统一的决策模块：AI 会按家族性格区别对待（重道义者更愿驰援、精算计者更会算账），不再所有王国共用同一条写死的线。关闭＝保持既有行为（默认关闭，便于对照）。")]
-        [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
-        public bool DecisionModuleEnabled { get; set; } = false;
+        // ⚠️ **2026-09-28 转正（已删项）**：「决策模块（实验）」`DecisionModuleEnabled` 开关已移除 ——
+        //   协防批准与「荣誉型」判定**一律**走统一决策模块（随家族性格分化），
+        //   原"关态＝所有 AI 君主共用同一条写死的线"的旧轨已删。EN/CNs 的
+        //   `crt_set_/crt_hint_decision_module` 键同步删除。
 
-        /// <summary>
-        /// 五特质性格画像（变更案 v1.5.0，双轨并行 · 实验轨）。
-        ///
-        /// **默认关闭**（代码规范 §九：新增设置项的默认值必须保持既有行为）。
-        ///
-        /// 开启＝**领主决策线整体**改走"五特质直算"——族性诊断／家族提案／各家族支持度／
-        ///   荣誉型判定／参拍意愿／协防立场，全部改用 5 维五特质画像；
-        /// 关闭＝既有行为（3 维），且与本次改动前**逐行一致**。
-        ///
-        /// 与「决策模块」开关的关系：本开关开启时，领主决策线一律走五维决策模块，
-        ///   该开关对领主决策线不再额外生效（它仍管的只是它自己那两处）。
-        ///
-        /// **国情线两态都保持原样**：国情指数、国情契合、国情倾向、对国政的基线满意度，
-        ///   以及各家族支持度里"国情契合度"那一层，全部照旧。
-        /// </summary>
-        [SettingPropertyBool("{=crt_set_trait_profile}五特质性格画像（实验）", Order = 18, RequireRestart = false,
-            HintText = "{=crt_hint_trait_profile}开启后，领主决策改用「勇武／算计／荣誉／仁慈／慷慨」五项特质直算，不再把它们压成三维：不同性格的家族从此在提案、支持度、荣誉、参拍与协防判定上真正分开（此前仁慈／荣誉／慷慨会被平均掉，性格迥异的家族行为雷同）。本开关开启时，「决策模块（实验）」对领主决策线不再额外生效（两者同开＝仍只走五维）；国情相关计算在本开关的两种状态下都不变。关闭＝保持既有行为（默认关闭，便于对照）。")]
-        [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
-        public bool TraitProfileEnabled { get; set; } = false;
+        // ⚠️ **2026-09-28 转正（已删项）**：「五特质性格画像（实验）」`TraitProfileEnabled` 开关已移除 ——
+        //   领主决策线**整体**改走"五特质直算"（族性诊断／家族提案／各家族支持度／荣誉型判定／
+        //   参拍意愿／协防立场，全部 5 维），原 3 维旧轨与"三维对照"日志项**一并删除**。
+        //   **国情线保持原样**（国情指数／契合／倾向／基线满意度仍按原口径，不受本次转正影响）。
+        //   EN/CNs 的 `crt_set_/crt_hint_trait_profile` 键同步删除。
 
         [SettingPropertyBool("{=crt_set_gold_substitute}允许用钱替代影响力", Order = 6, RequireRestart = false,
             HintText = "{=crt_hint_gold_substitute}开启后，远征可将 50%、大远征可将 100% 的影响力代价改用第纳尔支付；骚扰与袭击不可替代。关闭则一律只收影响力。")]
@@ -292,37 +258,28 @@ namespace CalradiaRoundtable.Core.Settings
         [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
         public bool CouncilCutsceneEnabled { get; set; } = true;
 
-        [SettingPropertyBool("{=crt_set_fief_auction_v2}分封角逐重构（实验）", Order = 15, RequireRestart = false,
-            HintText = "{=crt_hint_fief_auction_v2}开启后，分封拍卖改走「桌上密封出价 + 桌下双向收买/私盟让位 + 君主决断」的新流程：各家按家族资金的 10% 各写各的报价（不再互相覆盖），中标款进君主口袋（不再蒸发），盟约与派系在桌下真的能换来让位。关闭＝保持既有行为（默认关闭，便于对照）。")]
-        [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
-        public bool FiefAuctionV2Enabled { get; set; } = false;
+        // ⚠️ **2026-09-29 转正（已删项）**：「分封角逐重构（实验）」`FiefAuctionV2Enabled` 开关已移除 ——
+        //   分封拍卖**一律**走「桌上密封出价 + 桌下双向收买/私盟让位 + 君主决断」：
+        //   各家按家族资金的 `FiefBidWealthPercent`（默认 10%）各写各的报价（互不覆盖），
+        //   中标款进君主口袋（不再蒸发），盟约与派系在桌下真的能换来让位。
+        //   原"每日公开出价 + 最高价制"的 V1 旧实现已整段删除；EN/CNs 的
+        //   `crt_set_/crt_hint_fief_auction_v2` 键同步删除（下方两个子项的参数**保留**，
+        //   它们从"仅开关开启时生效"变为**始终生效**，提示文案同步去掉那句限定）。
 
         [SettingPropertyInteger("{=crt_set_fief_bid_wealth}密封出价占家族资金（%）", 1, 50, "F0", Order = 16, RequireRestart = false,
-            HintText = "{=crt_hint_fief_bid_wealth}仅「分封角逐重构」开启时生效。密封出价＝家族资金 × 该比例（默认 10，即一成家底），各家各写各的、互不覆盖。调高＝出价更贵、城池更易流向富家。")]
+            HintText = "{=crt_hint_fief_bid_wealth}密封出价＝家族资金 × 该比例（默认 10，即一成家底），各家各写各的、互不覆盖。调高＝出价更贵、城池更易流向富家。")]
         [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
         public int FiefBidWealthPercent { get; set; } = 10;
 
         [SettingPropertyInteger("{=crt_set_fief_bid_min}参拍资格线（第纳尔）", 0, 1000000, "F0", Order = 17, RequireRestart = false,
-            HintText = "{=crt_hint_fief_bid_min}仅「分封角逐重构」开启时生效。绝对金额线，0＝不设线（人人可参拍）。自有出价（资金×一成）够不着这条线时：不愿背债的（荣誉型）弃权，愿背债的申请军功贷款把出价补到线上。此处必须是绝对金额——若写成「资金的百分比」会退化成常量比较（出价本身就是资金的一成），与贫富无关。建议实测本国各家族资金分布后再填。")]
+            HintText = "{=crt_hint_fief_bid_min}绝对金额线，0＝不设线（人人可参拍）。自有出价（资金×一成）够不着这条线时：不愿背债的（荣誉型）弃权，愿背债的申请军功贷款把出价补到线上。此处必须是绝对金额——若写成「资金的百分比」会退化成常量比较（出价本身就是资金的一成），与贫富无关。建议实测本国各家族资金分布后再填。")]
         [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
         public int FiefBidMinGold { get; set; } = 0;
 
-        /// <summary>
-        /// 「立族（新家族成立）」（变更案 2026-09-20 · 对外 v1.6.0）：**总开关**。
-        ///
-        /// **默认关闭**（代码规范 §九：新增设置项的默认值必须保持既有行为）。
-        ///
-        /// 开启＝御前会议议事单新增「立族」议题：让王国多出一个**原生 2 级家族**、
-        ///   给它划拨一块封地，此后它像别的家族一样参与政治生活（投票 / 结派 / 参拍，§4.5）。
-        /// 关闭＝既有行为，且与本变更前**逐行一致**（口径 8）。
-        ///
-        /// ⚠️ 本开关是本变更**全部新轨的总闸**，不是"立族议题"专属的功能开关。
-        ///   P1 阶段先只接一处：提案资格收口 <see cref="RoundtableEngine.IsPlayerProposer"/>。
-        ///   后续步骤（P2 议题准入 / P3 统一装配 / P4 持久化）逐个挂到它之后。
-        /// </summary>
-        [SettingPropertyBool("{=crt_set_clan_foundation}立族（实验）", Order = 19, RequireRestart = false,
-            HintText = "{=crt_hint_clan_foundation}开启后，御前会议可提出「立族」议题：在王国中成立一个新家族并划拨一块封地，新家族此后像其它家族一样参与投票、结派与参拍；同时提案资格收口为「君主或封臣、且非雇佣军」的单一判定（此前雇佣军被误判为可提案）。关闭＝保持既有行为（默认关闭，便于对照）。")]
-        [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
-        public bool ClanFoundationEnabled { get; set; } = false;
+        // ⚠️ **2026-09-28 转正（已删项）**：「立族（实验）」`ClanFoundationEnabled` 开关已移除 ——
+        //   立族轨（立族议题／家族会议／两级会议体系／定制 NPC）经实机验证通过 ⇒ **常开**，
+        //   MCM 不再提供该开关；原"关态零新增"守卫与两条旧路（`PrivyCouncilUI` 旧政治议程块、
+        //   `IsPlayerProposer` 旧口径）已一并删除。EN/CNs 的 `crt_set_/crt_hint_clan_foundation` 键同步删除。
+        //   （MCM 设置按**属性名**扁平存储 ⇒ 删项不会影响其它设置；旧 `crt_settings.txt` 里那一行成为无效残留，无害。）
     }
 }

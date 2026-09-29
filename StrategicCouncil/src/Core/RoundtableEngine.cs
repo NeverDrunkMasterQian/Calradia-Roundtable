@@ -161,9 +161,8 @@ namespace CalradiaRoundtable.Core
         /// 它**没有排除雇佣军**——而雇佣军家族同样满足"族属该王国"，于是雇佣军玩家被当成了
         /// 可以提案的封臣。收口成单一入口后，口径只有一处，不会再各写各的。
         ///
-        /// **挂总开关**（口径 8：关态逐行一致）：<see cref="RoundtableSettings.ClanFoundationEnabled"/>
-        /// 关闭时本方法**逐字等价**于旧的散落判定（雇佣军仍按封臣算），故既有行为一行不变；
-        /// 开启后才追加雇佣军排除。
+        /// **2026-09-28 转正**：本判定已是**唯一口径**——雇佣军**没有**提案资格。
+        /// （原写法"挂总开关、关态逐字同旧口径"随立族轨转正一并删除；旧的散落判定不再存在。）
         /// </summary>
         public static bool IsPlayerProposer(Kingdom kingdom)
         {
@@ -173,10 +172,8 @@ namespace CalradiaRoundtable.Core
 
             bool eligible = IsPlayerRuler(kingdom) || pc.Kingdom == kingdom;
 
-            if (RoundtableSettings.Instance?.ClanFoundationEnabled == true)
-                return eligible && !pc.IsUnderMercenaryService;   // 开：雇佣军无提案资格
-
-            return eligible;                                       // 关：逐字同旧口径
+            // 2026-09-28 转正：唯一口径——雇佣军无提案资格（旧口径的"关态分支"已删）
+            return eligible && !pc.IsUnderMercenaryService;
         }
 
 

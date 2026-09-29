@@ -70,6 +70,15 @@ namespace CalradiaRoundtable.Core.Save
             // P3a / P3b 新增：待批动议与立族记录（两者的成员名单都是已注册的 List<string>）
             ConstructContainerDefinition(typeof(List<ClanMotionRecord>));
             ConstructContainerDefinition(typeof(List<ClanFoundationRecord>));
+            // ⚠️⚠️ **2026-09-28 存档报错「无法创建存档数据」的真因（已修）** ⚠️⚠️
+            //   `RoundtableSaveState.WarObjectives` 是 **`List<WarObjective>`**，而本方法**漏了它的容器定义**
+            //   ⇒ 存档系统构造该容器时找不到定义 ⇒ **创建存档直接失败**（用户实机报错）✗✗
+            // ⚠️ 教训（与本节开头那条注释同源）：**加一个新的 saveable 类时，"注册类"和"注册它的容器"是两件事**——
+            //   上面的 `AddClassDefinition(typeof(WarObjective), 12, null)` 只保证"类型认识"，
+            //   真正进存档的是**容器的实例**（`List<WarObjective>`），漏了它一样存不了。
+            //   ⇒ 本批顺带加了 `_audit_save.ps1`：**机械核对"每个 SaveableProperty 属性用到的容器都已注册"**，
+            //     把这类漏项从"靠人记"改成"靠脚本查"。
+            ConstructContainerDefinition(typeof(List<WarObjective>));
         }
     }
 }

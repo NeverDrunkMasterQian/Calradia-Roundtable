@@ -102,46 +102,25 @@ namespace CalradiaRoundtable.Core
             Notify(message);
         }
 
-        /// <summary>
-        /// 决策模块开关状态通报（**每次运行只写一次**）。
-        /// 存在理由（2026-09-15 实测教训）：新轨此前**零埋点**——日志里搜不到任何痕迹，
-        /// 于是"开关到底开没开、新轨有没有在跑"无法从日志取证，实机对照整轮作废。
-        /// 这条一次性的开场行是"能不能验收"的前提，**不得为省一行日志而删**。
-        /// </summary>
-        private static bool _decisionSwitchLogged;
-
-        public static void LogDecisionModuleSwitchOnce()
-        {
-            if (_decisionSwitchLogged) return;
-            _decisionSwitchLogged = true;
-
-            bool on = RoundtableSettings.Instance?.DecisionModuleEnabled == true;
-            Log(on
-                ? "[决策模块] 开关=启用｜协防批准与荣誉判定走新轨：门槛随君主性格浮动（逐条依据见 [决策·协防] / [决策·荣誉]）"
-                : "[决策模块] 开关=停用｜协防批准与荣誉判定走旧轨：全部 AI 君主共用同一门槛，不随性格变化");
-        }
+        // ⚠️ **2026-09-28 转正（已删项）**：原「决策模块开关状态通报」`LogDecisionModuleSwitchOnce`
+        //   与 `_decisionSwitchLogged` **已删**——v1.3.0「决策模块（实验）」开关本身已移除（常开），
+        //   "开关到底开没开"这个问题不再存在，故这条一次性开场行也随之消失。
+        //   ⚠️ 但**"逐条依据行"必须留着**（`[决策·协防]` / `[决策·荣誉]`）：开关没了≠不用取证，
+        //      判定依据仍是事后唯一可核对的痕迹（2026-09-15 的教训只改了适用对象，没有失效）。
 
         /// <summary>
         /// 五特质画像开关状态通报（**每次运行只写一次**，变更案 v1.5.0）。
         ///
-        /// 与 <see cref="LogDecisionModuleSwitchOnce"/> 同源：一个开关若在日志里不留痕，
+        /// 与（原）决策模块开关通报同源：一个开关若在日志里不留痕，
         /// "开了没开、新轨有没有在跑"就无法取证，实机对照整轮作废（2026-09-15 教训）。
         /// 本行是五维画像验收（变更案 §七）的前提，**不得为省一行日志而删**。
         ///
         /// 注意：本行在**两种状态下都会写**，因此"关开关须与改前逐行一致"的对照，
         /// 应以**排除本行**为准（变更案 §7.1）。
         /// </summary>
-        private static bool _traitProfileSwitchLogged;
-
-        public static void LogTraitProfileSwitchOnce()
-        {
-            if (_traitProfileSwitchLogged) return;
-            _traitProfileSwitchLogged = true;
-
-            bool on = RoundtableSettings.Instance?.TraitProfileEnabled == true;
-            Log(on
-                ? "[性格画像] 五维开关=启用｜领主决策线走五维轨：提案/支持度/荣誉/参拍/协防按「勇武·算计·荣誉·仁慈·慷慨」五项直算，不再三合一取平均（逐条依据见 [族性] / [决策·荣誉] / [决策·参拍] / [决策·协防]）"
-                : "[性格画像] 五维开关=停用｜领主决策线走三维旧轨：仁慈/荣誉/慷慨被平均为「超我」，三者分布不同的家族仍会判成同一档");
-        }
+        // ⚠️ **2026-09-28 转正（已删项）**：`LogTraitProfileSwitchOnce` 与 `_traitProfileSwitchLogged`
+        //   **已删**——v1.5.0「五特质画像（实验）」开关本身已移除（常开），"开关开没开"不再存在。
+        //   ⚠️ 但 `[族性]`（画像唯一数 / 权重样本）与 `[决策·荣誉]` / `[决策·参拍]` / `[决策·协防]`
+        //      这些**逐条依据行必须留着**：开关没了 ≠ 不用取证，它们仍是事后唯一可核对的痕迹。
     }
 }

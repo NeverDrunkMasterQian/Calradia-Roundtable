@@ -120,56 +120,25 @@ namespace CalradiaRoundtable.UI
 
             string headLine = ClanMeetingEngine.DescribeClanStatus(clan);
 
-            if (M2Ui.Enabled)
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                M2ChoiceScreen.Request(new M2ChoiceRequest
+                Title = Localizer.Get("clan_meeting_title"),
+                HeadLine = headLine,
+                SubLine = Localizer.Get("clan_meeting_hint"),
+                FootNote = Localizer.Get("clan_meeting_footnote"),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("clan_meeting_confirm"),
+                CancelLabel = Localizer.Get("clan_meeting_cancel"),
+                LogTag = "[家族会议]",
+                OnConfirm = ids =>
                 {
-                    Title = Localizer.Get("clan_meeting_title"),
-                    HeadLine = headLine,
-                    SubLine = Localizer.Get("clan_meeting_hint"),
-                    FootNote = Localizer.Get("clan_meeting_footnote"),
-                    Items = items,
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("clan_meeting_confirm"),
-                    CancelLabel = Localizer.Get("clan_meeting_cancel"),
-                    LogTag = "[家族会议]",
-                    OnConfirm = ids =>
-                    {
-                        Reset();
-                        if (ids != null && ids.Count > 0) Route(kingdom, ids[0]);
-                    },
-                    OnCancel = Reset,
-                });
-                return;
-            }
-
-            // —— 原生兜底（MCM「新版自绘界面」关闭时走这条，与其余界面同规）——
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("clan_meeting_title"),
-                headLine,
-                items.Select(it => new InquiryElement(it.Id, it.Title, null, it.Enabled, it.Detail)).ToList(),
-                true, 1, 1,
-                Localizer.Get("clan_meeting_confirm"), Localizer.Get("clan_meeting_cancel"),
-                (List<InquiryElement> sel) =>
-                {
-                    try
-                    {
-                        if (sel != null && sel.Count > 0) Route(kingdom, sel[0].Identifier as string);
-                    }
-                    catch (Exception ex)
-                    {
-                        RoundtableDiagnostics.LogError(
-                            $"[家族会议] 议题跳转异常：{ex.GetType().Name}: {ex.Message}");
-                    }
-                    finally
-                    {
-                        Reset();
-                    }
+                    Reset();
+                    if (ids != null && ids.Count > 0) Route(kingdom, ids[0]);
                 },
-                (List<InquiryElement> sel) => { Reset(); },
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+                OnCancel = Reset,
+            });
+            return;
         }
 
         /// <summary>
@@ -279,52 +248,21 @@ namespace CalradiaRoundtable.UI
                     Localizer.Get("clan_found_companion_detail", h.Name?.ToString() ?? "?")))
                 .ToList();
 
-            if (M2Ui.Enabled)
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Get("clan_found_pick_title"),
-                    HeadLine = Localizer.Get("clan_found_pick_head"),
-                    SubLine = Localizer.Get("clan_found_pick_sub"),
-                    FootNote = Localizer.Get("clan_found_pick_footnote", ClanFoundationEngine.SourceSupportGold),
-                    Items = items,
-                    MultiSelect = true,          // 指定 N 名（N ≥ 1）
-                    PrimaryLabel = Localizer.Get("clan_found_pick_confirm"),
-                    CancelLabel = Localizer.Get("clan_meeting_cancel"),
-                    LogTag = "[家族会议]",
-                    OnConfirm = ids => RouteFoundFief(clan, ids),
-                    OnCancel = Reset,
-                });
-                return;
-            }
-
-            // 原生兜底（MCM「新版自绘界面」关闭时）
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("clan_found_pick_title"),
-                Localizer.Get("clan_found_pick_head"),
-                items.Select(it => new InquiryElement(it.Id, it.Title, null, it.Enabled, it.Detail)).ToList(),
-                true, 1, companions.Count,
-                Localizer.Get("clan_found_pick_confirm"), Localizer.Get("clan_meeting_cancel"),
-                (List<InquiryElement> sel) =>
-                {
-                    try
-                    {
-                        RouteFoundFief(clan, sel?.Select(x => x.Identifier as string).ToList());
-                    }
-                    catch (Exception ex)
-                    {
-                        RoundtableDiagnostics.LogError(
-                            $"[家族会议] 立族动议异常：{ex.GetType().Name}: {ex.Message}");
-                    }
-                    finally
-                    {
-                        Reset();
-                    }
-                },
-                (List<InquiryElement> sel) => { Reset(); },
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+                Title = Localizer.Get("clan_found_pick_title"),
+                HeadLine = Localizer.Get("clan_found_pick_head"),
+                SubLine = Localizer.Get("clan_found_pick_sub"),
+                FootNote = Localizer.Get("clan_found_pick_footnote", ClanFoundationEngine.SourceSupportGold),
+                Items = items,
+                MultiSelect = true,          // 指定 N 名（N ≥ 1）
+                PrimaryLabel = Localizer.Get("clan_found_pick_confirm"),
+                CancelLabel = Localizer.Get("clan_meeting_cancel"),
+                LogTag = "[家族会议]",
+                OnConfirm = ids => RouteFoundFief(clan, ids),
+                OnCancel = Reset,
+            });
+            return;
         }
 
         /// <summary>
@@ -386,54 +324,25 @@ namespace CalradiaRoundtable.UI
                 true, null,
                 Localizer.Get("clan_found_pay_gold_detail", ClanFoundationEngine.SourceSupportGold)));
 
-            if (M2Ui.Enabled)
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                M2ChoiceScreen.Request(new M2ChoiceRequest
+                Title = Localizer.Get("clan_found_fief_pick_title"),
+                HeadLine = Localizer.Get("clan_found_fief_pick_head", ClanFoundationEngine.SourceSupportGold),
+                SubLine = Localizer.Get("clan_found_fief_pick_sub"),
+                FootNote = Localizer.Get("clan_found_fief_pick_footnote", ClanFoundationEngine.SourceSupportGold),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("clan_found_fief_pick_confirm"),
+                CancelLabel = Localizer.Get("clan_meeting_cancel"),
+                LogTag = "[家族会议]",
+                OnConfirm = ids =>
                 {
-                    Title = Localizer.Get("clan_found_fief_pick_title"),
-                    HeadLine = Localizer.Get("clan_found_fief_pick_head", ClanFoundationEngine.SourceSupportGold),
-                    SubLine = Localizer.Get("clan_found_fief_pick_sub"),
-                    FootNote = Localizer.Get("clan_found_fief_pick_footnote", ClanFoundationEngine.SourceSupportGold),
-                    Items = items,
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("clan_found_fief_pick_confirm"),
-                    CancelLabel = Localizer.Get("clan_meeting_cancel"),
-                    LogTag = "[家族会议]",
-                    OnConfirm = ids =>
-                    {
-                        string id = ids != null && ids.Count > 0 ? ids[0] : null;
-                        CreateFoundMotion(clan, chosenIds, id == PayGoldChoiceId ? "" : id);
-                    },
-                    OnCancel = Reset,
-                });
-                return;
-            }
-
-            // 原生兜底（MCM「新版自绘界面」关闭时）
-            var data = new MultiSelectionInquiryData(
-                Localizer.Get("clan_found_fief_pick_title"),
-                Localizer.Get("clan_found_fief_pick_head", ClanFoundationEngine.SourceSupportGold),
-                items.Select(it => new InquiryElement(it.Id, it.Title, null, it.Enabled, it.Detail)).ToList(),
-                true, 1, 1,
-                Localizer.Get("clan_found_fief_pick_confirm"), Localizer.Get("clan_meeting_cancel"),
-                (List<InquiryElement> sel) =>
-                {
-                    try
-                    {
-                        string id = sel != null && sel.Count > 0 ? sel[0].Identifier as string : null;
-                        CreateFoundMotion(clan, chosenIds, id == PayGoldChoiceId ? "" : id);
-                    }
-                    catch (Exception ex)
-                    {
-                        RoundtableDiagnostics.LogError(
-                            $"[家族会议] 立族动议异常：{ex.GetType().Name}: {ex.Message}");
-                        Reset();
-                    }
+                    string id = ids != null && ids.Count > 0 ? ids[0] : null;
+                    CreateFoundMotion(clan, chosenIds, id == PayGoldChoiceId ? "" : id);
                 },
-                (List<InquiryElement> sel) => { Reset(); },
-                "", false);
-
-            MBInformationManager.ShowMultiSelectionInquiry(data, true, false);
+                OnCancel = Reset,
+            });
+            return;
         }
 
         /// <summary>

@@ -62,39 +62,34 @@ namespace CalradiaRoundtable.UI
             if (fiefs >= FiefAuctionEngine.MaxFiefsForBid)
             {
                 // 纯通知（无需选择）：自绘层里把次按钮隐藏，只留一个「知道了」
-                if (M2Ui.Enabled)
+                ShowNextFrame(() => M2ChoiceScreen.Request(new M2ChoiceRequest
                 {
-                    ShowNextFrame(() => M2ChoiceScreen.Request(new M2ChoiceRequest
+                    Title = Localizer.Get("fief_grant_title"),
+                    HeadLine = Localizer.Get("fief_auction_notice_head",
+                        auction.SettlementName, auction.BasePrice),
+                    SubLine = Localizer.Get("fief_auction_notice_sub",
+                        fiefs, FiefAuctionEngine.MaxFiefsForBid),
+                    FootNote = Localizer.Get("fief_auction_notice_foot"),
+                    Items = new List<M2ChoiceItem>
                     {
-                        Title = Localizer.Get("fief_grant_title"),
-                        HeadLine = Localizer.Get("fief_auction_notice_head",
-                            auction.SettlementName, auction.BasePrice),
-                        SubLine = Localizer.Get("fief_auction_notice_sub",
-                            fiefs, FiefAuctionEngine.MaxFiefsForBid),
-                        FootNote = Localizer.Get("fief_auction_notice_foot"),
-                        Items = new List<M2ChoiceItem>
-                        {
-                            new M2ChoiceItem("ok", Localizer.Get("fief_auction_ok"),
-                                Localizer.Get("fief_auction_not_bid"), true, null,
-                                Localizer.Get("fief_auction_not_bid_detail", FiefAuctionEngine.MaxFiefsForBid)),
-                        },
-                        MultiSelect = false,
-                        PrimaryLabel = Localizer.Get("fief_auction_ok"),
-                        ShowCancel = false,
-                        LogTag = "[分封]",
-                        OnConfirm = ids => { },
-                    }));
-                    return;
-                }
-
-                ShowNextFrame(() => InformationManager.ShowInquiry(new InquiryData(
-                    Localizer.Get("fief_grant_title"),
-                    Localizer.Get("fief_auction_notice_native",
-                        auction.SettlementName, auction.BasePrice, FiefAuctionEngine.MaxFiefsForBid),
-                    true, false, Localizer.Get("fief_auction_ok"), null, () => { }, null, ""), true, false));
+                        new M2ChoiceItem("ok", Localizer.Get("fief_auction_ok"),
+                            Localizer.Get("fief_auction_not_bid"), true, null,
+                            Localizer.Get("fief_auction_not_bid_detail", FiefAuctionEngine.MaxFiefsForBid)),
+                    },
+                    MultiSelect = false,
+                    PrimaryLabel = Localizer.Get("fief_auction_ok"),
+                    ShowCancel = false,
+                    LogTag = "[分封]",
+                    OnConfirm = ids => { },
+                }));
                 return;
             }
 
+            // **2026-09-29 修复（全量审核抓到的回归）**：这一行曾被"删原生兜底"的批量脚本连带删掉 ——
+            // 它**不是**原生兜底，而是**正常路径**（玩家可参拍 ⇒ 下一帧打开出价界面）。
+            // 少了它，玩家就再也进不了出价界面（`ShowBidding` 无人调用）⇒ 现补回。
+            // 教训：那批脚本的模型是"`if (M2Ui.Enabled)` 之后到方法末＝原生兜底"，此处不成立
+            //（M2 段只覆盖"大贵族不参拍"的通知分支，后面还有正常路径）——已写进审核脚本的复查项。
             ShowNextFrame(() => ShowBidding(kingdom, state, auction, playerClan));
         }
 
@@ -120,96 +115,58 @@ namespace CalradiaRoundtable.UI
 
             int wealth = playerClan.Gold;
 
-            // —— 自绘路径（默认）：通用界面的**数字键盘模式**（第二套组件）——
-            if (M2Ui.Enabled)
+            // —— 通用界面的**数字键盘模式**（第二套组件）——
+            // **2026-09-29 转正（统一）**：分封角逐**一律是密封一轮**（原"必须压过当前最高价"的旧制已删）
+            // ⇒ 出价不必高于他人，默认值＝"一成家底"，玩家可自行上调或下调；报多少只在开价时才见分晓。
+            int minBid = 1;
+            int initialBid = Math.Max(1, (int)(wealth * FiefAuctionEngine.BidWealthRatio));
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                // 变更案 v1.4.0：重构开启后是**密封一轮**——出价不必高于他人（旧版"必须压过当前最高价"的
-                // 约束在密封制下不成立），默认值改为"一成家底"，玩家可自行上调或下调；报多少只在开价时才见分晓。
-                bool sealedBid = FiefAuctionEngine.V2Enabled;   // 口径单一来源，勿再直读设置
-                int minBid = sealedBid ? 1 : auction.CurrentBid + 1;
-                int initialBid = sealedBid
-                    ? Math.Max(1, (int)(wealth * FiefAuctionEngine.BidWealthRatio))
-                    : minBid;
-
-                M2ChoiceScreen.Request(new M2ChoiceRequest
+                Title = Localizer.Get("fief_auction_bid_title"),
+                HeadLine = Localizer.Get("fief_auction_bid_head",
+                    auction.SettlementName, auction.BasePrice, auction.CurrentBid,
+                    ClanName(auction.CurrentBidderClanId), wealth),
+                SubLine = Localizer.Get("fief_auction_bid_sub", auction.CurrentBid),
+                FootNote = Localizer.Get("fief_auction_bid_foot"),
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("fief_auction_bid_confirm"),
+                CancelLabel = Localizer.Get("fief_auction_bid_cancel"),
+                LogTag = "[分封]",
+                NumberInput = new M2NumberInputSpec
                 {
-                    Title = Localizer.Get("fief_auction_bid_title"),
-                    HeadLine = Localizer.Get("fief_auction_bid_head",
-                        auction.SettlementName, auction.BasePrice, auction.CurrentBid,
-                        ClanName(auction.CurrentBidderClanId), wealth),
-                    SubLine = Localizer.Get("fief_auction_bid_sub", auction.CurrentBid),
-                    FootNote = Localizer.Get("fief_auction_bid_foot"),
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("fief_auction_bid_confirm"),
-                    CancelLabel = Localizer.Get("fief_auction_bid_cancel"),
-                    LogTag = "[分封]",
-                    NumberInput = new M2NumberInputSpec
+                    Min = minBid,
+                    Max = 99999999,
+                    Initial = initialBid,
+                    UnitLabel = Localizer.Get("unit_denars"),
+                    StepSmall = 100,
+                    StepLarge = 1000,
+                    Preview = v =>
                     {
-                        Min = minBid,
-                        Max = 99999999,
-                        Initial = initialBid,
-                        UnitLabel = Localizer.Get("unit_denars"),
-                        StepSmall = 100,
-                        StepLarge = 1000,
-                        Preview = v =>
-                        {
-                            int gap = v - wealth;
-                            return gap <= 0
-                                ? Localizer.Get("fief_auction_preview_ok", v)
-                                : Localizer.Get("fief_auction_preview_loan", v, gap,
-                                    FiefAuctionEngine.LoanInterestRate.ToString("P0"),
-                                    FiefAuctionEngine.LoanTermDays);
-                        },
-                        OnConfirm = v =>
-                        {
-                            if (FiefAuctionEngine.CanAfford(playerClan, v))
-                            {
-                                PlacePlayerBid(auction, playerClan, v);
-                                InformationManager.DisplayMessage(new InformationMessage(
-                                    Localizer.Get("fief_auction_bid_done", auction.SettlementName, v)));
-                                return;
-                            }
-                            // 钱不够：问是否申请军功贷款补差额（与原生同一去向）
-                            ShowNextFrame(() => ShowLoanApplication(kingdom, state, auction, playerClan, v));
-                        },
+                        int gap = v - wealth;
+                        return gap <= 0
+                            ? Localizer.Get("fief_auction_preview_ok", v)
+                            : Localizer.Get("fief_auction_preview_loan", v, gap,
+                                FiefAuctionEngine.LoanInterestRate.ToString("P0"),
+                                FiefAuctionEngine.LoanTermDays);
                     },
-                    // 放弃＝退出本次竞标，不做任何事（绝不代玩家出价）
-                    OnCancel = () => { },
-                });
-                return;
-            }
-
-            string bidBody = Localizer.Get("fief_auction_bid_native",
-                auction.SettlementName, auction.BasePrice, auction.CurrentBid,
-                ClanName(auction.CurrentBidderClanId), wealth);
-
-            InformationManager.ShowTextInquiry(new TextInquiryData(
-                Localizer.Get("fief_auction_bid_title"),
-                bidBody,
-                true,
-                true,
-                Localizer.Get("fief_auction_bid_confirm"),
-                Localizer.Get("fief_auction_bid_cancel"),
-                input =>
-                {
-                    int amount;
-                    bool sealedNative = FiefAuctionEngine.V2Enabled;   // 口径单一来源，勿再直读设置
-                    if (!int.TryParse(input?.Trim(), out amount)) return;
-                    if (sealedNative ? amount <= 0 : amount <= auction.CurrentBid) return;
-
-                    if (FiefAuctionEngine.CanAfford(playerClan, amount))
+                    OnConfirm = v =>
                     {
-                        PlacePlayerBid(auction, playerClan, amount);
-                        InformationManager.DisplayMessage(new InformationMessage(
-                            Localizer.Get("fief_auction_bid_done", auction.SettlementName, amount)));
-                        return;
-                    }
-
-                    // 钱不够：问是否申请军功贷款补差额
-                    ShowNextFrame(() => ShowLoanApplication(kingdom, state, auction, playerClan, amount));
+                        if (FiefAuctionEngine.CanAfford(playerClan, v))
+                        {
+                            PlacePlayerBid(auction, playerClan, v);
+                            InformationManager.DisplayMessage(new InformationMessage(
+                                Localizer.Get("fief_auction_bid_done", auction.SettlementName, v)));
+                            return;
+                        }
+                        // 钱不够：问是否申请军功贷款补差额（与原生同一去向）
+                        ShowNextFrame(() => ShowLoanApplication(kingdom, state, auction, playerClan, v));
+                    },
                 },
-                () => { },
-                false));
+                // 放弃＝退出本次竞标，不做任何事（绝不代玩家出价）
+                OnCancel = () => { },
+            });
+            return;
         }
 
         /// <summary>军功贷款申请：补上出价与自有财富的差额。</summary>
@@ -219,62 +176,41 @@ namespace CalradiaRoundtable.UI
             int gap = targetBid - playerClan.Gold;
             if (gap <= 0) { PlacePlayerBid(auction, playerClan, targetBid); return; }
 
-            if (M2Ui.Enabled)
+            int loanDays = FiefAuctionEngine.LoanTermDays;
+            string rate = FiefAuctionEngine.LoanInterestRate.ToString("P0");
+            M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                int loanDays = FiefAuctionEngine.LoanTermDays;
-                string rate = FiefAuctionEngine.LoanInterestRate.ToString("P0");
-                M2ChoiceScreen.Request(new M2ChoiceRequest
+                Title = Localizer.Get("fief_auction_loan_title"),
+                HeadLine = Localizer.Get("fief_auction_loan_head", targetBid, gap),
+                SubLine = Localizer.Get("fief_auction_loan_sub", rate, loanDays),
+                FootNote = Localizer.Get("fief_auction_loan_foot"),
+                Items = new List<M2ChoiceItem>
                 {
-                    Title = Localizer.Get("fief_auction_loan_title"),
-                    HeadLine = Localizer.Get("fief_auction_loan_head", targetBid, gap),
-                    SubLine = Localizer.Get("fief_auction_loan_sub", rate, loanDays),
-                    FootNote = Localizer.Get("fief_auction_loan_foot"),
-                    Items = new List<M2ChoiceItem>
-                    {
-                        new M2ChoiceItem("ok", Localizer.Get("fief_auction_loan_apply"),
-                            Localizer.Get("fief_auction_loan_hint", gap), true, null,
-                            Localizer.Get("fief_auction_loan_detail", gap, rate, loanDays)),
-                    },
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("fief_auction_loan_confirm"),
-                    CancelLabel = Localizer.Get("fief_auction_loan_cancel"),
-                    LogTag = "[分封]",
-                    OnConfirm = ids =>
-                    {
-                        if (FiefAuctionEngine.ApplyFiefLoan(state, playerClan, auction, gap))
-                            PlacePlayerBid(auction, playerClan, targetBid);
-                    },
-                    OnCancel = () => { },
-                });
-                return;
-            }
-
-            InformationManager.ShowInquiry(new InquiryData(
-                Localizer.Get("fief_auction_loan_title"),
-                Localizer.Get("fief_auction_loan_native", targetBid, gap,
-                    FiefAuctionEngine.LoanInterestRate.ToString("P0"),
-                    FiefAuctionEngine.LoanTermDays),
-                true, true, Localizer.Get("fief_auction_loan_confirm"),
-                Localizer.Get("fief_auction_loan_cancel"),
-                () =>
+                    new M2ChoiceItem("ok", Localizer.Get("fief_auction_loan_apply"),
+                        Localizer.Get("fief_auction_loan_hint", gap), true, null,
+                        Localizer.Get("fief_auction_loan_detail", gap, rate, loanDays)),
+                },
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("fief_auction_loan_confirm"),
+                CancelLabel = Localizer.Get("fief_auction_loan_cancel"),
+                LogTag = "[分封]",
+                OnConfirm = ids =>
                 {
                     if (FiefAuctionEngine.ApplyFiefLoan(state, playerClan, auction, gap))
                         PlacePlayerBid(auction, playerClan, targetBid);
                 },
-                () => { },
-                ""), true, false);
+                OnCancel = () => { },
+            });
+            return;
         }
 
         /// <summary>
-        /// 玩家出价落库：按开关分派到**密封制**（<c>PlaceSealedBid</c>，不校验高低）
-        /// 或旧的"必须压过当前最高价"制（<c>PlaceBid</c>）。
+        /// 玩家出价落库（**2026-09-29 转正（统一）**）：一律走**密封制**
+        /// （<c>PlaceSealedBid</c>，不校验高低）——原"必须压过当前最高价"的旧制 <c>PlaceBid</c> 已删。
         /// </summary>
         private static void PlacePlayerBid(FiefAuctionState auction, Clan clan, int amount)
         {
-            if (FiefAuctionEngine.V2Enabled)
-                FiefAuctionEngine.PlaceSealedBid(auction, clan, amount, false);
-            else
-                FiefAuctionEngine.PlaceBid(auction, clan, amount);
+            FiefAuctionEngine.PlaceSealedBid(auction, clan, amount, false);
         }
 
         private static string ClanName(string clanId)

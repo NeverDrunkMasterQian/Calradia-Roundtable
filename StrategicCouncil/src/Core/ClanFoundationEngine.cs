@@ -487,7 +487,6 @@ namespace CalradiaRoundtable.Core
         /// <param name="isReload">true = 读档 / 开局首帧的静默补齐——**不是真开会**，不评估。</param>
         public static void ProduceAiMotions(Kingdom kingdom, bool isReload)
         {
-            if (!ClanMeetingEngine.Enabled) return;   // 关态零新增（口径 8）
             if (kingdom == null || isReload) return;  // 读档首帧只重算，不算会议窗口
 
             // ⚠️ **只做"产出"**（2026-09-25 二次订正）：**裁决不在这里**——动议提出后满
@@ -752,7 +751,7 @@ namespace CalradiaRoundtable.Core
                     //     **p4 对跨国恒为 0**，政治轴实际只在同国生效（设计要的是"王国内的其他家族
                     //     **及其他国家家族**"都要吃这一项）。现改为按 `other.Kingdom` 现取（只读，见上）。
                     int p4 = 0;
-                    if (RoundtableEngine.StanceEnabled && other.Kingdom != null)
+                    if (other.Kingdom != null)
                     {
                         var fOther = RoundtableEngine.FactionOf(
                             RoundtableEngine.GetState(other.Kingdom), other);
@@ -899,7 +898,6 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public static void ResolvePendingMotions(Kingdom kingdom)
         {
-            if (!ClanMeetingEngine.Enabled) return;                // 关态零新增（口径 8）
             if (kingdom == null) return;
             if (RoundtableEngine.IsPlayerRuler(kingdom)) return;   // 审批权在玩家手上，AI 不代行
 
@@ -3412,8 +3410,6 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public static void HealBlankClanNames()
         {
-            if (!ClanMeetingEngine.Enabled) return;
-
             foreach (var record in ClanFoundationRegistry.All)
             {
                 if (record == null || string.IsNullOrEmpty(record.NewClanId)) continue;
@@ -3474,8 +3470,6 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public static void HealBlankHeroNames()
         {
-            if (!ClanMeetingEngine.Enabled) return;
-
             int healed = 0;
             foreach (var hero in Hero.AllAliveHeroes)
             {
@@ -3602,8 +3596,6 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public static void HealInjectedNpcKnowledge()
         {
-            if (!ClanMeetingEngine.Enabled) return;
-
             int healed = 0;
             int activated = 0;
             int retraited = 0;
@@ -3690,6 +3682,10 @@ namespace CalradiaRoundtable.Core
                 foreach (var record in ClanFoundationRegistry.All)
                     if (record != null && record.NewClanId == clanId) return true;
             }
+            // **静默 catch 的说明（2026-09-29 全量审核补）**：这是**认领/识别类**的只读查询
+            //（"这个家族 id 是不是我们建的"），用途是**宁松勿紧**——遍历期间若有家族被原版
+            // 销毁/替换，取到 null 或异常时**返回 false（＝不认领）**才是安全侧；抛出会把异常
+            // 带进调用方（读档首帧的修复链），代价远大于"少认一个"。
             catch { }
             return false;
         }
