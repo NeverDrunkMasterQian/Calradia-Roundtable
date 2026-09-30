@@ -71,6 +71,8 @@ namespace CalradiaRoundtable.UI
                     _waitingForMapScreen = true;
                     RoundtableDiagnostics.LogError(
                         "[家族会议] 当前不在可挂屏（多半是在据点菜单里发起的）：已挂起，回到大地图后自动开议");
+                    // **2026-09-30 加固（用户口径「先做加固吧」）**：挂起期此前**只有日志**，玩家反复点却不知道为何没反应 ⇒ 补一条可见提示
+                    RoundtableDiagnostics.Notify(Localizer.Get("notify_council_pending"));
                 }
                 return;
             }

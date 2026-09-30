@@ -37,15 +37,45 @@ namespace CalradiaRoundtable.UI
         private static Kingdom _pending;
         private static bool _showing;
 
+        /// <summary>
+        /// 进入展示态的时刻（`Environment.TickCount`，毫秒）——**2026-09-30 加固**用。
+        /// 存在理由：展示态只在"确认 / 取消"回调里复位 ⇒ 若某次请求**根本没成屏**（时序意外：
+        /// 请求发出了、却始终没挂上层），就永远没有回调来复位 ⇒ 该入口**永久打不开**。
+        /// 兜底判据见 <see cref="ProcessPending"/>：展示态 ＋ 未挂层 ＋ 超宽限 ⇒ 复位。
+        /// </summary>
+        private static int _showingSinceMs;
+
+        /// <summary>
+        /// 兜底宽限（毫秒）：正常流程是"**本帧登记、下一帧挂层**"，紧邻那一帧 `IsOpen` 仍为 false，
+        /// 故必须给足宽限，否则会把正常开屏误判成卡死。2 秒足够跨过任何帧率抖动。
+        /// </summary>
+        private const int ShownGraceMs = 2000;
+
         /// <summary>由御前会议议事单调用：登记一次政治生态界面，下一帧挂牌。</summary>
         public static void Request(Kingdom kingdom) { _pending = kingdom; }
 
         /// <summary>由 RoundtableSubModule.OnApplicationTick 每帧驱动。</summary>
         public static void ProcessPending()
         {
+            // **2026-09-30 加固（用户口径「先做加固吧」）**：兜底复位。
+            // 展示态若"未挂层"且超过宽限 ⇒ 这次请求根本没成屏（时序意外：家族会议屏已挂起 /
+            // 宿主不允许挂层…），复位入口，否则它**永久打不开**（用户实测"呼不出来"）。
+            // ⚠️ 给足宽限：正常流程本帧登记、下一帧才挂层，紧邻一帧 `IsOpen` 仍为 false。
+            if (_showing && !CalradiaRoundtable.UI.Gauntlet.M2ChoiceScreen.IsOpen)
+            {
+                int elapsed = unchecked(Environment.TickCount - _showingSinceMs);
+                if (elapsed > ShownGraceMs)
+                {
+                    RoundtableDiagnostics.LogError(
+                        $"[政治生态] 兜底复位：展示态已 {elapsed} ms 未挂层（本次请求没成屏）⇒ 复位入口，允许再次打开");
+                    Reset();
+                }
+            }
+
             if (_showing || _pending == null) return;
             var kingdom = _pending;
             _showing = true;
+            _showingSinceMs = Environment.TickCount;
             try { ShowOverview(kingdom); }
             catch (Exception ex)
             {

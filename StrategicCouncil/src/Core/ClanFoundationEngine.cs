@@ -203,6 +203,10 @@ namespace CalradiaRoundtable.Core
         {
             if (clan == null) return false;
             if ((clan.Fiefs?.Count() ?? 0) < 2) return false;
+            // **2026-09-30（用户口径）**：**同一家族内至少要有两个完整家庭**才可走立族动议
+            //（＝分家后源家族至少还留一户夫妻）；**玩家自己的家族除外**——玩家是自愿分家，允许掏空。
+            // 目的：根绝"新立族的家族（领袖是生成 NPC）被再次分家 ⇒ 族内最后只剩生成 NPC"的连锁。
+            if (clan != Clan.PlayerClan && CountIntactFamilies(clan) < 2) return false;
             // 2026-09-21 双轨：能出地**或**能出钱，有一条通即可。
             if (!SourceCanOfferFief(clan) && !SourceCanAffordSupport(clan)) return false;
             return PickCouple(clan, out _, out _);
@@ -453,6 +457,9 @@ namespace CalradiaRoundtable.Core
         {
             if (clan == null) return "?";
             if ((clan.Fiefs?.Count() ?? 0) < 2) return "封地不足 2（须给原家族留一块）";
+            // **2026-09-30（用户口径）**：族内至少两户完整家庭（玩家除外）——与 `ShouldClanFoundAsSource` 同口径
+            if (clan != Clan.PlayerClan && CountIntactFamilies(clan) < 2)
+                return $"族内完整家庭不足 2 户（现有 {CountIntactFamilies(clan)} 户；玩家自己的家族除外）";
             if (!PickCouple(clan, out _, out _))
                 return "找不到合规的一对夫妻（领袖 / 未成年 / **涉及族长的家庭** / 女性候选 / 军团中 / 无同族配偶"
                      + " / **分家后将留不下一个完整家庭**）";
@@ -837,6 +844,23 @@ namespace CalradiaRoundtable.Core
                 break;
             }
             if (source == null) return;
+
+            // **2026-09-30（用户口径）**：族内**至少要有两个完整家庭**才许走立族动议（玩家除外）。
+            // 这是"根绝连锁分家"的**总闸**：新建家族（领袖是生成 NPC）只有一户时，AI 不再对它提动议，
+            // 于是不会出现"源家族分出的家庭又被分走、族内只剩生成 NPC"。
+            // 注：`PickCouple` 逐候选的第三条硬判据（迁走这户后 ≥1 户）仍保留——那是"按户"的判据，
+            //     本闸是"按家族"的前置判据，两者**不同层**，都要有（前者管"挑哪一户"，后者管"这家还能不能分"）。
+            if (source != Clan.PlayerClan)
+            {
+                int intactBefore = CountIntactFamilies(source);
+                if (intactBefore < 2)
+                {
+                    RoundtableDiagnostics.LogError(
+                        $"[立族·AI 提议] 跳过 {source.Name}：族内完整家庭只有 {intactBefore} 户"
+                        + "（用户口径「同一家族内至少要有两个家庭才可立族；玩家除外」）");
+                    return;
+                }
+            }
 
             // 取人：一对夫妻 ＋ 其同族子女（§4.3.1 A）
             if (!PickCouple(source, out var husband, out var wife)) return;

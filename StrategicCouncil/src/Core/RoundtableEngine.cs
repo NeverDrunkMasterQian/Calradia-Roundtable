@@ -335,6 +335,16 @@ namespace CalradiaRoundtable.Core
                 if (enemy == null) continue;                      // 国已亡：账本留着（下次开会自然重定）
                 if (kingdom.IsAtWarWith(enemy)) continue;         // 仍在交战 ⇒ 保留
 
+                // **2026-09-30 抢先留痕**（变更案《停战复核参与感》B 条）：
+                // 达成判定要求"全部搞定 **且仍在交战**"⇒ 原版停战一旦先落地，这届复核**永远不会开**。
+                // 清账本前先把这一情形说清楚，否则日志看起来像"MOD 漏开了会"（2026-09-30 实测的误判来源）。
+                if (WarObjectiveEngine.IsObjectiveReached(kingdom, obj))
+                    RoundtableDiagnostics.LogError(
+                        $"[停战复核] 未触发：与 {enemy.Name} 的原版停战**抢先**"
+                        + $"（既定目标 {obj.TargetSettlementIds.Count} 个**已全部达成**）"
+                        + "⇒ 该届复核不再召开（账本随停战清空）"
+                        + "｜口径：达成判定要求\"全部搞定 **且仍在交战**\"");
+
                 ClearWarObjective(state, enemy);
             }
         }
@@ -587,6 +597,13 @@ namespace CalradiaRoundtable.Core
                     strategyText = Localizer.Get("foreign_strategy_with_target",
                         DraftGenerator.NameOf(fr.Level), DraftGenerator.TargetKindOf(fr.Level),
                         fr.TargetKingdom.Name);
+                    // **2026-09-30**：AI 也点名目标了（含多选）⇒ 留痕"点了哪几处"，便于验收
+                    RoundtableDiagnostics.Log(
+                        $"[AI目标] {kingdom.Name} {DraftGenerator.NameOf(fr.Level)}"
+                        + $"｜目标国={fr.TargetKingdom?.Name?.ToString() ?? "-"}"
+                        + "｜据点=" + ((fr.TargetSettlements != null && fr.TargetSettlements.Count > 0)
+                            ? string.Join("、", fr.TargetSettlements.Select(s => s.Name?.ToString()))
+                            : "（未点名，按类型自选）"));
                 }
                 else
                 {

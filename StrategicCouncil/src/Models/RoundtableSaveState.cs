@@ -60,6 +60,13 @@ namespace CalradiaRoundtable.Models
         // 不存 `PeaceDeclinedDay` ⇒ 读档后同一天反复弹同一个问题（否决形同没否决）。
         [SaveableProperty(17)] public string PendingPeaceEnemyId { get; set; }
         [SaveableProperty(18)] public int PeaceDeclinedDay { get; set; }
+
+        // —— **停战复核 · 参与感加固**（**2026-09-30** · 变更案《停战复核参与感》）——
+        // 19＝举手日（给玩家封臣表态窗口的计时起点）；20＝玩家游说表态（"peace"/"war"/"none"/空）。
+        // ⚠️ **只增不改号**（编号落盘后不可改）：18 号已被 `PeaceDeclinedDay` 占用，故从 19 起。
+        //    老档读回取默认值（0 / null）⇒ 判据在 `CurrentDay - 0 >= 窗口` 下自然成立，不会卡住不决。
+        [SaveableProperty(19)] public int PendingPeaceDay { get; set; }
+        [SaveableProperty(20)] public string PlayerPeaceLobby { get; set; }
     }
 
     /// <summary>

@@ -88,6 +88,24 @@ namespace CalradiaRoundtable.Models
         public int PeaceDeclinedDay { get; set; }
 
         /// <summary>
+        /// **停战复核「举手」的那一天**（**2026-09-30**）：即 `PendingPeaceEnemyId` 被写入的游戏日。
+        /// 用途：给**玩家（封臣）**一个**表态窗口**（`WarObjectiveEngine.PeaceLobbyDays` 天）——
+        /// 玩家在这届「停战复核」会议上可游说主和/主战，窗口过后才由君主（AI）票决收口。
+        /// 随存档持久化（`RoundtableSaveState.PendingPeaceDay`）。
+        /// </summary>
+        public int PendingPeaceDay { get; set; }
+
+        /// <summary>
+        /// **玩家（封臣）在停战复核上的游说表态**（**2026-09-30** · 用户口径：「让玩家有点参与感，
+        /// 同时也可以视情况决定要不要战争扩大化」）。
+        ///
+        /// 取值：`"peace"`（主和）/ `"war"`（主战）/ `"none"`（已问过、不表态）/ 空（本役还没问过）。
+        /// ⚠️ **本字段只影响计票权重，不构成决议**——决议权仍在君主（AI）手上（红线 8）。
+        /// ⚠️ 必须持久化：否则读档后同一届复核会**反复弹**（且玩家的表态凭空消失）。
+        /// </summary>
+        public string PlayerPeaceLobby { get; set; }
+
+        /// <summary>
         /// 协防请求（2026-09-09 新增，⑨）：封臣据点遭敌威胁时向君主请援。
         /// 运行期状态，不进存档（下次威胁出现会重新生成）。
         /// </summary>

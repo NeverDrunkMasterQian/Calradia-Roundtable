@@ -102,6 +102,12 @@ namespace CalradiaRoundtable.Core
             // **战争目标 · 掠夺记账**（**2026-09-28**）：骚扰档的"搞定"＝预定村镇**全被掠夺**，
             // 而"被掠夺"是会随时间恢复的**状态** ⇒ 必须在事件里**记一次就留在账本**（每日轮询会漏）。
             CampaignEvents.MapEventEnded.AddNonSerializedListener(this, WarObjectiveEngine.OnMapEventEnded);
+            // **战争目标 · 据点易主当刻判达成**（**2026-09-30** · 变更案《停战复核参与感》A 条）：
+            // 每日收口太晚——原版停战可能在同一天抢先落地，届时账本先被清、复核永远不开
+            // （第 26317 天实测）。挂易主事件 ⇒ 取城**当刻**就判一次达成、当刻举手开会。
+            // ⚠️ 事件签名经反射核实：IMbEvent<Settlement, bool, Hero, Hero, Hero, ChangeOwnerOfSettlementDetail>。
+            CampaignEvents.OnSettlementOwnerChangedEvent.AddNonSerializedListener(
+                this, WarObjectiveEngine.OnSettlementOwnerChanged);
         }
 
         /// <summary>
@@ -258,6 +264,10 @@ namespace CalradiaRoundtable.Core
                 snap.WarObjectives = state.WarObjectives ?? new List<WarObjective>();
                 snap.PendingPeaceEnemyId = state.PendingPeaceEnemyId;
                 snap.PeaceDeclinedDay = state.PeaceDeclinedDay;
+                // **2026-09-30**：表态窗口计时起点 ＋ 玩家游说表态（同上，必须随档——
+                // 不存窗口起点 ⇒ 读档后窗口判据立刻成立，玩家再也拿不到表态机会）
+                snap.PendingPeaceDay = state.PendingPeaceDay;
+                snap.PlayerPeaceLobby = state.PlayerPeaceLobby;
 
                 var res = state.CurrentResolution;
                 if (res != null)
@@ -325,6 +335,10 @@ namespace CalradiaRoundtable.Core
                 // **停战复核**（2026-09-28）：与账本同理，必须随档（否则读档后问询消失 / 同一天反复弹）
                 state.PendingPeaceEnemyId = snap.PendingPeaceEnemyId;
                 state.PeaceDeclinedDay = snap.PeaceDeclinedDay;
+                // **2026-09-30**：表态窗口计时起点 ＋ 玩家游说表态（读档后"窗口/已问过"必须原样恢复，
+                // 否则要么窗口被读档白送（反复弹）、要么表态凭空消失）
+                state.PendingPeaceDay = snap.PendingPeaceDay;
+                state.PlayerPeaceLobby = snap.PlayerPeaceLobby;
 
                 if (!snap.HasResolution) continue;
 

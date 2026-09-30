@@ -118,7 +118,10 @@ namespace CalradiaRoundtable.UI
             // —— 通用界面的**数字键盘模式**（第二套组件）——
             // **2026-09-29 转正（统一）**：分封角逐**一律是密封一轮**（原"必须压过当前最高价"的旧制已删）
             // ⇒ 出价不必高于他人，默认值＝"一成家底"，玩家可自行上调或下调；报多少只在开价时才见分晓。
-            int minBid = 1;
+            // **2026-09-30（用户报 bug）**：原来 `minBid = 1` ⇒ 数字键盘**永远删不到 0**，
+            // 编辑过程中被钳回下限，表现为"首位卡着一个 1、没法自由改价"。
+            // ⇒ 下限放开到 **0**，并把 **0 解释为"放弃出价"**（与"取消"同义：不落库、不代玩家出价）。
+            int minBid = 0;
             int initialBid = Math.Max(1, (int)(wealth * FiefAuctionEngine.BidWealthRatio));
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
@@ -152,6 +155,14 @@ namespace CalradiaRoundtable.UI
                     },
                     OnConfirm = v =>
                     {
+                        // **2026-09-30**：0 ＝ **放弃出价**（与"取消"同义）——不落库、不代玩家出价；
+                        // 这条同时让"下限 0"有意义（否则 0 会作为一次 0 元出价被记进角逐，白占一个名额）。
+                        if (v <= 0)
+                        {
+                            RoundtableDiagnostics.Log(
+                                $"[分封] 玩家对「{auction.SettlementName}」填 0 ⇒ 视为**放弃本次竞标**（不落库）");
+                            return;
+                        }
                         if (FiefAuctionEngine.CanAfford(playerClan, v))
                         {
                             PlacePlayerBid(auction, playerClan, v);

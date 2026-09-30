@@ -85,28 +85,61 @@ namespace CalradiaRoundtable.Core
                 { MobilizationLevel.GreatExpedition, TraitProfile.Normalize(0.15f, 0.20f, 0.30f, 0.20f, 0.15f) },
             };
 
-        /// <summary>无提案介入时的常规裁定：国情 × 各族按性格推算的支持度。</summary>
+        /// <summary>
+        /// 无提案介入时的常规裁定：国情 × 各族按性格推算的支持度。
+        /// ⚠️ **2026-09-30（用户口径）**：AI 也要"自选目标"——常规裁定（无提案）由**统治家族**
+        /// 点名目标，与玩家路径**完全对称**（谁的主张被采纳，就用谁点名的目标）。
+        /// </summary>
         public static StrategicResolution GenerateResolution(Kingdom kingdom, KingdomState state)
-            => Adjudicate(kingdom, state, null);
+        {
+            var resolution = Adjudicate(kingdom, state, null);
+            ApplyAiNamedTargets(kingdom, state, resolution);
+            return resolution;
+        }
 
         /// <summary>
         /// 有家族正式提出提案时的裁定：提案家族对该草案押上全部影响力（支持度拉满），
         /// 其余家族仍按性格与国情推算。提案能否过关，取决于提案者的影响力够不够大。
+        /// ⚠️ **2026-09-30**：AI 提案者的目标同样由"提议那一方"点名（AI 王国里即统治家族）。
         /// </summary>
         public static StrategicResolution GenerateResolutionWithProposal(
             Kingdom kingdom, KingdomState state, Clan proposer, MobilizationLevel proposal)
-            => Adjudicate(kingdom, state,
+        {
+            var resolution = Adjudicate(kingdom, state,
                 proposer != null ? new Dictionary<Clan, MobilizationLevel> { [proposer] = proposal } : null);
+            // 采纳的是提案者那一档 ⇒ 用**提案者**（AI = 统治家族）点的目标；
+            // 未被采纳时同样由 AI 自选（仍是"AI 点名"，不再只塞一个"最弱敌国"）。
+            ApplyAiNamedTargets(kingdom, state, resolution);
+            return resolution;
+        }
+
+        /// <summary>
+        /// AI 侧"点名目标"的统一出口（**2026-09-30**）：进攻性决议由 AI **自己**挑目标国与据点。
+        /// 玩家路径不经过这里（玩家在界面上点名，两条路最终都汇入 `ApplyNamedTargets`）。
+        /// </summary>
+        private static void ApplyAiNamedTargets(
+            Kingdom kingdom, KingdomState state, StrategicResolution resolution)
+        {
+            if (resolution == null || kingdom == null || !IsOffensive(resolution.Level)) return;
+            var targets = PickAiTargets(kingdom, state, resolution.Level, out var targetKingdom);
+            ApplyNamedTargets(resolution, kingdom, state, targets, targetKingdom);
+        }
 
         /// <summary>
         /// 君主提案 + 玩家（封臣）提案同时参与裁定：两者各自押上家族影响力，最终按
         /// "国情契合 × 加权支持"竞争出决议。封臣只能提案、不能决定——决定权仍在君主
         /// （君主的统治家族影响力通常主导结果，但玩家的影响力也会左右支持度）。
+        ///
+        /// ⚠️ **2026-09-30（用户口径）**：封臣**也可以点名目标**了（此前只有君主能点名，
+        /// 封臣连选择权都没有）。点名只在"**最终采纳的正是玩家提的那一档**"时生效；
+        /// 若裁定采纳的是君主/议会主张，玩家点名的目标**不采用**（仍由 AI 按类型自选），
+        /// 保证"目标只服务于被采纳的战略"，不越权替决议改世界。
         /// </summary>
         public static StrategicResolution GenerateResolutionWithPlayerProposal(
             Kingdom kingdom, KingdomState state,
             Clan monarch, MobilizationLevel monarchProposal,
-            Clan playerClan, MobilizationLevel playerProposal, List<Clan> lobbiedClans = null)
+            Clan playerClan, MobilizationLevel playerProposal, List<Clan> lobbiedClans = null,
+            List<Settlement> playerTargets = null, Kingdom playerTargetKingdom = null)
         {
             var proposals = new Dictionary<Clan, MobilizationLevel>();
             if (monarch != null) proposals[monarch] = monarchProposal;
@@ -114,7 +147,17 @@ namespace CalradiaRoundtable.Core
             // 游说拉票（变更案 §3，P3）：被游说的家族倒向玩家提案
             if (lobbiedClans != null)
                 foreach (var c in lobbiedClans) if (c != null) proposals[c] = playerProposal;
-            return Adjudicate(kingdom, state, proposals);
+            var resolution = Adjudicate(kingdom, state, proposals);
+
+            // 采纳了玩家主张 ⇒ 并入玩家点名的目标；否则**由 AI（统治家族）自己点名**
+            //（**2026-09-30**：AI 也享有自选目标的权利，不再只塞一个"最弱敌国"）。
+            // 留痕由调用方（`RoundtableUI.FinalizeResolution`）负责——本模块是纯函数，不写日志（§五红线）。
+            if (resolution != null && resolution.Level == playerProposal)
+                ApplyNamedTargets(resolution, kingdom, state, playerTargets, playerTargetKingdom);
+            else
+                ApplyAiNamedTargets(kingdom, state, resolution);
+
+            return resolution;
         }
 
         /// <summary>
@@ -136,26 +179,9 @@ namespace CalradiaRoundtable.Core
 
             if (IsOffensive(level))
             {
-                // 大远征由玩家直接选定远征哪一国（targetKingdom）；其余档点名具体据点（targetSettlement，以据点所属国为准）。
-                // 两者都为空时退回"最弱敌国"的自动判定
-                // **2026-09-28 多选**：点名的目标是一**组**据点（用户口径"单一多选"）。
-                var picked = (targetSettlements ?? new List<Settlement>()).Where(s => s != null).ToList();
-                if (picked.Count > 0)
-                {
-                    resolution.TargetSettlements.AddRange(picked);
-                    // 矛头国以**首个**点名据点所属国为准（保证"决议 ≠ 宣战对象"的矛盾不出现）
-                    resolution.TargetKingdom = picked[0].MapFaction as Kingdom
-                    ?? targetKingdom ?? FindWeakestEnemy(kingdom, state);
-                }
-                else
-                {
-                    resolution.TargetKingdom = targetKingdom ?? FindWeakestEnemy(kingdom, state);
-                }
-
-                // 记录"采用时矛头是否已是敌国"：和平期备战的矛头并非敌国，据此与战时决议区分，
-                // 见 RoundtableEngine.IsResolutionTargetLost（否则备战决议每 3 天被误判为"战线失效"重开会）。
-                resolution.TargetWasEnemy = resolution.TargetKingdom != null
-                                            && kingdom.IsAtWarWith(resolution.TargetKingdom);
+                // 大远征由玩家直接选定远征哪一国（targetKingdom）；其余档点名具体据点（以据点所属国为准）。
+                // **2026-09-30**：这段并入 `ApplyNamedTargets`（**单一数据源**），与封臣裁决路径共用。
+                ApplyNamedTargets(resolution, kingdom, state, targetSettlements, targetKingdom);
             }
 
             var proposals = proposer != null
@@ -171,8 +197,42 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
+        /// 把玩家点名的目标并入决议（**单一数据源**：君主直采路径 `GeneratePlayerResolution`
+        /// 与封臣裁决路径 `GenerateResolutionWithPlayerProposal` 共用，避免两处各写一份而漂移）。
+        ///
+        /// 口径：
+        ///   · 据点列表**非空** ⇒ 锁这些据点（**全部达成**才算完成既定任务，用户口径"单一多选"），
+        ///     矛头国以**首个**点名据点所属国为准（保证"决议 ≠ 宣战对象"的矛盾不出现）；
+        ///   · 据点为空 ⇒ 退回 `targetKingdom`（大远征）／最弱敌国（既有行为）。
+        /// ⚠️ 记录"采用时矛头是否已是敌国"：和平期备战的矛头并非敌国，据此与战时决议区分，
+        ///     见 `RoundtableEngine.IsResolutionTargetLost`（否则备战决议每 3 天被误判为"战线失效"重开会）。
+        /// </summary>
+        private static void ApplyNamedTargets(
+            StrategicResolution resolution, Kingdom kingdom, KingdomState state,
+            List<Settlement> targetSettlements, Kingdom targetKingdom)
+        {
+            if (resolution == null || !IsOffensive(resolution.Level)) return;
+
+            var picked = (targetSettlements ?? new List<Settlement>()).Where(s => s != null).ToList();
+            if (picked.Count > 0)
+            {
+                resolution.TargetSettlements.Clear();
+                resolution.TargetSettlements.AddRange(picked);
+                resolution.TargetKingdom = picked[0].MapFaction as Kingdom
+                                           ?? targetKingdom ?? FindWeakestEnemy(kingdom, state);
+            }
+            else
+            {
+                resolution.TargetKingdom = targetKingdom ?? FindWeakestEnemy(kingdom, state);
+            }
+
+            resolution.TargetWasEnemy = resolution.TargetKingdom != null
+                                        && kingdom.IsAtWarWith(resolution.TargetKingdom);
+        }
+
+        /// <summary>
         /// 核心裁定：遍历候选草案，按"国情契合 × 加权支持"打分取最优；
-        /// 最优草案支持度仍不足则判定议会分裂，退回内政建设。
+        /// 最优草案支持度不足则判定议会分裂，退回内政建设。
         /// </summary>
         private static StrategicResolution Adjudicate(
             Kingdom kingdom, KingdomState state, Dictionary<Clan, MobilizationLevel> proposals)
@@ -485,6 +545,84 @@ namespace CalradiaRoundtable.Core
             if (multiplier < 0.2f) multiplier = 0.2f;
 
             return baseline * alignment * multiplier;
+        }
+
+        /// <summary>
+        /// **2026-09-30（用户口径）**：AI 也享有"自选目标"的权利——进攻性决议由 AI **自己点名**
+        /// （目标国 ＋ 若干据点，**可多选**），不再由裁定方事后统一塞一个"最弱敌国"。
+        /// 与玩家路径**完全对称**：谁的主张被采纳，就用谁点名的目标（见 `ApplyNamedTargets`）。
+        ///
+        /// 规则（确定、可解释、可验收）：
+        ///   · 目标国：取候选中的**第一条**——`GetTargetCandidates` / `GetTargetKingdomCandidates`
+        ///     已按"优先本次会议战线 → 其次交战国 → 离我方疆域重心由近及远"排好，与玩家在界面上看到的首条一致；
+        ///   · 据点：**只点该目标国的**候选（保证"决议 ≈ 宣战对象"不矛盾），数量按档位递增
+        ///     骚扰 1 / 袭击 2 / 远征 3（上限 <see cref="MaxAiTargets"/>）——这就是 AI 的"多选"；
+        ///   · 大远征：矛头是"国家"，不点据点（与玩家选国屏同口径）。
+        /// </summary>
+        public const int MaxAiTargets = 3;
+
+        public static List<Settlement> PickAiTargets(
+            Kingdom kingdom, KingdomState state, MobilizationLevel level, out Kingdom targetKingdom)
+        {
+            targetKingdom = null;
+            var picked = new List<Settlement>();
+            if (kingdom == null || !IsOffensive(level)) return picked;
+
+            if (level == MobilizationLevel.GreatExpedition)
+            {
+                var kc = GetTargetKingdomCandidates(kingdom, state);
+                targetKingdom = kc.Count > 0 ? kc[0] : FindWeakestEnemy(kingdom, state);
+                return picked;
+            }
+
+            // **族性接入（2026-09-30 用户口径：「首先要接入族性，要不多样性不行」）**——
+            // 用**五特质画像** `GetClanTraitProfile`（与家族提案、国情倾向同属"领主决策线"，非国情线 3 维）：
+            //   · **勇武 Valor** 高于中性 ⇒ 敢多线开战：**点更多处**（+1）；
+            //   · **算计 Calculating** 高于中性 ⇒ 精算收束：**点更少处**（−1），且目标国改挑**最肥**的一个（见下）。
+            // 档位基线保留（骚扰 1 / 袭击 2 / 远征 3），族性在其上做 ±1，夹在 [1, MaxAiTargets]。
+            // ⇒ 同档次不同家族会点出不同数量/不同国家，多样性由此恢复（而不是所有 AI 一个样）。
+            var rulerTraits = RoundtableEngine.GetClanTraitProfile(kingdom?.RulingClan);
+            bool aggressive = rulerTraits.Valor > TraitProfile.Neutral;
+            bool scheming = rulerTraits.Calculating > TraitProfile.Neutral;
+
+            int want = level == MobilizationLevel.Expedition ? 3
+                     : level == MobilizationLevel.Raid ? 2
+                     : 1;                                   // 骚扰 → 村镇
+            if (aggressive) want++;
+            if (scheming) want--;
+            if (want < 1) want = 1;
+            if (want > MaxAiTargets) want = MaxAiTargets;
+
+            var candidates = GetTargetCandidates(kingdom, state, level, 24);
+            if (candidates.Count == 0)
+            {
+                targetKingdom = FindWeakestEnemy(kingdom, state);
+                return picked;
+            }
+
+            // 目标国：默认取**最近**的（候选首条 ＝ 玩家在界面看到的第一条）；
+            // **算计者**改为取候选里**领地最多**（最肥）的那一国——同分时保持"近者优先"的既有顺序（稳定、无随机）。
+            var nearest = candidates[0].MapFaction as Kingdom;
+            if (scheming)
+            {
+                var richest = candidates
+                    .Select(s => s.MapFaction as Kingdom)
+                    .Where(k => k != null)
+                    .GroupBy(k => k)
+                    .OrderByDescending(g => g.Key.Fiefs != null ? g.Key.Fiefs.Count : 0)
+                    .Select(g => g.Key)
+                    .FirstOrDefault();
+                if (richest != null) nearest = richest;
+            }
+            targetKingdom = nearest ?? FindWeakestEnemy(kingdom, state);
+            foreach (var s in candidates)
+            {
+                if (picked.Count >= want) break;
+                if (targetKingdom != null && s.MapFaction != targetKingdom) continue;
+                picked.Add(s);
+            }
+            if (picked.Count == 0) targetKingdom = FindWeakestEnemy(kingdom, state);
+            return picked;
         }
 
         /// <summary>
