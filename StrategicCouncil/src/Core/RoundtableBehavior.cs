@@ -280,6 +280,11 @@ namespace CalradiaRoundtable.Core
                         .Where(s => s?.StringId != null).Select(s => s.StringId).ToList();
                     snap.ResolutionStartDay = res.StartDay;
                     snap.ResolutionPassedScore = res.PassedScore;
+                    // **2026-09-30**：连"**采用时矛头是否已是敌国**"一起存（`TargetWasEnemy`）。
+                    // 它是"**战后重整会议**"（`IsResolutionTargetLost`）的**前提**；不存 ⇒ 读档后变 false
+                    // ⇒ 仗打完了却不议事，要等到一年一度的和平期常设会议才补——与用户口径
+                    // 「议和以后的**和平期政策决定会还是得有**」直接冲突。旧档缺此字段取默认 false（平滑）。
+                    snap.ResolutionTargetWasEnemy = res.TargetWasEnemy;
                 }
 
                 list.Add(snap);
@@ -360,11 +365,17 @@ namespace CalradiaRoundtable.Core
                     Level = (MobilizationLevel)snap.ResolutionLevel,
                     TargetKingdom = DraftGenerator.FindKingdom(snap.TargetKingdomId),
                     TargetSettlements = restoredTargets,
-                    // TargetWasEnemy（"采用时矛头是否已是敌国"）**刻意不持久化**：
+                    // **2026-09-30**：随档恢复（原先"刻意不存"的理由已被推翻，见 `RoundtableSaveState` 注释）
+                    TargetWasEnemy = snap.ResolutionTargetWasEnemy,
+                    // TargetWasEnemy（"采用时矛头是否已是敌国"）**刻意不持久化 → 2026-09-30 起改为持久化**：
                     // RoundtableSaveState 是已注册的存档类型，给它加字段可能让读档时字段错位
                     // （项目历史上踩过"类型定义不匹配→点'是'即卡死"）。故该标记仅存活于运行期：
                     // 读档后默认 false ⇒ 视为"备战"、不立刻触发战后重开；此时若确为战后退化情形，
                     // 会由既有的**和平期兜底会议**（RoundtableReason.Peacetime）自然重定方针，属可接受的延迟自愈。
+                    // ⚠️ **2026-09-30 覆写上述结论**：那条"延迟自愈"被判**不可接受**——用户口径明确
+                    //    「议和以后的**和平期政策决定会还是得有**」，而和平期兜底会议间隔约 **1 年**，
+                    //    等于"仗打完了却不议事"。故本标记**改为随档**（`RoundtableSaveState` 21 号），
+                    //    战后重整会议照常按 3 天冷却触发，不再因读档而消失。
                     StartDay = snap.ResolutionStartDay,
                     PassedScore = snap.ResolutionPassedScore,
                     // ClanSupport 是每次裁定的派生数据（谁支持谁反对），不持久化

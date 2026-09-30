@@ -188,6 +188,37 @@ namespace CalradiaRoundtable.Core
         /// 与 <c>FiefAuctionEngine.AddDisloyalty</c> 相对：那条记的是**过失**，这条记的是**功劳**；
         /// 两者都落进 <see cref="ClanObedienceRecord.Violations"/>，事后可追溯分数的来龙去脉。
         /// </summary>
+        /// <summary>
+        /// 记一笔不忠（**全 MOD 唯一公开入口** · 2026-09-30 立）。
+        ///
+        /// 由来：原先只有 `FiefAuctionEngine` 里一份**私有**实现（按 clanId 建记录 ＋ 写一条违规明细）；
+        /// 「停战复核 · 否决众议的代价」要给**主和派各家族**记离心，故把它上移为公开接口，
+        /// 由 `FiefAuctionEngine` **委派**回来 —— **一份实现**，避免两处各写一套导致口径漂移（红线 3）。
+        ///
+        /// ⚠️ `reasonKey` 是 **Localizer 键**；`args` 须用 `ViolationEntry.Text/Key/Government` 包装
+        ///    （数值经 `CultureInfo.InvariantCulture` 传入，否则存档里的数字会被本地化）。
+        /// </summary>
+        public static void AddDisloyalty(KingdomState state, string clanId, float amount,
+            string reasonKey, params string[] args)
+        {
+            if (state == null || string.IsNullOrEmpty(clanId) || amount <= 0f) return;
+
+            state.ObedienceRecords ??= new List<ClanObedienceRecord>();
+            var rec = state.ObedienceRecords.FirstOrDefault(r => r.ClanId == clanId);
+            if (rec == null)
+            {
+                rec = new ClanObedienceRecord { ClanId = clanId };
+                state.ObedienceRecords.Add(rec);
+            }
+
+            float prev = rec.DisloyaltyScore;
+            rec.DisloyaltyScore = System.Math.Min(10f, prev + amount);
+            rec.Violations.Add(ViolationEntry.Create(reasonKey, amount, args));
+
+            RoundtableDiagnostics.Log(
+                $"[离心] {clanId} 不忠 {prev:F1} → {rec.DisloyaltyScore:F1}（{reasonKey}）");
+        }
+
         public static void ReduceDisloyalty(KingdomState state, Clan clan, float amount,
             string reasonKey, string settlementName)
         {

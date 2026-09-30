@@ -73,6 +73,22 @@ namespace CalradiaRoundtable.Models
         /// <summary>提案代价乘子（一次性代价，见 ResolutionCost）。</summary>
         public float ProposalCostScale { get; set; } = 1f;
 
+        /// <summary>
+        /// **否决停战众议的影响力代价乘子**（**2026-09-30** · 用户口径「代价要看政体来决定」）。
+        ///
+        /// 语义：君主**否决"主和的众议"**时，其家族须付的影响力代价 ＝ 基准 × 本乘子。
+        /// ⚠️ 与 `ProposalCostScale`（**提案**代价）**刻意分开**：那是"提一件事多贵"，这是"**压下一件事**多贵"，
+        ///    两者在不同政体下的高低顺序并不一致（如议院提案不贵，**否决却最贵**——一人一票下压票＝违宪）。
+        /// ⚠️ 中立值 1.0 ⇒ 未启用政体时行为与"无本机制"一致（§六）。
+        /// </summary>
+        public float PeaceVetoCostScale { get; set; } = 1f;
+
+        /// <summary>
+        /// **否决停战众议造成的离心乘子**（同上）：被压下的**主和派**各家族 不忠 += 基准 × 本乘子。
+        /// ⚠️ **不再乘** `DisloyaltyScale`：后者是不忠的**日常累积**速率，同一件事不该被缩放两次。
+        /// </summary>
+        public float PeaceVetoDisloyaltyScale { get; set; } = 1f;
+
         // —— 不忠 / 叛国 ——
 
         /// <summary>不忠值累积速率乘子。</summary>
@@ -115,6 +131,8 @@ namespace CalradiaRoundtable.Models
             PactBonus = 1.10f, FactionBonus = 1.15f,
             PassThreshold = 8f,
             ProposalCostScale = 0.85f,
+            // 君权：否决众议最便宜（一言九鼎），**但压不住不满**（离心最重，与本档 Summary 一致）
+            PeaceVetoCostScale = 0.6f, PeaceVetoDisloyaltyScale = 1.5f,
             DisloyaltyScale = 1.15f, TreasonThresholdDelta = -1,
             ArmyBoostScale = 1.15f, WarAppetiteDelta = 0.15f, PeaceScoreDelta = 0f,
             EgoBonus = 0.05f,
@@ -130,6 +148,8 @@ namespace CalradiaRoundtable.Models
             PactBonus = 1.25f, FactionBonus = 1.30f,
             PassThreshold = 16f,
             ProposalCostScale = 1.15f,
+            // 大族共治：否决要先压服大族 ⇒ 代价偏高
+            PeaceVetoCostScale = 1.2f, PeaceVetoDisloyaltyScale = 1.0f,
             DisloyaltyScale = 0.90f, TreasonThresholdDelta = 1,
             ArmyBoostScale = 1.05f, WarAppetiteDelta = -0.15f, PeaceScoreDelta = 150f,
             EgoBonus = 0.10f,
@@ -145,6 +165,8 @@ namespace CalradiaRoundtable.Models
             PactBonus = 1.15f, FactionBonus = 1.20f,
             PassThreshold = 20f,
             ProposalCostScale = 1.0f,
+            // 一人一票：压票＝违宪 ⇒ 代价**最高**；但元老院讲体面，离心反而不烈
+            PeaceVetoCostScale = 2.0f, PeaceVetoDisloyaltyScale = 0.8f,
             DisloyaltyScale = 0.80f, TreasonThresholdDelta = 2,
             ArmyBoostScale = 0.95f, WarAppetiteDelta = -0.25f, PeaceScoreDelta = 100f,
             SuperBonus = 0.08f,
@@ -161,6 +183,8 @@ namespace CalradiaRoundtable.Models
             UnalignedHalved = true,
             PassThreshold = 14f,
             ProposalCostScale = 0.90f,
+            // 中央最弱：否决几乎压不住 ⇒ 代价高、离心也重
+            PeaceVetoCostScale = 1.5f, PeaceVetoDisloyaltyScale = 1.2f,
             DisloyaltyScale = 0.70f, TreasonThresholdDelta = 3,
             ArmyBoostScale = 0.85f, WarAppetiteDelta = 0f, PeaceScoreDelta = 0f,
             IdBonus = 0.10f,

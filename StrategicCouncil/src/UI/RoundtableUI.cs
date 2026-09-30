@@ -83,6 +83,24 @@ namespace CalradiaRoundtable.UI
             catch { /* 弹窗失败最多是没有第二阶段，不能拖垮游戏 */ }
         }
 
+        /// <summary>
+        /// **封臣表态之后的收口**（**2026-09-30 第二轮** · 用户裁决口径：
+        /// 「**战占多 ⇒ 正常进御前会议**；和占多 ⇒ 君主定夺；和占多且君主停战 ⇒ **议会可以不开**
+        /// （但**议和以后的和平期政策决定会仍必须有**——那条是 `IsResolutionTargetLost` 的"战后重整会议"，
+        /// 与本届会议无关，见 `RoundtableEngine`）」）：
+        ///   ① 当刻结算众议（`TryResolvePeaceQuestion`）；
+        ///   ② **已停战** ⇒ **散会**（仗都停了，这届会议无意义；停战播报由引擎发出）；
+        ///   ③ 其余（战占多 ／ 君主否决众议）⇒ **照常进圆桌会议**，玩家可就"**扩大战事**"（升档）提案。
+        /// </summary>
+        private static void AfterPeaceLobby(Kingdom kingdom, KingdomState state)
+        {
+            var verdict = WarObjectiveEngine.PeaceVerdict.Waiting;
+            try { WarObjectiveEngine.TryResolvePeaceQuestion(kingdom, state, out verdict); }
+            catch { /* 结算异常不得拖垮界面：退化为"照常开会" */ }
+            if (verdict == WarObjectiveEngine.PeaceVerdict.PeaceMade) return;
+            ShowCouncil(kingdom, state);
+        }
+
         public static void ShowCouncil(Kingdom kingdom, KingdomState state)
         {
             var playerClan = Clan.PlayerClan;
@@ -101,18 +119,24 @@ namespace CalradiaRoundtable.UI
             {
                 // **2026-09-29 转正（统一）**：删掉原生问询兜底 ⇒ 只剩自绘（M2）这一条路
                 //（原"关掉自绘界面就走原生两选项"的分支已不存在；口径未变：两个选项、1~1 选）。
+                // **2026-09-30 第二轮**：① 把**众议**摆到屏上（君主是"**参照众议**拍板"，不是凭空决定）；
+                // ② 若此刻选"继续作战"＝**否决主和的众议**，把**按政体决定**的代价**预告**在选项里
+                //    （玩家君主与 AI 君主同口径，见 `WarObjectiveEngine.DecidePeaceByPlayer`）。
+                string peaceVetoCost = WarObjectiveEngine.DescribePeaceVetoCost(kingdom, state);
                 var peaceItems = new List<M2ChoiceItem>
                 {
                     new M2ChoiceItem("peace", Localizer.Get("peace_q_yes"),
                         Localizer.Get("peace_q_yes_hint"), true, null, Localizer.Get("peace_q_yes_detail")),
                     new M2ChoiceItem("war", Localizer.Get("peace_q_no"),
-                        Localizer.Get("peace_q_no_hint"), true, null, Localizer.Get("peace_q_no_detail")),
+                        Localizer.Get("peace_q_no_hint"), true, null,
+                        Localizer.Get("peace_q_no_detail")
+                        + (string.IsNullOrEmpty(peaceVetoCost) ? "" : "\n" + peaceVetoCost)),
                 };
                 M2ChoiceScreen.Request(new M2ChoiceRequest
                 {
                     Title = Localizer.Get("peace_q_title"),
                     HeadLine = Localizer.Get("peace_q_head", peaceFoe.Name),
-                    SubLine = Localizer.Get("peace_q_sub"),
+                    SubLine = Localizer.Get("peace_q_sub") + WarObjectiveEngine.DescribePeaceTally(kingdom, state),
                     FootNote = Localizer.Get("peace_q_foot"),
                     Items = peaceItems,
                     MultiSelect = false,
@@ -166,13 +190,13 @@ namespace CalradiaRoundtable.UI
                             ids != null && ids.Count > 0 && ids[0] == WarObjectiveEngine.LobbyPeace
                                 ? WarObjectiveEngine.LobbyPeace
                                 : WarObjectiveEngine.LobbyWar);
-                        // 表态完**继续开会**（让玩家能就地提案"扩大战事"）——挂到下一帧，避开"回调后本框关闭"的时序坑
-                        ShowInquiryNextFrame(() => ShowCouncil(kingdom, state));
+                        // 表态完**当刻结算众议**（2026-09-30 第二轮）——挂到下一帧，避开"回调后本框关闭"的时序坑
+                        ShowInquiryNextFrame(() => AfterPeaceLobby(kingdom, state));
                     },
                     OnCancel = () =>
                     {
                         WarObjectiveEngine.RecordPlayerPeaceLobby(kingdom, state, WarObjectiveEngine.LobbyNone);
-                        ShowInquiryNextFrame(() => ShowCouncil(kingdom, state));
+                        ShowInquiryNextFrame(() => AfterPeaceLobby(kingdom, state));
                     },
                 });
                 return;

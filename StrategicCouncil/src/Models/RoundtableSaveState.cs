@@ -67,6 +67,13 @@ namespace CalradiaRoundtable.Models
         //    老档读回取默认值（0 / null）⇒ 判据在 `CurrentDay - 0 >= 窗口` 下自然成立，不会卡住不决。
         [SaveableProperty(19)] public int PendingPeaceDay { get; set; }
         [SaveableProperty(20)] public string PlayerPeaceLobby { get; set; }
+
+        // —— **当前决议"采用时矛头是否已是敌国"**（**2026-09-30** 起持久化）——
+        // 由来（用户口径）：「和占多且君主停战 ⇒ 议会可以不开，但**议和之后的和平期政策决定会还是得有**」。
+        // 该标记是"**战后重整会议**"（`RoundtableEngine.IsResolutionTargetLost`）的**前提**：
+        // 原先**刻意不持久化**（怕动已注册类型），代价是——**读档后**它变回 false ⇒ 战后重开被推迟到
+        // 一年一度的和平期常设会议，等于"仗打完了却不议事"。现按编号纪律追加（**只增不改号**）。
+        [SaveableProperty(21)] public bool ResolutionTargetWasEnemy { get; set; }
     }
 
     /// <summary>

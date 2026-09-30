@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;                             // InvariantCulture：存入存档的数值不得本地化
 using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;            // MakePeaceAction（引用原版停战裁定）
@@ -233,24 +234,11 @@ namespace CalradiaRoundtable.Core
         {
             if (kingdom == null || state?.WarObjectives == null || state.WarObjectives.Count == 0) return;
 
-            // ① 已有待表决
+            // ① 已有待表决 ⇒ 走**统一收口**（`TryResolvePeaceQuestion`；本处只是每日**兜底**——
+            //    界面在玩家表态后会**当刻**调同一方法，故"战占多"不必等窗口、和占多当刻交君主）
             if (!string.IsNullOrEmpty(state.PendingPeaceEnemyId))
             {
-                var pending = DraftGenerator.FindKingdom(state.PendingPeaceEnemyId);
-                if (pending == null || !kingdom.IsAtWarWith(pending))
-                {
-                    state.PendingPeaceEnemyId = null;      // 已停战 / 国已亡 ⇒ 问题作废（账本由 Prune 清）
-                    state.PlayerPeaceLobby = null;
-                    return;
-                }
-                if (IsPlayerRulerOf(kingdom)) return;      // 玩家君主：等他在这届会议界面上定夺
-
-                // **2026-09-30 玩家表态窗口**（变更案 C 条）：玩家是本国**封臣**（有提案权）时，
-                // 举手后先给 `PeaceLobbyDays` 天让他在「停战复核」会上游说（主和/主战，并可提案扩大战事）；
-                // 窗口过后仍无表态、或游说未被采纳 ⇒ 照旧交 `ResolvePeaceByAI` 收口（**决议权在君主**）。
-                if (IsLobbyWindowOpen(kingdom, state)) return;
-
-                ResolvePeaceByAI(kingdom, state, pending);
+                TryResolvePeaceQuestion(kingdom, state, out _);
                 return;
             }
 
@@ -310,63 +298,251 @@ namespace CalradiaRoundtable.Core
         /// 平票或不明确 ⇒ **倾向停战**（目标已达成 ⇒ 见好就收，与"功绩/守成"的主流立场一致）。
         /// （玩家君主那一支**不走这里** —— 由界面直接问玩家，见 `RoundtableUI`。）
         /// </summary>
-        private static void ResolvePeaceByAI(Kingdom kingdom, KingdomState state, Kingdom enemy)
-        {
-            // **玩家（封臣）游说票**（**2026-09-30** · 变更案 C 条）：玩家家族**改走游说表态**——
-            // 不这么做的话，同一家族会先按派系立场计一票、再按游说计一票（**一族两票**）。
-            var playerClan = Clan.PlayerClan;
-            string lobby = state.PlayerPeaceLobby;                  // "peace" / "war" / "none" / 空
-            bool lobbyCourt = IsPlayerLobbyCourt(kingdom);
-            bool lobbyCounts = lobbyCourt && (lobby == LobbyPeace || lobby == LobbyWar);
+        // ══════════════════════════════════════════════════════════════════
+        //  三·B、收口：计票 → 分流（战占多／和占多交君主）（**2026-09-30 第二轮**）
+        // ══════════════════════════════════════════════════════════════════
 
-            float proWar = 0f, proPeace = 0f;
-            foreach (var c in kingdom.Clans)
+        /// <summary>停战复核的收口结果（供界面决定"散会"还是"照常议事"）。</summary>
+        public enum PeaceVerdict
+        {
+            /// <summary>还没到能裁的时候（没人有权表态／等玩家君主的界面）。</summary>
+            Waiting,
+            /// <summary>战占多（或君主否决众议）⇒ 维持现方针，**照常议事**。</summary>
+            KeepFighting,
+            /// <summary>和占多、且玩家是君主 ⇒ 留待问询屏定夺。</summary>
+            AwaitRuler,
+            /// <summary>和占多、AI 君主采纳 ⇒ **已停战**（仗停了，这届会议无须再开）。</summary>
+            PeaceMade,
+        }
+
+        /// <summary>**否决众议的影响力代价**：占"主和派总影响力"的比例（再乘政体乘子 `PeaceVetoCostScale`）。</summary>
+        public const float PeaceVetoInfluenceRatio = 0.25f;
+
+        /// <summary>**否决众议的离心代价**：每位主和派家族的不忠增量（再乘政体乘子 `PeaceVetoDisloyaltyScale`）。</summary>
+        public const float PeaceVetoDisloyaltyBase = 1.5f;
+
+        /// <summary>君主"**压得住**"的门槛：君主家族影响力 ≥ 主和派总量 × 本值，才敢否决众议。</summary>
+        public const float PeaceVetoInfluenceRatioThreshold = 1.5f;
+
+        /// <summary>
+        /// **停战复核的收口**（**2026-09-30 第二轮** · 用户裁决口径：
+        /// 「计票出战/和结果；**和占多 ⇒ 君主下决定要不要和**；**战占多 ⇒ 正常进御前会议**」）：
+        ///
+        /// ① **先计票**（`TallyPeaceVote`：**非君主家族**的派系立场票 ＋ 玩家（封臣）游说票）；
+        /// ② **战占多** ⇒ **不惊动君主**：维持现方针（记 `PeaceDeclinedDay`）＋ 播报，**不等表态窗口**；
+        /// ③ **和占多** ⇒ **交君主**：玩家君主 ⇒ 留待界面问（`AwaitRuler`）；
+        ///    AI 君主 ⇒ 由它裁定（**可否决众议**，且须付**按政体决定**的代价）。
+        ///
+        /// **两处共用**（红线 3）：界面在玩家表态后**当刻**调它；每日 tick 作**兜底**调它。
+        /// </summary>
+        /// <returns>是否**已消费**这个待议问题（false ＝ 还在等：无人有权表态／等玩家君主界面）。</returns>
+        public static bool TryResolvePeaceQuestion(Kingdom kingdom, KingdomState state, out PeaceVerdict verdict)
+        {
+            verdict = PeaceVerdict.Waiting;
+            if (kingdom == null || state == null || string.IsNullOrEmpty(state.PendingPeaceEnemyId)) return false;
+
+            var enemy = DraftGenerator.FindKingdom(state.PendingPeaceEnemyId);
+            if (enemy == null || !kingdom.IsAtWarWith(enemy))
             {
-                if (c?.Leader == null || c == kingdom.RulingClan) continue;    // 君主那一票单独算
-                if (lobbyCounts && c == playerClan) continue;                  // 玩家家族改走游说票
-                float w = Math.Max(1f, c.Influence);
-                var f = RoundtableEngine.FactionOf(state, c);
-                if (f != null && f.StanceMil > 0) proWar += w; else proPeace += w;
+                state.PendingPeaceEnemyId = null;      // 已停战 / 国已亡 ⇒ 问题作废（账本由 Prune 清）
+                state.PlayerPeaceLobby = null;
+                return false;
             }
 
-            // 君主：他自己的派系立场（无派系 ⇒ 目标已达成，按"见好就收"计）
-            float rulerW = Math.Max(1f, kingdom.RulingClan?.Influence ?? 1f);
-            var rulerFaction = kingdom.RulingClan != null ? RoundtableEngine.FactionOf(state, kingdom.RulingClan) : null;
-            if (rulerFaction != null && rulerFaction.StanceMil > 0) proWar += rulerW; else proPeace += rulerW;
+            // 玩家是君主 ⇒ 交界面（**众议只作参考**，见 `RoundtableUI` 的问询屏）
+            if (IsPlayerRulerOf(kingdom)) { verdict = PeaceVerdict.AwaitRuler; return false; }
 
-            // 玩家游说票：权重 ＝ 家族影响力 × `PeaceLobbyWeight`（**主动表态比默认立场更重**）
+            // 玩家是封臣且仍在表态窗口内 ⇒ 等他（界面会在其表态后**当刻**回调本方法）
+            if (IsLobbyWindowOpen(kingdom, state)) return false;
+
+            TallyPeaceVote(kingdom, state, out float proWar, out float proPeace, out var peaceClans);
+
+            // ② 战占多 ⇒ 维持现方针（**不惊动君主**、不等窗口）
+            if (proWar > proPeace)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[停战复核] {kingdom.Name} 众议**主战占多**（主战 {proWar:F0} vs 停和 {proPeace:F0}）"
+                    + "⇒ **不交君主**：维持现方针、既定目标保留");
+                if (Clan.PlayerClan?.Kingdom == kingdom)
+                    RoundtableDiagnostics.Notify(Localizer.Get("notify_peace_war_majority",
+                        proWar.ToString("F0", CultureInfo.InvariantCulture),
+                        proPeace.ToString("F0", CultureInfo.InvariantCulture)));
+                // 玩家若**游说主和**而众议主战 ⇒ 单独告知"你的游说未被采纳"（否则玩家以为表态没生效）
+                if (Clan.PlayerClan?.Kingdom == kingdom && state.PlayerPeaceLobby == LobbyPeace)
+                    RoundtableDiagnostics.Notify(Localizer.Get("notify_peace_lobby_peace_lost", enemy.Name));
+                DecidePeace(kingdom, state, false, vetoedMajority: false);
+                verdict = PeaceVerdict.KeepFighting;
+                return true;
+            }
+
+            // ③ 和占多 ⇒ 交君主（AI 可按政体代价否决众议；玩家君主另走界面）
+            bool made = ResolveRulerVerdictOnPeaceMajority(kingdom, state, enemy, proWar, proPeace, peaceClans);
+            verdict = made ? PeaceVerdict.PeaceMade : PeaceVerdict.KeepFighting;
+            return true;
+        }
+
+        /// <summary>
+        /// **计票**（**只算不改**：不写状态、不播报，故界面可反复调用）：
+        ///   · **非君主家族**：按其派系立场（`StanceMil &gt; 0` ⇒ 主战）**按影响力加权**；
+        ///   · **玩家（封臣）游说票**：权重 ＝ 家族影响力 × `PeaceLobbyWeight`（其家族票**不再**按立场重复计）；
+        ///   · **君主不投票** —— 他的权在"**认可 / 否决众议**"（见 `ResolveRulerVerdictOnPeaceMajority`）。
+        /// ⚠️ **平票**由调用方按"**倾向停战**"处理（`proWar &gt; proPeace` 才判主战占多）。
+        /// </summary>
+        public static void TallyPeaceVote(Kingdom kingdom, KingdomState state,
+            out float proWar, out float proPeace, out List<Clan> peaceClans)
+        {
+            proWar = 0f; proPeace = 0f;
+            peaceClans = new List<Clan>();
+            if (kingdom == null) return;
+
+            var playerClan = Clan.PlayerClan;
+            string lobby = state?.PlayerPeaceLobby;                 // "peace" / "war" / "none" / 空
+            bool lobbyCounts = IsPlayerLobbyCourt(kingdom) && (lobby == LobbyPeace || lobby == LobbyWar);
+
+            foreach (var c in kingdom.Clans)
+            {
+                if (c?.Leader == null || c == kingdom.RulingClan) continue;   // **君主不投票**
+                if (lobbyCounts && c == playerClan) continue;                 // 玩家家族改走游说票
+                float w = Math.Max(1f, c.Influence);
+                var f = RoundtableEngine.FactionOf(state, c);
+                if (f != null && f.StanceMil > 0) proWar += w;
+                else { proPeace += w; peaceClans.Add(c); }
+            }
+
             if (lobbyCounts)
             {
                 float pinf = Math.Max(1f, playerClan?.Influence ?? 1f);
                 float lw = pinf * PeaceLobbyWeight;
-                if (lobby == LobbyPeace) proPeace += lw; else proWar += lw;
+                if (lobby == LobbyPeace) { proPeace += lw; if (playerClan != null) peaceClans.Add(playerClan); }
+                else proWar += lw;
                 RoundtableDiagnostics.LogError(
                     $"[停战复核] {kingdom.Name} 计票：玩家（{playerClan?.Name?.ToString() ?? "?"}）"
                     + $"游说**{(lobby == LobbyPeace ? "主和" : "主战")}**，权重 {lw:F0}"
                     + $"（影响力 {pinf:F0} ×{PeaceLobbyWeight:F1}）");
             }
-            else if (lobbyCourt && lobby == LobbyNone)
+            else if (IsPlayerLobbyCourt(kingdom) && lobby == LobbyNone)
             {
                 RoundtableDiagnostics.LogError(
                     $"[停战复核] {kingdom.Name} 计票：玩家已表示**不表态** ⇒ 不计游说票"
                     + "（其家族票亦不计入立场票，避免\"弃权也算票\"的口径漂移）");
             }
+        }
 
-            bool makePeace = proPeace >= proWar;
-            RoundtableDiagnostics.LogError(
-                $"[战争目标] {kingdom.Name} 停战复核**会议结果**：主战派 {proWar:F0} vs 停战派 {proPeace:F0}"
-                + $"（按影响力加权）⇒ **{(makePeace ? "通过：引用原版停战裁定" : "否决：维持现方针")}**");
-
-            // **游说未被采纳 ⇒ 单独播报**（否则玩家会以为自己的表态根本没生效）
-            if (lobbyCounts && Clan.PlayerClan?.Kingdom == kingdom)
+        /// <summary>
+        /// **和占多 ⇒ 交君主**：AI 君主按"自己的立场 ＋ 影响力底气"决定**采纳**还是**否决**众议。
+        ///
+        /// **采纳**（默认）⇒ 引用原版停战裁定（＝既有行为）。
+        /// **否决**（须**同时**满足）⇒ ① 君主本人／其派系**主战**（`StanceMil &gt; 0`；无派系 ⇒ 视为不主战）；
+        ///                          ② 君主家族影响力 ≥ 主和派总量 × `PeaceVetoInfluenceRatioThreshold`。
+        /// **否决代价**（**按政体决定** · 用户口径）：影响力 ＋ 主和派离心（见 `ApplyPeaceVetoCost`）。
+        /// </summary>
+        private static bool ResolveRulerVerdictOnPeaceMajority(Kingdom kingdom, KingdomState state, Kingdom enemy,
+            float proWar, float proPeace, List<Clan> peaceClans)
+        {
+            var ruler = kingdom.RulingClan;
+            bool rulerWantsWar = false;
+            if (ruler != null)
             {
-                if (lobby == LobbyWar && makePeace)
+                var rf = RoundtableEngine.FactionOf(state, ruler);
+                rulerWantsWar = rf != null && rf.StanceMil > 0;
+            }
+            float rulerInf = Math.Max(1f, ruler?.Influence ?? 1f);
+            bool canVeto = rulerWantsWar && rulerInf >= proPeace * PeaceVetoInfluenceRatioThreshold;
+
+            if (!canVeto)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[停战复核] {kingdom.Name} 众议**主和占多**（主战 {proWar:F0} vs 停和 {proPeace:F0}）"
+                    + $"⇒ 君主采纳众议（君主影响力 {rulerInf:F0}，"
+                    + $"{(rulerWantsWar ? "虽有主战之意" : "无主战之意")}）⇒ 引用原版停战裁定");
+                // 游说未被采纳 ⇒ 单独播报（否则玩家以为表态没生效）
+                if (Clan.PlayerClan?.Kingdom == kingdom && !string.IsNullOrEmpty(state.PlayerPeaceLobby)
+                    && state.PlayerPeaceLobby == LobbyWar)
                     RoundtableDiagnostics.Notify(Localizer.Get("notify_peace_lobby_war_lost", enemy.Name));
-                else if (lobby == LobbyPeace && !makePeace)
-                    RoundtableDiagnostics.Notify(Localizer.Get("notify_peace_lobby_peace_lost", enemy.Name));
+                DecidePeace(kingdom, state, true, vetoedMajority: false);
+                return true;
             }
 
-            DecidePeace(kingdom, state, makePeace);
+            var gov = RoundtableEngine.GetGovernment(kingdom);
+            ApplyPeaceVetoCost(kingdom, state, ruler, peaceClans,
+                proPeace * PeaceVetoInfluenceRatio * gov.PeaceVetoCostScale,
+                PeaceVetoDisloyaltyBase * gov.PeaceVetoDisloyaltyScale,
+                proWar, proPeace);
+            DecidePeace(kingdom, state, false, vetoedMajority: true);
+            return false;
+        }
+
+        /// <summary>
+        /// **否决众议的代价**（**按政体决定** · 用户口径）：
+        ///   ① **影响力**：君主家族 −（主和派总量 × `PeaceVetoInfluenceRatio` × 政体 `PeaceVetoCostScale`）；
+        ///   ② **离心（不忠）**：每位主和派家族 +（`PeaceVetoDisloyaltyBase` × 政体 `PeaceVetoDisloyaltyScale`）。
+        /// ⚠️ 两笔都**自带 try/catch 自兜**：代价没落成，也绝不能影响"继续作战"这个决议本身落地。
+        /// </summary>
+        private static void ApplyPeaceVetoCost(Kingdom kingdom, KingdomState state, Clan ruler,
+            List<Clan> peaceClans, float infCost, float disloyalty, float proWar, float proPeace)
+        {
+            var gov = RoundtableEngine.GetGovernment(kingdom);
+
+            if (ruler != null && infCost > 0f)
+            {
+                try
+                {
+                    ChangeClanInfluenceAction.Apply(ruler, -Math.Min(infCost, Math.Max(0f, ruler.Influence)));
+                }
+                catch (Exception ex)
+                {
+                    RoundtableDiagnostics.LogError(
+                        $"[停战复核] 否决众议的影响力代价未落（已吞）：{ex.GetType().Name}: {ex.Message}");
+                }
+            }
+
+            int count = 0;
+            foreach (var c in peaceClans ?? new List<Clan>())
+            {
+                if (c?.Leader == null || c == ruler) continue;
+                try
+                {
+                    StateManager.AddDisloyalty(state, c.StringId, disloyalty, "peace_reason_vetoed_majority",
+                        ViolationEntry.Text(proWar.ToString("F0", CultureInfo.InvariantCulture)),
+                        ViolationEntry.Text(proPeace.ToString("F0", CultureInfo.InvariantCulture)));
+                    count++;
+                }
+                catch { /* 记离心失败不影响决议落地 */ }
+            }
+
+            RoundtableDiagnostics.LogError(
+                $"[停战复核] {kingdom.Name} 君主（{ruler?.Name?.ToString() ?? "?"}）**否决**主和的众议"
+                + $"（主战 {proWar:F0} vs 停和 {proPeace:F0}）⇒ 继续作战"
+                + $"｜代价（按「{gov.Name}」政体）：影响力 −{infCost:F0}、主和派 {count} 家各离心 +{disloyalty:F1}");
+            if (Clan.PlayerClan?.Kingdom == kingdom && !IsPlayerRulerOf(kingdom))
+                RoundtableDiagnostics.Notify(Localizer.Get("notify_peace_vetoed_by_ruler",
+                    kingdom.Name, proWar.ToString("F0", CultureInfo.InvariantCulture),
+                    proPeace.ToString("F0", CultureInfo.InvariantCulture)));
+        }
+
+        /// <summary>界面用：众议一句话（纯函数；无待议问题时返回空串）。</summary>
+        public static string DescribePeaceTally(Kingdom kingdom, KingdomState state)
+        {
+            if (kingdom == null || state == null || string.IsNullOrEmpty(state.PendingPeaceEnemyId)) return "";
+            TallyPeaceVote(kingdom, state, out float proWar, out float proPeace, out _);
+            return Localizer.Get("peace_q_tally",
+                proWar.ToString("F0", CultureInfo.InvariantCulture),
+                proPeace.ToString("F0", CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>界面用：若此刻"否决众议"要付多少代价（纯函数；主战占多 ⇒ 不存在否决，返回空串）。</summary>
+        public static string DescribePeaceVetoCost(Kingdom kingdom, KingdomState state)
+        {
+            if (kingdom == null || state == null || string.IsNullOrEmpty(state.PendingPeaceEnemyId)) return "";
+            TallyPeaceVote(kingdom, state, out float proWar, out float proPeace, out _);
+            if (proWar > proPeace) return "";                      // 主战占多 ⇒ 谈不上"否决众议"
+            var gov = RoundtableEngine.GetGovernment(kingdom);
+            return Localizer.Get("peace_veto_cost",
+                (proPeace * PeaceVetoInfluenceRatio * gov.PeaceVetoCostScale)
+                    .ToString("F0", CultureInfo.InvariantCulture),
+                (PeaceVetoDisloyaltyBase * gov.PeaceVetoDisloyaltyScale)
+                    .ToString("F1", CultureInfo.InvariantCulture),
+                gov.Name);
         }
 
         /// <summary>
@@ -374,7 +550,8 @@ namespace CalradiaRoundtable.Core
         ///   · 通过 ⇒ <see cref="ApplyPeace"/>（**引用原版停战裁定**）；
         ///   · 否决 ⇒ 记 `PeaceDeclinedDay` 并留痕（目标**继续保留**，玩家可随时开御前会议改目标）。
         /// </summary>
-        public static void DecidePeace(Kingdom kingdom, KingdomState state, bool makePeace)
+        public static void DecidePeace(Kingdom kingdom, KingdomState state, bool makePeace,
+            bool vetoedMajority = false)
         {
             if (kingdom == null || state == null) return;
 
@@ -398,6 +575,7 @@ namespace CalradiaRoundtable.Core
             state.PeaceDeclinedDay = RoundtableEngine.CurrentDay;
             RoundtableDiagnostics.LogError(
                 $"[战争目标] {kingdom.Name} 的停战复核**否决**：继续对 {enemy.Name} 作战"
+                + (vetoedMajority ? "（**君主否决了主和的众议**，代价见上一行）" : "")
                 + "（既定目标**继续保留**；想改目标可主动开御前会议；目标更新后会再复核一次）");
             if (playerKingdom)
                 RoundtableDiagnostics.Notify(Localizer.Get("notify_peace_kept", enemy.Name));
@@ -440,7 +618,24 @@ namespace CalradiaRoundtable.Core
         {
             RoundtableDiagnostics.LogError(
                 $"[战争目标] 玩家（{kingdom?.Name} 君主）在停战复核上选择：**{(makePeace ? "停战" : "继续作战")}**");
-            DecidePeace(kingdom, state, makePeace);
+
+            // **2026-09-30 第二轮**：玩家君主若**否决主和的众议**，与 AI 君主**同口径付代价**
+            // （按政体；代价已在屏上**预告**，见 `DescribePeaceVetoCost`）。
+            bool vetoedMajority = false;
+            if (!makePeace)
+            {
+                TallyPeaceVote(kingdom, state, out float pw, out float pp, out var pcs);
+                if (pp >= pw)
+                {
+                    vetoedMajority = true;
+                    var gov = RoundtableEngine.GetGovernment(kingdom);
+                    ApplyPeaceVetoCost(kingdom, state, kingdom?.RulingClan, pcs,
+                        pp * PeaceVetoInfluenceRatio * gov.PeaceVetoCostScale,
+                        PeaceVetoDisloyaltyBase * gov.PeaceVetoDisloyaltyScale, pw, pp);
+                }
+            }
+
+            DecidePeace(kingdom, state, makePeace, vetoedMajority);
         }
     }
 }

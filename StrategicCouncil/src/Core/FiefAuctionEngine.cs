@@ -1711,17 +1711,11 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         private static void AddDisloyalty(KingdomState state, string clanId, float amount, string reasonKey)
         {
-            if (string.IsNullOrEmpty(clanId)) return;
-            state.ObedienceRecords ??= new List<ClanObedienceRecord>();
-            var rec = state.ObedienceRecords.FirstOrDefault(r => r.ClanId == clanId);
-            if (rec == null)
-            {
-                rec = new ClanObedienceRecord { ClanId = clanId };
-                state.ObedienceRecords.Add(rec);
-            }
-            rec.DisloyaltyScore = Math.Min(10f, rec.DisloyaltyScore + amount);
-            rec.Violations.Add(ViolationEntry.Create(
-                "violation_fief_grant", amount, ViolationEntry.Key(reasonKey)));
+            // **2026-09-30**：实现已上移 `StateManager.AddDisloyalty`（**唯一公开入口**），本处只做委派
+            // ——停战复核的"否决众议代价"也要记离心，两处必须共用一份实现（红线 3）。
+            // 语义逐字等价：kind＝`violation_fief_grant`；`reasonKey` 经 `ViolationEntry.Key` 作为参数。
+            StateManager.AddDisloyalty(state, clanId, amount, "violation_fief_grant",
+                ViolationEntry.Key(reasonKey));
         }
 
         /// <summary>每季检查贷款还款：从族长扣钱，还不清则加重不忠。</summary>
