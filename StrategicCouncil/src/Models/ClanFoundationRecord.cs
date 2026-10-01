@@ -57,5 +57,20 @@ namespace CalradiaRoundtable.Models
         /// ⚠️ 旧档 / 旧记录里本字段为空串 ⇒ 限速判据**跳过**它（等价于"不计入"），不会误限。
         /// </summary>
         [SaveableProperty(11)] public string KingdomIdAtFounding { get; set; } = "";
+
+        /// <summary>
+        /// **性格已按新口径处理过**的定制 NPC `Hero.StringId` 列表（**2026-10-01 新增**，保存序号 **12**）。
+        ///
+        /// 用途：让 `ClanFoundationEngine.HealInjectedNpcKnowledge` 的第 ⓷ 步（补性格差异）**幂等**。
+        ///
+        /// ⚠️ 为什么不能再用"负值个数 ≠ 2"当判据（**P3 §6.5 交叉审核**）：那个数值**会被玩法改动**
+        ///    （随机事件、剧情、其它 MOD 给 ±1 特质）⇒ 任何一次单点变化都会让判据成立 ⇒
+        ///    **每次读档都重刷整套"三正两负"**，**覆盖玩家的世界演化**，且每次都写日志（看起来"一直在自愈"）。
+        /// 现口径：**见过一次就登记**（造人时即登记，见 `ClanFoundationEngine` 的记录装配处），
+        ///    此后只看登记、不再用数值反推；只有**从未登记**的老档 NPC 才用**旧硬编码指纹**
+        ///    （"一个负值都没有"）判一次。
+        /// ⚠️ 序号 12 是本类型**下一个空位**（1~11 已用，各类的 SaveableProperty 序号**按类型独立编号**）。
+        /// </summary>
+        [SaveableProperty(12)] public List<string> TraitHealedNpcIds { get; set; } = new List<string>();
     }
 }

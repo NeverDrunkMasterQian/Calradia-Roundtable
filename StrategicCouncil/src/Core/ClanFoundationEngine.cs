@@ -2166,7 +2166,15 @@ namespace CalradiaRoundtable.Core
                     KingdomIdAtFounding = kingdom.StringId ?? "",
                 };
                 foreach (var h in migrated) if (h?.StringId != null) record.MigratedMemberIds.Add(h.StringId);
-                foreach (var h in injected) if (h?.StringId != null) record.InjectedNpcIds.Add(h.StringId);
+                foreach (var h in injected) if (h?.StringId != null)
+                {
+                    record.InjectedNpcIds.Add(h.StringId);
+                    // **P3 §6.5（2026-10-01 交叉审核）**：**造人时即登记"性格已按新口径处理"** ——
+                    // 此后 `HealInjectedNpcKnowledge` 的第 ⓷ 步只看登记、不再用"负值个数"反推重刷
+                    // （那个数值会被玩法改动 ⇒ 每次读档都会覆盖玩家的世界演化）。
+                    // 语义与理由见 `ClanFoundationRecord.TraitHealedNpcIds` 的注释。
+                    record.TraitHealedNpcIds.Add(h.StringId);
+                }
                 ClanFoundationRegistry.Add(record);
 
                 RoundtableDiagnostics.LogError(
@@ -3816,9 +3824,25 @@ namespace CalradiaRoundtable.Core
                             + "（家族详情页头像不再空白）");
                     }
 
-                    // ⓷ 再补性格差异（㉞）：旧口径是硬编码 ⇒ 三人同质。判据 = "负值个数不等于
-                    //    新口径应有的负面数"，命中才重刷（新造的天然满足 ⇒ 幂等，不会反复重写）。
-                    if (CountNegativeTraits(hero) != FounderTraitPool.Length - FounderPositiveTraitCount)
+                    // ⓷ 再补性格差异（㉞）：旧口径是硬编码 ⇒ 三人同质。
+                    //
+                    // **P3 §6.5（2026-10-01 交叉审核）· 幂等改造**：原判据是"负值个数 ≠ 2"，
+                    // 而**特质值会被玩法改动**（事件 / 剧情 / 其它 MOD 给 ±1）⇒ 任何单点变化都让判据成立，
+                    // 于是**每次读档都重刷整套"三正两负"**——覆盖玩家的世界演化，且每次都写日志
+                    // （看起来"一直在自愈"）。
+                    // 现口径：**见过一次就登记**（造人时即已登记，见记录装配处 `TraitHealedNpcIds`）
+                    // ⇒ 只有"**从未登记**"且"**形态还是旧硬编码**（一个负值都没有）"时才补刷一次，
+                    // 之后无论玩法怎么改都**不再碰它**。
+                    ClanFoundationRecord rec = null;
+                    string recClanId = hero.Clan?.StringId;
+                    if (!string.IsNullOrEmpty(recClanId))
+                        foreach (var r in ClanFoundationRegistry.All)
+                            if (r != null && r.NewClanId == recClanId) { rec = r; break; }
+
+                    bool traitHandled = rec != null && hero.StringId != null
+                        && rec.TraitHealedNpcIds.Contains(hero.StringId);
+                    bool looksLikeOldHardcoded = CountNegativeTraits(hero) == 0;   // 旧硬编码指纹：一个负值都没有
+                    if (!traitHandled && looksLikeOldHardcoded)
                     {
                         string clanKey = hero.Clan?.StringId ?? "-";
                         if (!traitCombosByClan.TryGetValue(clanKey, out var usedCombos))
@@ -3830,8 +3854,11 @@ namespace CalradiaRoundtable.Core
                         retraited++;
                         RoundtableDiagnostics.LogError(
                             $"[立族·自愈] 已把定制 NPC「{hero.Name}」（{hero.Clan?.Name}）性格重刷为三正两负"
-                            + $"：{DescribeTraits(hero)}");
+                            + $"：{DescribeTraits(hero)}（旧硬编码指纹命中，仅此一次）");
                     }
+                    // 登记（**无论本轮有没有补刷**）⇒ 此后只看登记，**不再用数值反推**
+                    if (!traitHandled && rec != null && hero.StringId != null)
+                        rec.TraitHealedNpcIds.Add(hero.StringId);
                 }
                 catch (Exception ex)
                 {

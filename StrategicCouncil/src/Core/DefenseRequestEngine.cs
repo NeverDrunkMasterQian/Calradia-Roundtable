@@ -173,6 +173,17 @@ namespace CalradiaRoundtable.Core
                 if (provider == Clan.PlayerClan)
                 {
                     // AI 请**玩家家族**出兵 → 弹确认框，由玩家定夺（不代玩家决定）
+                    //
+                    // **P3 §6.3（2026-10-01 交叉审核）· 重问降频**：`DefenseRequest` 是**未裁决就留着**的
+                    // （UI 的\"稍后\"只做 `OnResolved`，**不置 `Resolved`**），而本段原先**每天**把它重新入队
+                    // ⇒ 玩家\"稍后再议\"之后**次日必再弹**（报告原话\"每日重问、永不过期\"）；
+                    // 创建侧的 7 天冷却只约束\"新建\"，对\"同一份挂着不裁\"毫无作用。
+                    // 现口径：**重问与新建复用同一个节流常量**（`DefenseCooldownDays`，7 天）——
+                    // 一个节奏常量、避免两套时钟漂移（§六 单一数据源）；请求当天即问一次
+                    // （`today - req.Day == 0`），此后每 7 天问一次，其余日子静默跳过（威胁解除仍即时作罢）。
+                    int askAge = today - req.Day;
+                    if (askAge > 0 && askAge % DefenseCooldownDays != 0) continue;
+
                     UiPort.EnqueueDefenseRequest(kingdom, state, req);
                     continue;
                 }
