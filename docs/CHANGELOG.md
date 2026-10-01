@@ -2161,3 +2161,23 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
 
 ---
 
+## [Unreleased] - 2026-10-01（十一）（**交叉审核整改 · 第十一批**：P3 尾巴第一批 —— 判空/单一数据源/挂起清理）
+
+**① §6.3 ids[0] 补判空（3 处，报告点名"与同仓写法不对称"）**
+- GovernmentUI（政体改革回调）、FiefCouncilUI（第 2 级选城）、FiefGrantUI（免费分封）⇒ 三处 OnConfirm 开头加 if (ids == null || ids.Count == 0) { … return; }。
+- 后果说明：不判的话空选会 NRE，被各自的 catch 吞掉 ⇒ 表现为"**点了没反应**"且无提示（同仓 4 处入口早已判过）。
+
+**② §6.2 单一数据源：中性基准 1f / 3f 归口（4 处）**
+- DraftGenerator ×3（:283 / :519 / :544）＋ ResolutionCost（NeutralFit 常量）⇒ 一律改读 **DecisionModule.NeutralBase**（该常量自己的注释就写着"**全 MOD 唯一定义处**——各处不得再写 1f / 3f"）。
+- ⚠️ 刻意**不动** Models\IndexWeights.cs 里的 1f / 3f：那是**三维归一化权重**自身的定义（Id/Ego/Super 各 1/3），语义自洽且不属决策线；强行改反而把两处语义绑死。
+
+**③ §6.3 M2ChoiceScreen.CloseInternal 清挂起**
+- 原只摘层、不动 _pendingOpen / _pendingReq / _pendingHandoff ⇒ 上一位"待交接的取消回调"会在后续某帧被消费，**连按两次 ESC 可能多开一屏**。
+- 现三者在 CloseInternal() 里一并清掉；两个调用方（ESC 分支、挂层失败分支）都在其**之后**才设 _pendingHandoff ⇒ **顺序安全**（注释已写明）。
+
+**产物（本追加）**：CalradiaRoundtable.dll **565760** B / SHA256 `BA703FA2465C6180FC8782E14EF11AB2BC1BADD5C99950E9017D0A023B3BF391`（.pdb **145760** B）；-c Release、**0 警告 0 错误**（全量重建）；已部署（逐位一致）。
+**门禁**：deploy 期望 23／[1][2][3] 全 none；keys Zh=En=667；code dead-key=0；save **PASS**；release **PASS**。
+
+**未闭环（第十二批 · P3 余下）**：§6.3 自绘界面**硬编码中文**（中英混排）、§6.3 协防"**每日重问、永不过期**"、FiefCouncilUI:205 与 RoundtableUI:744 两处同类判空、§6.2 GetHeroTraitProfile 绕读口 ＋ IsSettlementMatchingKind 死分支、§6.5 性格自愈幂等 ＋ PickSuccessor 成年闸门 ＋ ClanFoundationEngine 拆 partial、§6.4 	ools/* 旧路径/残渣 zip/跨战局静态残留/**MCM 改名迁移**。
+
+---

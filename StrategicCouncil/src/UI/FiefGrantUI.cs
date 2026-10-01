@@ -83,7 +83,16 @@ namespace CalradiaRoundtable.UI
                 PrimaryLabel = Localizer.Get("fief_grant_confirm"),
                 CancelLabel = Localizer.Get("fief_grant_later"),
                 LogTag = "[分封]",
-                OnConfirm = ids => OnChosen(kingdom, state, auction, ids[0]),
+                OnConfirm = ids =>
+                {
+                    // **P3 §6.3（2026-10-01）**：补判空 —— 同仓其余入口都判了；不判的话空选会 NRE，被 catch 吞掉表现为"点了没反应"
+                    if (ids == null || ids.Count == 0)
+                    {
+                        RoundtableDiagnostics.LogError("[分封] 分封界面回调空选（已忽略，不改变状态）");
+                        return;
+                    }
+                    OnChosen(kingdom, state, auction, ids[0]);
+                },
                 OnCancel = () => { /* 稍后决定：不改状态，明日再问 */ },
             });
             return;

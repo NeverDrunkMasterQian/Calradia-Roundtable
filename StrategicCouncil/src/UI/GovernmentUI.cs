@@ -107,6 +107,7 @@ namespace CalradiaRoundtable.UI
                 {
                     try
                     {
+                        if (ids == null || ids.Count == 0) { Reset(); return; }   // P3 §6.3：补判空（同仓其余入口都判了）
                         if (!Enum.TryParse(ids[0], out GovernmentType target))
                         {
                             RoundtableDiagnostics.LogError($"[政体] 无法识别的政体标识：{ids[0]}");

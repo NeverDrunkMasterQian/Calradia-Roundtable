@@ -124,6 +124,7 @@ namespace CalradiaRoundtable.UI
                 {
                     // 只置位、不弹窗：第二级由下一帧的 ProcessPending 推进（一帧只弹一屏）
                     _showing = false;
+                    if (ids == null || ids.Count == 0) { Reset(); return; }   // P3 §6.3：补判空
                     var s = Settlement.All.FirstOrDefault(x => x.StringId == ids[0]);
                     if (s != null) _pendingSettlement = s;
                     else Reset();

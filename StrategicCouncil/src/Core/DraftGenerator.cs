@@ -280,7 +280,7 @@ namespace CalradiaRoundtable.Core
                 // 却因支持度 15.3 vs 49.4 而落选，"国情参与定档"形同虚设。
                 // 以中性契合 1/3 为基准取幂后：国情真正成为"定哪一档"的主导，支持度退为"能否落地"的门槛。
                 // 指数由 MCM「国情参与定档」控制（knob/50）：0＝不参与（回到线性），200（默认）＝4 次幂。
-                float fitRatio = nationalFit / (1f / 3f);
+                float fitRatio = nationalFit / (DecisionModule.NeutralBase);
                 float fitWeighted = FitPower <= 0f ? 1f : (float)System.Math.Pow(fitRatio, FitPower);
                 float score = fitWeighted * (resolution.PassedScore / 100f);
 
@@ -516,7 +516,7 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public static float NationalAlignment(KingdomState state, MobilizationLevel level)
         {
-            if (state == null) return 1f / 3f;
+            if (state == null) return DecisionModule.NeutralBase;
             var w = IndexWeights.Normalize(state.IdIndex, state.EgoIndex, state.SuperEgoIndex);
             return w.Dot(DraftNationalProfiles[level]);
         }
@@ -541,7 +541,7 @@ namespace CalradiaRoundtable.Core
             // B2：再乘一层"该档与国情的契合度"。以 1/3 为中性，高于者加成、低于者减成，
             // 幅度由 NationalFitWeight 控制；下限 0.2 避免把某一档彻底压死（失去多样性）。
             float fit = NationalAlignment(state, level);
-            float multiplier = 1f + NationalFitWeight * (fit - 1f / 3f) * 3f;
+            float multiplier = 1f + NationalFitWeight * (fit - DecisionModule.NeutralBase) * 3f;
             if (multiplier < 0.2f) multiplier = 0.2f;
 
             return baseline * alignment * multiplier;

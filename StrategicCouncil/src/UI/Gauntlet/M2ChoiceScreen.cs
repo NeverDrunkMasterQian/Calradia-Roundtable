@@ -494,6 +494,12 @@ namespace CalradiaRoundtable.UI.Gauntlet
         private static void CloseInternal()
         {
             Host.Close();
+            // **P3 §6.3（2026-10-01）**：**把挂起项一并清掉** —— 原先只摘层、不动 `_pendingOpen`/`_pendingHandoff`，
+            // 而 ESC 分支与挂层失败分支都会在 `CloseInternal()` **之后**再设 `_pendingHandoff`（顺序安全）；
+            // 不清的话，上一位"待交接的取消回调"会在后续某一帧被消费 ⇒ 连按两次 ESC 可能多开一屏。
+            _pendingOpen = false;
+            _pendingReq = null;
+            _pendingHandoff = null;
             _vm = null;
             _req = null;
             _selected.Clear();

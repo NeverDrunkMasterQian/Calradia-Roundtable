@@ -133,7 +133,7 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>国情契合度的中性基准：两个归一化向量点积的期望约为 1/3（见 DraftGenerator.NationalAlignment）。</summary>
-        private const float NeutralFit = 1f / 3f;
+        private const float NeutralFit = DecisionModule.NeutralBase;
 
         /// <summary>
         /// 逆势提案的代价强度：契合度每偏离中性 0.1，乘子就变动 0.1×此值。
