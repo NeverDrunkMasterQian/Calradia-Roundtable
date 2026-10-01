@@ -1918,3 +1918,27 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
 
 ---
 
+## [Unreleased] - 2026-10-01（二）（**交叉审核整改 · 第二批**：P1-1 ＋ P1-6 ＋ 两条"后半"）
+
+> **来源**：用户「**继续下一批吧**」（承第一批「对着报告开始修吧」）。
+
+| # | 修法 | 要害 |
+|---|---|---|
+| **P1-1** | 抽出**决议落定唯一入口** `RoundtableEngine.CommitResolution(kingdom, state, source)`＝**计时起点 ＋ 战争目标入账 ＋ 议和封锁留痕 ＋ 动员代价留痕**；`TriggerCouncil`（会议裁定）与 `RoundtableUI.FinalizeResolution`（**玩家定稿**）**共用同一处** | 原先 `MergeWarObjective` **只有一个调用点**（`TriggerCouncil` 内），而玩家点名的目标是在界面定稿时才写进决议的 ⇒ **账本记的是"将被丢弃的 AI 预案"**：玩家把点名的城全打下来可能**不开会**，反而 AI 预案目标被"达成"时开会。修后：**谁的主张被采纳，谁点的目标就进账本** |
+| **P1-6** | 免费分封**未落定**（`GrantFree` 易主失败只 `return`）⇒ ① `Propose` 分支**复位拍板标记**（次日回到"待拍板"重走同一出口）；② `Expedite`（催办）**补 FreeGrant 分支**（原先无分支 ⇒ 玩家催办**静默无效**） | 原先该城**永久留在王室**（每日被 `ReassertCrownOwnership` 钉住、`ScheduleFiefDistribution` 的 `ContainsKey` 守卫让它**再也进不了分封圆桌**，直到读档） |
+| **P1-2 后半** | 每日 tick 的逐国循环改为**每国各自 try/catch**（异常隔离 + 逐国留痕） | 原先逐国**共享一个外层 catch**：任何一国抛异常都会**跳过其余王国** |
+| **P0-2 后半** | `OnApplicationTick` 补**顶层 try/catch 兜底**（每帧入口是最后一道防线） | 原先任一处漏护栏即冒泡进游戏主循环、**中断该帧后续逻辑**（含 `SettingsPersistence.Tick()`）且日志无痕 |
+
+**其它**：`TriggerCouncil` 里与 `CommitResolution` 重复的"动员代价"块已删（否则同一笔代价**刷两行日志**）；新增落定留痕行 `[决议落定] {国}「{档}」｜来源={会议裁定\|玩家定稿}｜计时起点 …｜目标 N 处`（验收用）。
+⚠️ 两处"最小 diff"取舍：`OnApplicationTick` 与逐国循环的 try/catch 块内**刻意保持原缩进**（行为修复优先，缩进重整留待格式化批次），已在两处注释写明。
+
+**产物（本追加）**：`CalradiaRoundtable.dll` **569856** B / SHA256 `1471FC174045B0C7E37FB5DE383ED49326625A5727B3D5DE5EBB6278A24EEC2A`（`.pdb` **144736** B）；`-c Release`、**0 警告 0 错误**；已部署（逐位一致）。
+**门禁**：四道**全绿**（deploy [1]/[2] 全 none；keys EN=CNs=49、`Localizer` Zh=En=698；save PASS；code dead-private=0 / dead-save=0 / dead-key=0，silent-catch 47）。
+
+**还剩（第三批候选）**
+- **P1-11 后半**（回滚里 `Leader != null` 那条"保留不销毁"分支：删一个已有族长的家族＝删活人，**需单独评估**，默认不动）；
+- **P2×24**：优先 **P2-10/11/13/20**（发布包：重建 + 三方 SHA256 + 包内旧名/缺件/前置程序集扫描）；
+- **P3×34**：文档口径（项目报告自相矛盾、CHANGELOG 头部失效、4 份变更案归档）＋ 35 个死本地化键 ＋ 陈旧注释。
+
+---
+

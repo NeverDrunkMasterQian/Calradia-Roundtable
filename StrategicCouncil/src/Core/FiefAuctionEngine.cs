@@ -716,7 +716,22 @@ namespace CalradiaRoundtable.Core
                         else
                             ResolveContest(kingdom, state, auction);
                     }
+
+                    // **P1-6（2026-10-01 交叉审核）**：`FreeGrant` **可能没落定**——
+                    // `GrantFree` 易主失败时只 `return`（`Finalized` 仍为 false）。原先这里假设"已落定"直接 return
+                    // ⇒ 该城**永久留在王室**（每日被 `ReassertCrownOwnership` 钉住、`ScheduleFiefDistribution` 的
+                    // `ContainsKey` 守卫又让它**再也进不了分封圆桌**），玩家催办也**静默无效**。
+                    // ⇒ 复位"拍板"标记：下一日回到 `!GrantDecided` 分支重走同一条出口（AI 重裁 / 玩家重选处置）。
+                    if (auction.GrantMode == FiefGrantMode.FreeGrant && !auction.Finalized)
+                    {
+                        RoundtableDiagnostics.LogError(
+                            $"[分封] 免费分封**未落定**（「{auction.SettlementName}」）⇒ 复位拍板标记，次日重试"
+                            + "｜成因通常是易主动作抛异常（见 GrantFree 的日志）");
+                        auction.GrantDecided = false;
+                        auction.GrantDecidedDay = 0;
+                    }
                     return;
+
 
                 case FiefAuctionPhase.Bidding:
                     // P1：密封一轮——各家按「资金 × 10%」各写各的，一次收齐
@@ -889,6 +904,18 @@ namespace CalradiaRoundtable.Core
 
                 if (!auction.RequestHandled) ResolveContest(kingdom, state, auction);
             }
+
+            // **P1-6（2026-10-01 交叉审核）**：催办也要能救"**没落定的免费分封**"——
+            // 否则玩家点了催办**静默无效**（原先只有 Auction / KeepByRuler 两个分支，FreeGrant 无分支）。
+            if (auction.GrantMode == FiefGrantMode.FreeGrant && !auction.Finalized)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[分封] 催办「{auction.SettlementName}」：免费分封未落定 ⇒ 复位拍板标记，次日在 Propose 分支重试");
+                auction.GrantDecided = false;
+                auction.GrantDecidedDay = 0;
+                return;
+            }
+
         }
 
         /// <summary>免费分封：不收钱，直接易主给目标家族（论功行赏，或批准封臣申领）。</summary>

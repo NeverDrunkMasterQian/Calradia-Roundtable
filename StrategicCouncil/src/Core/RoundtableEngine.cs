@@ -318,7 +318,61 @@ namespace CalradiaRoundtable.Core
                 $"[战争目标] 与 {enemy.Name} **已停战** ⇒ 清空其目标账本"
                 + $"（原有 {obj.TargetSettlementIds.Count} 个目标，**不论达成与否一律清掉**）"
                 + "｜口径：目标只在该敌**停战**时清空（用户 2026-09-28）");
-        }
+            }
+
+            /// <summary>
+            /// **决议落定（唯一入口）**（**P1-1 · 2026-10-01 交叉审核**）。
+            ///
+            /// **为什么必须有它**：`MergeWarObjective` 原先**只有一个调用点**（本类 `TriggerCouncil`），
+            /// 而**玩家点名的目标**是在 `RoundtableUI.FinalizeResolution` 里才写进决议的 ⇒
+            /// "战争目标账本"里记的其实是**那份将被丢弃的 AI 预案**：玩家把点名的城全打下来可能**不开会**，
+            /// 反而 AI 预案里的目标被"达成"时开会 —— 与用户口径「保留**每次开会的**既定目标」不符。
+            ///
+            /// ⇒ 把"落定"四件事收成一处：**计时起点 ＋ 目标入账 ＋ 议和封锁留痕 ＋ 动员代价留痕**，
+            /// 由 `TriggerCouncil`（会议默认决议）与 `RoundtableUI.FinalizeResolution`（玩家定稿）**共用**。
+            /// ⚠️ 幂等口径：并入是"只增不改"、后两条只是日志 —— 重复调用不会写错账（最多多一行日志）。
+            /// </summary>
+            public static void CommitResolution(Kingdom kingdom, KingdomState state, string source)
+            {
+            var res = state?.CurrentResolution;
+            if (kingdom == null || res == null) return;
+
+            // ① 计时起点：凡**有期限**的档位（骚扰/袭击/远征/大远征）刷为当前召开日；无期限档（建设/防御）置 0
+            res.StartDay = HasTerm(res.Level) ? state.CouncilDay : 0;
+
+            // ② 战争目标入账：**进攻档 ＋ 有矛头国**才入账（建设/防御是内政档，不产生对外目标）
+            if (res.TargetKingdom != null
+               && res.Level >= MobilizationLevel.Harass
+               && res.TargetSettlements != null
+               && res.TargetSettlements.Count > 0)
+            {
+               MergeWarObjective(state, res.TargetKingdom, res.TargetSettlements, state.CouncilDay);
+            }
+
+            // ③ 死战档（大远征）的议和封锁留痕（封锁期即本决议有效期：战争结束即自动解除）
+            if (IsTotalWarLevel(res.Level) && res.TargetKingdom != null)
+            {
+               RoundtableDiagnostics.Log(
+                   $"[议和封锁] {kingdom.Name} 处于「{DraftGenerator.NameOf(res.Level)}」，"
+                   + $"对 {res.TargetKingdom.Name} 的议和已封锁，直至决议变更或战争结束。");
+            }
+
+            // ④ 动员代价留痕（与 StateManager 的扣费同口径：**未与决议目标交战则不收**）
+            if (DraftGenerator.IsOffensive(res.Level))
+            {
+               var costTarget = res.TargetKingdom;
+               bool fightingTarget = costTarget != null && costTarget != kingdom && kingdom.IsAtWarWith(costTarget);
+               RoundtableDiagnostics.Log(fightingTarget
+                   ? $"[动员代价] {kingdom.Name}「{DraftGenerator.NameOf(res.Level)}」"
+                     + $" → {StateManager.DescribeMobilizationCost(res.Level)}"
+                   : $"[动员代价] {kingdom.Name}「{DraftGenerator.NameOf(res.Level)}」"
+                     + $" → 备战中（矛头 {costTarget?.Name?.ToString() ?? "未指定"} 尚未交战），不产生每日动员代价");
+            }
+
+            RoundtableDiagnostics.Log($"[决议落定] {kingdom.Name}「{DraftGenerator.NameOf(res.Level)}」"
+               + $"｜来源={source}｜计时起点 {res.StartDay}｜目标 {res.TargetSettlements?.Count ?? 0} 处");
+            }
+
 
         /// <summary>
         /// **每日收口**：对已经**不再交战**的敌国，清掉其目标账本（＝"停战以后一次性清空"的落地）。
@@ -645,54 +699,16 @@ namespace CalradiaRoundtable.Core
                     $"[立族·AI 提议] 评审异常（已忽略，不影响本次会议）：{ex.GetType().Name}: {ex.Message}");
             }
 
-            // 死战档（大远征）：记录议和封锁已生效，便于在日志中确认 MOD 确实接管了原生议和。
-            // 封锁期即本决议的有效期：战争结束（目标失效）后会自动重开会议重定方针，届时封锁自然解除，
-            // 故无需任何额外状态——这与"战况驱动"的架构是一致的。
-            var finalResolution = state.CurrentResolution;
-            // **计时起点**（**2026-09-28 推广**）：凡**有期限**的档位（骚扰/袭击/远征/大远征）都刷为当前召开日，
-            // 无期限档（建设/防御）置 0（表示不参与到期判定）。
-            // ⚠️ 旧口径只对"大远征"刷 StartDay ⇒ 其余档位永远不到期，"给了期限"等于没给。
-            // （P4 起随决议持久化，跨读档连续 ⇒ 反复读档无法续期，见 IsResolutionExpired 注释。）
-            if (finalResolution != null)
-                finalResolution.StartDay = HasTerm(finalResolution.Level) ? state.CouncilDay : 0;
+            // **决议落定（唯一入口）**（**P1-1 · 2026-10-01 交叉审核**）：
+            // 计时起点 ＋ **战争目标入账** ＋ 议和封锁/动员代价留痕，全部收进 `CommitResolution`；
+            // 玩家在界面上的定稿（`RoundtableUI.FinalizeResolution`）走**同一处**
+            // —— 否则账本记的是"那份将被丢弃的 AI 预案"（详见该方法的 doc）。
+            CommitResolution(kingdom, state, "会议裁定");
 
-            // **战争目标入账**（**2026-09-28 · 用户口径**）：本次会议点名的目标**并入**该敌国的账本
-            // （**只增不改**——这就是"保留每次开会的既定目标、直到停战才一次性清空"的落点）。
-            // ⚠️ 只有**进攻档**（骚扰/袭击/远征/大远征）且**有矛头国**时才入账；
-            //    建设/防御是内政档，不产生对外目标。
-            if (finalResolution != null
-                && finalResolution.TargetKingdom != null
-                && finalResolution.Level >= MobilizationLevel.Harass
-                && finalResolution.TargetSettlements != null
-                && finalResolution.TargetSettlements.Count > 0)
-            {
-                MergeWarObjective(state, finalResolution.TargetKingdom,
-                    finalResolution.TargetSettlements, state.CouncilDay);
-            }
-            if (finalResolution != null
-                && IsTotalWarLevel(finalResolution.Level)
-                && finalResolution.TargetKingdom != null)
-            {
-                RoundtableDiagnostics.Log(
-                    $"[议和封锁] {kingdom.Name} 处于「{DraftGenerator.NameOf(finalResolution.Level)}」，"
-                    + $"对 {finalResolution.TargetKingdom.Name} 的议和已封锁，直至决议变更或战争结束。");
+
+            // ⚠️ **动员代价留痕已随 P1-1 移入 `CommitResolution`**（原先此处另有一份，两份并存会重复刷日志）。
             }
 
-            // 动员代价：与收益并列记一行，便于核对高档位是否真的"有得必有失"。
-            // 2026-09-11：必须与 StateManager.ApplyMobilizationCost 同口径——**未与决议目标交战则不收**
-            // （和平期备战）。此处若不同步，日志会报出一笔实际并未扣除的代价，即"文案与实现漂移"
-            // （用户会据此以为国力在被抽，进而误判 MOD 有 bug）。
-            if (finalResolution != null && DraftGenerator.IsOffensive(finalResolution.Level))
-            {
-                var costTarget = finalResolution.TargetKingdom;
-                bool fightingTarget = costTarget != null && costTarget != kingdom && kingdom.IsAtWarWith(costTarget);
-                RoundtableDiagnostics.Log(fightingTarget
-                    ? $"[动员代价] {kingdom.Name}「{DraftGenerator.NameOf(finalResolution.Level)}」"
-                      + $" → {StateManager.DescribeMobilizationCost(finalResolution.Level)}"
-                    : $"[动员代价] {kingdom.Name}「{DraftGenerator.NameOf(finalResolution.Level)}」"
-                      + $" → 备战中（矛头 {costTarget?.Name?.ToString() ?? "未指定"} 尚未交战），不产生每日动员代价");
-            }
-        }
 
         /// <summary>
         /// 召开原因的短句前缀，用于播报与日志——点明"这回是为何而开"。

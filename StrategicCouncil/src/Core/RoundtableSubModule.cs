@@ -193,6 +193,14 @@ namespace CalradiaRoundtable.Core
         {
             base.OnApplicationTick(dt);
 
+            // **P0-2 后半（2026-10-01 交叉审核）**：每帧入口是**最后一道防线** ⇒ 整段补**顶层兜底**。
+            // 任何一处（含日后新增的 ProcessXxx）漏了护栏，也不至于冒泡进游戏主循环、
+            // 中断该帧后续逻辑（含 `SettingsPersistence.Tick()`），且日志无痕。
+            // ⚠️ 本 try 块内的既有代码**刻意保持原缩进**（最小 diff：这是兜底，不是重排）。
+            try
+            {
+
+
             // ⚠ 必须放在本 tick **所有** ProcessXxx 之前（2026-09-21）：推进 M2 界面的帧号。
             //   M2ChoiceScreen 的"同帧登记 → 下一帧挂层"判定依赖它；若排在后面，
             //   本帧的登记会被判成"已到下一帧"，时序修复失效。
@@ -257,7 +265,15 @@ namespace CalradiaRoundtable.Core
 
             // 设置变更即时落盘（覆盖 MCM 自动持久化未生效的情况）
             SettingsPersistence.Tick();
-        }
+            }
+            catch (Exception ex)
+            {
+                // 顶层兜底：只留痕，绝不再抛（再抛就等于没有兜底）
+                RoundtableDiagnostics.LogError(
+                    $"[每帧Tick] 顶层异常（已兜住，不影响游戏主循环）：{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
+            }
+            }
+
 
         /// <summary>
         /// 注册对话选项：玩家与本国任意领主（家族领袖）交谈时，可「召开御前会议」，

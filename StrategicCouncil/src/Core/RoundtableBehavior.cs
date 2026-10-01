@@ -565,7 +565,14 @@ namespace CalradiaRoundtable.Core
 
                 foreach (var kingdom in Kingdom.All)
                 {
+                    // **P1-2 后半（2026-10-01 交叉审核）**：**逐国各自 try/catch** —— 原先逐国循环**共享外层一个 catch**，
+                    // 任何一国抛异常都会**跳过其余王国**（且曾连带触发"复位语句在 try 内"的永久静默，见方法尾 `finally` 注释）。
+                    // 与下方"立族受理"循环同规（每国隔离、逐条留痕）。
+                    // ⚠️ 本块刻意保持原缩进（最小 diff：这是行为修复，缩进重整留待格式化批次）。
+                    try
+                    {
                     var state = RoundtableEngine.GetOrCreateState(kingdom);
+
 
                     if (silent)
                     {
@@ -623,7 +630,15 @@ namespace CalradiaRoundtable.Core
 
                     // 每日状态更新（轻量，蓝图 §4.2）——对所有王国每日执行，是否召开圆桌会议无关
                     StateManager.DailyUpdate(kingdom);
-                }
+                    }
+                    catch (Exception ex)
+                    {
+                        RoundtableDiagnostics.LogError(
+                            $"[每日Tick] {kingdom?.Name} 处理异常（已隔离，继续处理其余王国）："
+                            + $"{ex.GetType().Name}: {ex.Message}");
+                    }
+                    }
+
 
                 // 立族动议 · **受理**（2026-09-25 二次订正 · 用户裁决）：
                 // 动议**提出后满 `MotionApprovalDelayDays` 天**即由 AI 君主裁决（批准 / 否决，并**当场建族**），

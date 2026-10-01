@@ -799,13 +799,11 @@ namespace CalradiaRoundtable.UI
                 }
             }
 
-            // **决议计时起点**（**2026-09-28**）：玩家在 UI 落定决议时直接写 CurrentResolution、
-            // 不经过 TriggerCouncil，故必须在此补刷 StartDay。
-            // ⚠️ 按用户口径，**只有大远征**有时间上限（它不能议和、没有别的出口）；
-            //    骚扰/袭击/远征的出口是"**目标达成**"（见 `WarObjective` 账本），**不设时间**。
-            if (state.CurrentResolution != null)
-                state.CurrentResolution.StartDay =
-                    RoundtableEngine.HasTerm(state.CurrentResolution.Level) ? state.CouncilDay : 0;
+            // **决议落定（唯一入口）**（**P1-1 · 2026-10-01 交叉审核**）：计时起点 ＋ **战争目标入账**
+            // ＋ 议和封锁/动员代价留痕 —— 与 `TriggerCouncil` 共用 `RoundtableEngine.CommitResolution`。
+            // ⚠️ 原先此处**只补刷 StartDay、漏了目标入账** ⇒ **玩家点名的城从不进"战争目标账本"**，
+            //    停战复核判的是"那份被丢弃的 AI 预案"（玩家打完点名的城也可能不开会，反之亦然）。
+            RoundtableEngine.CommitResolution(kingdom, state, "玩家定稿");
 
             // 代价在决议**真正落定**时才扣。
             // 此前扣在"代价确认"那一步，但后面还有选国/选目标两步且允许返回，
