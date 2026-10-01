@@ -57,6 +57,8 @@ namespace CalradiaRoundtable.Core
         private static Dictionary<string, string> _enTable;
         private static FieldInfo _dictField;
         private static bool _unsupported;     // 反射不可用 → 永久降级（不再重试）
+        /// <summary>**P2-18**：写入失败计数（**只用于节流日志**，不再作为"永久降级"的判据）。</summary>
+        private static int _failCount;
         private static bool _installed;       // 已成功写入过
         private static bool _installedEnglish;
         private static bool _hasSentinel;     // 是否已记录哨兵（用于探测字典有没有被 ChangeLanguage 清空）
@@ -88,7 +90,17 @@ namespace CalradiaRoundtable.Core
                 if (table == null || table.Count == 0) return;   // 文件尚未就绪：不置位，留待下次重试
 
                 var target = ResolveGameTextDictionary();
-                if (target == null) { _unsupported = true; return; }
+                if (target == null)
+                {
+                    // **P2-18（2026-10-01 交叉审核）**：**只有"字段/类型不存在"才永久闩锁**（真·不支持），
+                    // 但**必须留痕**——否则"MCM 面板为何不跟随 MOD 语言"永远查不出来（原先一条日志都没有）。
+                    _unsupported = true;
+                    RoundtableDiagnostics.LogError(
+                        "[本地化覆盖] 未找到游戏文本字典（本局不再尝试：MCM 面板将跟随游戏语言）。"
+                        + "若游戏版本变动导致字段改名，按 §七 的反射线索复核。");
+                    return;
+                }
+
 
                 foreach (var pair in table)
                 {
@@ -100,11 +112,22 @@ namespace CalradiaRoundtable.Core
                 _installed = true;
                 _installedEnglish = english;
             }
-            catch
+            catch (System.Exception ex)
             {
-                // 本地化表覆盖失败绝不能影响游戏启动 / MOD 其它功能；降级为"面板跟随游戏语言"。
-                _unsupported = true;
+                // 本地化表覆盖失败绝不能影响游戏启动 / MOD 其它功能。
+                // **P2-18（2026-10-01 交叉审核）**：**一次瞬时失败 ＝ 本局永久降级**是错的 ——
+                // 原先 `catch { _unsupported = true; }` 把**任何**异常都变成**终局闩锁**：一旦与游戏
+                // `LoadLanguage()` 的 `Clear()` 撞车（或表正在重建），§七 明令的"每次校验哨兵、
+                // 被清空就整体重写"就**永久失效**，且**日志无痕**（与"切英文仍是中文"那条老教训同源）。
+                // 现改为：**不置 `_unsupported`**（下帧自然重试），失败**节流留痕**（首次 ＋ 之后每 600 次一条，
+                // 免得真撞上长期失败时刷屏）。注意：`target == null`（字段不存在）那支**仍然永久闩锁**——见上。
+                _failCount++;
+                if (_failCount == 1 || _failCount % 600 == 0)
+                    RoundtableDiagnostics.LogError(
+                        $"[本地化覆盖] 本次写入失败（第 {_failCount} 次，将继续重试）："
+                        + $"{ex.GetType().Name}: {ex.Message}");
             }
+
         }
 
         /// <summary>

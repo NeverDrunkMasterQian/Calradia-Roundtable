@@ -52,6 +52,14 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public static void DailyScan()
         {
+            // **P2-7（2026-10-01 交叉审核）**：**加开关** —— 本探针每日遍历 `MobileParty.All`，对每支
+            // "队长为空"的队伍还要 `CountPrisonerHeroes`（→ `GetTroopRoster()`，**原版返回新建列表**，
+            // 驻军名册可达数百项）：中后期上千支队伍时，每日固定遍历与分配量**线性放大**（§十一 运行时机）。
+            // 它的产出只进 `council_observe.log`（**纯诊断**）⇒ 与「详细日志」开关**同口径**：
+            // 默认（`VerboseLogging=false`）**整段扫描直接不跑**（不是"跑了不打印"）；要排查
+            // "百科英雄页崩溃"（本探针的用途）时，把 MCM 的「详细日志」打开即可。
+            if (CalradiaRoundtable.Core.Settings.RoundtableSettings.Instance?.VerboseLogging != true) return;
+
             try { ScanCore(); }
             catch (Exception ex)
             {

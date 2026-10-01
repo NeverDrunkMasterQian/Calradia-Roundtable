@@ -158,10 +158,23 @@ namespace CalradiaRoundtable.Core
             }
 
             // 兜底：一例战功都没有（非战斗易主 / 读档丢失）→ 沿用影响力口径，与 RankContributors 一致
+            return RankByInfluence(kingdom);
+        }
+
+        /// <summary>
+        /// **查无战功时的影响力回落**（取前 5 家，只算有族长的家族）。
+        ///
+        /// **P2-3（2026-10-01 交叉审核）**：本口径原先在**两处各写一份**（本类 ＋ `FiefAuctionEngine`
+        /// 的"非战斗易主"分支）——今天取值相同、无行为差异，但**改一处即静默漂移**（§六 单一数据源明令禁止）。
+        /// 现收进本方法，两处共用；要改口径只改这里。
+        /// </summary>
+        public static List<string> RankByInfluence(Kingdom kingdom, int top = 5)
+        {
+            if (kingdom?.Clans == null) return new List<string>();
             return kingdom.Clans
                 .Where(c => c?.Leader != null)
                 .OrderByDescending(c => c.Influence)
-                .Take(5)
+                .Take(top)
                 .Select(c => c.StringId)
                 .ToList();
         }

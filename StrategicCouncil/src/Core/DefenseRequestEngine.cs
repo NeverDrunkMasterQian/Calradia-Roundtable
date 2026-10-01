@@ -550,7 +550,10 @@ namespace CalradiaRoundtable.Core
                 }
 
                 // 请求方更感倚仗：不忠略降
-                AdjustDisloyalty(state, clan, -1.0f, settlement);
+                // **P2-8（2026-10-01 交叉审核）**：**零驰援不给忠诚** —— `sent` 可为 0（请求方付不起、
+                // 或抽不到兵），原先**无条件** `-1.0f`：玩家君主可反复"批准零驰援"（同城 7 天冷却一次）
+                // 给封臣**刷忠诚**。口径：只有**真的派出了兵**才算"倚仗"。
+                if (sent > 0) AdjustDisloyalty(state, clan, -1.0f, settlement);
 
                 RoundtableDiagnostics.Log(
                     $"[协防] {kingdom.Name}：应 {cName} 之请驰援「{sName}」，需求 {RequiredMilitia(settlement)} 名，"

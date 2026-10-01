@@ -1389,7 +1389,22 @@ namespace CalradiaRoundtable.Core
                 case CombatProfile.HorseArcher: suffix = "horsearcher"; break;
                 default: suffix = "infantry"; break;
             }
-            return ResolveTemplateId(ShellTemplatePrefix + suffix) ?? ResolveTemplateId(FallbackTemplateId);
+            string expected = ShellTemplatePrefix + suffix;
+            string id = ResolveTemplateId(expected);
+            if (id != null) return id;
+
+            id = ResolveTemplateId(FallbackTemplateId);
+            // **P2-22（2026-10-01 交叉审核）**：**走兜底必须留痕** —— 兜底模板在 prefab 侧是
+            // `default_group="Cavalry"`，而 `default_group` **运行时不可改**（§十八 E 已实证）⇒
+            // 战将/游侠/总管会**全部落到骑兵编队**，技能与装备却仍按代码写对：又一处"取向脱钩"，
+            // 而原先**完全无痕迹**（告警只在"连兜底都取不到"时才打，文案也与实际路径不符）。
+            if (id != null)
+                RoundtableDiagnostics.LogError(
+                    $"[立族·壳] 战斗面 {combat} 的壳取不到（期望 id={expected}）⇒ 回落兜底壳「{id}」"
+                    + "（该壳 default_group=Cavalry ⇒ **编队取向会与技能/装备脱钩**）。"
+                    + "多半是只换 DLL 未换 XML，或 SubModule.xml 的 prefab 注册写歪。");
+            // 连兜底也取不到 ⇒ 返回 null，由调用方报错中止（不静默造白板人）
+            return id;
         }
 
         /// <summary>

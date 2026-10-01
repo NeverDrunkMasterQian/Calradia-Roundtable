@@ -1594,12 +1594,10 @@ namespace CalradiaRoundtable.Core
             if (byMerit.Count > 0) return byMerit;
 
             // 兜底：非战斗易主（无战功可查）→ 沿用影响力口径
-            return kingdom.Clans
-                .Where(c => c?.Leader != null)
-                .OrderByDescending(c => c.Influence)
-                .Take(5)
-                .Select(c => c.StringId)
-                .ToList();
+            // **P2-3（2026-10-01 交叉审核）**：改走 `WarMeritTracker.RankByInfluence`（**单一数据源**）——
+            // 本口径原先在**两处各写一份**（此处 ＋ `WarMeritTracker`），改一处即静默漂移（§六 明令禁止）。
+            return WarMeritTracker.RankByInfluence(kingdom);
+
         }
 
         /// <summary>是否负担得起（Clan.Gold 只读，扣款走 Hero.ChangeHeroGold）。</summary>
