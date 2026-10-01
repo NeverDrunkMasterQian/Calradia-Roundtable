@@ -13,6 +13,7 @@
 | **了解机制意图** | `core/蓝图.md` **第一部**（一页纲要） | `core/蓝图.md` **第二部**（实施口径） |
 | **查历史决策** | `archive/变更案-*.md`（当时的完整变更案） | `archive/项目报告-历史卷.md`、`archive/CHANGELOG-历史卷.md` |
 | **查审查结论** | `reviews/`（如 `代码审查报告-2026-10-01.md`） | `core/CHANGELOG.md` 中对应批次的整改留痕 |
+| **改完自检** | `../tools/audit/README.md`（**六道门禁**各管什么） | 一条命令全跑：`pwsh -File tools/audit/audit-all.ps1` |
 
 ## 二、四区定位与进出规则
 
@@ -43,3 +44,14 @@
 2. **`archive/` 内文档不做追溯改写**：其中的引用保留当时路径，属历史原样。
 3. **命名约定**：变更案 `变更案-YYYY-MM-DD-主题.md`；报告 `代码审查报告-YYYY-MM-DD.md`；草稿 / 简报按主题起名。
 4. **不要往 `docs/` 塞二进制**：本目录只放 Markdown。历史残渣（更名前源码树 zip）已于 2026-10-02 清理。
+
+## 六、自检与门禁（2026-10-02 起入库）
+
+- **正本**：`tools/audit/`，六道 —— `keys`（语言键 Zh＝En 对等）／`code`（死码、死存档字段、死本地化键）／
+  `save`（每个 `[SaveableProperty]` 类型与容器都注册过）／`docs`（**本目录的引用可解析**、无废弃文件名、分区形状）／
+  `release`（发布包含件与包内 DLL 一致性）／`deploy`（部署目录与仓库逐文件一致）。
+- **一条命令**：`pwsh -File tools/audit/audit-all.ps1`（加 `-Build` 连同编译；加 `-GameDir <游戏模块路径>` 连部署门禁）。
+- **CI**：`.github/workflows/audit.yml` 跑其中**不需要游戏程序集**的四道 ⇒ 改坏文档引用、漏注册存档类型、
+  Zh/En 键不对等这类问题**在推 PR 时就红**；另两道在 CI 里优雅 `SKIP`。
+- **本机**：`StrategicCouncil/_audit_*.ps1` 只是**转发壳**（被 gitignore），**别再往里写逻辑**——写进 `tools/audit/` 才会进仓库、才被 CI 跑到。
+- **加新门禁**的做法与两个已踩过的坑（脚本 BOM／ASCII、`.Replace` 无三参重载）见 `../tools/audit/README.md`。

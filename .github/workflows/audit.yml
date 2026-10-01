@@ -1,0 +1,24 @@
+name: audit
+
+# Six static gates, run on every push and PR.
+#
+# Scope note: the mod's csproj references the game's own assemblies (<Private>false</Private>), so a
+# clean runner cannot compile it -- the build + deploy/release gates stay local (see
+# tools/audit/README.md). What runs here needs no game install and still catches the expensive
+# classes of mistakes: broken doc references, dead localisation keys, unregistered save types,
+# asymmetric Zh/En dictionaries, stray build artefacts in the packaged release.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run static gates (keys / code / save / docs / release / deploy)
+        shell: pwsh
+        run: ./tools/audit/audit-all.ps1

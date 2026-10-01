@@ -1,0 +1,55 @@
+# tools/audit — 六道门禁（canonical, committed）
+
+> **2026-10-02 入库**：这六道门禁原先只活在 `StrategicCouncil/_audit_*.ps1`（被 `.gitignore` 排除）⇒
+> 别人 clone 出来既看不到、也跑不了。现在**正本在这里**，CI 跑的就是这一份；本机那五个是**转发壳**。
+
+## 一、跑法
+
+```powershell
+# 只跑静态门禁（不需要游戏，CI 同款）
+pwsh -File tools/audit/audit-all.ps1
+
+# 加编译；再给上部署目录则可跑 deploy 门禁
+pwsh -File tools/audit/audit-all.ps1 -Build -GameDir '<...>\Mount & Blade II Bannerlord\Modules\CalradiaRoundtable'
+```
+
+单个门禁（都不需要参数，仓库根自动定位）：
+
+```powershell
+pwsh -File tools/audit/audit-code.ps1
+pwsh -File tools/audit/audit-deploy.ps1 -Dest '<...>\Modules\CalradiaRoundtable'
+```
+
+## 二、六道门禁各管什么
+
+| 门禁 | 判据 | 需要游戏？ | CI |
+|---|---|---|---|
+| `audit-keys.ps1` | XML 语言键 ↔ `Localizer` 两份字典（**Zh＝En 对等**）；死键／未用键 | 否 | ✅ |
+| `audit-code.ps1` | 死私有成员 / 死存档字段 / 孤儿静态 / 残留标记 / 空 catch / 死本地化键 | 否 | ✅ |
+| `audit-save.ps1` | 每个 `[SaveableProperty]` 类型与**容器**都已注册（2026-09-28 真实事故的判据） | 否 | ✅ |
+| `audit-docs.ps1` | `*.md` 引用可解析、**已废弃文档名**、`docs/` 顶层分区形状（锚点只报告不阻断） | 否 | ✅ |
+| `audit-release.ps1` | 发布包含件白名单 / 无不许出现的 DLL / 包内 DLL 与仓库构建一致 / 无旧名与旧游戏版本 | 否（需 `release\`） | ⏭ 无包则 SKIP |
+| `audit-deploy.ps1` | 部署目录与仓库逐文件一致（缺件 / 内容差异 / 多余件） | **是** | ⏭ 无 `-Dest` 则 SKIP |
+
+判据细节写在各自脚本头部（每个都带"为什么立它"的来由与事故证据）。
+
+## 三、CI（`.github/workflows/audit.yml`）
+
+- 只跑**不需要游戏程序集**的四道 ＋ 两条 SKIP 分支 ⇒ 推 PR 就能拿到结论（"改坏引用/漏注册存档类型"这类问题当场红）。
+- **为什么不编译**：骑砍 MOD 的 `csproj` 引用游戏自带的程序集（`<Private>false</Private>`），CI 上没有游戏安装 ⇒ 编译只能在本地跑（`-Build`）。
+- 想让它更严格：把游戏目录做成自建 runner 的固定路径，然后给 workflow 开第二个 job 跑 `audit-all.ps1 -Build -GameDir <path>`。
+
+## 四、两个坑（都真的踩过，勿再踩）
+
+1. **脚本本体必须是 ASCII，或者带 UTF-8 BOM**。PowerShell 5.1 读**无 BOM** 的 UTF-8 脚本会按 ANSI 解码 ⇒
+   中文字面量静默变乱码。2026-10-02 实测后果：`audit-code.ps1` 的**中文残留标记**（临时／暂时／先这样／待办）
+   从未匹配过（读数恒为 2 而不是 12）——即**门禁自己静默漏检**。现在六份脚本一律带 BOM。
+2. **迁移/改写脚本时别用 `.Replace(a,b,count)`**：.NET `String.Replace` 没有 3 参重载，报错且**静默不生效**；
+   也别用 `-like '# ---- [A]*'` 去匹配标题（`[A]` 会被当成通配字符集）。改脚本后**务必跑一遍**再提交。
+
+## 五、加一道新门禁
+
+1. 放 `tools/audit/audit-<名字>.ps1`，头注释写清 **为什么立它（引事故/报告编号）＋ 判据 ＋ 用法**；
+2. 输出守约定：分节 `--- [A] ... ---`、末行汇总 `SUMMARY: ...`、结论 `RESULT: PASS|FAIL`（需要跳过则 `SKIP: ...`）；
+3. 默认 `$Repo` 用 `Resolve-Path (Join-Path $PSScriptRoot '..\..\StrategicCouncil')` 自动定位，**不要写绝对路径**；
+4. 加进 `audit-all.ps1` 的清单与 `.github/workflows/audit.yml`，并在上表补一行。

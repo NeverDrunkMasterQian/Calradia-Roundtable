@@ -176,6 +176,7 @@ StrategicCouncil/
 2. 三角权重用于定价（`NationalAlignment`）时保持原值，只有用于决策（裁定、提案、支持度）时才放大离差。
 3. 新增需持久化的状态时另开存档 key 与类型，不要往已注册的存档类型加字段；**成员级的 `[SaveableProperty]` 一个都不能漏**——漏标不会报错，读档静默归零。
 4. 编译不等于部署，见上文。
+- **自检（六道门禁）**：正本在 `tools/audit/`（keys／code／save／docs／release／deploy），一条命令全跑：`pwsh -File tools/audit/audit-all.ps1`；CI（`.github/workflows/audit.yml`）跑其中**不需游戏**的四道，`release`／`deploy` 在本地跑或 SKIP。
 
 `docs/` 下的文档（**分区索引见 [`docs/README.md`](docs/README.md)——接手先看它**）：
 
@@ -368,6 +369,7 @@ The full conventions live in `docs/core/代码规范.md`. Before changing code, 
 2. Keep the triad weights at their original values when used for pricing (`NationalAlignment`); only amplify the spread when used for decisions (adjudication, proposals, support).
 3. When adding state that must persist, open a new save key and type; do not add fields to an already-registered save type. **Not one member-level `[SaveableProperty]` may be missed** — a miss raises no error and silently zeroes on load.
 4. Compiling is not deploying; see above.
+- **Self-check (six gates)**: canonical scripts live in `tools/audit/` -- run them all with `pwsh -File tools/audit/audit-all.ps1`. CI runs the four that need no game install; `release` / `deploy` run locally or SKIP.
 
 Documents under `docs/` (see the **[`docs/README.md`](docs/README.md) index](docs/README.md) first when taking over):
 
