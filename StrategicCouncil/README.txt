@@ -5,13 +5,13 @@
 一、这是什么
 --------------------------------------------
 一个在尽量不调整原版操作逻辑的前提下、改写原版按钮背后决策
-逻辑的中型功能 MOD：为所有王国引入"战略评议会"制度，由三角指数
+逻辑的中型功能 MOD：为所有王国引入"圆桌会议"制度，由三角指数
 （本我 / 自我 / 超我）驱动 AI 的宣战、议和、用兵与动员，
 让整个大陆的战略走向真正"有迹可循"。
 
 二、核心玩法
 --------------------------------------------
-1. 战略评议会（由战况驱动）
+1. 圆桌会议（由战况驱动）
    - 战况一变就开会：宣战或被宣战即触发评议会，裁决"战争要进行到什么
      烈度、战争的诉求及目标是什么"；长期无战事时按 MCM「和平期议会间隔（年）」进行国家治理。
    - 六档战争烈度决议：建设 / 防御 / 骚扰 / 袭击 / 远征 / 大远征。
@@ -108,7 +108,7 @@
 
 六、兼容性与说明
 --------------------------------------------
-  - 目标游戏版本：Mount & Blade II: Bannerlord v1.5.2
+  - 目标游戏版本：Mount & Blade II: Bannerlord v1.5.3
   - 本 MOD 采用选择性持久化：国民度四项、当前决议、开会计时、军功贷款、家族不忠、国家精神、
     政体 / 私盟 / 派系会随存档保存（读档不清零，否则长期战争的代价可被反复读档洗掉）；
     进行中的竞标、战线偏好等运行期状态不保存。
@@ -127,14 +127,14 @@
 --------------------------------------------
 A mid-sized feature mod for Mount & Blade II: Bannerlord that, while keeping
 the vanilla control logic as untouched as possible, rewrites the decision logic
-behind the vanilla buttons. It introduces a "Strategic Council" into every
+behind the vanilla buttons. It introduces a "Calradia Roundtable" into every
 kingdom, where the Triad Index (Id / Ego / Superego) drives the AI's
 declarations of war, peacemaking, offensives and mobilisation, so that the
 strategic course of the whole continent becomes traceable.
 
 2. CORE GAMEPLAY
 --------------------------------------------
-1. The Strategic Council (driven by the war situation)
+1. The Calradia Roundtable (driven by the war situation)
    - A council meets as soon as the war situation changes: declaring war or
      being declared upon triggers it, and it decides "to what intensity the war
      is to be fought, and what the war's demands and objectives are". During
@@ -277,7 +277,7 @@ In game, press ESC -> Mod Options -> "Calradia Roundtable" to adjust:
 
 6. COMPATIBILITY AND NOTES
 --------------------------------------------
-  - Target game version: Mount & Blade II: Bannerlord v1.5.2
+  - Target game version: Mount & Blade II: Bannerlord v1.5.3
   - This mod uses selective persistence: the four national condition values,
     the current resolution, council timers, war loans, family disloyalty,
     national spirit and government / pacts / factions are saved with the

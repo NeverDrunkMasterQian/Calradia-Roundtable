@@ -1,5 +1,5 @@
 # ============================================================================
-# 卡拉狄亚圆桌会议（Calradia Roundtable）—— 版本控制忽略清单
+# 卡拉迪亚圆桌会议（Calradia Roundtable）—— 版本控制忽略清单
 # ============================================================================
 
 # ---- 构建产物 ----
@@ -43,3 +43,9 @@ StrategicCouncil/_audit_*.ps1
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# 本地第三方兼容改写脚本（改的是别人 mod 的 DLL，不进公开仓库）
+_mf_compat_patch.ps1
+_rts_compat_patch.ps1
+_he_compat_patch.ps1
+_mod_compat_audit.ps1
