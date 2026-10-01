@@ -2276,3 +2276,33 @@ eturn true ＋ 说明注释。
 **未闭环（第十七批 · P3 仅剩 2 项）**：`ClanFoundationEngine` **拆 partial**（3,867 行，纯搬移、建议单独一批配全量回归）、**跨战局静态残留**（先出静态字段清单，在 `OnNewGameCreated` 统一复位）。
 
 ---
+## [Unreleased] - 2026-10-01（十七）（**P3 尾巴五**：跨战局静态残留清理）
+
+**症状与风险（报告 §6.4）**：本 MOD 大量用 `static` 保存"每局一份/每帧一次"的临时状态，而**同一进程内换局**
+（新开局 / 读入另一份存档）**不会自动清零** ⇒ 残留以三种方式咬人：
+① **握着上一局的 `Kingdom` / `Hero` 引用**（跨局已失效对象）；② **去重键/签名来自旧局** ⇒ 新局该报的被**静默吞掉**；
+③ 界面静态状态（`_vm` / `_req` / `_pendingHandoff`）跨局存活 ⇒ 可能把**旧局回调**在**新局**里执行一次。
+
+**修法**：新增 `Core/RoundtableSessionReset.cs`（`ForNewSession()`，**6 项逐项 try/catch ＋ 计数留痕**），
+由 `RoundtableSubModule.OnGameStart` 的战役分支调用（**新开局与读档都会走**；与既有 `ClearStates` /
+`FiefAuctionEngine.Reset` / `WarMeritTracker.Reset` / `StateManager.ResetCaches` 同一处，语义一致：**内存态随战局重建**）。
+
+| # | 清理项 | 不清的后果 |
+|---|---|---|
+| 1 | `RoundtableEngine._pendingManualCouncil` / `_councilSeq` | 握着**上一局的 `Kingdom`**；"第 N 届"序号从旧局接着数 |
+| 2 | `M2ChoiceScreen` 静态（`CloseInternal()` ＋ 帧号复位） | `_req`/`_vm`/`_pendingHandoff` 跨局存活 ⇒ **旧局回调在新局执行** |
+| 3 | `M2CouncilSelectScreen` 静态（关屏 ＋ 12 个字段清空） | `_kingdom`/`_state`/`_playerClan`/`_cards`… 全是**上一局对象** |
+| 4 | `PoliticalEcologyUI._pending` / `_showing` / `_showingSinceMs` | 新局首帧拿**旧局 `Kingdom`** 去挂层 |
+| 5 | `NullLeaderProbe._lastSignature` / `_hadHoles` / `_armedLogged` | 新局第一次扫描被**旧局签名压住**（缺口一句都不报） |
+| 6 | `FoundedClanObserver.SetLeaderProbe._oldLeader` | 暂存的是**已失效的 `Hero` 引用** |
+
+⚠️ **刻意不动**（各有设计理由，已在代码与本节写明）：`_playerCouncilShownKey`（**仅新开局**清，读档不清——正是为了"反复读档不被反复弹窗"）、
+既有的三个引擎内存态（调用点已各自清）、`GameTextOverride` 的本地化字典缓存（**全局**状态，清了反而要重装）。
+
+**产物（本追加）**：`CalradiaRoundtable.dll` **570880** B / SHA256 `03396F7BDD9ABFB84B94E729993CF2C1547966D094ECF72DB2969ED7ABE6FA3F`（`.pdb` **147688** B）；`-c Release`、**0 警告 0 错误**（全量重建）；已部署（逐位一致）。
+**门禁**：deploy 期望 23／[1][2] 全 none（`[3]` 只列运行期日志）｜keys `Zh=En=671`｜code `dead-key=0`、`dead-save=0`｜save **PASS**｜release **PASS**（`SAME 03396F7B…`）。
+**踩坑留痕**：首个编译错误是"`HarmonyPatches.FoundedClanObserverPatch` 不存在"——**文件名与类名不一致**（类实际叫 `FoundedClanObserver`）⇒ 引用按**类名**写，别照文件名猜。
+
+**未闭环（第十八批 · P3 仅剩 1 项）**：`ClanFoundationEngine` **拆 partial**（3,867 行，纯搬移）。
+
+---

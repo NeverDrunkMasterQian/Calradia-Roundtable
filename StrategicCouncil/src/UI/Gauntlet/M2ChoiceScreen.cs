@@ -68,6 +68,27 @@ namespace CalradiaRoundtable.UI.Gauntlet
         /// </summary>
         private static int _pendingFrame;
 
+        /// <summary>
+        /// **清理跨战局的界面静态残留**（P3 §6.4 · 2026-10-01 交叉审核；由
+        /// <see cref="CalradiaRoundtable.Core.RoundtableSessionReset"/> 在换局/读档时调用）。
+        ///
+        /// 不清的后果：`_req` / `_vm` / `_pendingHandoff` 是**静态**的 ⇒ 换局后可能把**上一局的回调**
+        /// （绑着旧战局的 `Kingdom` / `Clan`）在**新局**里执行一次。`CloseInternal()` 已负责摘层与清
+        /// `_pendingOpen/_pendingReq/_pendingHandoff`（2026-10-01 补），这里再复位帧号与其"允许落地"的帧号，
+        /// 免得新局首帧被旧局的 `_pendingFrame` 判定卡一下。
+        /// </summary>
+        public static void ResetSessionStatics()
+        {
+            try { CloseInternal(); }
+            catch (Exception ex)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[会话] 共用选择屏清理失败（已跳过）：{ex.GetType().Name}: {ex.Message}");
+            }
+            _frame = 0;
+            _pendingFrame = 0;
+        }
+
         /// <summary>界面是否已挂上（供外部判断，如防止叠加弹窗）。</summary>
         public static bool IsOpen => Host.IsOpen;
 

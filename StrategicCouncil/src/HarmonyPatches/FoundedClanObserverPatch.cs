@@ -158,6 +158,14 @@ namespace CalradiaRoundtable.HarmonyPatches
         {
             private static Hero _oldLeader;
 
+            /// <summary>
+            /// **清理跨战局的探针静态**（P3 §6.4 · 2026-10-01 交叉审核；由
+            /// <see cref="CalradiaRoundtable.Core.RoundtableSessionReset"/> 在换局/读档时调用）。
+            /// `_oldLeader` 是 prefix 暂存的**上一次 `SetLeader` 的旧首领**，跨局后那是**已失效的 `Hero` 引用**
+            /// ⇒ 清掉；它本就只在同一次 Prefix/Postfix 配对内有意义。
+            /// </summary>
+            public static void ResetSessionStatics() => _oldLeader = null;
+
             private static void Prefix(Clan __instance)
             {
                 try { _oldLeader = __instance?.Leader; } catch { _oldLeader = null; }

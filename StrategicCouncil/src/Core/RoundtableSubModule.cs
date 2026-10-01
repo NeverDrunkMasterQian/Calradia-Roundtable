@@ -154,6 +154,12 @@ namespace CalradiaRoundtable.Core
                     FiefAuctionEngine.Reset();   // 分封竞标的据点易主快照随战局重建
                     WarMeritTracker.Reset();     // 战功账本同为内存态：读档后由新战斗重建（见其类注释）
                     StateManager.ResetCaches();   // 战局重建：交战计数 ＋ **敌国聚落缓存**（P1-4）
+                    // **P3 §6.4（2026-10-01 交叉审核）**：**跨战局静态残留**一并清掉——上面清的是"引擎内存态"，
+                    // 这里清"握在 UI/探针/待办上的静态"（旧局的 `Kingdom`/`Hero` 引用、界面挂起回调、诊断签名）。
+                    // 读档与新开局都会走这里（与上面几行的语义一致：内存态随战局重建）；**幂等**，
+                    // 任何一项失败只留痕。刻意**不含**"会议已弹过去重"（那条读档不清，见
+                    // `RoundtableEngine.ResetPlayerCouncilShown` 的注释）。
+                    RoundtableSessionReset.ForNewSession();
                     starter.AddBehavior(new RoundtableBehavior());
                     starter.AddBehavior(new RoundtableObserver());
 

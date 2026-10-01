@@ -46,6 +46,17 @@ namespace CalradiaRoundtable.UI
         private static int _showingSinceMs;
 
         /// <summary>
+        /// **清理跨战局的界面静态残留**（P3 §6.4 · 2026-10-01 交叉审核；由
+        /// <see cref="CalradiaRoundtable.Core.RoundtableSessionReset"/> 在换局/读档时调用）。
+        /// `_pending` 是**上一局的 `Kingdom` 引用**（跨局已失效）⇒ 不清会让新局首帧拿它去挂层。
+        /// </summary>
+        public static void ResetSessionStatics()
+        {
+            Reset();                    // 私有复位：_showing = false; _pending = null;
+            _showingSinceMs = 0;
+        }
+
+        /// <summary>
         /// 兜底宽限（毫秒）：正常流程是"**本帧登记、下一帧挂层**"，紧邻那一帧 `IsOpen` 仍为 false，
         /// 故必须给足宽限，否则会把正常开屏误判成卡死。2 秒足够跨过任何帧率抖动。
         /// </summary>

@@ -118,6 +118,20 @@ namespace CalradiaRoundtable.Core
             RoundtableWarTracker.Reset();
         }
 
+        /// <summary>
+        /// **清理跨战局的静态残留**（P3 §6.4 · 2026-10-01 交叉审核；由 <see cref="RoundtableSessionReset"/> 调用）。
+        ///
+        /// ⚠️ **刻意不含 `_playerCouncilShownKey`**：它由 <see cref="ResetPlayerCouncilShown"/> 在**仅新开战役**时清，
+        /// 读档**不清**（正是为了"反复读档不被反复弹窗"，见其注释）。本方法只清**跨局即失效**的两项：
+        ///   · `_pendingManualCouncil` —— **握着上一局的 `Kingdom` 引用**（跨局对象已失效）；
+        ///   · `_councilSeq` —— "第 N 届"的显示序号，本局应从 1 重新数（不参与任何判定）。
+        /// </summary>
+        public static void ResetSessionStatics()
+        {
+            _councilSeq = 0;
+            _pendingManualCouncil = null;
+        }
+
         public static KingdomState GetOrCreateState(Kingdom kingdom)
         {
             if (!States.TryGetValue(kingdom.StringId, out var state))

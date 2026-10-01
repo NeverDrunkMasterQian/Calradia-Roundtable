@@ -47,6 +47,19 @@ namespace CalradiaRoundtable.Core
         private static string _lastSignature = "";
 
         /// <summary>
+        /// **清理跨战局的诊断静态**（P3 §6.4 · 2026-10-01 交叉审核；由
+        /// <see cref="RoundtableSessionReset"/> 在换局/读档时调用）。
+        /// `_lastSignature` / `_hadHoles` 是"抑制重复行 + 缺口消失时补一句"的**跨日记忆** ⇒
+        /// 带进新局会让新局第一次扫描**被旧局签名压住**（表现为"新局的缺口一句都不报"）。
+        /// </summary>
+        public static void ResetSessionStatics()
+        {
+            _armedLogged = false;
+            _hadHoles = false;
+            _lastSignature = "";
+        }
+
+        /// <summary>
         /// 每日调用一次（挂在 <see cref="RoundtableObserver"/> 的每日 tick 末尾）。
         /// 自身吞掉一切异常——探针绝不能拖垮每日链。
         /// </summary>

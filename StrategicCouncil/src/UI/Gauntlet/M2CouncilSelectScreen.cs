@@ -70,6 +70,36 @@ namespace CalradiaRoundtable.UI.Gauntlet
         private static Action _pendingHandoff;
 
         /// <summary>
+        /// **清理跨战局的界面静态残留**（P3 §6.4 · 2026-10-01 交叉审核；由
+        /// <see cref="CalradiaRoundtable.Core.RoundtableSessionReset"/> 在换局/读档时调用）。
+        ///
+        /// 本屏的 `_kingdom` / `_state` / `_playerClan` / `_cards` / `_pendingKingdom` / `_pendingHandoff`
+        /// **全是 static** ⇒ 换局后若不清理，会握着**上一局的战局对象**（`Kingdom` / `Clan` 已失效），
+        /// 且 `_pendingHandoff` 可能把旧局回调在新局执行一次。
+        /// </summary>
+        public static void ResetSessionStatics()
+        {
+            try { if (Host.IsOpen) Close(); }
+            catch (Exception ex)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[会话] 决议选择屏清理失败（已跳过）：{ex.GetType().Name}: {ex.Message}");
+            }
+            _viewModel = null;
+            _kingdom = null;
+            _state = null;
+            _playerClan = null;
+            _isRuler = false;
+            _govSummary = "";
+            _cards = null;
+            _selected = -1;
+            _pendingOpen = false;
+            _pendingKingdom = null;
+            _pendingState = null;
+            _pendingHandoff = null;
+        }
+
+        /// <summary>
         /// 请求打开界面。**只登记、不当场挂层**——触发点在问询回调里，与问询关闭同帧操作会互踩
         /// （M1 既有惯例）。
         /// </summary>
