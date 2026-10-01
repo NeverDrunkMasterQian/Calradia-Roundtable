@@ -53,7 +53,7 @@ if ($Build) {
     Write-Output ''
 }
 
-foreach ($g in @('audit-keys.ps1', 'audit-code.ps1', 'audit-save.ps1', 'audit-docs.ps1', 'audit-release.ps1', 'audit-deploy.ps1')) {
+foreach ($g in @('audit-keys.ps1', 'audit-code.ps1', 'audit-save.ps1', 'audit-docs.ps1', 'audit-tables.ps1', 'audit-release.ps1', 'audit-deploy.ps1')) {
     $file = Join-Path $PSScriptRoot $g
     # NOTE: splat with a HASHTABLE -- an array splat passes elements POSITIONALLY in PowerShell
     # (that bug made every gate receive the literal string '-Repo' as its -Repo value, 2026-10-02).

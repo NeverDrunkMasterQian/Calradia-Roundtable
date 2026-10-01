@@ -1,6 +1,6 @@
-# tools/audit — 六道门禁（canonical, committed）
+﻿# tools/audit — 七道门禁（canonical, committed）
 
-> **2026-10-02 入库**：这六道门禁原先只活在 `StrategicCouncil/_audit_*.ps1`（被 `.gitignore` 排除）⇒
+> **2026-10-02 入库**：这七道门禁原先只活在 `StrategicCouncil/_audit_*.ps1`（被 `.gitignore` 排除）⇒
 > 别人 clone 出来既看不到、也跑不了。现在**正本在这里**，CI 跑的就是这一份；本机那五个是**转发壳**。
 
 ## 一、跑法
@@ -20,7 +20,7 @@ pwsh -File tools/audit/audit-code.ps1
 pwsh -File tools/audit/audit-deploy.ps1 -Dest '<...>\Modules\CalradiaRoundtable'
 ```
 
-## 二、六道门禁各管什么
+## 二、七道门禁各管什么
 
 | 门禁 | 判据 | 需要游戏？ | CI |
 |---|---|---|---|
@@ -28,6 +28,7 @@ pwsh -File tools/audit/audit-deploy.ps1 -Dest '<...>\Modules\CalradiaRoundtable'
 | `audit-code.ps1` | 死私有成员 / 死存档字段 / 孤儿静态 / 残留标记 / 空 catch / 死本地化键 | 否 | ✅ |
 | `audit-save.ps1` | 每个 `[SaveableProperty]` 类型与**容器**都已注册（2026-09-28 真实事故的判据） | 否 | ✅ |
 | `audit-docs.ps1` | `*.md` 引用可解析、**已废弃文档名**、`docs/` 顶层分区形状（锚点只报告不阻断） | 否 | ✅ |
+| `audit-tables.ps1` | **数值表不变量**：档位表覆盖完整性 / 中轴全零 / 跷跷板方向（例外须显式登记）/ `Tick` 阶梯 −2…+3 / 量级合理性 | 否 | ✅ |
 | `audit-release.ps1` | 发布包含件白名单 / 无不许出现的 DLL / 包内 DLL 与仓库构建一致 / 无旧名与旧游戏版本 | 否（需 `release\`） | ⏭ 无包则 SKIP |
 | `audit-deploy.ps1` | 部署目录与仓库逐文件一致（缺件 / 内容差异 / 多余件） | **是** | ⏭ 无 `-Dest` 则 SKIP |
 

@@ -1,4 +1,4 @@
-# 文档索引（**先看这里**）
+﻿# 文档索引（**先看这里**）
 
 > 本目录按**四区**组织：常青 `core/` ／ 在制 `design/` ／ 报告 `reviews/` ／ 历史 `archive/`。
 > 新文档按 §四 就位；完结后用 **`git mv`** 移入 `archive/` 并同步改写引用路径。
@@ -13,7 +13,7 @@
 | **了解机制意图** | `core/蓝图.md` **第一部**（一页纲要） | `core/蓝图.md` **第二部**（实施口径） |
 | **查历史决策** | `archive/变更案-*.md`（当时的完整变更案） | `archive/项目报告-历史卷.md`、`archive/CHANGELOG-历史卷.md` |
 | **查审查结论** | `reviews/`（如 `代码审查报告-2026-10-01.md`） | `core/CHANGELOG.md` 中对应批次的整改留痕 |
-| **改完自检** | `../tools/audit/README.md`（**六道门禁**各管什么） | 一条命令全跑：`pwsh -File tools/audit/audit-all.ps1` |
+| **改完自检** | `../tools/audit/README.md`（**七道门禁**各管什么） | 一条命令全跑：`pwsh -File tools/audit/audit-all.ps1` |
 
 ## 二、四区定位与进出规则
 
@@ -47,7 +47,7 @@
 
 ## 六、自检与门禁（2026-10-02 起入库）
 
-- **正本**：`tools/audit/`，六道 —— `keys`（语言键 Zh＝En 对等）／`code`（死码、死存档字段、死本地化键）／
+- **正本**：`tools/audit/`，七道 —— `keys`（语言键 Zh＝En 对等）／`code`（死码、死存档字段、死本地化键）／`tables`（**数值表不变量**：档位覆盖／中轴全零／跷跷板方向／Tick 阶梯）／
   `save`（每个 `[SaveableProperty]` 类型与容器都注册过）／`docs`（**本目录的引用可解析**、无废弃文件名、分区形状）／
   `release`（发布包含件与包内 DLL 一致性）／`deploy`（部署目录与仓库逐文件一致）。
 - **一条命令**：`pwsh -File tools/audit/audit-all.ps1`（加 `-Build` 连同编译；加 `-GameDir <游戏模块路径>` 连部署门禁）。

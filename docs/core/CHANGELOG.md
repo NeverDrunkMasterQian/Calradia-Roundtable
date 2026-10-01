@@ -2361,3 +2361,25 @@ eturn true ＋ 说明注释。
 **未闭环**：评价报告 §五 第 4 件（**数值表最小测试种子**，计划做成 `tools/audit/audit-tables.ps1`：档位表覆盖完整性 / 中轴全零 / 跷跷板单调性）；第 5 件（第三方 compat 子模块）**待用户定口径**（牵涉对外发布，不擅自做）。此刻 >900 行的类剩：`ClanFoundationEngine.cs` 3595（已拆两块）、`RoundtableEngine.ClanPolitics.cs` 1629、`DraftGenerator.cs` 1171、`RoundtableEngine.cs` 953。
 
 ---
+## [Unreleased] - 2026-10-02（二十）（**数值表不变量门禁** · 第 7 道）
+
+> 来源：评价报告 §五 第 4 件"数值表最小测试种子"。做法：不去造跑不起来的 xUnit（MOD 依赖游戏程序集，CI 上没有），
+> 而是**读 C# 表本身做不变量断言** —— 这类错误（漏一档、符号翻转、多打一个零、中轴漂移、阶梯断档）**编译全绿、玩一小时才可能察觉**。
+
+**新门禁 `tools/audit/audit-tables.ps1`**（对 `src\Core\StanceBalance.cs`，7 张表 × 6 档）：
+- **[A] 覆盖完整**：每张表 6 档一个不落（漏档是手工编辑最常见的形态）；
+- **[B] 中轴全零**：`Harass` 在五张每日表恒为 0、`Tick` 为 0、`ArmySizeFactor` 为 1.0；
+- **[C] 跷跷板方向**：建设/防御端 > 0、远征端 ≤ 0；**例外必须显式登记**（现登记 1 条：`MilitiaPerDay(GreatExpedition) = +10` 是大远征故意加民兵）——门禁会把例外**打印出来**，让"刻意"与"回归"一眼可分；
+- **[D] `Tick` 阶梯**：严格 `−2,−1,0,+1,+2,+3`（步长 1）；
+- **[E] 量级合理**：每日表 `|值| ≤ 100`（防"多一个零"）、`ArmySizeFactor ∈ (0,3]`。
+
+**⚠️ 反证抓到门禁自己的 bug（值得记一笔）**：首版 `Fail()` **只打印不计数** ⇒ 把中轴改坏后**照旧 `RESULT: PASS`** ——
+"看着会红、其实永远不会红"的门禁，与 2026-10-01 修掉的 `_audit_code` 死键判据（结构性永不成立）、以及当天发现的两道"信息型门禁从不 exit 非零"是**同一类病**。改为 `$script:fail++` 后反证通过：
+中轴 `0 → 1` ⇒ `violations=5`、`RESULT: FAIL`；真源码 ⇒ `violations=0`、`RESULT: PASS`。
+
+**接入**：`audit-all.ps1` 的清单 ＋ `tools/audit/README.md` 表格（六道 → **七道**）＋ `docs/README.md` §六。
+**门禁总览**：`audit-all` ⇒ `passed=5 failed=0 warned=1(release 设计使然) skipped=1` ⇒ **RESULT: PASS**（CI 覆盖其中五道）。
+
+**未闭环**：评价报告 §五 第 5 件（第三方 compat 子模块）**待用户定口径**（牵涉对外发布物，不擅自做）。
+
+---
