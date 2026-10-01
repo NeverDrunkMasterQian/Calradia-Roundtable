@@ -55,6 +55,24 @@ namespace CalradiaRoundtable.Core.Settings
             ReadInto(LegacyMcMFilePath, values);   // 先读 MCM 的（可能残缺）
             ReadInto(FilePath, values);            // 再读本 MOD 的（同键覆盖，故本 MOD 说了算）
 
+            // **§6.4（2026-10-01 交叉审核）**：**旧键名迁移** —— 本项目历史上把设置项从 `UiLanguage`（int）
+            // 改名为 `ModLanguage`（`Dropdown<string>`），而 `Save` 是**按属性名写盘** ⇒ 老玩家的语言选择在升级后
+            // **静默回到默认**（§九 红线：改属性名 = 重置玩家已保存的值）。这里做一次**单向迁移**：
+            // 旧键在、新键不在时才迁移；**按 0=中文 / 1=英文 的假设**（若不符，玩家再选一次即可，且下面会留痕）。
+            if (!values.ContainsKey("ModLanguage") && values.TryGetValue("UiLanguage", out var legacyLang))
+            {
+                string migrated = legacyLang == "0" ? RoundtableSettings.LanguageZh
+                    : legacyLang == "1" ? RoundtableSettings.LanguageEn : null;
+                if (migrated != null)
+                {
+                    values["ModLanguage"] = migrated;
+                    RoundtableDiagnostics.LogError(
+                        $"[设置] 已迁移旧键 `UiLanguage={legacyLang}` → `ModLanguage={migrated}`"
+                        + "（§九：改属性名会重置玩家已保存的值；本次为一次性兼容迁移，按 0=中文/1=英文 假设。"
+                        + "若显示语言不对，重新选一次即可，之后按新键持久化）");
+                }
+            }
+
             foreach (var kv in values)
             {
                 var prop = typeof(RoundtableSettings).GetProperty(kv.Key,

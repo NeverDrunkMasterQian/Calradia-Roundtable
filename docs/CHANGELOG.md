@@ -2222,3 +2222,16 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
   	ools/* 旧路径／源码树更名前残渣 zip／跨战局静态残留／**MCM 改名迁移**。
 
 ---
+## [Unreleased] - 2026-10-01（十四）（P3 工程卫生：设置旧键迁移 ＋ 残渣 zip 归档）
+
+- **§6.4 MCM 键改名迁移（报告点名"已发生的事实"）**：设置项曾从 `UiLanguage`（int）改名为 `ModLanguage`（`Dropdown<string>`），
+  而 `Save` 是**按属性名写盘** ⇒ 老玩家升级后**语言选择静默回默认**（§九 红线：改属性名＝重置玩家已保存的值）。
+  现于 `SettingsPersistence.Load()` 加**单向迁移**：旧键在、新键不在时才迁移（**按 0=中文 / 1=英文 的假设**），
+  并写一行 `LogError` 留痕（`[设置] 已迁移旧键 UiLanguage=… → ModLanguage=…`）⇒ 若假设不符，玩家再选一次即可，之后按新键持久化。
+- **§6.4 旧名残渣 zip 归档**：`StrategicCouncil_v1.0.0.zip` / `v1.0.1.zip` / `dist\StrategicCouncil_v1.0.0_beta.zip`
+  ⇒ 移入 `archive\legacy-zips\`（不删、留档，符合本项目"定版即归档"的惯例）。
+- **§6.4 `tools/*` 旧路径复核：已干净**（全仓非 `docs/src` 的脚本/配置里**零**"战略评议会"命中；`obj/` 下的路径是构建产物且已被忽略）。
+- **产物**：dll **566784** B / `C7B1967F89ECE019B455E4D11A2C4EFAFBBB0CEED20D3B9D74CFFDCA8EAA0F32`（pdb **145912** B）；`-c Release`、**0 警告 0 错误**；五道门禁全绿。
+- **未闭环（第十五批）**：协防"每日重问、永不过期"、性格自愈**幂等**、`ClanFoundationEngine` **拆 partial**、跨战局静态残留。
+
+---
