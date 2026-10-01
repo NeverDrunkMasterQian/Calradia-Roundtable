@@ -2210,9 +2210,11 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
 ---
 ## [Unreleased] - 2026-10-01（十三）（P3 尾巴三：大远征死分支订正 ＋ 五特质唯一取数口归口）
 
-- **§6.2 IsSettlementMatchingKind 死分支**：GreatExpedition 原写 eturn settlement.IsTown，与 KindMatches 对该档的 	rue **相悖**
+- **§6.2 IsSettlementMatchingKind 死分支**：GreatExpedition 原写 
+eturn settlement.IsTown，与 KindMatches 对该档的 	rue **相悖**
   （大远征矛头是**整国** ⇒ 据点层面任何据点都匹配）。当前调用点在该档提前返回 ⇒ 这是**不可达的潜在坑**，日后有人在新路径用它
-  会把"整国目标"静默缩成"只认城市"。现订正为 eturn true ＋ 说明注释。
+  会把"整国目标"静默缩成"只认城市"。现订正为 
+eturn true ＋ 说明注释。
 - **§6.2 五特质唯一取数口**：GetHeroTraitProfile 原先**自己手写五连** GetTraitLevel，与自称"唯一取数口"的 RawTraitLevels 构成**两份实现**。
   现新增 RawTraitLevels(Hero,…)（真正实现），Clan 版与 GetHeroTraitProfile **都委派**它 ⇒ 只有一个读口（判据一字未改，只并实现）。
 - **产物**：dll **566784** B / `D1FCE717D315A157F536BCFEFEE41EFB56FDD9856E2ACBA976FEE52E3B19C5E0`（pdb **145848** B）；-c Release、**0 警告 0 错误**；五道门禁全绿（deploy 23/全 none、keys Zh=En=671、code dead-key=0、save PASS、release PASS）。
@@ -2233,5 +2235,20 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
 - **§6.4 `tools/*` 旧路径复核：已干净**（全仓非 `docs/src` 的脚本/配置里**零**"战略评议会"命中；`obj/` 下的路径是构建产物且已被忽略）。
 - **产物**：dll **566784** B / `C7B1967F89ECE019B455E4D11A2C4EFAFBBB0CEED20D3B9D74CFFDCA8EAA0F32`（pdb **145912** B）；`-c Release`、**0 警告 0 错误**；五道门禁全绿。
 - **未闭环（第十五批）**：协防"每日重问、永不过期"、性格自愈**幂等**、`ClanFoundationEngine` **拆 partial**、跨战局静态残留。
+
+---
+
+## [收口] - 2026-10-01（十五）（**交叉审核整改 · 总收口**）
+
+> 本节是**十四批整改的汇总与收口点**；逐批细节见上方（一）…（十四）。
+
+- **闭环**：**P0 / P1 / P2 全部清零**（P0-1 共用自绘屏"只拒收无回滚"、P0-2 每帧入口顶层兜底、宿屏脱落致战役时间钉死、停战复核**从未触发**、
+  死键清理 ＋ 两道门禁的死键判据修复、单一数据源归口（中性基准／五特质读口／战功回落）、异常一律走 `LogError`、
+  3 个补丁 Prefix 全包护栏、定制 NPC 补 perk、诺德补 2 套带弓装备、设置项**旧键迁移**、残渣 zip 归档…）。
+- **剩余（P3 · 4 项）**：协防"每日重问"、性格自愈**幂等**、`ClanFoundationEngine` **拆 partial**、跨战局静态残留
+  —— 每项的**具体做法**已写进 `项目报告.md` 的「🎯 整改总收口」节（建议顺序 **1 → 2 → 4 → 3**）。
+- **绿点**：`HEAD = c9089d9`；dll **566784** B / `C7B1967F89ECE019…`；仓库/部署/发布包**三处逐位一致**；**五道门禁全绿**。
+- **本轮的元教训（已回灌 `代码规范.md` §二十二）**：脚本化改码必须"**按内容复检**"；改 C# 用**整段文本替换或配对括号计数**，
+  每轮 `-t:Rebuild`；**编译报错先 `git checkout` 回干净点**；写命令用**单引号 here-string**（别让中文全角引号当字符串结束符）。
 
 ---
