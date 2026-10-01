@@ -2306,3 +2306,23 @@ eturn true ＋ 说明注释。
 **未闭环（第十八批 · P3 仅剩 1 项）**：`ClanFoundationEngine` **拆 partial**（3,867 行，纯搬移）。
 
 ---
+## [Unreleased] - 2026-10-01（十八）（**P3 收官**：`ClanFoundationEngine` 拆 partial —— 自愈与认领组独立成文件）
+
+- **依据**：报告 §6.5「违反 §五 千行类一律拆 partial」——该类实测 **3,908 行**（约千行上限的 **3.9 倍**），内含 7 块可独立命名的职责。
+- **做法（纯搬移，照 `RoundtableEngine` 先例）**：把**尾部整段「自愈与认领组」**（**313 行**）搬进新文件
+  `ClanFoundationEngine.SelfHeal.cs`（**345 行含包裹**）——**逻辑与注释一字未改、公共 API 与调用点零改动**；
+  类声明**本就是 `partial`**（同目录另有 `.Rescue.cs`，早前拆出）⇒ **无需改声明**（脚本首跑因此"未找到类声明"而中止＝**没写盘**，正是想要的失败姿态）。
+- **为什么先搬这一段**：① 它**在文件尾部**（整段连续，切点风险最低）；② 职责自成一类 —— 只做
+  「**给历史坏档补名字/状态/性格**」＋「**认领我们自己造的英雄**」，与"立族装配""动议裁决"零耦合。
+- **效果**：主文件 **3,908 → 3,595 行**（−313）；`ClanFoundationEngine` 现有三个文件：
+  `.cs`（主，3595）／`.Rescue.cs`（302，早前）／`.SelfHeal.cs`（345，本次）。
+- **验证（纯搬移的强判据）**：全量重建 **0 警告 0 错误**（编译通过＝成员确实都在同一个 partial 类里）；
+  并逐项复检"**主文件已无 / 新文件已有**"（`HealBlankClanNames` ／ `HealInjectedNpcKnowledge` ／ `IsOurInjectedNpc` ✓✓✓）。
+
+**产物（本追加）**：`CalradiaRoundtable.dll` **570880** B / SHA256 `1DE58BFCBF44A2611DBB9087A9AE3689C81BF99A4C809940A36C1EA26DA0E410`（`.pdb` **147776** B）；`-c Release`、**0 警告 0 错误**；已部署（逐位一致）。
+**门禁**：deploy 期望 23／[1][2] 全 none｜keys `Zh=En=671`｜code `dead-key=0`／`dead-save=0`｜save **PASS**｜release **PASS**。
+
+**✅ P3 收官**：交叉审核报告的三档条目（P0／P1／P2／P3）**至此全部闭环**。若日后还要继续，只剩**可选**项：
+把 `ClanFoundationEngine` 其余 6 块职责（AI 提议判据／动议受理裁决／`Found` 装配＋回滚／定制 NPC 全套／家族旗／初始关系）**也**拆出去。
+
+---
