@@ -2252,3 +2252,23 @@ eturn true ＋ 说明注释。
   每轮 `-t:Rebuild`；**编译报错先 `git checkout` 回干净点**；写命令用**单引号 here-string**（别让中文全角引号当字符串结束符）。
 
 ---
+## [Unreleased] - 2026-10-01（十六）（**RTS 布阵期空引用加固**：原版 `SetupTeams()` 无空值保护）
+
+- **症状（用户实机报告）**：`ExceptionSentry\Log\Crash_Report_20261001_234004.html` —— `NullReferenceException`
+  at `TaleWorlds.MountAndBlade.DeploymentMissionController.SetupTeams()`，场景＝**野战·布阵阶段**（代理 29/29）；
+  同分钟还有 `SkippedCrashes_2026-10-01.html`（**崩溃被跳过**，游戏没退）。
+- **排查（三步，全部实证）**：
+  ① **排除旧问题**：09-29 的 RTS 离线兼容补丁**仍在**（`RTSCamera.dll` 265,728 B @09-29 16:46 ＋ `.orig-20260929` 备份；工坊目录自 09-27 未被 Steam 动过）；
+  ② **重扫断链**：新写 `_rts_scan2.ps1`（Cecil 全量扫描：成员/override/基类型三类解析）⇒ 两支 DLL **断链 0 条** ⇒ 不是"调了不存在的成员"；
+  ③ **反编译定位**：`TaleWorlds.MountAndBlade.dll` 的 `SetupTeams()` IL 显示，布阵完成段对 **`Mission.InitialPlayerAgent` 不做空值检查**
+     就 `set_Controller` / `SetIsAIPaused` / `SetDetachableFromFormation` ⇒ **agent 为 null 必崩**（RTS 这类布阵/指挥 MOD 会让该状态可达）。
+- **修法（本项目一贯的"原版硬伤加护栏"体例）**：新增 `HarmonyPatches\DeploymentMissionControllerNullGuardPatch.cs` ——
+  **Transpiler** 把那 8 条无保护指令替换为一次 `TouchPlayerAgent(Agent)`（**同序同参 ＋ 空值检查**）：
+  agent 为 null ⇒ **只跳过那三处附属设置**（崩点**之前**的关键工作 `OnSetupTeamsOfSide` 原样保留）＋ 一次性留痕；
+  **IL 形状不符则原样返回、只留痕**（最坏等于没打这个补丁，绝不把逻辑改歪）。
+- **预检**：部署前用 Cecil 逐条核对目标 IL 形状 ⇒ **8/8 完全匹配**（`get_InitialPlayerAgent` @ IL_005B）⇒ 补丁**确认会生效**（不是静默放弃）。
+- **产物**：`CalradiaRoundtable.dll` **569344** B / SHA256 `8E2925EBCC858EA3A0937086843FDEAF2FBE901AF1C19E42FC6E6497E66ADC4E`（pdb 146528 B）；`-c Release`、**0 警告 0 错误**（全量重建）；
+  五道门禁：deploy `[1][2]` none（`[3]` 只列出运行期日志 `council_debug/observe.log`，非污染）｜keys `Zh=En=671`｜code `dead-key=0`｜save PASS｜release PASS。
+- **注**：本次未重发工坊（v1.2.3 已在 23:0x 发布）；若要把这条加固带给玩家，建议按 **v1.2.4** 小版本重发一次。
+
+---
