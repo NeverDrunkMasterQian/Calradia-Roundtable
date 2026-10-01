@@ -33,7 +33,7 @@ namespace CalradiaRoundtable.Models
     ///
     /// 约定：所有"乘子"默认 1.0、"加值"默认 0 —— 即中立值，保证未启用政体时行为与加入本系统前一致
     /// （代码规范 §六：新增机制不得改变既有行为，除非显式启用）。
-    /// 参考量级见 `docs\蓝图-详版.md` §4.6。
+    /// 参考量级见 `docs\core\蓝图-详版.md` §4.6。
     /// </summary>
     public class GovernmentProfile
     {

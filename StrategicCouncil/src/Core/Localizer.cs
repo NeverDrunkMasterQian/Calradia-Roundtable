@@ -520,7 +520,7 @@ namespace CalradiaRoundtable.Core
             ["notify_faction_player_form_other_leader"] = "[派系] 你与 {0} 结为新派系，以 {0} 为首。",
         // —— **派系抖动治理**（2026-09-27）：退出 / 解散 / 首领更替 三条播报 ——
         //    此前这三件事**只写日志**（且退出还是"详细日志"级），玩家在游戏里感知不到派系在变，
-        //    正是"派系存在感差"的显示侧原因之一（见 `docs/变更案-2026-09-27-派系立场体系.md` §九）。
+        //    正是"派系存在感差"的显示侧原因之一（见 `docs/design/变更案-2026-09-27-派系立场体系.md` §九）。
         ["notify_faction_leave"] = "[派系] {0} 退出了以 {1} 为首的派系（{2}）。",
         ["faction_leave_relation"] = "与首领关系转差",
         ["faction_leave_stance"] = "与派系立场不合",

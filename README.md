@@ -72,7 +72,7 @@
 
 ## 更新日志
 
-只记最近一版。v1.2.2 以前的批次原文见 [`docs/archive/CHANGELOG-历史卷.md`](docs/archive/CHANGELOG-历史卷.md)，完整索引见 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)。
+只记最近一版。v1.2.2 以前的批次原文见 [`docs/archive/CHANGELOG-历史卷.md`](docs/archive/CHANGELOG-历史卷.md)，完整索引见 [`docs/core/CHANGELOG.md`](docs/core/CHANGELOG.md)。
 
  **v1.2.2（2026-09-29）**——**六条实验轨转正（删开关、删旧路）** ＋ **战争目标⇒停战复核** ＋ **存档失败修复** ＋ **全量代码审核**：
 
@@ -170,26 +170,19 @@ StrategicCouncil/
 
 ## 开发约定
 
-完整约定见 `docs/代码规范.md`。改代码前需注意：
+完整约定见 `docs/core/代码规范.md`。改代码前需注意：
 
 1. 代价只走 `ResolutionCost`，政体只走 `RoundtableEngine.GetGovernment`，文案只走 `Localizer`，不要另建一份。
 2. 三角权重用于定价（`NationalAlignment`）时保持原值，只有用于决策（裁定、提案、支持度）时才放大离差。
 3. 新增需持久化的状态时另开存档 key 与类型，不要往已注册的存档类型加字段；**成员级的 `[SaveableProperty]` 一个都不能漏**——漏标不会报错，读档静默归零。
 4. 编译不等于部署，见上文。
 
-`docs/` 下的文档：
+`docs/` 下的文档（**分区索引见 [`docs/README.md`](docs/README.md)——接手先看它**）：
 
-- `项目报告.md` —— 当前状态、部署版本、待办与未决问题（接手先读开头「现状速览」）
-- `蓝图.md` —— 设计总纲（索引）
-- `蓝图-详版.md` —— 完整蓝图：架构、数据模型、核心模块、技术栈
-- `变更案-2026-09-20-新家族成立.md` / `变更案-2026-09-21-两级会议体系.md` —— v1.2.0 需求来源；`变更案-2026-09-23-档位跷跷板.md` —— v1.2.1 需求来源
-- `设计-立族NPC加点表.md` —— 立族定制 NPC 的属性与装备设计
-- `对外契约层-草稿.md` —— 对外接口层草稿（未定稿）
-- `文本规范.md` —— 文本与本地化规范
-- `代码规范.md` —— 编码约定
-- `CHANGELOG.md` —— 版本变更（只留索引表与已定版收敛说明）
-- `M2-设计简报.md` / `M2-界面草稿.md` —— 自绘界面重建期的设计过程存档（已成文归档）
-- `archive/` —— 只读历史卷：`变更案-v1.1.0~v1.5.0.md`、`CHANGELOG-历史卷.md`、`项目报告-历史卷.md`
+- `core/` —— **常青**：`项目报告.md`（现状速览，接手先读）、`蓝图.md`（设计总纲）、`蓝图-详版.md`（完整口径与数值）、`代码规范.md`、`文本规范.md`、`CHANGELOG.md`
+- `design/` —— **在制**：`变更案-2026-09-27-派系立场体系.md`、`变更案-2026-09-30-停战复核参与感.md`、`设计-立族NPC加点表.md`、`M2-设计简报.md`、`M2-界面草稿.md`
+- `reviews/` —— **报告**：`代码审查报告-2026-10-01.md`
+- `archive/` —— **只读历史**：`变更案-v1.1.0~v1.5.0.md`、`变更案-2026-09-20/21/23-*.md`、`对外契约层-草稿.md`、`CHANGELOG-历史卷.md`、`项目报告-历史卷.md`
 
 ## 已知问题
 
@@ -281,7 +274,7 @@ The module display name stays ASCII (`Calradia Roundtable`). The launcher cannot
 
 ## Changelog
 
-Only the latest version is listed here. Pre-v1.2.1 batch texts live in [`docs/archive/CHANGELOG-历史卷.md`](docs/archive/CHANGELOG-历史卷.md); the full index is in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
+Only the latest version is listed here. Pre-v1.2.1 batch texts live in [`docs/archive/CHANGELOG-历史卷.md`](docs/archive/CHANGELOG-历史卷.md); the full index is in [`docs/core/CHANGELOG.md`](docs/core/CHANGELOG.md).
 
 **v1.2.1 (2026-09-24)** — the **stance seesaw**: the six mobilisation tiers become a balance beam with **Harass** at its centre:
 
@@ -369,26 +362,19 @@ Layering is one-way: `Core` does not depend on `UI`. When the core needs a popup
 
 ## Development conventions
 
-The full conventions live in `docs/代码规范.md`. Before changing code, note:
+The full conventions live in `docs/core/代码规范.md`. Before changing code, note:
 
 1. Cost only via `ResolutionCost`, government only via `RoundtableEngine.GetGovernment`, text only via `Localizer`. Do not create a second copy.
 2. Keep the triad weights at their original values when used for pricing (`NationalAlignment`); only amplify the spread when used for decisions (adjudication, proposals, support).
 3. When adding state that must persist, open a new save key and type; do not add fields to an already-registered save type. **Not one member-level `[SaveableProperty]` may be missed** — a miss raises no error and silently zeroes on load.
 4. Compiling is not deploying; see above.
 
-Documents under `docs/`:
+Documents under `docs/` (see the **[`docs/README.md`](docs/README.md) index](docs/README.md) first when taking over):
 
-- `项目报告.md` — current state, deployed version, TODO and open questions (read the "status at a glance" section first when taking over)
-- `蓝图.md` — design outline (index)
-- `蓝图-详版.md` — full blueprint: architecture, data model, core modules, tech stack
-- `变更案-2026-09-20-新家族成立.md` / `变更案-2026-09-21-两级会议体系.md` — requirements sources for v1.2.0; `变更案-2026-09-23-档位跷跷板.md` — requirements source for v1.2.1
-- `设计-立族NPC加点表.md` — attribute and equipment design for the custom foundation NPCs
-- `对外契约层-草稿.md` — draft external contract layer (not finalised)
-- `文本规范.md` — text and localisation conventions
-- `代码规范.md` — coding conventions
-- `CHANGELOG.md` — version history (index table and frozen-version notes only)
-- `M2-设计简报.md` / `M2-界面草稿.md` — archived design process of the custom-UI rebuild
-- `archive/` — read-only history: `变更案-v1.1.0~v1.5.0.md`, `CHANGELOG-历史卷.md`, `项目报告-历史卷.md`
+- `core/` — evergreen: `项目报告.md` (status at a glance), `蓝图.md` (outline), `蓝图-详版.md` (full口径), `代码规范.md`, `文本规范.md`, `CHANGELOG.md`
+- `design/` — work in progress: the two `变更案-2026-09-27/30-*.md` change proposals, `设计-立族NPC加点表.md`, `M2-设计简报.md`, `M2-界面草稿.md`
+- `reviews/` — reports: `代码审查报告-2026-10-01.md`
+- `archive/` — read-only history: `变更案-v1.1.0~v1.5.0.md`, `变更案-2026-09-20/21/23-*.md`, `对外契约层-草稿.md`, `CHANGELOG-历史卷.md`, `项目报告-历史卷.md`
 
 ## Known issues
 

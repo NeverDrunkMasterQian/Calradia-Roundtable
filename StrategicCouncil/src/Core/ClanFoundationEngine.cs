@@ -1602,7 +1602,7 @@ namespace CalradiaRoundtable.Core
         /// ⚠️ **等级 / 属性 / 专精不重算**：`HeroDeveloper.SetInitialLevelFromSkills()` /
         ///    `DistributeUnspentFocusPoints()` 都是 **internal**（调不到）。造人时游戏已按**壳里的战斗八项**
         ///    反推过一次（Σ 540）⇒ 等级 / 属性比"按 Σ1920 反推"**略低但有界**，属**保守**偏差，
-        ///    不会造出超强 NPC。要精确对齐需另补常数（刻意未做，见 docs/设计-立族NPC加点表.md §6）。
+        ///    不会造出超强 NPC。要精确对齐需另补常数（刻意未做，见 docs/design/设计-立族NPC加点表.md §6）。
         /// </summary>
         private static string ApplyComposedSkills(Hero hero, CultureObject culture, NpcRole role, CombatProfile combat)
         {

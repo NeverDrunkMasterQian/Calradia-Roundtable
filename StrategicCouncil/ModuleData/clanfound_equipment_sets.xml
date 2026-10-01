@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   立族（新家族成立）· 自带装备集
-  变更案：docs/变更案-2026-09-20-新家族成立.md（P1.5 增补）
+  变更案：docs/archive/变更案-2026-09-20-新家族成立.md（P1.5 增补）
   必须在 SubModule.xml 内以
     <XmlNode><XmlName id="EquipmentRosters" path="clanfound_equipment_sets" /></XmlNode>
   注册（注意 id 是**复数** EquipmentRosters），否则是死文件。

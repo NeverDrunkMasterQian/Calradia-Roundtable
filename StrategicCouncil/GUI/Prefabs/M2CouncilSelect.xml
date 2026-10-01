@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  M2 原型 · 决议选择界面（2026-09-11）。设计稿：docs/M2-界面草稿.md（方案 B：六卡并排）。
+  M2 原型 · 决议选择界面（2026-09-11）。设计稿：docs/design/M2-界面草稿.md（方案 B：六卡并排）。
 
   放置位置与扫描方式同 M1（CouncilTest.xml）：模块根 GUI/Prefabs/，无需在 SubModule.xml 注册。
 
@@ -57,7 +57,7 @@
          M2GovLine / M2Summary / M2HeaderRule / M2Detail。国力带是绝对定位仪表组，
          故改用 HorizontalAlignment=Left，使其首项与行尾右缘**恰好落在这条列的两端**
          （见 M2IndicesRow 注释）。卡片区是独立分区：M2BandRule 与六张卡同为 x 39..1361。
-       · 颜色角色（`docs/代码规范.md §十二·补之三`）：**点缀金 #C9A063 只做框线与装饰、
+       · 颜色角色（`docs/core/代码规范.md §十二·补之三`）：**点缀金 #C9A063 只做框线与装饰、
          不承载文字**；**一切信息走次要色 #644644**；奶油三档承载底色 ——
          面板 #FFF0DB ＞ 数据条轨道 #E6D5B5 ＞ 会议头底带 / 按钮牌匾 #DCC69F。
          ⚠ **补充色 #8F9CAF 本轮归零（全文件 0 处）**。用户指定它的落点是"★最优 / ✓达门槛"，

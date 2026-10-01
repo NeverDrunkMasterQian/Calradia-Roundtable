@@ -70,7 +70,7 @@
 | **硬引的后果** | 未装 War Sails DLC 时 `GetObject` 回 `null` ⇒ `MBEquipmentRoster.AddEquipmentRoster(null, type)` 内部 `foreach (null._equipments)` **空引用** ⇒ 被 `MBObjectManager.LoadXML` 的 `catch (Exception) { }` **静默吞掉**，**从该节点起整份 `NPCCharacters` 合并文档全丢**（原版 ＋ 本 MOD 一起丢，日志无痕） |
 | **本项目做法** | **自带等价副本**：`ModuleData/clanfound_equipment_sets.xml`，`EquipmentRoster id="clanfound_nord_equipment" culture="Culture.nord"`，按 `EquipmentRosters`（**复数**）注册；内容为 DLC 集**逐条等价副本**（**12 套 ＝ 10 战斗 ＋ 2 平民**，槽位 / 物品 id 一字未改） |
 | **残留差异** | 副本内 **2 件物品为 DLC 独有**（`nord_sword_1_t2`、`nord_casual_tunic`）⇒ 未装 DLC 时该槽位留空（只 `Debug.FailedAssert`，**不抛异常、不连累文档**）；其余 **11 件原版即有** |
-| **核验方式** | 「**装 / 不装 DLC 两情景引用解析**」自检：装备集引用 **20 处两情景均 0 缺失**；物品 50 处仅上述 2 件 DLC 独有 ⇒ 规约固化在 `docs/代码规范.md` **§十四** |
+| **核验方式** | 「**装 / 不装 DLC 两情景引用解析**」自检：装备集引用 **20 处两情景均 0 缺失**；物品 50 处仅上述 2 件 DLC 独有 ⇒ 规约固化在 `docs/core/代码规范.md` **§十四** |
 
 > **⚠ 踩坑记录（2026-09-20 · 同类错误第二次）**
 > `SandBoxCore/spcultures.xml` 中 nord 残留 `is_main_culture="false"`，这是**基础游戏预留残值**；

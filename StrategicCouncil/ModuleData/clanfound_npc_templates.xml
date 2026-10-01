@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   立族（新家族成立）· 定制 NPC 模板
-  变更案：docs/变更案-2026-09-20-新家族成立.md §4.8 / §十一 P1.5
-  加点设计与推导：docs/设计-立族NPC加点表.md（此处只留结论）
+  变更案：docs/archive/变更案-2026-09-20-新家族成立.md §4.8 / §十一 P1.5
+  加点设计与推导：docs/design/设计-立族NPC加点表.md（此处只留结论）
   必须在 SubModule.xml 以
     <XmlNode><XmlName id="NPCCharacters" path="clanfound_npc_templates" /></XmlNode>
   形式注册，否则是死文件（**扁平** <XmlName> 会被静默忽略：选不中、不报错、不加载，
@@ -30,7 +30,7 @@
     技能值口径（2026-09-21 重平衡）：A / B / **D** 各 Σ 1920、C Σ 2370（原版领主模板区间 1370~2385）。
       模板 B 逐项等于学习上限 = (属性 − 1) × 10 + 专精 × 30，属性 25 点（含基础 12）、专精 45 点刚好用尽；
       模板 A / C 走「技能值优先」：属性 / 专精由 HeroDeveloper.InitializeHeroDeveloper() 按技能值反推后
-      自动发放，**不保证逐项兑现**（数学上不可解，推导见 docs/设计-立族NPC加点表.md §1）。
+      自动发放，**不保证逐项兑现**（数学上不可解，推导见 docs/design/设计-立族NPC加点表.md §1）。
 
   【关键机制】（反编译实证 2026-09-20 · TaleWorlds.CampaignSystem.dll）
     · skills 是定制强度唯一杠杆：vanilla 领主模板无 Attributes / Focus，XSD 也不允许；
@@ -68,7 +68,7 @@
         改法：自带 clanfound_nord_equipment，内容即该 DLC 装备集的等价副本（见
         ModuleData/clanfound_equipment_sets.xml）；物品级引用天然安全
         （Equipment.DeserializeNode 对找不到的物品只 Debug.FailedAssert，槽位留空，不抛异常）。
-    注：本项属于「不得引用只在一个版本存在的对象」这条红线，详见 docs/代码规范.md。
+    注：本项属于「不得引用只在一个版本存在的对象」这条红线，详见 docs/core/代码规范.md。
 -->
 <NPCCharacters>
   <!-- ══════════════════════════════════════════════════════════════════
@@ -529,7 +529,7 @@
              升：管理 40→150、医疗 40→120、工程 40→90、统御 70→150、
                  魅力 10→90、交易 10→60、侦察 100→130、锻造 60→80。
            数值仍满足「学习上限 =(属性−1)×10 + 专精×30」的**可精确反推**口径：
-             属性 25（含基础 12）/ 专精 45 **刚好用尽**（见 docs/设计-立族NPC加点表.md §3），
+             属性 25（含基础 12）/ 专精 45 **刚好用尽**（见 docs/design/设计-立族NPC加点表.md §3），
              因此不出现"面板与技能值互相矛盾"的档。 -->
       <skill id="OneHanded" value="70" />
       <skill id="TwoHanded" value="40" />
@@ -625,7 +625,7 @@
        ⚠️ **何时用它**：统帅档**复刻到的兵种是 `Cavalry`（近战骑兵）**时（见
        `ClanFoundationEngine.PickTemplateForRole`）；复刻到 `Ranged` / `HorseArcher` 仍用模板 B。
        ⚠️ 属性 / 专精同其余模板：XML 不写这两段，由 `HeroDeveloper.SetInitialLevelFromSkills()`
-       → `DistributeUnspentFocus/AttributePoints()` 按技能值反推自动发放（口径见 docs/设计-立族NPC加点表.md §2.2）。 -->
+       → `DistributeUnspentFocus/AttributePoints()` 按技能值反推自动发放（口径见 docs/design/设计-立族NPC加点表.md §2.2）。 -->
   <NPCCharacter
       id="clanfound_lord_spare_cavalry"
       default_group="Cavalry"

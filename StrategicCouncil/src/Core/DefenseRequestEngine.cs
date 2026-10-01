@@ -321,7 +321,7 @@ namespace CalradiaRoundtable.Core
         /// **253 条全部等于 0.60 或 1.40、零中间值**，连续通道退化成二元开关，
         /// 恰恰回到了本变更要摆脱的那个形态。判据：该增益下不钳位窗口仅
         /// `affinity ∈ (0.3311, 0.3356)`（宽 0.0045），而实测契合度跨度 0.25 ⇒ 必然钳位。
-        /// 详见 `docs/变更案-v1.3.0.md` §9.11。
+        /// 详见 `docs/archive/变更案-v1.3.0.md` §9.11。
         /// </summary>
         private const float DefenseWillingnessGain = 1.8f;
 
