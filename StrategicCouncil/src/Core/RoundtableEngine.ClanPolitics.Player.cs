@@ -1,0 +1,631 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Actions;      // ChangeRelationAction：撕毁盟约时降族长关系
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using MapState = TaleWorlds.CampaignSystem.GameState.MapState;   // 判定玩家是否处于大地图
+using TaleWorlds.CampaignSystem.Settlements;
+using TaleWorlds.CampaignSystem.Party;        // MobileParty / AiBehavior：君主训示要落到部队上
+using TaleWorlds.Core;
+using CalradiaRoundtable.Core.Settings;
+using CalradiaRoundtable.Models;
+
+namespace CalradiaRoundtable.Core
+{
+    /// <summary>
+    /// **RoundtableEngine · 家族政治组 —— 玩家人脉与君主训示**（两个 `#region` 原样保留；
+    /// **2026-10-02 纯搬移** · 评价报告 §五 第 3 件「顶千行类」）。
+    ///
+    /// 搬移原则：**逻辑与注释一字不改、公共 API 与调用点零改动**；本类早已是 `partial`。
+    /// 归组依据：作者原文件的 `#region` 分界（见段内标记）。
+    /// </summary>
+    public static partial class RoundtableEngine
+    {
+        #region 玩家亲自经营人脉（2026-09-13）
+
+        // 需求背景（用户点名）："NPC 拉了私盟也看不出来，玩家也不参与这个模块的活动"。
+        // 事实核查后确认两点都是真的：
+        //   · 私盟/派系**只**在详细日志里留痕，玩家在界面上无从得知谁与谁结了盟——
+        //     而它们实实在在影响投票背书与角逐让位，等于玩家的政治判断被蒙在鼓里；
+        //   · 唯一的玩家侧路径是 TryFormPacts 的**自动**结盟（关系 ≥30 自己就结上了），
+        //     玩家不但没得选，甚至事后才知道。
+        // 本区补上"看得见 + 做得了"两件事：上面那些只读查询供界面列全貌，
+        // 下面这些是玩家**亲自出手**的三个动作（结盟 / 解盟 / 结派）。
+
+        /// <summary>玩家主动缔结私盟需付的影响力。</summary>
+        public const int PlayerPactInfluenceCost = 100;
+
+        /// <summary>玩家主动缔结私盟需付的第纳尔。</summary>
+        public const int PlayerPactGoldCost = 20000;
+
+        /// <summary>
+        /// 玩家主动缔结私盟的关系下限。
+        /// **刻意低于自动路径的 <see cref="ProactivePactRelation"/>(30)**：自动路径只认"关系够好"，
+        /// 玩家则可以用钱与影响力补上人情的差额——这正是"玩家能动性"的落点。
+        /// 但再低也不能低于 0：仇家不会因为几万第纳尔就与你结盟，那是收买不是结盟。
+        /// </summary>
+        public const int PlayerPactMinRelation = 0;
+
+        /// <summary>撕毁盟约的关系代价（对方族长对你的观感下降）。</summary>
+        private const int BreakPactRelationPenalty = 10;
+
+        /// <summary>
+        /// 玩家结派所需的关系门槛——**与自动路径同一把尺子**（<see cref="FactionPairRelation"/>，2026-09-27 由 40 调为 25）。
+        /// 此处只作对外暴露，不给任何折扣：结盟可以花钱补人情（见 PlayerPactMinRelation），
+        /// 结派不行——那是政治认同，买来的派系一遇风浪就散，不如不给玩家这条捷径。
+        /// </summary>
+        public static int PlayerFactionRelation => FactionPairRelation;
+
+        /// <summary>
+        /// 玩家**能否做"缔结私盟"这件事**——与具体对象无关的那部分前置条件。
+        ///
+        /// 为何单独抽出来：界面**一级的动作行**与**二级的每一行**必须说同一句话。
+        /// 旧版一级动作行一律点亮，玩家钻进去却看到一整屏灰（君主点"组建派系"必是如此），
+        /// 与类注释所标榜的"不静默"背道而驰。故此处既是二级
+        /// <see cref="PlayerPactBlockReason"/> 的前半段，也是界面一级的置灰依据——
+        /// "同源"由此落在代码结构上，而不只是句口号。
+        /// </summary>
+        public static string PlayerPactActionBlockReason(Kingdom kingdom, KingdomState state)
+        {
+            var playerClan = Clan.PlayerClan;
+            if (kingdom == null || state == null || playerClan?.Leader == null)
+                return Localizer.Get("politics_block_no_data");
+            // 与自动路径同规（见 TryFormPacts）：仗没打完，政治重心不在此
+            if (StrategicCulture.IsKingdomAtWar(kingdom)) return Localizer.Get("politics_block_at_war");
+            return null;
+        }
+
+        /// <summary>
+        /// 玩家**能否做"组建派系"这件事**——与具体对象无关的那部分前置条件（同
+        /// <see cref="PlayerPactActionBlockReason"/>：一级与二级同源）。
+        /// </summary>
+        public static string PlayerFactionActionBlockReason(Kingdom kingdom, KingdomState state)
+        {
+            var playerClan = Clan.PlayerClan;
+            if (kingdom == null || state == null || playerClan?.Leader == null)
+                return Localizer.Get("politics_block_no_data");
+            // 与自动路径同规：**君主不结派**（君主本就是派系的天然对立面，下场结派等于国中之国）
+            if (playerClan == kingdom.RulingClan) return Localizer.Get("politics_block_ruler_no_faction");
+            if (HasFaction(state, playerClan)) return Localizer.Get("politics_block_already_in_faction");
+            return null;
+        }
+
+        /// <summary>
+        /// 玩家能否与 <paramref name="other"/> 缔结私盟；能则返回 null，不能则返回原因。
+        /// **判据与执行同源**：<see cref="PlayerForgePact"/> 用的是同一个方法，
+        /// 于是界面上显示的"为何不可"与真正拒绝的理由**不可能出现两套说法**。
+        /// </summary>
+        public static string PlayerPactBlockReason(Kingdom kingdom, KingdomState state, Clan other)
+        {
+            // 先过"这件事本身能不能做"的闸（与一级动作行共用），再看与具体对象的条件
+            string gate = PlayerPactActionBlockReason(kingdom, state);
+            if (gate != null) return gate;
+
+            var playerClan = Clan.PlayerClan;
+            if (other == null || other == playerClan) return Localizer.Get("politics_block_pact_self");
+            if (other.Leader == null) return Localizer.Get("politics_block_pact_no_leader", other.Name);
+            if (other.Kingdom != kingdom) return Localizer.Get("politics_block_not_in_realm", other.Name);
+            if (HasPact(state, playerClan, other)) return Localizer.Get("politics_block_pact_exists", other.Name);
+
+            // **私盟排他**（**2026-09-26 用户裁决**）：**两侧都要还有余量**才能谈 ——
+            //   ① 自己已满 ⇒ 先撕一份再来；② **对方已满** ⇒ 同样不能结（只拦玩家自己等于白拦：
+            //   AI 之间照样能把某一家堆成"多盟在身"）。两条判据与 AI 两处创建点**同源**（`CanClanFormNewPact`）。
+            // ⚠️ 放在"是否已有盟约"（上一行）**之后**：同一对家族重复结盟的提示更具体，优先报那条。
+            if (!CanClanFormNewPact(state, playerClan))
+                return Localizer.Get("politics_block_pact_full", MaxPactsPerClan, PactCountOf(state, playerClan));
+            if (!CanClanFormNewPact(state, other))
+                return Localizer.Get("politics_block_pact_target_full", other.Name, MaxPactsPerClan);
+
+            int rel = playerClan.GetRelationWithClan(other);
+            if (rel < PlayerPactMinRelation)
+                return Localizer.Get("politics_block_pact_relation", other.Name, rel, PlayerPactMinRelation);
+
+            if (playerClan.Influence < PlayerPactInfluenceCost)
+                return Localizer.Get("politics_block_pact_influence", PlayerPactInfluenceCost, (int)playerClan.Influence);
+            if (playerClan.Gold < PlayerPactGoldCost)
+                return Localizer.Get("politics_block_pact_gold", PlayerPactGoldCost, playerClan.Gold);
+            return null;
+        }
+
+        /// <summary>
+        /// 玩家**亲自**与某家族缔结私盟：付影响力 + 第纳尔，盟约即刻生效（期限同主动路径 90 天）。
+        /// 盟约的作用与 AI 之间的一致——议会上互相背书、角逐中倾向让位（见 DraftGenerator / FiefAuctionEngine）。
+        /// </summary>
+        public static bool PlayerForgePact(Kingdom kingdom, Clan other)
+        {
+            var playerClan = Clan.PlayerClan;
+            var state = kingdom != null ? GetOrCreateState(kingdom) : null;
+
+            string block = PlayerPactBlockReason(kingdom, state, other);
+            if (block != null)
+            {
+                // 界面已置灰，这里是**第二道闸**（防界面放了行、状态却已变），失败必留痕并告知玩家
+                RoundtableDiagnostics.Notify(Localizer.Get("notify_pact_block", block));
+                RoundtableDiagnostics.LogError($"[私盟] 玩家缔盟被拒：{block}");
+                return false;
+            }
+
+            playerClan.Influence -= PlayerPactInfluenceCost;
+            playerClan.Leader.ChangeHeroGold(-PlayerPactGoldCost);
+
+            state.Pacts ??= new List<ClanPactRecord>();
+            state.Pacts.Add(new ClanPactRecord
+            {
+                ClanAId = playerClan.StringId,
+                ClanBId = other.StringId,
+                StartDay = CurrentDay,
+                DurationDays = ProactivePactDurationDays,
+            });
+
+            // 玩家亲自出手是**低频、且事后最需要核对**的事件，故用 LogError（不受「详细日志」
+            // 开关控制）——否则开关一关，"玩家到底做过什么"就零留痕（2026-09-13 曾因此误判）。
+            RoundtableDiagnostics.LogError(
+                $"[私盟] 玩家亲自与 {other.Name} 缔结盟约（关系 {playerClan.GetRelationWithClan(other)}，"
+                + $"代价：影响力 {PlayerPactInfluenceCost}、{PlayerPactGoldCost} 第纳尔）");
+            RoundtableDiagnostics.Notify(Localizer.Get("notify_pact_formed_self", other.Name));
+            return true;
+        }
+
+        /// <summary>
+        /// 玩家主动撕毁与某家族的盟约。**不是免费的**：对方族长对你的观感下降 10 点——
+        /// 否则玩家可以随时结盟解盟当调参面板用，而"盟约"二字也就没了分量。
+        /// </summary>
+        public static bool PlayerBreakPact(Kingdom kingdom, Clan other)
+        {
+            var playerClan = Clan.PlayerClan;
+            var state = GetState(kingdom);
+            if (playerClan?.Leader == null || other == null || state?.Pacts == null) return false;
+            if (!HasPact(state, playerClan, other)) return false;
+
+            state.Pacts.RemoveAll(p => p != null
+                && ((p.ClanAId == playerClan.StringId && p.ClanBId == other.StringId)
+                 || (p.ClanAId == other.StringId && p.ClanBId == playerClan.StringId)));
+
+            var ha = playerClan.Leader;
+            var hb = other.Leader;
+            if (ha != null && hb != null && ha != hb)
+            {
+                // 走原生关系变更流程，复用其边界处理（与协防驳回同一套做法）
+                try { ChangeRelationAction.ApplyRelationChangeBetweenHeroes(ha, hb, -BreakPactRelationPenalty); }
+                catch { /* 关系调整失败不影响解盟本身 */ }
+            }
+
+            RoundtableDiagnostics.LogError(
+                $"[私盟] 玩家撕毁与 {other.Name} 的盟约（关系 −{BreakPactRelationPenalty}）");
+            RoundtableDiagnostics.Notify(Localizer.Get("notify_pact_broken_self", other.Name));
+            return true;
+        }
+
+        /// <summary>
+        /// 玩家能否与 <paramref name="other"/> 结派（与它结为新派，或加入它所在的派）；
+        /// 能则返回 null，不能则返回原因。判据与自动路径同一套阈值（<see cref="FactionPairRelation"/> 等），
+        /// 不做付费折扣——结派是政治认同，买不来。
+        /// </summary>
+        public static string PlayerFactionBlockReason(Kingdom kingdom, KingdomState state, Clan other)
+        {
+            // 先过"这件事本身能不能做"的闸（与一级动作行共用），再看与具体对象的条件
+            string gate = PlayerFactionActionBlockReason(kingdom, state);
+            if (gate != null) return gate;
+
+            var playerClan = Clan.PlayerClan;
+            if (other == null || other == playerClan) return Localizer.Get("politics_block_faction_self");
+            if (other.Leader == null) return Localizer.Get("politics_block_faction_no_leader", other.Name);
+            if (other.Kingdom != kingdom) return Localizer.Get("politics_block_not_in_realm", other.Name);
+            if (other == kingdom.RulingClan) return Localizer.Get("politics_block_faction_ruling", other.Name);
+
+            int rel = playerClan.GetRelationWithClan(other);
+            if (rel < PlayerFactionRelation)
+                return Localizer.Get("politics_block_faction_relation", other.Name, rel, PlayerFactionRelation);
+
+            // 对方已在派中 → 走"加入"的判据：派未满、与派领袖未反目
+            var hisFaction = state.Factions?.FirstOrDefault(f => f?.MemberClanIds != null
+                && f.MemberClanIds.Contains(other.StringId));
+            if (hisFaction != null)
+            {
+                if (hisFaction.MemberClanIds.Count >= MaxFactionSize)
+                    return Localizer.Get("politics_block_faction_full", ClanNameOf(hisFaction.LeaderClanId), MaxFactionSize);
+
+                var fLeader = Clan.All.FirstOrDefault(c => c.StringId == hisFaction.LeaderClanId);
+                if (fLeader != null && playerClan.GetRelationWithClan(fLeader) < FactionBreakRelation)
+                    return Localizer.Get("politics_block_faction_rival", fLeader.Name, FactionBreakRelation);
+
+                // 自动路径要求"派内至少有一人与自己关系够好"——此处不必重复要求，
+                // 因为玩家**指名**要加入的就是 other 所在的派，而上面已核过与 other 的关系。
+                return null;
+            }
+
+            return null;   // 双方皆无派 → 结为新派
+        }
+
+        /// <summary>
+        /// 玩家亲自出手结派：对方无派则结为新派，对方在派中则加入该派。
+        /// 领袖仍按**影响力最高者**定（与自动路径同规，见 <see cref="RefreshFactionLeader"/>）——
+        /// 于是玩家可能一进去就凭影响力当了首领，也可能只是入伙。
+        /// </summary>
+        public static bool PlayerForgeFaction(Kingdom kingdom, Clan other)
+        {
+            var playerClan = Clan.PlayerClan;
+            var state = kingdom != null ? GetOrCreateState(kingdom) : null;
+
+            string block = PlayerFactionBlockReason(kingdom, state, other);
+            if (block != null)
+            {
+                RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_block", block));
+                RoundtableDiagnostics.LogError($"[派系] 玩家结派被拒：{block}");
+                return false;
+            }
+
+            state.Factions ??= new List<ClanFaction>();
+
+            var target = state.Factions.FirstOrDefault(f => f?.MemberClanIds != null
+                && f.MemberClanIds.Contains(other.StringId));
+
+            if (target != null)
+            {
+                string leaderBefore = ClanNameOf(target.LeaderClanId);
+                target.MemberClanIds.Add(playerClan.StringId);
+                RefreshFactionLeader(target);
+                bool becameLeader = target.LeaderClanId == playerClan.StringId;
+                RoundtableDiagnostics.LogError(becameLeader
+                    ? $"[派系] 玩家加入以 {leaderBefore} 为首的派系，并凭影响力成为新首领"
+                    : $"[派系] 玩家加入以 {leaderBefore} 为首的派系");
+                RoundtableDiagnostics.Notify(Localizer.Get(becameLeader
+                    ? "notify_faction_player_join_leader"
+                    : "notify_faction_player_join", leaderBefore));
+                return true;
+            }
+
+            var leader = playerClan.Influence >= other.Influence ? playerClan : other;
+            var junior = leader == playerClan ? other : playerClan;
+            state.Factions.Add(new ClanFaction
+            {
+                LeaderClanId = leader.StringId,
+                MemberClanIds = new List<string> { leader.StringId, junior.StringId },
+                StartDay = CurrentDay,
+            });
+            RoundtableDiagnostics.LogError($"[派系] 玩家与 {other.Name} 结为新派系，以 {leader.Name} 为首");
+            RoundtableDiagnostics.Notify(Localizer.Get(leader == playerClan
+                ? "notify_faction_player_form_self_leader"
+                : "notify_faction_player_form_other_leader", other.Name));
+            return true;
+        }
+
+        /// <summary>
+        /// 贵族对国政的基线满意度（蓝图 §4.1 第二步公式）：
+        /// 支持度 = 本我指数×本我权重 + 自我指数×自我权重 + 超我指数×超我权重。
+        /// 它衡量"愿不愿意跟国家干"；对具体草案还要再乘一层性格契合度（见 DraftGenerator）。
+        /// </summary>
+        public static float CalculateClanSupport(KingdomState state, Clan clan)
+        {
+            if (clan.Leader == null) return 0f;
+
+            var w = GetClanTraitWeights(clan);
+            return Clamp0To100(state.IdIndex * w.Id + state.EgoIndex * w.Ego + state.SuperEgoIndex * w.Super);
+        }
+
+        /// <summary>
+        /// 特质等级 [-2,2] 归一化到 [0,1]。
+        /// 直接接收等级值而非 TraitObject：该类型的命名空间在 1.5.2 中未能确认，
+        /// 传值可以完全绕开对它的引用，语义不变。
+        /// </summary>
+        private static float NormalizeTraitLevel(int traitLevel)
+            => Clamp0To1((traitLevel + 2) / 4f);
+
+        #endregion
+
+        #region 君主训示（2026-09-13 立）
+
+        // 缘起：玩家是君主，三条政治动作却全不可用——缔结私盟要和平（他常年作战）、
+        // 组建派系**永久不可**（君主不结党）、解除盟约要有盟可解（他从没结成过）。
+        // 于是点开界面只能看，什么也做不了。
+        //
+        // 定案（用户 2026-09-13）：开战就安心打仗，结党营私留到和平时期；
+        // 君主**能看、能给派系老大递句话**就够了——"你们这一派多拉些军团打一打"、
+        // "你们这个派系该多守守本土"。故本段只做「训示」，不开战时的口子。
+
+        /// <summary>训示的有效期（游戏日）。到期自然失效，君主需重申——免得一次点击定终身。</summary>
+        public const int DirectiveDurationDays = 90;
+
+        /// <summary>
+        /// 首领愿意领命所需的关系门槛。
+        /// 训示是「建议」而非「命令」：交情不够，对方**婉拒**——于是"君主能否号令朝堂"
+        /// 落回平日的人情经营，而不是一个按下必成的按钮。
+        /// </summary>
+        public const int DirectiveObeyRelation = 10;
+
+        /// <summary>倾向调剂的持续小时数。超时后游戏自身的判断自动接管，故每日需重新下发。</summary>
+        private const float DirectiveInitiativeHours = 30f;
+
+        /// <summary>主动出击的倾向：高进攻、低规避。</summary>
+        private const float AggressiveAttackInitiative = 2f;
+        private const float AggressiveAvoidInitiative = 0.5f;
+
+        /// <summary>固守本土的倾向：低进攻、高规避。</summary>
+        private const float DefensiveAttackInitiative = 0.5f;
+        private const float DefensiveAvoidInitiative = 2f;
+
+        /// <summary>训示的名称。界面与日志共用这一份，避免两处各写一套说法。</summary>
+        public static string DirectiveName(FactionDirective directive)
+        {
+            switch (directive)
+            {
+                case FactionDirective.Aggressive: return Localizer.Get("directive_aggressive");
+                case FactionDirective.Defensive: return Localizer.Get("directive_defensive");
+                default: return Localizer.Get("directive_none");
+            }
+        }
+
+        /// <summary>该派系**当前仍然有效**的训示（没下过、或已过期，都返回 None）。</summary>
+        public static FactionDirective ActiveDirective(ClanFaction faction)
+        {
+            if (faction == null || faction.Directive <= 0) return FactionDirective.None;
+            if (CurrentDay - faction.DirectiveDay >= DirectiveDurationDays) return FactionDirective.None;
+            return (FactionDirective)faction.Directive;
+        }
+
+        /// <summary>训示剩余天数；无训示返回 0。</summary>
+        public static int DirectiveRemainingDays(ClanFaction faction)
+        {
+            if (ActiveDirective(faction) == FactionDirective.None) return 0;
+            int left = DirectiveDurationDays - (CurrentDay - faction.DirectiveDay);
+            return left > 0 ? left : 0;
+        }
+
+        /// <summary>
+        /// 玩家（君主）能否训示派系；能则返回 null，否则返回原因。
+        /// 与其余玩家动作同规：**一级动作行的置灰依据，就是执行时的判据**。
+        /// </summary>
+        public static string PlayerDirectiveActionBlockReason(Kingdom kingdom, KingdomState state)
+        {
+            var playerClan = Clan.PlayerClan;
+            if (kingdom == null || state == null || playerClan?.Leader == null)
+                return Localizer.Get("politics_block_no_data");
+            if (playerClan != kingdom.RulingClan)
+                return Localizer.Get("politics_block_directive_not_ruler");
+            if ((state.Factions?.Count ?? 0) == 0)
+                return Localizer.Get("politics_block_directive_no_faction");
+            return null;
+        }
+
+        /// <summary>君主向某派系下达训示；返回是否被接受（首领婉拒时为 false）。</summary>
+        public static bool PlayerIssueDirective(Kingdom kingdom, KingdomState state,
+            ClanFaction faction, FactionDirective directive)
+        {
+            string block = PlayerDirectiveActionBlockReason(kingdom, state);
+            if (block != null)
+            {
+                RoundtableDiagnostics.Notify(Localizer.Get("notify_directive_block", block));
+                RoundtableDiagnostics.LogError($"[训示] 玩家训示未成：{block}");
+                return false;
+            }
+            if (faction == null || directive == FactionDirective.None) return false;
+
+            var playerClan = Clan.PlayerClan;
+            var leaderClan = Clan.All.FirstOrDefault(c => c?.StringId == faction.LeaderClanId);
+            if (leaderClan?.Leader == null)
+            {
+                RoundtableDiagnostics.Notify(Localizer.Get("notify_directive_no_leader"));
+                RoundtableDiagnostics.LogError($"[训示] 玩家训示失败：首领 {faction.LeaderClanId} 已无族长");
+                return false;
+            }
+
+            string leaderName = ClanNameById(faction.LeaderClanId);
+            string directiveName = DirectiveName(directive);
+            int relation = playerClan.GetRelationWithClan(leaderClan);
+
+            if (relation < DirectiveObeyRelation)
+            {
+                // 不听。这是「建议」的固有代价，也正是这个动作的性子所在。
+                RoundtableDiagnostics.Notify(Localizer.Get("notify_directive_declined",
+                    leaderName, directiveName, relation));
+                RoundtableDiagnostics.LogError(
+                    $"[训示] 玩家训示 {leaderName} 一派「{directiveName}」被婉拒："
+                    + $"关系 {relation} < {DirectiveObeyRelation}");
+                return false;
+            }
+
+            faction.Directive = (int)directive;
+            faction.DirectiveDay = CurrentDay;
+
+            // 真刀真枪的调度只在此刻做一次；日常维护只用柔和的倾向调剂（见 UpdateDirectives）
+            int moved = ApplyDirective(kingdom, faction, directive, true);
+
+            RoundtableDiagnostics.LogError(
+                $"[训示] 玩家令 {leaderName} 一派「{directiveName}」（关系 {relation}）："
+                + $"当场调度 {moved} 支部队，有效 {DirectiveDurationDays} 日");
+            RoundtableDiagnostics.Notify(Localizer.Get(moved > 0
+                ? "notify_directive_obey_moved"
+                : "notify_directive_obey", leaderName, directiveName, moved));
+            return true;
+        }
+
+        /// <summary>君主收回对某派系的训示，任其自行其是。</summary>
+        public static bool PlayerRevokeDirective(Kingdom kingdom, KingdomState state, ClanFaction faction)
+        {
+            string block = PlayerDirectiveActionBlockReason(kingdom, state);
+            if (block != null)
+            {
+                RoundtableDiagnostics.Notify(Localizer.Get("notify_directive_block", block));
+                return false;
+            }
+            if (faction == null) return false;
+
+            string leaderName = ClanNameById(faction.LeaderClanId);
+            string was = DirectiveName(ActiveDirective(faction));
+            faction.Directive = 0;
+            faction.DirectiveDay = 0;
+
+            RoundtableDiagnostics.LogError($"[训示] 玩家收回对 {leaderName} 一派的训示（原为「{was}」）");
+            RoundtableDiagnostics.Notify(Localizer.Get("notify_directive_revoked", leaderName, was));
+            return true;
+        }
+
+        /// <summary>
+        /// 每日维护训示（挂在 <see cref="StateManager.DailyUpdate"/>，紧随 UpdateFactions 之后）。
+        ///
+        /// **为什么不每天重下军令**：行军令会打断部队手上正在做的事，日日重下就是日日打断——
+        /// 本国刚修过"退出→加入"的日日空转（见 CHANGELOG 2026-09-12），同类教训不犯第二次。
+        /// 故这里只做一件事：用 <c>MobilePartyAi.SetInitiative</c> 这味**自带复位**的柔和调剂
+        /// 给派内部队加一点攻守倾向（超时后游戏自身的判断自动接管）；
+        /// 真刀真枪的调度只在下达的那一刻做一次。
+        /// </summary>
+        public static void UpdateDirectives(Kingdom kingdom, KingdomState state)
+        {
+            if (kingdom == null || state?.Factions == null) return;
+
+            for (int i = 0; i < state.Factions.Count; i++)
+            {
+                var faction = state.Factions[i];
+                if (faction == null) continue;
+
+                var active = ActiveDirective(faction);
+                if (active == FactionDirective.None)
+                {
+                    if (faction.Directive > 0)
+                    {
+                        // 刚过期：清掉标记并留痕——玩家该知道训示不再生效了
+                        RoundtableDiagnostics.LogError(
+                            $"[训示] 对 {ClanNameById(faction.LeaderClanId)} 一派的训示已满 "
+                            + $"{DirectiveDurationDays} 日，自然失效");
+                        faction.Directive = 0;
+                        faction.DirectiveDay = 0;
+                    }
+
+                    // ── **⑥ AI 训示**（**2026-09-27 派系立场体系**；**2026-09-29 转正·常开**）──
+                    //   非玩家统治的国家里，AI 派系**按自己的军事立场自主行事**：主战派下「主动出击」、
+                    //   守成派下「固守本土」（与 `PlayerIssueDirective` 用**同一套落地逻辑**，只是没有"婉拒"）。
+                    //   ⇒ 这才让"**派系能指挥部队**"在 AI 世界里真正发生——此前全量日志里 `[训示]` **只有 2 行**
+                    //     （且都是玩家当君主时点的），派系最强的这条影响实际上一场空。
+                    if (!RoundtableEngine.IsPlayerRuler(kingdom)
+                        && faction.LeaderClanId != Clan.PlayerClan?.StringId
+                        && faction.StanceMil != 0)
+                    {
+                        var auto = faction.StanceMil > 0
+                            ? FactionDirective.Aggressive : FactionDirective.Defensive;
+                        faction.Directive = (int)auto;
+                        faction.DirectiveDay = CurrentDay;
+                        int moved = ApplyDirective(kingdom, faction, auto, true);
+
+                        RoundtableDiagnostics.LogError(
+                            $"[训示] **AI 派系自主**：{ClanNameById(faction.LeaderClanId)} 一派"
+                            + $"（{(faction.StanceMil > 0 ? "主战" : "守成")}立场）自行下达"
+                            + $"「{DirectiveName(auto)}」，调度 {moved} 支部队，有效 {DirectiveDurationDays} 日");
+                    }
+                    continue;
+                }
+
+                try
+                {
+                    ApplyDirective(kingdom, faction, active, false);
+                }
+                catch (Exception ex)
+                {
+                    RoundtableDiagnostics.Log(
+                        $"[训示] 维护 {ClanNameById(faction.LeaderClanId)} 一派训示时出错：{ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// 把训示落到派内各家族族长的部队上，返回被触及的部队数。
+        ///
+        /// <paramref name="issueOrders"/> 为 true 时才下**行军令**，且只在下达那一刻；
+        /// 日常维护传 false，只调倾向、不碰行军。
+        ///
+        /// 三处不碰：玩家自己的队伍（不替玩家做主）、已在军团中的队伍（军团自有其调度，
+        /// 插手只会把军团拆散）、以及没有族长带队的家族。
+        /// </summary>
+        private static int ApplyDirective(Kingdom kingdom, ClanFaction faction,
+            FactionDirective directive, bool issueOrders)
+        {
+            if (faction?.MemberClanIds == null || directive == FactionDirective.None) return 0;
+
+            bool aggressive = directive == FactionDirective.Aggressive;
+            float attack = aggressive ? AggressiveAttackInitiative : DefensiveAttackInitiative;
+            float avoid = aggressive ? AggressiveAvoidInitiative : DefensiveAvoidInitiative;
+
+            int touched = 0;
+            foreach (var memberId in faction.MemberClanIds)
+            {
+                var clan = Clan.All.FirstOrDefault(c => c?.StringId == memberId);
+                var party = clan?.Leader?.PartyBelongedTo;
+                if (party == null || party.IsMainParty || party.Army != null) continue;
+
+                try
+                {
+                    party.Ai.SetInitiative(attack, avoid, DirectiveInitiativeHours);
+
+                    // 只在对方**手上没活**的时候才下军令——免得把正在围城/守城的队伍拽走
+                    bool idle = party.DefaultBehavior == AiBehavior.None
+                                || party.DefaultBehavior == AiBehavior.Hold;
+                    if (issueOrders && idle) IssueDirectiveOrder(kingdom, party, aggressive);
+
+                    touched++;
+                }
+                catch (Exception ex)
+                {
+                    RoundtableDiagnostics.LogError($"[训示] {ClanNameById(memberId)} 的部队未能受领：{ex.GetType().Name}: {ex.Message}");
+                }
+            }
+            return touched;
+        }
+
+        /// <summary>下发行军令：出击则扑向最近的敌国城池，固守则收回自家最近的封地。</summary>
+        private static void IssueDirectiveOrder(Kingdom kingdom, MobileParty party, bool aggressive)
+        {
+            if (aggressive)
+            {
+                var target = NearestEnemySettlement(kingdom, party);
+                if (target != null)
+                    party.SetMoveBesiegeSettlement(target, MobileParty.NavigationType.Default);
+            }
+            else
+            {
+                var home = NearestOwnedSettlement(party);
+                if (home != null)
+                    party.SetMoveDefendSettlement(home, false, MobileParty.NavigationType.Default);
+            }
+        }
+
+        /// <summary>本国交战方中离该队最近的城镇/城堡；无战事或无目标时返回 null。</summary>
+        private static Settlement NearestEnemySettlement(Kingdom kingdom, MobileParty party)
+        {
+            Settlement best = null;
+            float bestDistance = float.MaxValue;
+
+            foreach (var settlement in Settlement.All)
+            {
+                if (settlement == null || (!settlement.IsTown && !settlement.IsCastle)) continue;
+
+                var owner = settlement.OwnerClan?.Kingdom;
+                if (owner == null || owner == kingdom || !kingdom.IsAtWarWith(owner)) continue;
+
+                float distance = party.Position.Distance(settlement.Position);
+                if (distance < bestDistance) { bestDistance = distance; best = settlement; }
+            }
+            return best;
+        }
+
+        /// <summary>该队所属家族离它最近的自家封地；没有封地时返回 null。</summary>
+        private static Settlement NearestOwnedSettlement(MobileParty party)
+        {
+            var clan = party.ActualClan;
+            if (clan?.Settlements == null) return null;
+
+            Settlement best = null;
+            float bestDistance = float.MaxValue;
+
+            foreach (var settlement in clan.Settlements)
+            {
+                if (settlement == null) continue;
+
+                float distance = party.Position.Distance(settlement.Position);
+                if (distance < bestDistance) { bestDistance = distance; best = settlement; }
+            }
+            return best;
+        }
+
+        #endregion
+    }
+}

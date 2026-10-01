@@ -1,0 +1,393 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Actions;      // ChangeRelationAction：撕毁盟约时降族长关系
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using MapState = TaleWorlds.CampaignSystem.GameState.MapState;   // 判定玩家是否处于大地图
+using TaleWorlds.CampaignSystem.Settlements;
+using TaleWorlds.CampaignSystem.Party;        // MobileParty / AiBehavior：君主训示要落到部队上
+using TaleWorlds.Core;
+using CalradiaRoundtable.Core.Settings;
+using CalradiaRoundtable.Models;
+
+namespace CalradiaRoundtable.Core
+{
+    /// <summary>
+    /// **RoundtableEngine · 家族政治组 —— 派系与私盟**（`TryFormPacts` / `UpdateFactions` / 私盟查询与限额；
+    /// **2026-10-02 纯搬移** · 评价报告 §五 第 3 件「顶千行类」）。
+    ///
+    /// 搬移原则：**逻辑与注释一字不改、公共 API 与调用点零改动**；本类早已是 `partial`。
+    /// 归组依据：作者原文件的 `#region` 分界（见段内标记）。
+    /// </summary>
+    public static partial class RoundtableEngine
+    {
+        /// <summary>
+        /// 和平期**主动缔结私盟**（2026-09-11 政体更新，用户点名"私盟功能没落地，和联邦一起做"）。
+        ///
+        /// 此前私盟**只**由 `StateManager.TriggerPrivateAction` 在"冲动值越线"时随机产生：
+        /// 玩家既感知不到、也攒不起来（且不持久化，读档即清零）——这正是"没落地"的实情。
+        /// 现在补上主动路径：**关系够好的两家在和平期会自行结盟**；
+        /// **联邦政体下门槛更低**（城邦联邦靠人脉集结票数，盟友/同派加成也最高，见 GovernmentProfile）。
+        ///
+        /// 交战期不结新盟——国家在打仗，政治重心不在此。
+        /// 玩家家族被卷入时会收到一行通知，让玩家**感知到**人脉在生长。
+        /// </summary>
+        public static void TryFormPacts(Kingdom kingdom, KingdomState state)
+        {
+            if (kingdom == null || state == null) return;
+            if (StrategicCulture.IsKingdomAtWar(kingdom)) return;
+            state.Pacts ??= new List<ClanPactRecord>();
+            int skippedByCap = 0;   // 本日因"任一方盟约已满"而跳过的组数（循环后一次性留痕，避免 n² 行刷屏）
+
+            var gov = GetGovernment(kingdom);
+            int threshold = gov.Type == GovernmentType.Federation
+                ? ProactivePactRelation - 15
+                : ProactivePactRelation;
+
+            var clans = kingdom.Clans.Where(c => c?.Leader != null).ToList();
+            for (int i = 0; i < clans.Count; i++)
+            {
+                for (int j = i + 1; j < clans.Count; j++)
+                {
+                    var a = clans[i];
+                    var b = clans[j];
+                    if (a == b || HasPact(state, a, b)) continue;
+
+                    // **私盟排他**（**2026-09-26 用户裁决**）：任一方**已达 MaxPactsPerClan 家**就跳过这一对。
+                    // 旧实现没有这条 ⇒ 关系够好的家族会一路结下去，出现"**一家同时和好几家有私盟**"的怪相
+                    // （用户原话："也太怪了"）。判据与玩家路径、AI 私人行为**共用同一方法**（单一数据源）。
+                    if (!CanClanFormNewPact(state, a) || !CanClanFormNewPact(state, b))
+                    {
+                        skippedByCap++;
+                        continue;
+                    }
+
+                    int rel = a.GetRelationWithClan(b);
+                    if (rel < threshold) continue;
+
+                    state.Pacts.Add(new ClanPactRecord
+                    {
+                        ClanAId = a.StringId,
+                        ClanBId = b.StringId,
+                        StartDay = CurrentDay,
+                        DurationDays = ProactivePactDurationDays,
+                    });
+                    RoundtableDiagnostics.Log($"[私盟] {a.Name} 与 {b.Name} 缔结盟约（关系 {rel}）");
+
+                    if (a == Clan.PlayerClan || b == Clan.PlayerClan)
+                    {
+                        RoundtableDiagnostics.Notify(Localizer.Get("notify_pact_formed_player",
+                            a == Clan.PlayerClan ? b.Name : a.Name));
+                    }
+                    else if (kingdom == Clan.PlayerClan?.Kingdom)
+                    {
+                        // 2026-09-13（用户反馈"NPC 拉了私盟也看不出来"）：朝中结盟不该只有日志知道。
+                        // 盟约到期后可再结，故同一对家族约每 90 天再提示一次——这个频率是可接受的，
+                        // 换来的是玩家对本国人脉变化的持续感知（否则只能靠翻详细日志）。
+                        RoundtableDiagnostics.Notify(Localizer.Get("notify_pact_formed_realm", a.Name, b.Name));
+                    }
+                }
+            }
+
+            // **私盟排他**（2026-09-26）：本日因"任一方满员"而未结的**组数**——一次性留痕（红线 4：读数可验）。
+            if (skippedByCap > 0)
+                RoundtableDiagnostics.Log(
+                    $"[私盟] {kingdom.Name}：{skippedByCap} 组家族因**盟约已达上限（{MaxPactsPerClan} 家）**"
+                    + "本日未结盟（私盟排他，2026-09-26）");
+        }
+
+        /// <summary>
+        /// 每日检视派系：关系紧密的家族抱团成派；成员散尽的派系自动消散。
+        ///
+        /// 派系让政治从"一个个家族"升级为"一个个集团"——
+        /// 投票与分封角逐都因此带上集团博弈的味道（见 DraftGenerator / FiefAuctionEngine）。
+        /// </summary>
+        public static void UpdateFactions(Kingdom kingdom, KingdomState state)
+        {
+            if (kingdom == null || state == null) return;
+            state.Factions ??= new List<ClanFaction>();
+
+            // **治抖动 ①：判定频率降为 3 日一次**（**2026-09-27**）。
+            // 实证（全量日志）：加入 4408 / 退出 4052（净增仅 356）⇒ 成员**天天进出**，派系连"是谁的派"都不固定。
+            // 每日判定 + "擦线关系" ⇒ 一个人今天够、明天不够，于是日日翻面；改 3 日一次后，单次波动不足以引发进出。
+            // ⚠️ 用绝对天数取模 ⇒ **不新增存档字段**、读档后行为可复现（同 §4.11 限速那条口径）。
+            if (CurrentDay % FactionUpdateIntervalDays != 0) return;
+
+            // 成员不足 2 人的派系名存实亡：先清掉，避免空壳派系永久占位
+            state.Factions.RemoveAll(f => f == null || f.MemberClanIds == null || f.MemberClanIds.Count < 2);
+
+            // 派系瓦解：领袖失势或成员与领袖关系恶化 → 成员退出；退出后不足 2 人 → 解散。
+            // 让"结派"有始有终，而不是一旦结成便永久占位（政治集团本就聚散无常）。
+            foreach (var faction in state.Factions.ToList())
+            {
+                var leader = Clan.All.FirstOrDefault(c => c.StringId == faction.LeaderClanId);
+                if (leader == null)
+                {
+                    // 领袖已亡/覆灭：刷新领袖，无人可领则解散
+                    string oldLeaderId = faction.LeaderClanId;
+                    string oldLeaderName = ClanNameOf(oldLeaderId);
+                    RefreshFactionLeader(faction);
+                    leader = Clan.All.FirstOrDefault(c => c.StringId == faction.LeaderClanId);
+                    if (leader == null)
+                    {
+                        state.Factions.Remove(faction);
+                        RoundtableDiagnostics.Log($"[派系] 以 {oldLeaderName} 为首的派系因领袖覆灭而解散");
+                        // 显示侧（**2026-09-27**）：**解散必须播报**——此前只写日志，
+                        // 玩家在游戏里完全看不到"朝中少了一派"（"派系存在感差"的显示侧原因之一）。
+                        if (kingdom == Clan.PlayerClan?.Kingdom)
+                            RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_dissolve",
+                                oldLeaderName, Localizer.Get("faction_gone_leader")));
+                        continue;
+                    }
+                    // **首领更替**同样要播报（此前只有"有人加入并当选"时才顺带说一句）
+                    if (faction.LeaderClanId != oldLeaderId)
+                    {
+                        RoundtableDiagnostics.Log(
+                            $"[派系] 以 {oldLeaderName} 为首的派系改由 {leader.Name} 领头（原首领已亡）");
+                        if (kingdom == Clan.PlayerClan?.Kingdom)
+                            RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_new_leader",
+                                oldLeaderName, leader.Name));
+                    }
+                }
+
+                // 成员退出：**与领袖反目**（关系）或**与派系立场背离**（立场，开关开时）
+                foreach (var id in faction.MemberClanIds.ToList())
+                {
+                    if (id == faction.LeaderClanId) continue;
+                    var m = Clan.All.FirstOrDefault(c => c.StringId == id);
+                    if (m == null)
+                    {
+                        faction.MemberClanIds.Remove(id);
+                        continue;
+                    }
+
+                    bool relationBreak = m.GetRelationWithClan(leader) < FactionBreakRelation;
+                    // **立场背离**（拍板 3）：进需距离 ≤1、出需 ≥ `FactionStanceExitDistance`(4) ⇒ 中间区**不动**（滞回，治抖动）
+                    int stanceDist = StanceDistanceToFaction(faction, m);
+                    bool stanceBreak = stanceDist >= FactionStanceExitDistance;
+                    if (!relationBreak && !stanceBreak) continue;
+
+                    faction.MemberClanIds.Remove(id);
+
+                    // 红线 4 ＋ 显示侧（2026-09-27）：**退出必须写明理由并播报**——
+                    // 此前只有"详细日志"级的一行，玩家在游戏里根本看不到派系在变（"存在感差"的显示侧原因之一）。
+                    // ⚠️ 2026-09-27：把**真正算出的距离**打进日志（红线 4）——只写"立场不合"四个字，事后无法核对。
+                    string why = Localizer.Get(stanceBreak ? "faction_leave_stance" : "faction_leave_relation");
+                    RoundtableDiagnostics.Log(
+                        $"[派系] {m.Name} 退出以 {leader.Name} 为首的派系"
+                        + $"（{(stanceBreak ? $"立场不合，距离 {stanceDist} ≥ {FactionStanceExitDistance}" : "关系恶化")}）");
+                    if (kingdom == Clan.PlayerClan?.Kingdom)
+                        RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_leave",
+                            m.Name, leader.Name, why));
+                }
+
+                if (faction.MemberClanIds.Count < 2)
+                {
+                    string goneLeader = ClanNameOf(faction.LeaderClanId);
+                    state.Factions.Remove(faction);
+                    RoundtableDiagnostics.Log(
+                        $"[派系] 以 {goneLeader} 为首的派系因内部分裂而解散");
+                    // 显示侧（**2026-09-27**）：解散播报（此前只写日志）
+                    if (kingdom == Clan.PlayerClan?.Kingdom)
+                        RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_dissolve",
+                            goneLeader, Localizer.Get("faction_gone_split")));
+                }
+            }
+
+            foreach (var clan in kingdom.Clans)
+            {
+                if (clan?.Leader == null || clan == kingdom.RulingClan) continue;   // 君主不结派
+                if (HasFaction(state, clan)) continue;
+
+                // 其一：加入一个已有派系（派内须有人与自己关系够好、派系未满，且自己与该派领袖未反目）
+                // ⚠ 必须补上"与领袖的关系"这一条：上面的退出规则看的是"与领袖"的关系，
+                // 若加入只挑"与任一成员"的关系，就会出现"与领袖反目(<FactionBreakRelation)却与其他成员
+                // 交好(>=FactionRelation)"的家族——当天退出、当天又被同一个派系吸回去，日日空转刷屏
+                // （2026-09-13 修复；日志里同族对同一领袖反复"退出→加入"数百次即此）。
+                var faction = state.Factions.FirstOrDefault(f =>
+                {
+                    if (f.MemberClanIds.Count >= MaxFactionSize) return false;
+                    var fLeader = Clan.All.FirstOrDefault(c => c.StringId == f.LeaderClanId);
+                    if (fLeader == null) return false;
+
+                    // **治抖动 ②：入口与出口同一把尺**（**2026-09-27**）。
+                    // ⚠️ 旧口径是"**与任一成员** ≥ `FactionRelation`(40)" —— 由"与成员 A 的关系"进来、
+                    //    却由"与**领袖**的关系"（< 15）被清出去 ⇒ 一进一出立刻发生，这就是抖动的根因。
+                    //    现改为"**只看与领袖的关系** ≥ `FactionJoinRelation`(25)"，与退出线 15 之间留出**滞回带**。
+                    if (clan.GetRelationWithClan(fLeader) < FactionJoinRelation) return false;
+
+                    // **立场优先**（拍板 3，开关默认关）：立场距离 ≤1 才进（进 ≤1 / 出 ≥ `FactionStanceExitDistance`(4) ⇒ 滞回）。
+                    if (StanceDistanceToFaction(f, clan) > 1) return false;
+                    return true;
+                });
+
+                if (faction != null)
+                {
+                    // 先记下旧首领：RefreshFactionLeader 会把影响力最高者选为首领，
+                    // 若加入者本人当选，旧写法就会打出「X 加入以 X 为首的派系」这种自指怪话。
+                    string leaderBefore = ClanNameOf(faction.LeaderClanId);
+                    // 红线 4（**2026-09-27 补**）：**入派也要写理由**（设计 §九："进/出/立/散都写明理由"）。
+                    // ⚠️ 必须在 `Add` **之前**算：加入者若影响力最高会被选为新首领，那时再算就成了"与自己比关系"（恒 0）。
+                    var leaderBeforeClan = Clan.All.FirstOrDefault(c => c.StringId == faction.LeaderClanId);
+                    int joinRel = leaderBeforeClan != null ? clan.GetRelationWithClan(leaderBeforeClan) : 0;
+                    faction.MemberClanIds.Add(clan.StringId);
+                    RefreshFactionLeader(faction);
+                    bool becameLeader = faction.LeaderClanId == clan.StringId;
+                    // 2026-09-29 转正：入派理由**一律**带上立场距离（原"关态只写关系"的分支已删）
+                    string joinWhy = $"（与首领关系 {joinRel} ≥ {FactionJoinRelation}"
+                                     + $"｜立场距离 {StanceDistanceToFaction(faction, clan)} ≤ 1）";
+                    RoundtableDiagnostics.Log(becameLeader
+                        ? $"[派系] {clan.Name} 加入以 {leaderBefore} 为首的派系，并凭影响力成为新首领{joinWhy}"
+                        : $"[派系] {clan.Name} 加入以 {leaderBefore} 为首的派系{joinWhy}");
+                    if (kingdom == Clan.PlayerClan?.Kingdom)
+                        RoundtableDiagnostics.Notify(Localizer.Get(becameLeader
+                            ? "notify_faction_join_new_leader"
+                            : "notify_faction_join", clan.Name, leaderBefore));
+                    continue;
+                }
+
+                // 其二：与另一个同样无派的家族结为新派
+                // ⚠️ **2026-09-27 修复"派级抖动"**：本条必须与入派**同一把尺**（`FactionPairRelation` 25），
+                //    且开关开时**立场必须同心（距离 = 0）** —— 否则"**按关系建、按立场清**"，建一个被清一个
+                //    （实机：新建 52/h ≈ 解散 51/h）。理由与依据见 `FactionPairRelation` 注释与设计 §六。
+                var partner = kingdom.Clans.FirstOrDefault(c =>
+                    c?.Leader != null && c != clan && c != kingdom.RulingClan
+                    && !HasFaction(state, c)
+                    && clan.GetRelationWithClan(c) >= FactionPairRelation
+                    && StanceDistance(ClanStanceOf(clan), ClanStanceOf(c)) == 0);
+
+                if (partner == null) continue;
+
+                var leader = clan.Influence >= partner.Influence ? clan : partner;
+                var other = leader == clan ? partner : clan;
+                state.Factions.Add(new ClanFaction
+                {
+                    LeaderClanId = leader.StringId,
+                    MemberClanIds = new List<string> { leader.StringId, other.StringId },
+                    StartDay = CurrentDay,
+                });
+                // 红线 4（**2026-09-27 补**）：**立派也要写理由**（设计 §九"进/出/立/散都写明理由"）。
+                int pairRel = leader.GetRelationWithClan(other);
+                RoundtableDiagnostics.Log(
+                    $"[派系] {leader.Name} 与 {other.Name} 结为新派系"
+                    + $"（关系 {pairRel} ≥ {FactionPairRelation}｜立场距离 0，同心）");
+                if (kingdom == Clan.PlayerClan?.Kingdom)
+                    RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_realm_new",
+                        leader.Name, other.Name));
+            }
+
+            // **立场刷新**（**2026-09-27 派系立场体系**）：成员变动之后重算各派三轴立场。
+            // ⚠️ 开关关着时该函数**第一行就返回**（不推导、不写日志）⇒ 关态零新增。
+            RefreshFactionStances(kingdom, state);
+        }
+
+        /// <summary>派系领袖取派内影响力最高者——实力即话语权。</summary>
+        private static void RefreshFactionLeader(ClanFaction faction)
+        {
+            if (faction?.MemberClanIds == null) return;
+            string bestId = faction.LeaderClanId;
+            float best = -1f;
+            foreach (var id in faction.MemberClanIds)
+            {
+                var c = Clan.All.FirstOrDefault(x => x.StringId == id);
+                if (c == null || c.Influence <= best) continue;
+                best = c.Influence;
+                bestId = c.StringId;
+            }
+            faction.LeaderClanId = bestId;
+        }
+
+        private static string ClanNameOf(string clanId)
+        {
+            var c = Clan.All.FirstOrDefault(x => x.StringId == clanId);
+            return c != null ? c.Name.ToString() : Localizer.Get("clan_name_unknown");
+        }
+
+        /// <summary>两族之间是否有**仍在有效期内**的私盟。</summary>
+        public static bool HasPact(KingdomState state, Clan a, Clan b)
+        {
+            if (state?.Pacts == null || a == null || b == null || a == b) return false;
+            int today = CurrentDay;
+            return state.Pacts.Any(p => p != null
+                && today - p.StartDay < p.DurationDays
+                && ((p.ClanAId == a.StringId && p.ClanBId == b.StringId)
+                 || (p.ClanAId == b.StringId && p.ClanBId == a.StringId)));
+        }
+
+        /// <summary>本国**仍在有效期内**的私盟（界面展示用；过期条目一律不列，免得玩家看着一堆已失效的旧盟）。</summary>
+        public static List<ClanPactRecord> ActivePacts(KingdomState state)
+        {
+            if (state?.Pacts == null) return new List<ClanPactRecord>();
+            int today = CurrentDay;
+            return state.Pacts
+                .Where(p => p != null && p.DurationDays > 0 && today - p.StartDay < p.DurationDays)
+                .ToList();
+        }
+
+        /// <summary>某条盟约的剩余天数（已过期返回 0）。</summary>
+        public static int PactRemainingDays(ClanPactRecord pact)
+        {
+            if (pact == null || pact.DurationDays <= 0) return 0;
+            int left = pact.DurationDays - (CurrentDay - pact.StartDay);
+            return left > 0 ? left : 0;
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  **私盟排他**（**2026-09-26 用户裁决**）
+        // ══════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// **一家能同时持有的私盟份数上限**。
+        ///
+        /// 用户原话：「私盟排他化，要不然**一个家族同时和很多个家族有私盟也太怪了**，要排他，
+        /// 或者**最多脚踩两只船**」。用户给的是一个**区间**（严格排他 ↔ 最多两只船）
+        /// ⇒ 取**上界 2**（两种读法都在用户接受的范围内）。改 `1` 即严格排他 —— **判据只在本处**，
+        /// 三处创建点全部经由 <see cref="CanClanFormNewPact"/>，不存在"改了一处漏一处"。
+        ///
+        /// ⚠️ **只拦"新结"、不清算旧账**：老档里已经超额的家族（旧版本可无限结）**不会被强行撕约**，
+        ///    它们只是**不能再结新的**，等旧盟到期自然回落到 ≤ 上限。
+        ///    理由：读档即改数据是最容易被当成"存档坏了"的一类改动（同本项目既有的"自愈不动真人"口径）。
+        /// </summary>
+        public const int MaxPactsPerClan = 2;
+
+        /// <summary>
+        /// 该家族**当前仍在有效期内**的盟约份数（过期条目不计数——判据与 <see cref="HasPact"/> /
+        /// <see cref="ActivePacts"/> **同源**，都用 `today - StartDay &lt; DurationDays`）。
+        /// </summary>
+        public static int PactCountOf(KingdomState state, Clan clan)
+        {
+            if (state == null || clan == null || string.IsNullOrEmpty(clan.StringId)) return 0;
+            return ActivePacts(state)
+                .Count(p => p.ClanAId == clan.StringId || p.ClanBId == clan.StringId);
+        }
+
+        /// <summary>
+        /// 该家族**还能不能再结一份**盟约（已达 <see cref="MaxPactsPerClan"/> ⇒ false）。
+        ///
+        /// **三处创建点共用本判据**（单一数据源，缺一处就会从那里漏出去）：
+        ///   ① AI 自动结盟 `TryFormPacts`；② 玩家亲缔 `PlayerForgePact`（经 `PlayerPactBlockReason`）；
+        ///   ③ AI 私人行为 `StateManager.TriggerPrivateAction` 的 PrivatePact 分支。
+        /// ⚠️ 判据是"**此刻有效**"而非"历史累计"：撕毁（`BreakPact`）或到期后立刻就有余量。
+        /// </summary>
+        public static bool CanClanFormNewPact(KingdomState state, Clan clan)
+            => clan != null && PactCountOf(state, clan) < MaxPactsPerClan;
+
+        /// <summary>派系成员家族名（含领袖），供界面展示。</summary>
+        public static string FactionMembersLine(ClanFaction f)
+        {
+            if (f?.MemberClanIds == null || f.MemberClanIds.Count == 0) return Localizer.Get("politics_members_none");
+            var names = f.MemberClanIds
+                .Select(id => Clan.All.FirstOrDefault(c => c.StringId == id))
+                .Where(c => c != null)
+                .Select(c => c.Name.ToString());
+            return string.Join(Localizer.Get("politics_member_sep"), names);
+        }
+
+        /// <summary>家族名（按 StringId 反查）；查无此族返回「无」。供界面与日志展示。</summary>
+        public static string ClanNameById(string clanId) => ClanNameOf(clanId);
+
+        // （原此处是「贵族个人评分（性格权重）」region 的 `#endregion` —— 该 region 的正文横跨两个文件，
+        //   收口已挪到主文件 `RoundtableEngine.ClanPolitics.cs`，故本行改为说明。2026-10-02 拆分。）
+    }
+}

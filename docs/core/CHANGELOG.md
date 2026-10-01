@@ -2383,3 +2383,20 @@ eturn true ＋ 说明注释。
 **未闭环**：评价报告 §五 第 5 件（第三方 compat 子模块）**待用户定口径**（牵涉对外发布物，不擅自做）。
 
 ---
+## [Unreleased] - 2026-10-02（二十一）（**顶千行类 · 第二刀**：`RoundtableEngine.ClanPolitics`）
+
+| 前 → 后 | 新文件 | 内容 |
+|---|---|---|
+| **1629 → 660 行** | `RoundtableEngine.ClanPolitics.Pacts.cs`（393 行） | **派系与私盟**：`TryFormPacts` / `UpdateFactions` / `RefreshFactionLeader` / 私盟查询与限额 |
+| | `RoundtableEngine.ClanPolitics.Player.cs`（631 行） | **「玩家亲自经营人脉」＋「君主训示」** —— 作者原有两个 `#region` 原样保留 |
+
+手法同前：**纯搬移**、逻辑与注释一字不改、公共 API 与调用点零改动（类早已 `partial`）。主文件保留：贵族个人评分（性格权重）／立场与派系标识／政体改革准入／提议轴等。
+
+**⚠️ 两个真踩到的坑（留痕备查）**
+1. **切点不能只看方法行**：切口选在 `TryFormPacts` 的 doc 注释处，但**「贵族个人评分」region 的 `#endregion` 落在被切走的区间里** ⇒ 主文件报 `CS1038 应输入 #endregion`、新文件多出一个**孤儿 `#endregion`**。修法：主文件在该处**补收口**（并注明 region 正文已跨文件）＋ 新文件的孤儿改为说明注释。
+2. **超长内联命令会被折断**：我用长命令生成新文件的包头，结果命令被折行 ⇒ 注释块断成三行、`CS0116/CS1056`。**教训：生成文件头这类事用编辑器工具（`write_to_file` / `replace_in_file`），不要塞进长 shell 命令**（与 `tools/audit/README.md` §四 记的同类坑）。
+
+**验证**：全量重建 **0 警告 0 错误**；门禁 `passed=5 failed=0 warned=1 skipped=1` ⇒ **PASS**（`orphan=43` 未变 ⇒ 无新死码）；**已部署** `570,880 B / 110B011329C0EA6D`。
+**此刻 >900 行**：`ClanFoundationEngine` 3595（已拆两块）、`DraftGenerator` 1171、`RoundtableEngine` 953。
+
+---
