@@ -43,10 +43,10 @@
 |---|---|
 | 模块 ID | `CalradiaRoundtable` |
 | 版本 | v1.2.2（模块 `<Version>` 仍为 `v1.2.0.0`，刻意不动） |
-| 游戏版本 | 骑马与砍杀2：霸主 v1.5.2 |
+| 游戏版本 | 骑马与砍杀2：霸主 v1.5.3 |
 | 前置 | Bannerlord.Harmony、Bannerlord.ButterLib、Bannerlord.UIExtenderEx、Mod Configuration Menu v5（下称"四前置"） |
 
-1. 游戏需为 v1.5.2，并在 Steam 创意工坊订阅四前置。
+1. 游戏需为 v1.5.3，并在 Steam 创意工坊订阅四前置。
 2. 将 `CalradiaRoundtable` 文件夹放入 `...\Mount & Blade II Bannerlord\Modules\`，目录结构如下：
 
    ```
@@ -252,10 +252,10 @@ Legitimate in the open, human in the dark.
 |---|---|
 | Module ID | `CalradiaRoundtable` |
 | Version | v1.2.1 (module `<Version>` stays `v1.2.0.0` by design) |
-| Game version | Mount & Blade II: Bannerlord v1.5.2 |
+| Game version | Mount & Blade II: Bannerlord v1.5.3 |
 | Requirements | Bannerlord.Harmony, Bannerlord.ButterLib, Bannerlord.UIExtenderEx, Mod Configuration Menu v5 (the "four prerequisites") |
 
-1. The game must be v1.5.2, with the four prerequisites subscribed on the Steam Workshop.
+1. The game must be v1.5.3, with the four prerequisites subscribed on the Steam Workshop.
 2. Put the `CalradiaRoundtable` folder into `...\Mount & Blade II Bannerlord\Modules\`, with this structure:
 
    ```
