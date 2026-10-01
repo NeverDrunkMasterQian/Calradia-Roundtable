@@ -179,7 +179,7 @@ StrategicCouncil/
 
 `docs/` 下的文档（**分区索引见 [`docs/README.md`](docs/README.md)——接手先看它**）：
 
-- `core/` —— **常青**：`项目报告.md`（现状速览，接手先读）、`蓝图.md`（设计总纲）、`蓝图-详版.md`（完整口径与数值）、`代码规范.md`、`文本规范.md`、`CHANGELOG.md`
+- `core/` —— **常青**：`项目报告.md`（现状速览，接手先读）、`蓝图.md`（**唯一蓝图**：第一部纲要 ＋ 第二部详版）、`代码规范.md`、`文本规范.md`、`CHANGELOG.md`
 - `design/` —— **在制**：`变更案-2026-09-27-派系立场体系.md`、`变更案-2026-09-30-停战复核参与感.md`、`设计-立族NPC加点表.md`、`M2-设计简报.md`、`M2-界面草稿.md`
 - `reviews/` —— **报告**：`代码审查报告-2026-10-01.md`
 - `archive/` —— **只读历史**：`变更案-v1.1.0~v1.5.0.md`、`变更案-2026-09-20/21/23-*.md`、`对外契约层-草稿.md`、`CHANGELOG-历史卷.md`、`项目报告-历史卷.md`
@@ -371,7 +371,7 @@ The full conventions live in `docs/core/代码规范.md`. Before changing code, 
 
 Documents under `docs/` (see the **[`docs/README.md`](docs/README.md) index](docs/README.md) first when taking over):
 
-- `core/` — evergreen: `项目报告.md` (status at a glance), `蓝图.md` (outline), `蓝图-详版.md` (full口径), `代码规范.md`, `文本规范.md`, `CHANGELOG.md`
+- `core/` — evergreen: `项目报告.md` (status at a glance), `蓝图.md` (the single blueprint: Part 1 outline + Part 2 full口径), `代码规范.md`, `文本规范.md`, `CHANGELOG.md`
 - `design/` — work in progress: the two `变更案-2026-09-27/30-*.md` change proposals, `设计-立族NPC加点表.md`, `M2-设计简报.md`, `M2-界面草稿.md`
 - `reviews/` — reports: `代码审查报告-2026-10-01.md`
 - `archive/` — read-only history: `变更案-v1.1.0~v1.5.0.md`, `变更案-2026-09-20/21/23-*.md`, `对外契约层-草稿.md`, `CHANGELOG-历史卷.md`, `项目报告-历史卷.md`
