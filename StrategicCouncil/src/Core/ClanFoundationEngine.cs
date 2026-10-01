@@ -1516,6 +1516,79 @@ namespace CalradiaRoundtable.Core
             return result;
         }
 
+        /// <summary>**P2-23**：`Hero.SetPerkValueInternal` 的缓存（**internal** ⇒ 只能反射；取不到则为 null）。</summary>
+        private static System.Reflection.MethodInfo _setPerkValue;
+
+        /// <summary>**P2-23**：「无该 API」的说明只写一次。</summary>
+        private static bool _perkApiLogged;
+
+        /// <summary>
+        /// **按最终技能值补 perk**（**P2-23 / 2026-10-01 交叉审核**）。
+        ///
+        /// 为什么必须补：反编译实证 `ClearSkills()` / `SetSkillValue()` **只写 `Hero._heroSkills`**、
+        /// **不触发 `PerkHelper`** ⇒ 技能 Σ1920 的定制 NPC 原先**一个 perk 都没有**，而同技能值的原版领主
+        /// **满 perk**（perk 是 Bannerlord 主要的战力／内政来源）⇒ 观感与战力都明显弱于"同级真人"。
+        ///
+        /// 规则（照原版语义）：遍历 `PerkObject.All`，**技能值 ≥ `RequiredSkillValue`** 即授予；
+        /// **同层二选一**（`AlternativePerk`）只授先满足的那一条（免得同层两条互斥 perk 同时挂上）；
+        /// 跳过 `IsTrash` 项。
+        ///
+        /// ⚠️ 授予走**反射**：公开侧只有 `GetPerkValue` / `ClearPerks`，写入的
+        ///    `Hero.SetPerkValueInternal(PerkObject,Bool)` 是 **internal**（已反射实证）⇒ 用缓存的
+        ///    `MethodInfo` 调用；取不到或单条失败都**不影响造人**，只留痕（与 §七"反射 + 留痕"体例一致）。
+        /// </summary>
+        private static void GrantPerksForSkills(Hero hero, Dictionary<SkillObject, int> skills)
+        {
+            if (hero == null || skills == null || skills.Count == 0) return;
+
+            try
+            {
+                var all = PerkObject.All;
+                if (all == null || all.Count == 0) return;      // 战役未就绪（DefaultPerks 尚未初始化）
+
+                if (_setPerkValue == null)
+                {
+                    _setPerkValue = typeof(Hero).GetMethod("SetPerkValueInternal",
+                        System.Reflection.BindingFlags.Instance
+                        | System.Reflection.BindingFlags.NonPublic
+                        | System.Reflection.BindingFlags.Public);
+                }
+                if (_setPerkValue == null)
+                {
+                    if (!_perkApiLogged)
+                    {
+                        _perkApiLogged = true;
+                        RoundtableDiagnostics.LogError(
+                            "[立族·成立] 本版本取不到 `Hero.SetPerkValueInternal` ⇒ 定制 NPC **只清 perk、不补 perk**"
+                            + "（技能仍正确）。这条偏差记在 §十八 的已知偏差里，供日后复核游戏 API。");
+                    }
+                    return;
+                }
+
+                int granted = 0, skippedAlt = 0, failed = 0;
+                var taken = new HashSet<PerkObject>();
+                foreach (var perk in all)
+                {
+                    if (perk == null || perk.IsTrash || perk.Skill == null) continue;
+                    if (!skills.TryGetValue(perk.Skill, out int val) || val < perk.RequiredSkillValue) continue;
+                    if (perk.AlternativePerk != null && taken.Contains(perk.AlternativePerk)) { skippedAlt++; continue; }
+
+                    try { _setPerkValue.Invoke(hero, new object[] { perk, true }); taken.Add(perk); granted++; }
+                    catch { failed++; }
+                }
+
+                RoundtableDiagnostics.LogError(
+                    $"[立族·成立] 已按最终技能补 perk：{hero.Name} 授 **{granted}** 条"
+                    + (skippedAlt > 0 ? $"（同层二选一另跳过 {skippedAlt} 条）" : "")
+                    + (failed > 0 ? $"，**{failed} 条授予失败**" : ""));
+            }
+            catch (Exception ex)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[立族·成立] 补 perk 异常（已吞，不影响造人）：{ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
         /// <summary>
         /// **把两张表合成后写进英雄**（2026-09-25 新增）——`InjectCustomNpcs` 里"文化覆盖"之后的第二步。
         ///
@@ -1543,6 +1616,11 @@ namespace CalradiaRoundtable.Core
             try
             {
                 hero.ClearSkills();
+                // **P2-23（2026-10-01 交叉审核）**：**连壳模板可能残留的 perk 一并清掉** ——
+                // `ClearSkills()` / `SetSkillValue()` 只碰 `Hero._heroSkills`（反编译实证），而 perk 是逐条
+                // 记在 `Hero._heroPerks` 上的 ⇒ 壳模板带进来的 perk 会**与新技能错配**（例如"弓 25 解锁"的
+                // perk 挂在弓被改成 5 的英雄身上）。清空之后由 `GrantPerksForSkills` 按新技能重补。
+                hero.ClearPerks();
                 foreach (var kv in combatTable) if (kv.Key != null) hero.SetSkillValue(kv.Key, kv.Value);
                 foreach (var kv in civilTable) if (kv.Key != null) hero.SetSkillValue(kv.Key, kv.Value);
                 if (naval != null)
@@ -1554,6 +1632,13 @@ namespace CalradiaRoundtable.Core
                     $"[立族·成立] 技能合成失败（{hero.Name}）：{ex.GetType().Name}: {ex.Message}");
                 return $"技能合成**失败**（战斗面 {combat} / 内政面 {civil}）——见上一行日志";
             }
+
+            // **P2-23（2026-10-01 交叉审核）**：技能写完后**按最终技能值补 perk**（壳模板残留的 perk 已在上面清掉）。
+            var finalSkills = new Dictionary<SkillObject, int>();
+            foreach (var kv in combatTable) if (kv.Key != null) finalSkills[kv.Key] = kv.Value;
+            foreach (var kv in civilTable) if (kv.Key != null) finalSkills[kv.Key] = kv.Value;
+            if (naval != null) foreach (var kv in naval) if (kv.Key != null) finalSkills[kv.Key] = kv.Value;
+            GrantPerksForSkills(hero, finalSkills);
 
             int sumCombat = combatTable.Values.Sum();
             int sumCivil = civilTable.Values.Sum();

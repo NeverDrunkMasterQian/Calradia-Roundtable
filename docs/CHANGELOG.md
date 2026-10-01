@@ -2063,3 +2063,36 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
 
 ---
 
+## [Unreleased] - 2026-10-01（八）（**交叉审核整改 · 第八批**：P2-23 补 perk ＋ §十五 规范条 ＋ P2-20 复核）
+
+**① P2-23 定制 NPC「本事」只交一半 ⇒ 补 perk（本批主项）**
+- **实证（反编译，本批新查）**：`Hero.ClearSkills()` / `SetSkillValue(SkillObject,int)` 都是 **public**，但只写 `Hero._heroSkills`；
+  而 perk 逐条记在 `Hero._heroPerks` 上 ⇒ 原先**技能 Σ1920 的 NPC 一条 perk 都没有**，同技能值的原版领主却**满 perk**
+  （perk 是 Bannerlord 主要的战力／内政来源）⇒ 观感与战力都明显弱于"同级真人"。
+- **API 实证（Cecil）**：`PerkObject.All`（public，`DefaultPerks` 初始化）/ `.Skill` / `.RequiredSkillValue` / `.AlternativePerk` / `.IsTrash` 全 public ✓；
+  `Hero.GetPerkValue` / `ClearPerks` 是 public ✓，而**写入侧** `Hero.SetPerkValueInternal(PerkObject,Bool)` 是 **internal**
+  ⇒ 本 MOD 用**缓存 `MethodInfo` ＋ 反射**调用（与 §七 的"反射 ＋ 留痕"同体例）。
+- **实现**：`ApplyComposedSkills` 里 `ClearSkills()` 之后**补 `ClearPerks()`**（清壳模板残留 perk，免得"弓 25 解锁"的 perk
+  挂在弓被改成 5 的英雄身上）；技能写完后按**最终技能值**调新的 `GrantPerksForSkills(hero, finalSkills)`：
+  遍历 `PerkObject.All`，**技能值 ≥ `RequiredSkillValue`** 即授予、**同层二选一**（`AlternativePerk`）只授先满足的一条、跳过 `IsTrash`；
+  取不到反射 API 时**只清不补**并留痕（记入 §十八 已知偏差）；每次造人写一行授perk 计数（`[立族·成立] 已按最终技能补 perk：… 授 N 条`）。
+- **踩坑留痕**：本轮两次 `replace_in_file` 模糊匹配把 `ClanFoundationEngine` 的**单行长 doc 切断**（后半段丢 `///`）＋
+  **复制出一行 `return result;`** ⇒ 编译报 CS1056/CS1519/CS0162。已按"行内定位 + 整行脚本修"修回，**全量重建 0 警告 0 错误**。
+  **教训**：锚点落在"很长的中文 doc 行"上时不要只写行的前半段——要么整行照抄，要么改用脚本按 `Trim()` 定位。
+
+**② P2-21 规范回灌**：`代码规范.md` §十五 新增 **I 条「每帧入口的护栏与 tick 顶层兜底」**（2026-10-01 立）：
+每帧入口必须自带 `try/catch` ＋ 必留痕；`OnApplicationTick` 顶层必须再包一道兜底；兜底块内保持原缩进；**交接回调同样要护栏**。
+
+**③ P2-20 复核（本批不再改码）**：`_audit_deploy.ps1` 的 **`[3] EXTRA` 检查已在本轮早前批次扩为"遍历整棵部署目录"**
+（脚本内注释即记着这条 §七 缺口），实测部署模块目录只剩 5 项、`[1][2][3]` 全 none ⇒ **本条闭环**。
+
+**产物（本追加）**：`CalradiaRoundtable.dll` **565248** B / SHA256 `6ECAC072504C21D35EBB5B71A219AD58F2A424D170B2DEB7DAD202955B1BEFEA`（`.pdb` **145680** B）；`-c Release`、**0 警告 0 错误**（全量重建）；已部署（逐位一致）。
+**门禁**：deploy 期望 23／[1][2][3] 全 none；keys `Zh=En=667`；code `dead-key=0`；save **PASS**；release **PASS**（`SAME 6ECAC072…`）。行尾复核：本批 3 个源文件裸 LF 均为 0。
+
+**未闭环（第九批）**：**P2-24**（诺德装备集无远程武器）——**已定位诺德物品在 `Modules\NavalDLC`**，
+但 `ModuleData\items.xml` / `naval_weapons.xml` 按 `<Item id="nord_` 搜**零命中**（属性顺序或命名待再查）
+⇒ 下一步：先在 `NavalDLC` 内搜已知 id `nord_sword_1_t2` 定位物品定义文件与格式，再取同类"弓/弩/箭"id
+补 1–2 套带弓的诺德集（并按报告建议：Ranger 档退化时告警）；**P3** 其余（陈旧注释一批、`tools/*` 硬编码旧路径、跨战局静态残留、`ClanFoundationEngine` 拆 partial、§十八 F 订正）。
+
+---
+
