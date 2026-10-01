@@ -130,7 +130,7 @@ namespace CalradiaRoundtable.Core
                 try { ChangeOwnerOfSettlementAction.ApplyByDefault(ruler.Leader, settlement); }
                 catch (Exception ex)
                 {
-                    RoundtableDiagnostics.Log($"[分封] 收归王室失败（{settlement.Name}）：{ex.Message}");
+                    RoundtableDiagnostics.LogError($"[分封] 收归王室失败（{settlement.Name}）：{ex.GetType().Name}: {ex.Message}");
                 }
             }
 
@@ -207,7 +207,7 @@ namespace CalradiaRoundtable.Core
                 }
                 catch (Exception ex)
                 {
-                    RoundtableDiagnostics.Log($"[分封] 拉回王室失败（{settlement.Name}）：{ex.Message}");
+                    RoundtableDiagnostics.LogError($"[分封] 拉回王室失败（{settlement.Name}）：{ex.GetType().Name}: {ex.Message}");
                 }
             }
         }
@@ -932,7 +932,7 @@ namespace CalradiaRoundtable.Core
             try { ChangeOwnerOfSettlementAction.ApplyByDefault(target.Leader, settlement); }
             catch (Exception ex)
             {
-                RoundtableDiagnostics.Log($"[分封] 易主失败（{settlement.Name} → {target.Name}）：{ex.Message}");
+                RoundtableDiagnostics.LogError($"[分封] 易主失败（{settlement.Name} → {target.Name}）：{ex.GetType().Name}: {ex.Message}");
                 return;
             }
 

@@ -56,7 +56,14 @@ namespace CalradiaRoundtable.HarmonyPatches
 
         private static bool Prefix(Clan clan)
         {
+            // **P2-19（2026-10-01 交叉审核）**：整个 Prefix 包护栏——补丁内任何异常都会**逃逸进原版调用栈**
+            // （那是 2026-09-26 崩溃的同一形态）。返回 `true` ＝ **放行原版**，是本补丁最保守的失败姿态
+            //（最多"少救一次家族"，绝不把游戏带崩）。
+            // ⚠️ 块内刻意保持原缩进（最小 diff：行为修复优先）。
+            try
+            {
             if (!IsOurs(clan)) return true;          // 原版家族 ⇒ 放行原版，行为不变
+
 
             // **P1-13（2026-10-01 交叉审核）**：原实现"一律 `return false`"**没有终止条件**——
             // 它连原体的 `_independentClans.Remove(clan)` 一起跳过 ⇒ 该族若持续"无国无地"就**每天重触发、
@@ -80,7 +87,15 @@ namespace CalradiaRoundtable.HarmonyPatches
 
             LogOnce(clan, $"**拦下原版销毁**（独立家族 28 天到期；保命第 {age}/{RescueBudgetDays} 天）");
             return false;                            // 保命：不销毁
-        }
+            }
+            catch (System.Exception ex)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[立族·保命] Prefix 顶层异常（已放行原版）：{ex.GetType().Name}: {ex.Message}");
+                return true;
+            }
+            }
+
 
 
         internal static bool IsOurs(Clan clan)
@@ -119,11 +134,22 @@ namespace CalradiaRoundtable.HarmonyPatches
         /// <summary>返回 false ＝ **不执行原实现**（原实现返回 bool，`ref` 参数回写结果）。</summary>
         private static bool Prefix(Clan clan, ref bool __result)
         {
+            // **P2-19（2026-10-01 交叉审核）**：同上，整个 Prefix 包护栏；异常时 `return true` ＝ 交还原实现。
+            try
+            {
             if (!FoundedClanDiscontinueGuardPatch.IsOurs(clan)) return true;
 
             FoundedClanDiscontinueGuardPatch.LogOnce(clan, "判据侧拦下（CanClanBeDiscontinued ⇒ false）");
             __result = false;
             return false;
+            }
+            catch (System.Exception ex)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[立族·保命] 判据侧 Prefix 顶层异常（已放行原实现）：{ex.GetType().Name}: {ex.Message}");
+                return true;
+            }
         }
+
     }
 }

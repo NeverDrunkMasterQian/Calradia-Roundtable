@@ -402,11 +402,16 @@ namespace CalradiaRoundtable.Core
             var playerClan = Clan.PlayerClan;
             string lobby = state?.PlayerPeaceLobby;                 // "peace" / "war" / "none" / 空
             bool lobbyCounts = IsPlayerLobbyCourt(kingdom) && (lobby == LobbyPeace || lobby == LobbyWar);
+            // **P2-1（2026-10-01 交叉审核）**：玩家**已表态"不参与"**（`none`）时，其家族票**也不计**。
+            // 原先只在 `peace/war` 时 `continue`，`none` 时照旧**按派系立场计票** —— 与下方那条
+            // "其家族票亦不计入立场票"的日志**相反**（日志与实现二选一；按报告建议**改实现**：
+            // 既然问了玩家而他选择弃权，就不该再用默认立场替他投票，否则"不表态"实际仍投了一票）。
+            bool playerAbstained = IsPlayerLobbyCourt(kingdom) && lobby == LobbyNone;
 
             foreach (var c in kingdom.Clans)
             {
                 if (c?.Leader == null || c == kingdom.RulingClan) continue;   // **君主不投票**
-                if (lobbyCounts && c == playerClan) continue;                 // 玩家家族改走游说票
+                if (c == playerClan && (lobbyCounts || playerAbstained)) continue; // 玩家家族：走游说票 / 弃权则不计
                 float w = Math.Max(1f, c.Influence);
                 var f = RoundtableEngine.FactionOf(state, c);
                 if (f != null && f.StanceMil > 0) proWar += w;

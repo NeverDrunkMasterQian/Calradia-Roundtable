@@ -1552,7 +1552,7 @@ namespace CalradiaRoundtable.Core
                 }
                 catch (Exception ex)
                 {
-                    RoundtableDiagnostics.Log($"[训示] {ClanNameById(memberId)} 的部队未能受领：{ex.Message}");
+                    RoundtableDiagnostics.LogError($"[训示] {ClanNameById(memberId)} 的部队未能受领：{ex.GetType().Name}: {ex.Message}");
                 }
             }
             return touched;

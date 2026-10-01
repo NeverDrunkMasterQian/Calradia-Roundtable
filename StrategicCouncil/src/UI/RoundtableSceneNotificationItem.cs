@@ -98,7 +98,7 @@ namespace CalradiaRoundtable.UI
             catch (Exception ex)
             {
                 // 记录异常而非静默返回空数组——此前静默 catch 掩盖了槽位越界，导致"人物全没了"却无从排查
-                try { CalradiaRoundtable.Core.RoundtableDiagnostics.Log($"[圆桌会议] 生成围桌角色失败: {ex.GetType().Name}: {ex.Message}"); }
+                try { CalradiaRoundtable.Core.RoundtableDiagnostics.LogError($"[圆桌会议] 生成围桌角色失败: {ex.GetType().Name}: {ex.Message}"); }
                 catch { /* 日志失败也不影响 */ }
                 return Array.Empty<SceneNotificationCharacter>();
             }

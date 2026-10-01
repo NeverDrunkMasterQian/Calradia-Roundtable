@@ -74,10 +74,16 @@ namespace CalradiaRoundtable.HarmonyPatches
                                    ChangeKingdomAction.ChangeKingdomActionDetail detail,
                                    bool showNotification)
         {
+            // **P2-19（2026-10-01 交叉审核）**：整个 Prefix 包护栏——补丁内异常若逃逸进原版调用栈，
+            // 形态与 2026-09-26 那次崩溃一致。`return true` ＝ 交还原版（最保守的失败姿态）。
+            // ⚠️ 块内刻意保持原缩进（最小 diff：行为修复优先）。
+            try
+            {
             // ① 非退盟分支：原版第一件事就是 return ⇒ 交还原版，连分支判断都保持一致。
             if (detail != ChangeKingdomAction.ChangeKingdomActionDetail.LeaveWithRebellion
                 && detail != ChangeKingdomAction.ChangeKingdomActionDetail.LeaveKingdom)
                 return true;
+
 
             Hero leader = clan?.Leader;
             var clans = oldKingdom?.Clans;
@@ -141,6 +147,14 @@ namespace CalradiaRoundtable.HarmonyPatches
             catch { }
 
             return false;
+            }
+            catch (System.Exception ex)
+            {
+                // **P2-19**：Prefix 顶层兜底（见方法首注释）——放行原版，绝不把异常带进原版调用栈。
+                RoundtableDiagnostics.LogError(
+                    $"[退盟加固] Prefix 顶层异常（已放行原版）：{ex.GetType().Name}: {ex.Message}");
+                return true;
+            }
         }
     }
 }

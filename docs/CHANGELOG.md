@@ -1965,3 +1965,34 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
 
 ---
 
+## [Unreleased] - 2026-10-01（四）（**交叉审核整改 · 第四批**：死键清理 ＋ 门禁死键判据 ＋ 4 条代码级 P2）
+
+> **来源**：用户「**继续**」。本批 = 报告 §九 第 2 批里的 **item 24（死键 ＋ 门禁判据）** 与 **item 6/16/22（P2-6 / P2-1 / P2-19）**。
+
+**① 死键清理（P2-9 ＋ §七 缺口 3）**
+- **判据重算**（报告口径：**除 `Localizer.cs` 外**代码/XML 零引用）：语料＝`src\**\*.cs`（排除 `Localizer.cs`）＋ `ModuleData\*.xml` ＋ `GUI\**\*.xml` ＋ `SubModule.xml` ＋ `README.txt`（95 文件 / 1.42 MB）；
+  先排除"运行时拼接"假阳性（逐个前缀查代码字面量：`council_index_` / `identity_` / `lobby_native` / `substitute_native` … **全部 0 命中**）⇒ 得 **33 个真死键**（与报告 35 个同源，少 2 个：把那 2 个留作误报余量）。
+- **删除**：33 键 × **两份字典**（Zh/En）＝ **66 行** ⇒ `Localizer` **698 → 665** 键；`_audit_keys` 复核 **Zh=En=665** 对等 ✓。
+  典型：整套 `*_native*`（`lobby_native_*` / `substitute_native_*` / `fief_auction_*_native` / `target_*_native_hint`）、`proposal_next_*`、`council_index_*`、`identity_ruler/vassal`、`privy_agenda_politics*` —— 皆为 2026-09-29「自绘界面转正、删 31 处原生兜底」的漏删旧路文案。
+- **同步订正一处陈旧注释**：`M2CouncilSelectScreen` 原先写"`council_title_ruler` / **`_vassal`** 两键保留"，但封臣侧原生兜底早已删除 ⇒ `_vassal` 即死键，已删并在注释里写明缘由。
+- **修门禁判据**（这是本条的**要害**）：`_audit_code.ps1` 的 [F] 原用 `Count-Word`（**含 `Localizer.cs`** 的字面量计数）与 `-le 1`——
+  而 Localizer 有 **Zh/En 两份字典** ⇒ 每键至少出现 2 次 ⇒ 判据**结构性永不成立**（历史输出恒为 `(none)`，35 个真死键全部漏网）。
+  现改为：**构造"除 Localizer.cs 外"的语料（.cs ＋ 模块 XML/TXT），零引用即死键**。**修后实跑：`dead-key=0`**（[F] 段无输出）⇒ 判据与清理结果**互相印证**。
+
+**② 代码级 P2（4 条）**
+
+| # | 修法 |
+|---|---|
+| **P2-1** 计票日志与实现相反 | `TallyPeaceVote`：玩家**已表态"不参与"**（`none`）时其家族票**也不计**（原先只对 peace/war 跳过 ⇒ `none` 时照旧按派系立场计票，与"其家族票亦不计入立场票"的日志**正相反**）。按报告建议**改实现**：既然问了而他弃权，就不该再用默认立场替他投票 |
+| **P2-6** 异常走 verbose 通道（默认零痕迹） | **7 处** `Log(...异常...)` → **`LogError`** ＋ 异常型（`VerboseLogging` 默认 false ⇒ 原先这些异常**默认配置下完全无痕**）：`StateManager` 每日状态机（＋Stack）／`StateManager` 剥夺封地／`FiefAuctionEngine` 收归王室／拉回王室／易主失败（**P1-6 那条重试线索**）／`RoundtableEngine.ClanPolitics` 训示受领／`RoundtableSceneNotificationItem` 围桌角色 |
+| **P2-19** 补丁 Prefix 无整体护栏 | **3 个 Prefix 全部包 try/catch**：`FoundedClanDiscontinueGuardPatch.Prefix` / `.FoundedClanDiscontinueJudgementPatch.Prefix` / `ClanChangedKingdomNullGuardPatch.Prefix`——异常一律 `return true`（**放行原版**＝最保守失败姿态），并 `LogError` 留痕。原形态是"异常逃逸进原版调用栈"（与 2026-09-26 崩溃同形） |
+| 附 | 三处"最小 diff"取舍：`Prefix` 的 try 块内**刻意保持原缩进**（注释已写明） |
+
+**产物（本追加）**：`CalradiaRoundtable.dll` **562176** B / SHA256 `E062819DE7B9B67BACCF9392AF036BEB67C31E7B39989E5426A7A3D823483927`（`.pdb` 143,...）；`-c Release`、**0 警告 0 错误**；已部署（逐位一致）。DLL **比上版小 7.7 KB**，正是删掉 33 键 ×2 字典的可见证据。
+**发布包**：已刷新并**由第 5 道门禁当场核对** —— 刷新后 `SAME E062819D…`、`extra=0 / missing=0 / foreignDll=0 / staleDll=0 / textHits=0` ⇒ **PASS**。
+> ⚠️ 本批首次跑 `_audit_release.ps1` 时它**报出 `staleDll=1`**（包内仍是上一批的 `1471FC17`）——即报告 P2-13 那类问题**被门禁自动抓到**，刷新后转绿。这验证了新门禁的判据有效。
+
+**未闭环（第五批）**：**P2-2**（不忠值两处直写入口：`DefenseRequestEngine.AdjustDisloyalty` 与 `GovernmentUI` 改革震荡 ⇒ 改走 `StateManager` 统一入口）、**P2-4**（决策裸比较未乘放大口径）、**P2-5**（`TriggerCouncil` 同日去重）、**P2-17**（设置文件原子写）、**P2-14/15**（UI 计时基准／宿主屏脱落）、**P2-3/7/8/18/22/23/24**；**P3** 其余。
+
+---
+

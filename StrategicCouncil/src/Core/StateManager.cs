@@ -157,8 +157,14 @@ namespace CalradiaRoundtable.Core
             }
             catch (System.Exception ex)
             {
-                RoundtableDiagnostics.Log("[状态管理] DailyUpdate 异常：" + ex.Message);
+                // **P2-6（2026-10-01 交叉审核）**：异常**必须走 LogError**（不受「详细日志」开关控制）——
+                // 原先走 `Log`，而 `VerboseLogging` **默认 false** ⇒ 默认配置下这条异常**零痕迹**，
+                // 表现为"某国每日状态莫名不更新"且无从排查。此处补 StackTrace（状态机异常需要栈）。
+                RoundtableDiagnostics.LogError(
+                    "[状态管理] DailyUpdate 异常：" + ex.GetType().Name + ": " + ex.Message
+                    + "\n" + ex.StackTrace);
             }
+
         }
 
         private static ClanObedienceRecord GetOrCreateRecord(KingdomState state, Clan clan)
@@ -361,7 +367,7 @@ namespace CalradiaRoundtable.Core
             }
             catch (System.Exception ex)
             {
-                RoundtableDiagnostics.Log($"[叛国] 剥夺封地失败（{settlement.Name}）：{ex.Message}");
+                RoundtableDiagnostics.LogError($"[叛国] 剥夺封地失败（{settlement.Name}）：{ex.GetType().Name}: {ex.Message}");
                 return;
             }
 

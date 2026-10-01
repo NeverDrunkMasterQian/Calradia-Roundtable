@@ -410,7 +410,10 @@ namespace CalradiaRoundtable.UI.Gauntlet
 
         // 2026-09-12 已删除 BuildTitle()：它产出「卡拉迪亚圆桌会议 · 领主/君主提案 · M2 原型」，
         // 原用于会议头第一行；用户要求整行去删，方法随之移除（不留死代码）。
-        // Localizer 的 council_title_ruler / _vassal 两键**保留**——原生兜底路径 RoundtableUI 仍可能用到。
+        // Localizer 的 `council_title_ruler` 键**保留**——原生兜底路径 RoundtableUI 仍会用到。
+        // ⚠️ **2026-10-01 订正（交叉审核 P2-9）**：本注释原先写"ruler / **vassal** 两键保留"，
+        //    但封臣侧的原生兜底早已随 2026-09-29「自绘界面转正」删除 ⇒ `council_title_vassal`
+        //    全仓零引用，属**死键**，已一并删除（注释同步收口，避免下一位读者据此以为它还在用）。
 
         /// <summary>
         /// 会议头届次行：国名 · 届次 · 会期 · 触发原因。
