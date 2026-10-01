@@ -48,8 +48,21 @@ namespace CalradiaRoundtable.UI
         {
             if (_showing || _pending == null) return;
             var kingdom = _pending;
-            _showing = true;
-            try { ShowList(kingdom); }
+            try
+            {
+                // **P0-1（2026-10-01 交叉审核）**：`M2ChoiceScreen.Request` 存在**被拒**的返回路径
+                // （屏已开 / 已有挂起 / 无选项）。被拒时不置 `_showing`、并**丢弃本次请求**
+                // ——若照旧先置位，本入口会在**本次存档内永久打不开**（无回调可复位）。
+                int accepted = M2ChoiceScreen.AcceptedCount;
+                ShowList(kingdom);
+                if (M2ChoiceScreen.AcceptedCount == accepted)
+                {
+                    RoundtableDiagnostics.LogError("[政体] 界面未受理（被拒/无选项）⇒ 本次请求丢弃，入口保持可用");
+                    Reset();
+                    return;
+                }
+                _showing = true;
+            }
             catch (Exception ex)
             {
                 RoundtableDiagnostics.LogError($"[政体] 界面异常：{ex.GetType().Name}: {ex.Message}");

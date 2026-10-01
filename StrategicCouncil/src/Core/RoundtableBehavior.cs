@@ -647,15 +647,24 @@ namespace CalradiaRoundtable.Core
                     }
                 }
 
-                // 首帧重算完毕，后续战况驱动的圆桌会议恢复正常互动
-                if (_firstTickAfterLoad) _firstTickAfterLoad = false;
-            }
-            catch (Exception ex)
-            {
-                // 任何异常都不应中断每日 tick（否则会连带阻断 RoundtableObserver 的观测日志与后续每日 tick）
-                RoundtableDiagnostics.LogError(
-                    $"[每日Tick] 异常：{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
-            }
+                }
+                catch (Exception ex)
+                {
+                    // 任何异常都不应中断每日 tick（否则会连带阻断 RoundtableObserver 的观测日志与后续每日 tick）
+                    RoundtableDiagnostics.LogError(
+                        $"[每日Tick] 异常：{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
+                }
+                finally
+                {
+                    // **P1-2（2026-10-01 交叉审核）**：复位**必须**在 `finally` —— 原先它是 `try` 的**收尾动作**，
+                    // 一旦 try 内任何一处抛异常（该 try 覆盖逐国循环，共享一个 catch），`_firstTickAfterLoad`
+                    // 就**永远是 true** ⇒ `silent` 恒真 ⇒ 触发链（WarOpened / TargetLost / TargetExpired / Peacetime）
+                    // **全部短路** ⇒ MOD 从此"**安静地不再议事**"（且读档也不恢复）。这正是本节要根除的失效形态。
+                    // ⚠️ 遗留（同条审核的另半）：逐国循环**尚未**改成"每国各自 try/catch"——那需要整体重排缩进，
+                    //    风险高于收益，留在下一轮单独做（见 CHANGELOG 未闭环）。
+                    _firstTickAfterLoad = false;
+                }
+
         }
 
         /// <summary>

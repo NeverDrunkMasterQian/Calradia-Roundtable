@@ -61,9 +61,11 @@ namespace CalradiaRoundtable.UI
         {
             if (_showing || _pending == null) return;
 
-            _showing = true;
             try
             {
+                // **P0-1（2026-10-01 交叉审核）**：被拒（屏已开/已有挂起/无选项）时不置 `_showing`，
+                // 否则本入口在**本次存档内永久打不开**（无回调可复位）。
+                int accepted = M2ChoiceScreen.AcceptedCount;
                 switch (_stage)
                 {
                     case 1: ShowActionPicker(_pending); break;
@@ -71,6 +73,13 @@ namespace CalradiaRoundtable.UI
                     case 3: ShowRulerFiefPicker(_pending); break;
                     default: ShowMotionPicker(_pending); break;
                 }
+                if (M2ChoiceScreen.AcceptedCount == accepted)
+                {
+                    RoundtableDiagnostics.LogError("[御前会议] 待批动议界面未受理 ⇒ 本次请求丢弃，入口保持可用");
+                    Reset();
+                    return;
+                }
+                _showing = true;
             }
             catch (Exception ex)
             {
@@ -406,8 +415,11 @@ namespace CalradiaRoundtable.UI
 
             // ★ P3b（2026-09-21）：批准即执行——装配序列在 ClanFoundationEngine.Found，
             //   内含**整段回滚**（任一步失败都会把已建出的空壳家族销毁，不留野家族）。
-            //   ⚠️ 执行失败**不撤回"已批准"状态**：那是审批的结果，与执行成败是两件事；
-            //      但要**明确告知玩家**（不许静默失败），故下面分成功/失败两条播报。
+            //   ⚠️ ~~执行失败不撤回审批结果~~ ⇒ **P1-12（2026-10-01 交叉审核）改：执行失败即 `Revert`**
+            //      —— 否则动议永远停在"已决"（`PendingFor` 只取 `IsPending`、`Expire` 对非 Pending 直接 return）
+            //      ⇒ **永久死批文**；AI 路径本就是失败即 Revert，玩家路径此前漏了（两条路不同口径）。
+            //      仍**明确告知玩家**（不许静默失败），故下面分成功/失败两条播报。
+
             bool ok = false;
             try
             {
@@ -419,6 +431,25 @@ namespace CalradiaRoundtable.UI
                 RoundtableDiagnostics.LogError(
                     $"[御前会议] 立族执行异常（Found 内部应已回滚）：{ex.GetType().Name}: {ex.Message}");
             }
+
+            // **P1-12（2026-10-01 交叉审核）**：执行失败必须把「已批准」**撤回**（与 AI 路径同规），
+            // 否则这条动议永远停在"已决"⇒ **永久死批文**（既不会被 `PendingFor` 再取、也不会被 `Expire` 清）。
+            // 撤回后动议回到待决，下个受理窗口会重新尝试。
+            if (!ok)
+            {
+                try
+                {
+                    ClanMotionRegistry.Revert(m);
+                    RoundtableDiagnostics.LogError(
+                        $"[御前会议] 立族执行失败 ⇒ 已撤回「已批准」，动议 {m.Id} 回到待决（下个窗口重试）");
+                }
+                catch (Exception ex)
+                {
+                    RoundtableDiagnostics.LogError(
+                        $"[御前会议] 撤回「已批准」失败（动议 {m.Id}）：{ex.GetType().Name}: {ex.Message}");
+                }
+            }
+
 
             RoundtableDiagnostics.Notify(ok
                 ? (costPaidInGold

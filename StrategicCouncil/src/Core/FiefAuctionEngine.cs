@@ -548,6 +548,10 @@ namespace CalradiaRoundtable.Core
                 return false;
             }
 
+            // **P1-7（2026-10-01 交叉审核）**：判定必须读**扣费前**的影响力 —— 原先"先扣后判"，
+            // 影响力刚好压在批准线上的玩家会因**支付本身**落选；而 AI 侧（本文件三处）读的是**未扣**余额 ⇒ 两套口径。
+            float influenceBefore = Math.Max(0f, playerClan.Influence);
+
             if (influenceCost > 0)
             {
                 try
@@ -555,13 +559,20 @@ namespace CalradiaRoundtable.Core
                     ChangeClanInfluenceAction.Apply(playerClan,
                         -Math.Min(influenceCost, Math.Max(0f, playerClan.Influence)));
                 }
-                catch { /* 扣费失败不阻断申领判定 */ }
+                catch (Exception ex)
+                {
+                    // **P1-5（2026-10-01 交叉审核）**：扣影响力失败**必须留痕**——
+                    // §二 把"扣费失败 ⇒ 当作没扣"列为反例（不可回退的外部状态被吞后账面静默不一致）。
+                    RoundtableDiagnostics.LogError(
+                        $"[分封] 申领扣影响力失败（已吞，判定继续）：{ex.GetType().Name}: {ex.Message}");
+                }
             }
 
             var ruler = kingdom.RulingClan;
             int rel = playerClan.Leader.GetRelation(ruler.Leader);
             int needed = RequiredRelation(RoundtableEngine.RulerGrantPreference(ruler));
-            bool approved = rel >= needed || playerClan.Influence >= ruler.Influence * GrantInfluenceRatio;
+            bool approved = rel >= needed || influenceBefore >= ruler.Influence * GrantInfluenceRatio;
+
 
             if (approved)
             {

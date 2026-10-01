@@ -36,10 +36,18 @@ namespace CalradiaRoundtable.UI
             if (_showing || _pending == null) return;
 
             var kingdom = _pending;
-            _showing = true;
             try
             {
+                // **P0-1（2026-10-01 交叉审核）**：被拒（屏已开/已有挂起/无选项）时不置 `_showing`，否则永久卡死
+                int accepted = M2ChoiceScreen.AcceptedCount;
                 Show(kingdom);
+                if (M2ChoiceScreen.AcceptedCount == accepted)
+                {
+                    RoundtableDiagnostics.LogError("[分封] 催办界面未受理 ⇒ 本次请求丢弃，入口保持可用");
+                    Reset();
+                    return;
+                }
+                _showing = true;
             }
             catch (Exception ex)
             {

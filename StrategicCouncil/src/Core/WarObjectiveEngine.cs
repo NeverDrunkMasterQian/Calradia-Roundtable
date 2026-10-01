@@ -104,6 +104,10 @@ namespace CalradiaRoundtable.Core
             {
                 if (settlement?.StringId == null) return;
 
+                // **P1-4（2026-10-01 交叉审核）**：据点易主 ⇒ 敌国聚落缓存立即失效
+                //（否则"伏击/烧村"会照着**过期名单**行动，甚至落到我们自己的城上）。
+                StateManager.InvalidateEnemySettlementCache();
+
                 foreach (var kingdom in Kingdom.All)
                 {
                     if (kingdom == null) continue;
@@ -440,21 +444,15 @@ namespace CalradiaRoundtable.Core
             float proWar, float proPeace, List<Clan> peaceClans)
         {
             var ruler = kingdom.RulingClan;
-            bool rulerWantsWar = false;
-            if (ruler != null)
-            {
-                var rf = RoundtableEngine.FactionOf(state, ruler);
-                rulerWantsWar = rf != null && rf.StanceMil > 0;
-            }
-            float rulerInf = Math.Max(1f, ruler?.Influence ?? 1f);
-            bool canVeto = rulerWantsWar && rulerInf >= proPeace * PeaceVetoInfluenceRatioThreshold;
+            // **P1-9（2026-10-01 交叉审核）**：门槛判定改由 `CanVetoPeaceMajority` **单一实现**给出
+            // —— 玩家界面与 AI 共用同一处，否则"同一动作两套准入"（AI 有门槛、玩家只能先付代价试错）。
+            bool canVeto = CanVetoPeaceMajority(kingdom, state, out string vetoWhy);
 
             if (!canVeto)
             {
                 RoundtableDiagnostics.LogError(
                     $"[停战复核] {kingdom.Name} 众议**主和占多**（主战 {proWar:F0} vs 停和 {proPeace:F0}）"
-                    + $"⇒ 君主采纳众议（君主影响力 {rulerInf:F0}，"
-                    + $"{(rulerWantsWar ? "虽有主战之意" : "无主战之意")}）⇒ 引用原版停战裁定");
+                    + $"⇒ 君主采纳众议（否决门槛未达：{vetoWhy}）⇒ 引用原版停战裁定");
                 // 游说未被采纳 ⇒ 单独播报（否则玩家以为表态没生效）
                 if (Clan.PlayerClan?.Kingdom == kingdom && !string.IsNullOrEmpty(state.PlayerPeaceLobby)
                     && state.PlayerPeaceLobby == LobbyWar)
@@ -543,6 +541,40 @@ namespace CalradiaRoundtable.Core
                 (PeaceVetoDisloyaltyBase * gov.PeaceVetoDisloyaltyScale)
                     .ToString("F1", CultureInfo.InvariantCulture),
                 gov.Name);
+        }
+
+        /// <summary>
+        /// **能否否决"主和的众议"**（**P1-9 · 2026-10-01 交叉审核**）：**AI 与玩家界面共用这一处**。
+        ///
+        /// 门槛（与 AI 侧同一公式，代码规范 §十一"玩家与 AI 同口径"）：
+        ///   ① 君主本人／其派系**主战**（`StanceMil &gt; 0`，无派系视为不主战）；
+        ///   ② 君主家族影响力 ≥ 主和派总量 × `PeaceVetoInfluenceRatioThreshold`。
+        /// ⚠️ **主战占多**时**不存在"否决众议"**这回事 ⇒ 直接返回 true（界面据此不置灰）。
+        /// 返回 false 时 `why` 为可直接显示的本地化原因。
+        /// </summary>
+        public static bool CanVetoPeaceMajority(Kingdom kingdom, KingdomState state, out string why)
+        {
+            why = "";
+            if (kingdom == null || state == null) return false;
+
+            TallyPeaceVote(kingdom, state, out float proWar, out float proPeace, out _);
+            if (proWar > proPeace) return true;                    // 主战占多 ⇒ 谈不上"否决众议"
+
+            var ruler = kingdom.RulingClan;
+            bool rulerWantsWar = false;
+            if (ruler != null)
+            {
+                var rf = RoundtableEngine.FactionOf(state, ruler);
+                rulerWantsWar = rf != null && rf.StanceMil > 0;
+            }
+            float rulerInf = Math.Max(1f, ruler?.Influence ?? 1f);
+            float needed = proPeace * PeaceVetoInfluenceRatioThreshold;
+            bool ok = rulerWantsWar && rulerInf >= needed;
+            if (!ok)
+                why = Localizer.Get("peace_veto_gate",
+                    rulerInf.ToString("F0", CultureInfo.InvariantCulture),
+                    needed.ToString("F0", CultureInfo.InvariantCulture));
+            return ok;
         }
 
         /// <summary>

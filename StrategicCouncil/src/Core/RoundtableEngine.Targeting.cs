@@ -47,9 +47,13 @@ namespace CalradiaRoundtable.Core
             // 玩家点名了具体据点：命中的那一处再乘一层专注加成，让兵力真正集中过去；
             // 同类型的其余据点仍保留类型加成——若除点名目标外一律不给分，
             // 点名目标一旦被重兵守死，其余部队将无处可打、战线僵死。
-            if (res.TargetSettlement != null)
+            // ⚠️ **P1-3（2026-10-01 交叉审核）**：点名自 2026-09-28 起已是**多选**
+            // （`ApplyNamedTargets` 写入全部；界面注明"可多选"）——原先此处用单数 `TargetSettlement`
+            // （＝`TargetSettlements.FirstOrDefault()`）⇒ **只有第一座**吃到专注加成，
+            // 界面说"点名三座城"、兵力却只向第一座集中，而账本要求**全部达成**才算完成 ⇒ 战线拖长。
+            if (res.TargetSettlements != null && res.TargetSettlements.Count > 0)
             {
-                return settlement == res.TargetSettlement
+                return res.TargetSettlements.Contains(settlement)
                     ? boost * FocusedTargetMultiplier
                     : (KindMatches(res.Level, settlement, missionType) ? boost : 1f);
             }

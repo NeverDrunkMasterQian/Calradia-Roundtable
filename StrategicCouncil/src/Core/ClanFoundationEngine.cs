@@ -2049,7 +2049,11 @@ namespace CalradiaRoundtable.Core
                 int adults = CountAdults(newClan);
                 var record = new ClanFoundationRecord
                 {
-                    NewClanId = newClanId,
+                    // **P0-3（2026-10-01 交叉审核）**：必须记**实际** StringId，不能记"请求 id"——
+                    // `Clan.CreateClan` 首行即 `FindNextUniqueStringId<Clan>(...)`，**撞号会自动加数字后缀**。
+                    // 记请求 id 的后果：真家族（`..._1`）**不入账** ⇒ 保命补丁 `IsOurs` 判"不是我们的"（真家族
+                    // 失去 28 天兜底）、自救/自愈/观测/分封认领全部作用在**僵尸壳**上，而僵尸壳还永久占 id。
+                    NewClanId = newClan.StringId,
                     SourceClanId = source.StringId ?? "",
                     LeaderHeroId = newClan.Leader?.StringId ?? "",
                     GrantedSettlementId = settlement.StringId ?? "",
@@ -3313,6 +3317,11 @@ namespace CalradiaRoundtable.Core
                 if (newClan.Leader == null)
                 {
                     DestroyClanAction.Apply(newClan);
+                    // **P1-11（2026-10-01 交叉审核）**：`DestroyClanAction` **不会**把非叛军家族移出对象管理器
+                    // （反编译实证：其 `ApplyInternal` 尾部只对 `IsRebelClan` 调 `RemoveClan`）⇒ 空壳仍留在
+                    // `Clan.All` 里**永久占用 id**（也正是 P0-3 撞号的来源）。故此处显式移出。
+                    RemoveFromObjectManager(newClan);
+
                     RoundtableDiagnostics.LogError(
                         $"[立族·回滚] 已销毁空壳家族 {newClan.Name}（Leader == null），未污染 Kingdom.Clans");
                 }
@@ -3329,7 +3338,48 @@ namespace CalradiaRoundtable.Core
                 RoundtableDiagnostics.LogError(
                     $"[立族·回滚] 回滚本身异常（需人工检查）：{ex.GetType().Name}: {ex.Message}");
             }
-        }
+            }
+
+            /// <summary>
+            /// **把家族移出 `CampaignObjectManager`**（**P1-11 · 2026-10-01 交叉审核补**）。
+            ///
+            /// 为什么要反射：`CampaignObjectManager.RemoveClan` 是 **internal**，公开 API 只有
+            /// `DestroyClanAction.Apply`，而它**只对叛军家族**真正 `RemoveClan`（反编译实证：
+            /// `ApplyInternal` 尾部 `if (destroyedClan.IsRebelClan) ... RemoveClan(...)`）——
+            /// 我们回滚掉的空壳因此**永远留在 `Clan.All` 里占 id**（也正是 P0-3 撞号的来源）。
+            ///
+            /// ⚠️ 反射失败**不致命**（最多留壳，与改动前一致）：整段吞异常并留痕。
+            /// ⚠️ 本类第 **1** 处反射（P1-11）；另一处见 `FoundedClanObserverPatch`。
+            /// </summary>
+            private static void RemoveFromObjectManager(Clan clan)
+            {
+            if (clan == null) return;
+            try
+            {
+               var mgr = Campaign.Current?.CampaignObjectManager;
+               if (mgr == null) return;
+
+               var mi = mgr.GetType().GetMethod("RemoveClan",
+                   System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public
+                   | System.Reflection.BindingFlags.NonPublic);
+               if (mi == null)
+               {
+                   RoundtableDiagnostics.LogError(
+                       "[立族·回滚] 未找到 CampaignObjectManager.RemoveClan（游戏版本变化？）⇒ 空壳仍会占 id");
+                   return;
+               }
+
+               mi.Invoke(mgr, new object[] { clan });
+               RoundtableDiagnostics.LogError(
+                   $"[立族·回滚] 已把空壳家族移出对象管理器（不再占用 id）：{clan.StringId}");
+            }
+            catch (Exception ex)
+            {
+               RoundtableDiagnostics.LogError(
+                   $"[立族·回滚] 移出对象管理器失败（已吞，最多留下占 id 的空壳）：{ex.GetType().Name}: {ex.Message}");
+            }
+            }
+
 
         /// <summary>
         /// **回滚时归还封地**（**双轨制 · 2026-09-21 新增**）——地轨下封地是**从主家拆出来的**，

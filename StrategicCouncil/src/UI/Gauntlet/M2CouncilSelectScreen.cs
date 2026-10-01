@@ -133,7 +133,21 @@ namespace CalradiaRoundtable.UI.Gauntlet
 
             var handoff = _pendingHandoff;
             _pendingHandoff = null;
-            handoff?.Invoke();
+            if (handoff == null) return;
+
+            // **P0-2（2026-10-01 交叉审核）**：本方法此前是**整条每帧链上唯一裸奔点**——
+            // 交接回调直接驱动业务（`ResolutionCost` 实算 / `GetOpposingClans` / `ShowLobby`），
+            // 异常会冒泡进 `OnApplicationTick`，**中断该帧后续全部逻辑**（含 `SettingsPersistence.Tick()`）
+            // 且在日志里几乎无痕。与兄弟类 `M2ChoiceScreen.ProcessPendingHandoff` 同规补齐护栏。
+            try
+            {
+                handoff();
+            }
+            catch (Exception ex)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[M2] 决议选择交接回调异常：{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
+            }
         }
 
         // ———— 开 / 关（挂层模式）———

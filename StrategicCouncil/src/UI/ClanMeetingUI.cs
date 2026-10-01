@@ -80,10 +80,19 @@ namespace CalradiaRoundtable.UI
             _waitingForMapScreen = false;
 
             var kingdom = _pending;
-            _showing = true;
             try
             {
+                // **P0-1（2026-10-01 交叉审核）**：被拒（屏已开/已有挂起/无选项）时不置 `_showing`，
+                // 否则本入口在**本次存档内永久打不开**（无回调可复位）。
+                int accepted = M2ChoiceScreen.AcceptedCount;
                 ShowAgenda(kingdom);
+                if (M2ChoiceScreen.AcceptedCount == accepted)
+                {
+                    RoundtableDiagnostics.LogError("[家族会议] 议事单未受理 ⇒ 本次请求丢弃，入口保持可用");
+                    Reset();
+                    return;
+                }
+                _showing = true;
             }
             catch (Exception ex)
             {

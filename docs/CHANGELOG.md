@@ -1876,3 +1876,45 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
 
 ---
 
+## [Unreleased] - 2026-10-01（**交叉审核整改 · 第一批**：P0×3 ＋ P1×11）
+
+> **来源**：用户「**代码审查报告-2026-10-01.md**，之前的测试我已经处理过了，暂时没遇到问题，这是交叉审核的报告，**对着报告开始修吧**」。
+> **报告基线**：`40c73b7`；报告自身口径：P0×3 / P1×13 / P2×24 / P3×34（＋已证伪 15 条）。
+> **本批范围**：**全部 P0 ＋ 11 条 P1**（余者见文末"未闭环"，写明原因）。
+
+**P0（功能永久失效）**
+
+| # | 修法 | 落点 |
+|---|---|---|
+| **P0-1** | 共用自绘屏"**只拒收、无回滚**"：① 新增 `M2ChoiceScreen.AcceptedCount`（被受理的请求计数）；② **六个调用方**（`GovernmentUI` / `FiefExpediteUI` / `FiefCouncilUI` / `ClanMotionUI` / `ClanMeetingUI` / `DefenseRequestUI`）改为"**受理才置 `_showing`**"，被拒即丢弃本次请求（入口保持可用）；③ `DefenseRequestUI` 遭拒时**把该项留在队首**下帧重试；④ 补上**挂层失败**这条同样"无回调"的路径 ⇒ 挂层失败时**回调取消口**（挂下一帧），彻底消除"已受理但永不回调" | `M2ChoiceScreen.cs`、六个 UI |
+| **P0-2** | `M2CouncilSelectScreen.ProcessPendingHandoff`（**整条每帧链唯一裸奔点**）照抄兄弟类补 try/catch ＋ `LogError`（含 StackTrace） | 同左 |
+| **P0-3** | 立族账本改记**实际** `StringId`（`newClan.StringId`）——`Clan.CreateClan` 撞号会自动加后缀，记"请求 id"必产僵尸壳＋真家族失去 28 天保命 | `ClanFoundationEngine.cs` |
+
+**P1（逻辑 / 事务 / 口径）**
+
+| # | 修法 |
+|---|---|
+| **P1-2（半）** | `_firstTickAfterLoad` 复位**移入 `finally`** —— 原先它在 `try` 内收尾，一次异常即 `silent` 恒真 ⇒ 触发链（WarOpened/TargetLost/TargetExpired/Peacetime）全短路 ⇒ MOD"安静地不再议事"。⚠️ **逐国 try/catch 隔离**（同条后半）留待下一批（需整体重排缩进，风险＞收益） |
+| **P1-3** | "专注 ×2"改按**多选**判定（`res.TargetSettlements.Contains`）—— 原先只有第一座吃加成，而账本要求全部达成 ⇒ 战线拖长；注释同步改 |
+| **P1-4** | `EnemySettlementCache` 纳入统一复位（新增 `StateManager.ResetCaches()`，`OnGameStart` 改调它）＋ **据点易主事件即时失效**（`InvalidateEnemySettlementCache`，挂在既有 `OnSettlementOwnerChanged`） |
+| **P1-5** | `StateManager` 内 7 处"吞掉扣费/扣影响力/改封地/属村"的静默 `catch` **全部补 `LogError`**（带家族/据点名＋异常型）；隔离本身保留。**客观证据：`_audit_code` 的 silent-catch 54 → 47** |
+| **P1-7** | 申领改为**用扣费前**影响力判定（`influenceBefore`）—— 原先"先扣后判"会让压线玩家因支付本身落选，而 AI 三处读的是未扣余额（两套口径）；扣费失败同时补留痕 |
+| **P1-8** | 停战复核取消口**不再等同否决**：`CancelLabel` 改「**稍后再议**」、`OnCancel` 改为**不落定、不付代价、问题保留**（下次会议开场再问）＋ 播报 |
+| **P1-9** | 玩家君主与 AI **共用同一门槛**：抽出 `CanVetoPeaceMajority(kingdom, state, out why)`（AI 侧改调它 ⇒ 单一实现），界面侧**门不够即置灰并写明原因** |
+| **P1-10** | Harmony 重试前**先 `UnpatchAll(_harmony.Id)`**再逐个重挂（幂等）—— 原先 `PatchAll()` 部分失败后重挂会把已成功的再挂一遍 ⇒ 效果翻倍（本机 0Harmony 2.4.2 实验实证） |
+| **P1-11（半）** | 回滚销毁空壳后**显式移出对象管理器**（`RemoveFromObjectManager`，反射 `CampaignObjectManager.RemoveClan`；原版只对叛军家族做）⇒ 不再永久占 id。⚠️ `Leader != null` 那条"保留不销毁"分支**刻意不动**（删一个已有族长的家族＝删活人，风险高于收益），留待单独评估 |
+| **P1-12** | 玩家审批路径执行失败即 `Revert`（与 AI 同规）—— 原先失败不撤回 ⇒ **永久死批文**；注释同步改 |
+| **P1-13** | 保命补丁加**显式预算**：① 族内无存活领主 ⇒ 放行；② 多活满 **60 天** ⇒ 放行（交回原版 GC）；日志写"已多活 N 天" |
+
+**产物（本追加）**：`CalradiaRoundtable.dll` **568832** B / SHA256 `41A013501281B7840F7D23F3312BFAEA25028DD742E5C84623AAFADE84994995`（`.pdb` **144576** B）；`-c Release`、**0 警告 0 错误**；已部署（逐位一致）。
+**门禁**：四道**全绿**（deploy [1]/[2] 全 none；keys EN=CNs=49、`Localizer` Zh=En=**698**；save PASS；code dead-private=0 / dead-save=0 / dead-key=0，**silent-catch 54→47**）。
+⚠️ **自查修掉自己的两处编译问题**：`StateManager` **无 `using System`**（先 `Math` 后 `Exception` 连续踩两次 ⇒ 本批显式补上并留注释）；漏写 `RemoveFromObjectManager` 帮手方法。
+
+**未闭环（下一批候选，按报告 §九 批次推进）**
+- **P1-1**（玩家点名目标不进账本 ⇒ 需把"决议落定"收成唯一入口 `CommitResolution`）：**改动跨 `TriggerCouncil` 与 `RoundtableUI.FinalizeResolution` 两处**，属结构性改动，单独一批做更稳；
+- **P1-6**（免费分封失败 ⇒ 僵尸条目）：需接 `ApplyGrantMode` 重试链与 `Expedite` 新分支，同上；
+- **P1-2 后半**（逐国 try/catch 隔离）、**P0-2 后半**（`OnApplicationTick` 顶层兜底）、**P1-11 后半**（`Leader != null` 分支）；
+- **P2×24 / P3×34**（含发布包 DLL 落后两批、包内 10 个前置程序集、旧名/旧版本扫描、门禁覆盖面缺口、35 个死本地化键、4 份变更案归档等）。
+
+---
+

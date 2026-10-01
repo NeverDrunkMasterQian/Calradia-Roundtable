@@ -42,9 +42,24 @@ namespace CalradiaRoundtable.Core
             {
                 // 某个 Patch 目标方法签名与 1.5.2 不匹配 → 记录详情但不崩溃
                 Log($"OnSubModuleLoad 异常（已跳过，不影响游戏启动）：{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
+                // **P1-10（2026-10-01 交叉审核）**：`PatchAll()` 在**首个**失败处抛异常，但**此前已成功的补丁仍在**。
+                // 若直接逐个重挂，已成功的会被再挂一遍 ⇒ **效果翻倍**（本机 0Harmony 2.4.2 实验实证：
+                // `postfixes` 1 → 2 且**不抛异常**），表现为外交/AI 权重被放大成平方。
+                // 故**先按本 MOD 的 harmony id 全量摘除**，再逐个重挂 —— 保证重挂幂等。
+                try
+                {
+                    _harmony.UnpatchAll(_harmony.Id);
+                    Log("已按 harmony id 摘除本轮已挂补丁（避免重挂翻倍），改为逐个重挂");
+                }
+                catch (Exception exUn)
+                {
+                    Log($"UnpatchAll 失败（将直接逐个重挂，存在翻倍风险）：{exUn.Message}");
+                }
+
                 // 尝试逐个 Patch 以定位具体失败的 Patch
                 try { TryPatchIndividually(); }
                 catch (Exception ex2) { Log($"TryPatchIndividually 异常: {ex2.Message}"); }
+
             }
         }
 
@@ -138,7 +153,7 @@ namespace CalradiaRoundtable.Core
                     RoundtableEngine.ClearStates();
                     FiefAuctionEngine.Reset();   // 分封竞标的据点易主快照随战局重建
                     WarMeritTracker.Reset();     // 战功账本同为内存态：读档后由新战斗重建（见其类注释）
-                    StateManager.ResetFatigueCache();   // 国民度的交战计数缓存随战局重建
+                    StateManager.ResetCaches();   // 战局重建：交战计数 ＋ **敌国聚落缓存**（P1-4）
                     starter.AddBehavior(new RoundtableBehavior());
                     starter.AddBehavior(new RoundtableObserver());
 

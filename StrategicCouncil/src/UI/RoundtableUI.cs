@@ -123,12 +123,16 @@ namespace CalradiaRoundtable.UI
                 // ② 若此刻选"继续作战"＝**否决主和的众议**，把**按政体决定**的代价**预告**在选项里
                 //    （玩家君主与 AI 君主同口径，见 `WarObjectiveEngine.DecidePeaceByPlayer`）。
                 string peaceVetoCost = WarObjectiveEngine.DescribePeaceVetoCost(kingdom, state);
+                // **P1-9（2026-10-01 交叉审核）**：玩家君主与 AI **同一门槛**（`CanVetoPeaceMajority`）——
+                // 门不够就把"继续作战"**置灰并说明原因**，不许"先付代价试错"。
+                bool canVeto = WarObjectiveEngine.CanVetoPeaceMajority(kingdom, state, out string vetoWhy);
                 var peaceItems = new List<M2ChoiceItem>
                 {
                     new M2ChoiceItem("peace", Localizer.Get("peace_q_yes"),
                         Localizer.Get("peace_q_yes_hint"), true, null, Localizer.Get("peace_q_yes_detail")),
                     new M2ChoiceItem("war", Localizer.Get("peace_q_no"),
-                        Localizer.Get("peace_q_no_hint"), true, null,
+                        Localizer.Get("peace_q_no_hint"), canVeto,
+                        canVeto ? null : vetoWhy,
                         Localizer.Get("peace_q_no_detail")
                         + (string.IsNullOrEmpty(peaceVetoCost) ? "" : "\n" + peaceVetoCost)),
                 };
@@ -141,11 +145,21 @@ namespace CalradiaRoundtable.UI
                     Items = peaceItems,
                     MultiSelect = false,
                     PrimaryLabel = Localizer.Get("peace_q_confirm"),
-                    CancelLabel = Localizer.Get("peace_q_no"),
+                    // **P1-8（2026-10-01 交叉审核）**：取消/ESC **不再**等同"否决众议"——那是按政体计代价、
+                    // 不可回退的政治动作，而原先取消与"继续作战"**共用同一标签、同一调用** ⇒ 玩家只想退出，
+                    // 却落定了一次否决（且无二次确认）。现改为「**稍后再议**」：不落定、不付代价，
+                    // 问题**保留**（`PendingPeaceEnemyId` 不动），下次会议开场会再问。
+                    CancelLabel = Localizer.Get("peace_q_later"),
                     LogTag = "[停战复核]",
                     OnConfirm = ids => WarObjectiveEngine.DecidePeaceByPlayer(
                         kingdom, state, ids != null && ids.Count > 0 && ids[0] == "peace"),
-                    OnCancel = () => WarObjectiveEngine.DecidePeaceByPlayer(kingdom, state, false),
+                    OnCancel = () =>
+                    {
+                        // **P1-8**：取消＝**稍后再议**（问题保留；不落定、不付代价）
+                        RoundtableDiagnostics.LogError(
+                            $"[战争目标] 玩家（{kingdom?.Name} 君主）把停战复核**留待稍后再议**（不落定、不付代价）");
+                        RoundtableDiagnostics.Notify(Localizer.Get("notify_peace_postponed"));
+                    },
                 });
                 return;
             }

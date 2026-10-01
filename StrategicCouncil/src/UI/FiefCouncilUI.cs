@@ -53,11 +53,19 @@ namespace CalradiaRoundtable.UI
             if (_showing || _pendingKingdom == null) return;
 
             var kingdom = _pendingKingdom;
-            _showing = true;
             try
             {
+                // **P0-1（2026-10-01 交叉审核）**：被拒时不置 `_showing`（否则永久卡死本入口）
+                int accepted = M2ChoiceScreen.AcceptedCount;
                 if (_pendingSettlement == null) ShowSettlementPicker(kingdom);
                 else ShowActionPicker(kingdom, _pendingSettlement);
+                if (M2ChoiceScreen.AcceptedCount == accepted)
+                {
+                    RoundtableDiagnostics.LogError("[分封] 御前会议分城界面未受理 ⇒ 本次请求丢弃，入口保持可用");
+                    Reset();
+                    return;
+                }
+                _showing = true;
             }
             catch (Exception ex)
             {

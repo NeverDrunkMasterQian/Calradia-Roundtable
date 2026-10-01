@@ -51,13 +51,37 @@ namespace CalradiaRoundtable.HarmonyPatches
         private static readonly Dictionary<string, int> _lastLogDay = new Dictionary<string, int>();
 
         /// <summary>返回 false ＝ **不执行原版销毁**（我们立的家族保命）。</summary>
+        /// <summary>**保命预算**：我们立的家族最多被"多活"这么多天，到期即放行原版（见 P1-13 说明）。</summary>
+        private const int RescueBudgetDays = 60;
+
         private static bool Prefix(Clan clan)
         {
             if (!IsOurs(clan)) return true;          // 原版家族 ⇒ 放行原版，行为不变
 
-            LogOnce(clan, "**拦下原版销毁**（独立家族 28 天到期）");
+            // **P1-13（2026-10-01 交叉审核）**：原实现"一律 `return false`"**没有终止条件**——
+            // 它连原体的 `_independentClans.Remove(clan)` 一起跳过 ⇒ 该族若持续"无国无地"就**每天重触发、
+            // 永远不被清理**，与自救死角叠加会产出**永久僵尸家族**（与本类 doc 的断言相反）。
+            // 现改为**显式预算**（两条件任一即放行，交回原版 GC）：
+            //   ① 族内**已无存活领主** ⇒ 无可救；② 已多活满 `RescueBudgetDays` ⇒ 到期待遇结束。
+            var rec = ClanFoundationRegistry.FindByClan(clan.StringId);
+            int age = rec != null ? RoundtableEngine.CurrentDay - rec.FoundedDay : 0;
+            int alive = clan.AliveLords?.Count ?? 0;
+
+            if (alive == 0)
+            {
+                LogOnce(clan, $"**放行原版销毁**（族内已无存活领主，已多活 {age} 天）");
+                return true;
+            }
+            if (age >= RescueBudgetDays)
+            {
+                LogOnce(clan, $"**放行原版销毁**（保命预算 {RescueBudgetDays} 天已到，已多活 {age} 天）");
+                return true;
+            }
+
+            LogOnce(clan, $"**拦下原版销毁**（独立家族 28 天到期；保命第 {age}/{RescueBudgetDays} 天）");
             return false;                            // 保命：不销毁
         }
+
 
         internal static bool IsOurs(Clan clan)
             => clan?.StringId != null && ClanFoundationRegistry.FindByClan(clan.StringId) != null;

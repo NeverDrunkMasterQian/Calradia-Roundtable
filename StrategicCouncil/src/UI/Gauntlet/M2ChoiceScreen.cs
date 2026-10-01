@@ -77,6 +77,18 @@ namespace CalradiaRoundtable.UI.Gauntlet
         /// </summary>
         public static void BeginFrame() => _frame++;
 
+        /// <summary>
+        /// **被受理的请求计数**（**P0-1 · 2026-10-01 交叉审核补**）。
+        ///
+        /// 本屏是**全 MOD 二十多个入口共用**的单例；`Request` 在"屏已开 / 已有挂起请求"时**静默拒收**。
+        /// 调用方若在此前就置了自己的 `_showing = true`，被拒后**不会再有任何回调**来复位它
+        /// ⇒ 该入口在**本次存档内永久打不开**（`DefenseRequestUI` 队列还会因此永不推进）。
+        ///
+        /// 用法：调用方**调用前后比对本计数** —— 没变即"这次请求没交出去"，保持未置位、下帧重试。
+        /// （等价于"让 `Request` 返回 bool"，但不必改六个 `ShowXxx` 的签名。）
+        /// </summary>
+        public static int AcceptedCount { get; private set; }
+
         /// <summary>登记一次选择请求（下一帧落地）。已有界面打开或已有挂起请求时拒绝并留痕。</summary>
         public static void Request(M2ChoiceRequest request)
         {
@@ -99,6 +111,7 @@ namespace CalradiaRoundtable.UI.Gauntlet
             _pendingReq = request;
             _pendingOpen = true;
             _pendingFrame = _frame + 1;   // 同帧登记 → 强制等到下一帧才挂层（见 _pendingFrame 注释）
+            AcceptedCount++;              // **P0-1（2026-10-01 交叉审核）**：受理计数（见属性注释）
             RoundtableDiagnostics.Log(
                 $"{request.LogTag} 选择界面已登记（{request.Items?.Count ?? 0} 项），落地帧 {_pendingFrame}（当前 {_frame}）");
         }
@@ -181,9 +194,15 @@ namespace CalradiaRoundtable.UI.Gauntlet
                 }
                 else
                 {
-                    // 挂层失败（TopScreen 不是地图屏等）：摘干净，让调用方有机会回退原生弹窗
-                    RoundtableDiagnostics.LogError($"{req.LogTag} 选择界面挂层失败");
+                    // 挂层失败（TopScreen 不是地图屏等）：摘干净，并**把"取消"交回调用方**。
+                    // ⚠️ **P0-1（2026-10-01 交叉审核）**：请求此时已算"**已受理**"（`AcceptedCount++`），
+                    //    但屏没开 ⇒ **永远不会有 OnConfirm/OnCancel** ⇒ 调用方若已置 `_showing` 就**永久卡死**
+                    //    （本次存档内该入口再也打不开）。故必须回调取消口，与 ESC 分支同规：
+                    //    挂到**下一帧**执行，避免同帧摘层/开层互踩。
+                    RoundtableDiagnostics.LogError($"{req.LogTag} 选择界面挂层失败（已回调取消口，避免调用方卡住）");
+                    var cancelOnMountFail = req.OnCancel;
                     CloseInternal();
+                    if (cancelOnMountFail != null) _pendingHandoff = cancelOnMountFail;
                 }
             }
             catch (Exception ex)

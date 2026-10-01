@@ -517,6 +517,10 @@ namespace CalradiaRoundtable.Core
         ["notify_peace_war_majority"] = "众议**主战占多**（主战 {0} vs 主和 {1}）⇒ 本届不再议停战，方针照旧。",
         ["notify_peace_vetoed_by_ruler"] = "{0} 君主**否决**了主和的众议（主战 {1} vs 主和 {2}）——继续作战。",
         ["peace_reason_vetoed_majority"] = "否决主和的众议（主战 {0} vs 主和 {1}）",
+        // **2026-10-01 交叉审核修复**：取消≠否决（P1-8）／玩家与 AI 同门槛（P1-9）
+        ["peace_q_later"] = "稍后再议",
+        ["peace_veto_gate"] = "你的家族影响力 {0} 不足以压过主和派（需 ≥ {1}）⇒ 无法否决众议",
+        ["notify_peace_postponed"] = "停战复核已留待**稍后再议**：问题保留，下次会议开场会再问你。",
             ["reason_manual"] = "应召御前会议，",
             ["notify_foreign_council"] = "{0} 召开{1}：{2}{3}。",
             ["foreign_strategy_with_target"] = "决议「{0}」，以{1}为矛头直指 {2}",
@@ -1292,6 +1296,10 @@ namespace CalradiaRoundtable.Core
         ["notify_peace_war_majority"] = "The realm's voice is **pro-war** (war {0} vs peace {1}) - no peace motion this round; policy unchanged.",
         ["notify_peace_vetoed_by_ruler"] = "The ruler of {0} **overrode** the pro-peace majority (war {1} vs peace {2}) - the war continues.",
         ["peace_reason_vetoed_majority"] = "Overrode the pro-peace majority (war {0} vs peace {1})",
+        // **2026-10-01 cross-review fixes**: cancel != veto (P1-8) / same gate for player and AI (P1-9)
+        ["peace_q_later"] = "Decide later",
+        ["peace_veto_gate"] = "Your clan's influence {0} cannot override the pro-peace camp (need >= {1}) - veto unavailable",
+        ["notify_peace_postponed"] = "Peace review postponed: the question stays open and will be asked again at the next council.",
             ["reason_manual"] = "Summoned to the privy council, ",
             ["notify_foreign_council"] = "{0} convenes {1}: {2}{3}.",
             ["foreign_strategy_with_target"] = "resolution \"{0}\", pointing {1} straight at {2}",

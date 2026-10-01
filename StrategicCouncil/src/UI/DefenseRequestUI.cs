@@ -40,8 +40,19 @@ namespace CalradiaRoundtable.UI
             // 第二步优先：上一帧玩家点了"批准"，这一帧让他挑兵源
             if (_pendingReq != null)
             {
-                _showing = true;
-                try { ShowSourcePicker(_pendingKingdom, _pendingState, _pendingReq); }
+                try
+                {
+                    // **P0-1（2026-10-01 交叉审核）**：被拒时不置 `_showing`（否则永久卡死协防 UI）
+                    int accepted = M2ChoiceScreen.AcceptedCount;
+                    ShowSourcePicker(_pendingKingdom, _pendingState, _pendingReq);
+                    if (M2ChoiceScreen.AcceptedCount == accepted)
+                    {
+                        RoundtableDiagnostics.LogError("[协防] 兵源选择界面未受理 ⇒ 本步作废（请重新点\"批准\"）");
+                        FinishPending(_pendingReq);
+                        return;
+                    }
+                    _showing = true;
+                }
                 catch (Exception ex)
                 {
                     RoundtableDiagnostics.LogError($"[协防] 兵源选择异常：{ex.GetType().Name}: {ex.Message}");
@@ -62,10 +73,15 @@ namespace CalradiaRoundtable.UI
             // 已被引擎裁定（威胁解除或 AI 路径）则丢弃
             if (item.Resolved) { _queue.Dequeue(); return; }
 
-            _showing = true;
             try
             {
+                // **P0-1（2026-10-01 交叉审核）**：本屏最重——`_showing` 一旦卡住，
+                // `_queue.Peek()` 永不推进、协防 UI 在本存档内彻底停摆。故"**受理才置位**"；
+                // 未受理则把该项**留在队首**（不 Dequeue），下帧自然重试。
+                int accepted = M2ChoiceScreen.AcceptedCount;
                 ShowMenu(kingdom, state, item);
+                if (M2ChoiceScreen.AcceptedCount == accepted) return;   // 未受理：留队首，下帧重试
+                _showing = true;
             }
             catch (Exception ex)
             {

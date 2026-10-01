@@ -1,4 +1,6 @@
-﻿using System.Collections.Generic;
+﻿using System;                                   // 2026-10-01：本文件原无 System（历史代码全写 System.Math）；
+                                                // 本轮审核修复起用 `Exception`/`Math` 短名，故显式引入
+using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;   // ChangeClanInfluenceAction：动员损耗各家族影响力
@@ -115,10 +117,22 @@ namespace CalradiaRoundtable.Core
                 {
                     if (clan == kingdom.RulingClan) continue; // 统治家族即国家本身，不参与不忠/私兵评估
                     if (clan.Leader == null) continue;
+                    // **P1-5（2026-10-01 交叉审核）**：per-元素隔离保留，但**必须留痕**——
+                    // §二 把"状态改了却静默吞掉"列为反例；且排查时连 clanId 都拿不到。
                     try { UpdateClanLoyalty(kingdom, clan, state, intensity, atWar); }
-                    catch { /* 单家族异常不影响其余家族 */ }
+                    catch (Exception ex)
+                    {
+                        RoundtableDiagnostics.LogError(
+                            $"[不忠] {kingdom.Name} 的 {clan.Name} 结算异常（已隔离，不影响其余家族）："
+                            + $"{ex.GetType().Name}: {ex.Message}");
+                    }
                     try { UpdateClanImpulse(kingdom, clan, state, intensity, atWar, enemy); }
-                    catch { /* 同上 */ }
+                    catch (Exception ex)
+                    {
+                        RoundtableDiagnostics.LogError(
+                            $"[冲动] {kingdom.Name} 的 {clan.Name} 结算异常（已隔离）：{ex.GetType().Name}: {ex.Message}");
+                    }
+
                 }
 
                 ApplyStanceEffects(kingdom, state);
@@ -533,7 +547,13 @@ namespace CalradiaRoundtable.Core
                         sumSecurity += fief.Security;
                         fiefCount++;
                     }
-                    catch { /* 单个封地异常不影响其余封地 */ }
+                    catch (System.Exception ex)
+                    {
+                        // **P1-5（2026-10-01 交叉审核）**：改封地失败**必须留痕**（不可回退的外部状态被吞＝§二 反例）
+                        RoundtableDiagnostics.LogError(
+                            $"[档位] {kingdom.Name} 的「{fief.Name}」档位效果未落（已隔离，不影响其余封地）："
+                            + $"{ex.GetType().Name}: {ex.Message}");
+                    }
                 }
             }
 
@@ -562,8 +582,15 @@ namespace CalradiaRoundtable.Core
                 {
                     int cost = (int)(GoldCostPerDayBase * scale + GoldCostPerTier * scale * clan.Tier);
                     if (cost > 0) leader.ChangeHeroGold(-cost);
-                }
-                catch { /* 单家族扣费失败不影响其余家族 */ }
+                    }
+                    catch (Exception ex)
+                    {
+                    // **P1-5（2026-10-01 交叉审核）**：扣费失败**必须留痕**（原先连一行日志都没有 ⇒ 账面与状态静默不一致）
+                    RoundtableDiagnostics.LogError(
+                        $"[军费] {kingdom.Name} 的 {clan.Name} 扣费未落（已隔离，不影响其余家族）："
+                        + $"{ex.GetType().Name}: {ex.Message}");
+                    }
+
             }
 
             // 政治资本：高动员同时消耗各家族影响力（"影响力损耗强度"控制），
@@ -577,8 +604,15 @@ namespace CalradiaRoundtable.Core
                     {
                         if (clan == null) continue;
                         try { ChangeClanInfluenceAction.Apply(clan, -drain); }
-                        catch { /* 单家族扣影响力失败不影响其余家族 */ }
+                        catch (Exception ex)
+                        {
+                            // **P1-5（2026-10-01 交叉审核）**：扣影响力失败**必须留痕**（§二 反例形态）
+                            RoundtableDiagnostics.LogError(
+                                $"[影响力损耗] {kingdom.Name} 的 {clan.Name} 扣除未落（已隔离）："
+                                + $"{ex.GetType().Name}: {ex.Message}");
+                        }
                     }
+
                 }
             }
         }
@@ -627,8 +661,15 @@ namespace CalradiaRoundtable.Core
                 {
                     village.Hearth = StepToward(village.Hearth, hearthDelta,
                         StanceBalance.HearthFloor, StanceBalance.HearthCap);
-                }
-                catch { /* 单座属村异常不影响其余 */ }
+                    }
+                    catch (Exception ex)
+                    {
+                    // **P1-5（2026-10-01 交叉审核）**：属村户数未落**必须留痕**（§二 反例形态）
+                    RoundtableDiagnostics.LogError(
+                        $"[属村] {village.Name} 户数未落（已隔离，不影响其余属村）："
+                        + $"{ex.GetType().Name}: {ex.Message}");
+                    }
+
             }
         }
 
@@ -736,6 +777,22 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>开局/读档时清空国民度的交战计数缓存，避免上一战局残留导致误判"新开战"。</summary>
         public static void ResetFatigueCache() => WarCountCache.Clear();
+
+        /// <summary>
+        /// **战局重建：清空全部内存缓存**（**P1-4 · 2026-10-01 交叉审核补**）。
+        ///
+        /// 原先只清 `WarCountCache`；而 `EnemySettlementCache`（键＝敌国 StringId，值＝**上一战局的 Settlement 引用**）
+        /// **全仓没有任何清理点** ⇒ ① 同进程**第二局**首次私人行为必命中**陈旧对象**；
+        /// ② 同局内该列表只建一次、敌国据点易主后**不更新** ⇒ "伏击/烧村"可能落在**我们自己的城**上。
+        /// </summary>
+        public static void ResetCaches()
+        {
+            ResetFatigueCache();
+            EnemySettlementCache.Clear();
+        }
+
+        /// <summary>**据点易主 ⇒ 敌国聚落缓存失效**（同上）：缓存值会因易主而过期，事件驱动即时清掉（下帧重建）。</summary>
+        public static void InvalidateEnemySettlementCache() => EnemySettlementCache.Clear();
 
         /// <summary>
         /// 国家精神健康度：三角指数（本我/自我/超我）的加权和，按移动平均平滑过渡，变化显著时广播 OnNationalSpiritChanged。
