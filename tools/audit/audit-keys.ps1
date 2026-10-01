@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 
 $en  = Join-Path $Repo 'ModuleData\Languages\EN\crt_strings.xml'
 $cn  = Join-Path $Repo 'ModuleData\Languages\CNs\crt_strings.xml'
-$loc = Join-Path $Repo 'src\Core\Localizer.cs'
+$loc = @(Get-ChildItem (Join-Path $Repo 'src\Core') -Filter 'Localizer*.cs' | ForEach-Object { $_.FullName })   # Localizer split into partials (2026-10-02): read them all
 $src = Join-Path $Repo 'src'
 
 function Get-XmlIds([string]$f) {
@@ -34,7 +34,7 @@ Write-Output '--- [C] defined in EN xml but NOT referenced (dead) ---'
 Write-Output '--- [D] EN vs CNs key diff ---'
 @(Compare-Object $enIds $cnIds) | ForEach-Object { '  ' + $_.SideIndicator + ' ' + $_.InputObject }
 
-$t = [IO.File]::ReadAllText($loc)
+$t = (@($loc | ForEach-Object { [IO.File]::ReadAllText($_, [Text.Encoding]::UTF8) }) -join [char]10)
 $zhStart = $t.IndexOf('Dictionary<string, string> Zh')
 $enStart = $t.IndexOf('Dictionary<string, string> En')
 $zhKeys = @([regex]::Matches($t.Substring($zhStart, $enStart - $zhStart), '\["([^"]+)"\]\s*=') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)

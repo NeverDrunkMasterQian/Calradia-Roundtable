@@ -2343,3 +2343,21 @@ eturn true ＋ 说明注释。
 **本版内容（对外口径）**：协防请求选「稍后」后**不再次日重复弹出**；定制 NPC 的**性格不再被读档重置**（保留事件带来的变化）；**换局/读档清理上一战局残留**（旧局引用与界面挂起）。内部：`ClanFoundationEngine` 拆 partial、**交叉审核 P0/P1/P2/P3 全部闭环**。
 
 ---
+## [Unreleased] - 2026-10-02（十九）（**顶千行类**：`Localizer` 与 `FiefAuctionEngine` 各拆一刀）
+
+> 来源：评价报告 §五 第 3 件（"顶掉千行类"）。做法沿用 `ClanFoundationEngine.SelfHeal.cs` 先例：**纯搬移**、逻辑与注释一字不改、公共 API 与调用点零改动。
+
+| 类 | 前 → 后 | 新文件 | 说明 |
+|---|---|---|---|
+| `Localizer` | **1602 → 867 行** | `Localizer.En.cs`（754 行） | **英文（En）字典**整体搬出（737 行键值一字未动）；主文件留语言判定/取值逻辑/中文字典。类改 `partial` |
+| `FiefAuctionEngine` | **1817 → 605 行** | `FiefAuctionEngine.Auction.cs`（1236 行） | 切口在 v1.4.0 §4.4 段标记处 ⇒ 实际搬走的是**整个拍卖与角逐段**（`PhaseOf`/`TickAuctionV2`/密封出价/公开揭示/加速/免费分封/封臣请求/荣誉型判定/买断价/桌下交易）；主文件只管**分封流程**（触发/择主/易主/快照） |
+
+**⚠️ 拆 `Localizer` 连带修了门禁的硬依赖**（不同步就会**静默瞎掉**）：`audit-keys.ps1` 与 `audit-code.ps1` 原先硬编码读 `src\Core\Localizer.cs` **单文件**，且死键语料的排除式是 `Localizer\.cs$` —— 拆出 `Localizer.En.cs` 后该式**不匹配**它 ⇒ En 键会被当成"有引用"，**死键判据直接失效**（正是 2026-10-01 修过的同一类错误）。现改为：按 **`Localizer*.cs` 通配**聚合读取 ＋ 排除式改 `[\\/]Localizer[^\\/]*\.cs$`。
+**验证**：拆分前后读数**逐一相同** —— `Localizer Zh=671 En=671`、`dead-key=0`、`orphan=43`（后者说明搬移没制造新的死码）。
+
+**产物**：`CalradiaRoundtable.dll`（本次构建 `-c Release` 0 警告 0 错误）；⚠️ **部署未完成**：游戏当时**正在运行**，模块目录 DLL 被占用 ⇒ 拷贝失败（本机产物已就绪，退出游戏后重跑部署即可）。
+**门禁**：`audit-all` ⇒ `passed=4 failed=0 warned=1(release 设计使然) skipped=1` ⇒ **RESULT: PASS**。
+
+**未闭环**：评价报告 §五 第 4 件（**数值表最小测试种子**，计划做成 `tools/audit/audit-tables.ps1`：档位表覆盖完整性 / 中轴全零 / 跷跷板单调性）；第 5 件（第三方 compat 子模块）**待用户定口径**（牵涉对外发布，不擅自做）。此刻 >900 行的类剩：`ClanFoundationEngine.cs` 3595（已拆两块）、`RoundtableEngine.ClanPolitics.cs` 1629、`DraftGenerator.cs` 1171、`RoundtableEngine.cs` 953。
+
+---

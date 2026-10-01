@@ -141,7 +141,7 @@ Write-Output '--- [F] Localizer keys never referenced by literal (attitude_* whi
 # 2026-10-01（交叉审核报告 §七 缺口 3）：**死键语料必须排除 Localizer.cs 自己**，并覆盖模块 XML/TXT。
 # 旧判据用 `Count-Word`（全仓 .cs 的字面量计数、含 Localizer.cs）——而 Localizer 有 Zh/En **两份**字典
 # ⇒ 每个键至少出现 2 次 ⇒ `-le 1` **结构性永不成立**（实测输出 (none)），35 个真死键全部漏掉。
-$deadCorpus = (($texts.Keys | Where-Object { $_ -notmatch 'Localizer\.cs$' } |
+$deadCorpus = (($texts.Keys | Where-Object { $_ -notmatch '[\\/]Localizer[^\\/]*\.cs$' } |
     ForEach-Object { $texts[$_] }) -join "`n")
 $xmlRoot = Split-Path -Parent $src
 if (Test-Path $xmlRoot) {
@@ -149,10 +149,10 @@ if (Test-Path $xmlRoot) {
         Where-Object { $_.FullName -notmatch '\\bin\\|\\obj\\|\\release\\' } |
         ForEach-Object { $deadCorpus += [System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8) }
 }
-$loc = Join-Path $src 'Core\Localizer.cs'
+$locFiles = @(Get-ChildItem (Join-Path $src 'Core') -Filter 'Localizer*.cs' -ErrorAction SilentlyContinue)   # partial split
 $deadF = 0
-if (Test-Path $loc) {
-    $lines = [System.IO.File]::ReadAllLines($loc, [System.Text.Encoding]::UTF8)
+if ($locFiles.Count -gt 0) {
+    $lines = @($locFiles | ForEach-Object { [System.IO.File]::ReadAllLines($_.FullName, [System.Text.Encoding]::UTF8) })
     $inZh = $false
     foreach ($line in $lines) {
         if ($line -match '^\s*(private|public|internal)?.*Dictionary<string,\s*string>\s+\w*[Zz]h') { $inZh = $true; continue }
