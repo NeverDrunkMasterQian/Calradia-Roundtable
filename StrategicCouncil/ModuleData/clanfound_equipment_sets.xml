@@ -23,7 +23,14 @@
   【内容来源 · 逐条照抄】
     NavalDLC/ModuleData/naval_equipment_sets.xml
       <EquipmentRoster id="npc_companion_equipment_template_nord" culture="Culture.nord">
-    共 12 套：战斗 10 套 + 平民 2 套（equipmentType="Civilian"），槽位与物品 id 一字未改。
+    原版照抄部分：战斗 10 套 + 平民 2 套（equipmentType="Civilian"），槽位与物品 id 一字未改。
+    ⚠️ **2026-10-01 追加 2 套「带弓的战斗套」**（交叉审核 P2-24，本文件**唯一**的主动偏离）：
+    原版诺德 10 套战斗装**全部只有近战单剑**（`Select-String "Bow|Crossbow|Thrown"` 0 命中）⇒
+    `ClanFoundationEngine.PickBattleEquipmentFor` 的「游侠档偏好带远程的套」**整池无命中**，
+    只能静默退回近战套（"弓手统领拿刀"）。新增的 2 套用**基础游戏就有**的物品
+    （`Item.nordic_shortbow` ＋ `Item.piercing_arrows` / `Item.barbed_arrows`，均在 SandBoxCore）⇒
+    **不依赖 DLC 也能拿到弓**；近战备份仍用原版的 `Item.nord_sword_1_t2`（与其余 10 套同源）。
+
     其中**只有 2 件**是 DLC 独有物品：Item.nord_sword_1_t2、Item.nord_casual_tunic；
     其余 11 件（nordic_fur_cap / heavy_nordic_tunic / heavy_nordic_coat / nordic_padded_cloth /
     northern_tunic / northern_fur_cap / northern_padded_cloth / northern_padded_gambeson /
@@ -100,6 +107,27 @@
       <Equipment slot="Item0" id="Item.nord_sword_1_t2" />
       <Equipment slot="Body" id="Item.nord_casual_tunic" />
       <Equipment slot="Gloves" id="Item.leather_gloves" />
+      <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
+    </EquipmentSet>
+    <!-- ===== 带弓的战斗 2 套（**2026-10-01 追加** · P2-24）=====
+         弓与箭都是**基础游戏**（SandBoxCore）物品 ⇒ 不依赖 DLC；近战备份与其余 10 套同源。
+         用途：让 `PickBattleEquipmentFor` 的「游侠档偏好带远程的套」在诺德池里**有命中**。 -->
+    <EquipmentSet>
+      <Equipment slot="Item0" id="Item.nordic_shortbow" />
+      <Equipment slot="Item1" id="Item.piercing_arrows" />
+      <Equipment slot="Item2" id="Item.nord_sword_1_t2" />
+      <Equipment slot="Head" id="Item.nordic_fur_cap" />
+      <Equipment slot="Body" id="Item.northern_padded_cloth" />
+      <Equipment slot="Gloves" id="Item.leather_gloves" />
+      <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
+    </EquipmentSet>
+    <EquipmentSet>
+      <Equipment slot="Item0" id="Item.nordic_shortbow" />
+      <Equipment slot="Item1" id="Item.barbed_arrows" />
+      <Equipment slot="Item2" id="Item.nord_sword_1_t2" />
+      <Equipment slot="Head" id="Item.northern_fur_cap" />
+      <Equipment slot="Body" id="Item.heavy_nordic_tunic" />
+      <Equipment slot="Cape" id="Item.scarf" />
       <Equipment slot="Leg" id="Item.highland_leg_wrappings" />
     </EquipmentSet>
     <!-- ===== 平民 2 套 ===== -->

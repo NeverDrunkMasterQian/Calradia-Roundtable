@@ -2096,3 +2096,30 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
 
 ---
 
+## [Unreleased] - 2026-10-01（九）（**交叉审核整改 · 第九批**：P2-24 诺德带弓套 ＋ 游侠档退化留痕）
+
+**① 定位（前置实证，延续上一批的待办）**
+- 诺德物品就在 **`Modules\NavalDLC`**；`nord_sword_1_t2` 的定义在 **`ModuleData\naval_weapons.xml:516`**。
+  ⚠️ 该 `<Item …>` 元素**跨多行**（`id` 一行、`type` 另一行）⇒ 之前按单行 `<Item id="nord_`、`type="Bow"` 检索**全部零命中**，是这个待办卡住的真正原因。
+
+**② 根因（两侧对齐后完全清楚）**
+- NavalDLC 的 `npc_companion_equipment_template_nord` **战斗 10 套全是近战单剑**（本 MOD 当年是**逐条照抄**）⇒
+  引擎 `PickBattleEquipmentFor` 的「**游侠档偏好带远程的套**」（判据 `HasRangedWeapon`）**整池无命中**；
+- `AssignNpcEquipmentFromCompanionRoster` 的**同文化补池**（`r.EquipmentCulture == culture`）对诺德也**为空** ⇒
+  `preferred.Count == 0` ⇒ 退回整套随机 ⇒ **静默**拿到近战套（"弓手统领拿刀"）。
+
+**③ 修法（两条，均按报告建议）**
+- **a. 给诺德补 2 套「带弓的战斗套」**（`ModuleData/clanfound_equipment_sets.xml`，**本文件唯一的主动偏离**，已在文件头注明缘由与不依赖 DLC 的理由）：
+  弓/箭一律用**基础游戏**（SandBoxCore）物品 `Item.nordic_shortbow` ＋ `Item.piercing_arrows` / `Item.barbed_arrows`
+  ⇒ **没装 DLC 也能拿到弓**；近战备份仍用原版同源的 `Item.nord_sword_1_t2`。⇒ 游侠档的偏好**从此有命中**（治本，不改引擎判据）。
+- **b. 引擎加两条留痕**：㈠ 游侠档「**补池为空**」时记 `LogError`（把"弓手统领拿刀"的完整因果一次说清）；
+  ㈡ `battlePick` **最终仍不含远程武器**时再记一条（取向脱钩**不许静默**）。
+
+**产物（本追加）**：`CalradiaRoundtable.dll` **565760** B / SHA256 `94E0C4C81A7C3F85D99F7DED7DD4657FE9B9985F3798A6FD70F55CA6FB03A5C6`；`-c Release`、**0 警告 0 错误**；已部署（逐位一致）。
+**门禁**：deploy 期望 23／[1][2][3] 全 none；keys `Zh=En=667`；code `dead-key=0`；save **PASS**；release **PASS**（`SAME 94E0C4C8…`，且本轮把 `clanfound_equipment_sets.xml` 一并同步进发布包）。
+**已知偏差（报告要求，写进设计文档）**：perk 已按最终技能补齐（P2-23），**等级/属性仍按壳的 Σ540 反推** ⇒ 比"按 Σ1920 反推"**略低但有界**，属**保守**偏差（`docs/设计-立族NPC加点表.md` 末尾已追加）。
+
+**未闭环（第十批）**：**P3 其余**（陈旧/错位注释一批、`tools/*` 硬编码旧路径、跨战局静态残留、`ClanFoundationEngine` 拆 partial、§十八 F 规范订正）。
+
+---
+

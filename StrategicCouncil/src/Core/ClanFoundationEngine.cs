@@ -3186,9 +3186,23 @@ namespace CalradiaRoundtable.Core
                         .Where(e => e != null && !e.IsEmpty() && HasRangedWeapon(e))
                         .ToList();
                     if (crossCulture.Count > 0) battleSets.AddRange(crossCulture);
+                    else
+                        // **P2-24（2026-10-01 交叉审核）**：补池**空**也必须留痕 —— 这正是"弓手统领拿刀"的
+                        // 完整因果（游侠档 ⇒ 池里没有弓套 ⇒ 同文化补池也为空 ⇒ 静默退回近战套）。
+                        RoundtableDiagnostics.LogError(
+                            $"[立族·成立] {hero.Name}（游侠档）：本文化装备集 `{roster.StringId}` **没有任何带远程的套**，"
+                            + "同文化的全量补池也是空的 ⇒ 只能退回近战套。"
+                            + "修法：给该文化的装备集补 1~2 套带弓/弩的（诺德已于 2026-10-01 补，见 ModuleData/clanfound_equipment_sets.xml）。");
                 }
 
                 var battlePick = PickBattleEquipmentFor(battleSets, role);
+
+                // **P2-24（2026-10-01 交叉审核）**：**游侠档退化必须留痕** —— 选中的战斗套若仍不含远程武器，
+                // 说明候选池里真的没有弓套 ⇒ "编队/技能是弓手取向、装备却近战"的取向脱钩，不许静默发生。
+                if (role == NpcRole.Ranger && battlePick != null && !HasRangedWeapon(battlePick))
+                    RoundtableDiagnostics.LogError(
+                        $"[立族·成立] ⚠️ {hero.Name}（游侠档）最终选中的战斗套{DescribeEquipment(battlePick)}"
+                        + "**不含远程武器**（候选池里没有弓套）⇒ 取向脱钩，见上一条。");
                 var civilianPick = civilianSets.Count > 0
                     ? civilianSets[MBRandom.RandomInt(civilianSets.Count)]
                     : null;

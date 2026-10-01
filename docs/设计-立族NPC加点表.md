@@ -414,3 +414,10 @@ NPC 不训练，"超出学习上限"不影响实际技能值 —— 故不追（
 - 前置条件：先实测一批"Σ1920 旧模板人物"的等级 / 属性分布作为标定基线
 - 何时做：用户提出"面板必须精确"时
 - 记档处：本节 ＋ `CHANGELOG.md` `[Unreleased] - 2026-09-25（二）`
+---
+
+## 已知偏差（**2026-10-01 追加** · 交叉审核 P2-23 / P2-24）
+
+1. **perk 已补齐**：`ApplyComposedSkills` 写完技能后调 `GrantPerksForSkills`，按**最终技能值**授予 perk（技能值 ≥ `RequiredSkillValue`；同层二选一 `AlternativePerk` 只授先满足的一条；跳过 `IsTrash`），并先 `ClearPerks()` 清壳模板残留 ⇒ 不再出现"技能 Σ1920、perk 一条没有"。⚠️ 写入侧走**反射**（`Hero.SetPerkValueInternal` 是 internal）：若日后游戏改掉该 API，退化为**只清 perk、不补 perk**，日志会留痕。
+2. **等级 / 属性仍按壳的 Σ540 反推**（`HeroDeveloper.SetInitialLevelFromSkills()` / `DistributeUnspentFocusPoints()` 都是 internal）⇒ 比"按 Σ1920 反推"**略低但有界**，属**保守**偏差。
+3. **装备取向**：诺德装备集原有 10 套战斗装**全无远程**，已补 2 套带弓套（弓/箭为基础游戏物品，见 `ModuleData/clanfound_equipment_sets.xml` 头部说明）⇒ 游侠档能拿到弓；若某文化池里仍无弓套，引擎会记 `LogError`（不再静默）。
