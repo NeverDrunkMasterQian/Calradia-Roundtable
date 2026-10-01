@@ -39,15 +39,12 @@ namespace CalradiaRoundtable.Models
         public int StartDay { get; set; }
 
         /// <summary>
-        /// 点名的具体用兵目标（村镇 / 城堡 / 城市）。
-        /// null 表示只定了"矛头类型"，具体打哪一处由 AI 按类型自行选取（既有行为）。
-        /// 由玩家在圆桌会议第二阶段指定；议会自行裁定的决议通常不设，以保持 AI 的分散自主性。
-        /// 注意：若玩家点名的据点不属于 TargetKingdom，则以点名据点所属国为准重设 TargetKingdom，
-        /// 避免"决议打 A 国、却宣战 B 国"的矛盾（宣战逻辑读的是 TargetKingdom）。
-        /// </summary>
-        /// <summary>
         /// 玩家点名的**目标列表**（**2026-09-28 由单个扩为多个** · 用户口径"单一多选"）。
         /// 空列表 ⇒ "只定矛头类型，具体打哪由 AI 按类型自选"（既有行为）。
+        /// 注意：若玩家点名的据点不属于 <see cref="TargetKingdom"/>，则以点名据点所属国为准重设它，
+        /// 避免"决议打 A 国、却宣战 B 国"的矛盾（宣战逻辑读的是 TargetKingdom）。
+        /// ⚠️ **2026-10-01 订正（交叉审核 §6.1）**：此处原有**两段相邻 `/// <summary>`**（前一段写"**单个**点名目标"，
+        ///   是旧字段时代的残留）⇒ 后人极易照前一段误判写入路径。现只留本段（列表语义）。
         /// </summary>
         public List<Settlement> TargetSettlements { get; set; } = new List<Settlement>();
 
@@ -68,10 +65,10 @@ namespace CalradiaRoundtable.Models
         /// 早先 <c>RoundtableEngine.IsResolutionTargetLost</c> 曾用"全境无战事一律 false"来粗判，
         /// 结果把**战后正当的重定方针**也一并掐掉了。改以本标记作判据后两者得以兼顾。
         ///
-        /// ⚠️ **刻意不持久化**：`RoundtableSaveState` 是已注册的存档类型，给它加字段可能让读档时
-        /// 字段错位（项目历史上踩过"类型定义不匹配→点'是'即卡死"）。故本标记只存活于运行期：
-        /// 读档后默认 false（视为"备战"），若确为战后退化情形，由既有的**和平期兜底会议**自然重定方针。
-        /// </summary>
+        /// ⚠️ **2026-10-01 订正（交叉审核 §6.1）**：本标记**已随档持久化**（`RoundtableSaveState` 的 `[SaveableProperty(21)]`）——
+        ///   旧注释写的"刻意不持久化、读档后默认 false"**与实现相反**（`RoundtableBehavior` 已就地覆写结论，此文件漏改）。
+        ///   持久化的意义：读档后仍能区分"战时决议"与"和平期备战"，战后正当的重定方针不会因读档被误判成"目标失效"。
+        ///   （旧文担心的"加字段会让读档错位"已被 21 号字段的实际落地证伪：存档按 `SaveableProperty` 序号落盘。）
         public bool TargetWasEnemy { get; set; }
 
         public float PassedScore { get; set; }

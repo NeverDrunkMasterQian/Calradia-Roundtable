@@ -197,18 +197,6 @@ namespace CalradiaRoundtable.Core
             => GetDisloyalty(state, clan) >= DisloyaltyFiefThreshold;
 
         /// <summary>
-        /// 因**立功**而下调不忠（2026-09-16 新增）。
-        ///
-        /// 补的正是这个缺口：此前不忠只有两个下降通道——每日自然恢复 −0.01、被褫夺封地 −3（惩罚），
-        /// **没有任何一条是为"立功"准备的**。于是公式里只剩"国家动员"这类**与个人无关**的量在推高不忠
-        /// （大远征期 全体封臣 +0.05/天，净 +0.04/天，200 天必到 8），玩家连年参战也改不动分数，
-        /// 只能眼看它爬到 8 被抄家。这就是"我全程参战却莫名其妙不忠"的死结——
-        /// 不是判定错了，而是**"参战"这个行为在公式里根本没有位置**。
-        ///
-        /// 与 <c>FiefAuctionEngine.AddDisloyalty</c> 相对：那条记的是**过失**，这条记的是**功劳**；
-        /// 两者都落进 <see cref="ClanObedienceRecord.Violations"/>，事后可追溯分数的来龙去脉。
-        /// </summary>
-        /// <summary>
         /// 记一笔不忠（**全 MOD 唯一公开入口** · 2026-09-30 立）。
         ///
         /// 由来：原先只有 `FiefAuctionEngine` 里一份**私有**实现（按 clanId 建记录 ＋ 写一条违规明细）；
@@ -239,6 +227,18 @@ namespace CalradiaRoundtable.Core
                 $"[离心] {clanId} 不忠 {prev:F1} → {rec.DisloyaltyScore:F1}（{reasonKey}）");
         }
 
+        /// <summary>
+        /// 因**立功**而下调不忠（2026-09-16 新增）。
+        ///
+        /// 补的正是这个缺口：此前不忠只有两个下降通道——每日自然恢复 −0.01、被褫夺封地 −3（惩罚），
+        /// **没有任何一条是为"立功"准备的**。于是公式里只剩"国家动员"这类**与个人无关**的量在推高不忠
+        /// （大远征期 全体封臣 +0.05/天，净 +0.04/天，200 天必到 8），玩家连年参战也改不动分数，
+        /// 只能眼看它爬到 8 被抄家。这就是"我全程参战却莫名其妙不忠"的死结——
+        /// 不是判定错了，而是**"参战"这个行为在公式里根本没有位置**。
+        ///
+        /// 与 <c>FiefAuctionEngine.AddDisloyalty</c> 相对：那条记的是**过失**，这条记的是**功劳**；
+        /// 两者都落进 <see cref="ClanObedienceRecord.Violations"/>，事后可追溯分数的来龙去脉。
+        /// </summary>
         public static void ReduceDisloyalty(KingdomState state, Clan clan, float amount,
             string reasonKey, string settlementName)
         {

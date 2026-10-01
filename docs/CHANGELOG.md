@@ -2123,3 +2123,41 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
 
 ---
 
+## [Unreleased] - 2026-10-01（十）（**交叉审核整改 · 第十批**：P3 注释/规范订正 —— "陈旧注释是最廉价的 bug 源"）
+
+**① §6.1 陈旧/错位注释（3 处）**
+- **`StateManager`**：`ReduceDisloyalty` 的「因**立功**而下调不忠」整段 summary 原先被后插入的 `AddDisloyalty` **顶成了它的文档**
+  （两个相邻 `/// <summary>` 归到同一个方法）⇒ 已**整块搬回** `ReduceDisloyalty` 之上（纯搬移，代码零改动）。
+- **`Models\StrategicResolution.TargetSettlements`**：原有**两段相邻 summary**（前一段写"**单个**点名目标"，是旧字段时代残留）
+  ⇒ 后人极易照前段误判写入路径；现只留列表语义一段，并把"点名据点不属于 TargetKingdom 时以据点所属国为准"的注意点并入。
+- **`Models\StrategicResolution.TargetWasEnemy`**：注释写"⚠️ **刻意不持久化**、读档后默认 false"——**与实现相反**
+  （`RoundtableSaveState` 的 `[SaveableProperty(21)]` 已随档）⇒ 订正为"已随档"，并写明持久化的意义
+  （读档后仍能区分"战时决议"与"和平期备战"）。
+
+**② §6.4 文档卫生（2 处）**
+- **`代码规范.md` §七** 原写"当前 **57 / 57**；`Localizer` 各 **531** 键对等"——**过期数字**（照它核对会得出"丢了 8 / 164 个键"的**错误结论**）
+  ⇒ 改为**"一律以 `_audit_keys.ps1` 实跑输出为准"**，并附 2026-10-01 实跑值（XML **49/49/49**、`Localizer` **667/667**）。
+- **`Localizer.cs` 类注释** 仍写"MCM 面板文字由 MCM 跟随游戏语言、**无法由 MOD 控制**"——**已过期**
+  （`Core/GameTextOverride` 批次 2e 起由旋钮接管，后来者据此可能**误删 `GameTextOverride`**）⇒ 订正为"MCM 条目与标题也已听旋钮"；
+  仍成立的只有"**非 `crt_*` 的游戏原生文案**照旧跟随游戏语言"。
+
+**③ §6.5 规范订正（1 处，报告明确要求"该订正的是规范、不是代码"）**
+- `代码规范.md` §十八 F 原要求 `ChangeState(Active)` 放在**取名/已知悉/装备之前**——与实现**方向相反**。
+  实现刻意放到**最后**（依据：该调用会广播 `OnHeroActivated` ⇒ "**一次广播就是一个成品**"，且仍满足"家族页打开前必已激活"）。
+  ⇒ 已订正规范表述：**只要在"对玩家/其它系统可见"之前完成即可；本项目选择放在装配最后一步以单次广播收口**，
+  并写明"照旧文改回去＝重新引入半成品广播"。
+
+**产物（本追加）**：`CalradiaRoundtable.dll` **565760** B / SHA256 `BB6D1EF97C3915F9BE31723963F7742BAB98BB2BC23D4D51AC587243350B7078`（`.pdb` **145692** B）；`-c Release`、**0 警告 0 错误**（全量重建）；已部署（逐位一致）。
+**门禁**：deploy 期望 23／[1][2][3] 全 none；keys **XML 49/49/49**、`Localizer` **667/667**；code `dead-key=0`；save **PASS**；release **PASS**（`SAME BB6D1EF9…`）。
+
+**未闭环（第十一批 · P3 剩余，逐条列清）**
+1. **§6.3 `ids[0]` 未判空**（`GovernmentUI` / `FiefCouncilUI` / `FiefGrantUI`）——同仓 4 处已判、这 3 处漏判 ⇒ "点了没反应"且无提示；
+2. **§6.3 自绘界面硬编码中文**（`M2CouncilSelectScreen` 的"国家精神/财力"、`PoliticalEcologyUI` 的"【…】/（凝聚…）"）⇒ 切英文后**中英混排**（需补 4 个 `Localizer` 键）；
+3. **§6.3 `M2ChoiceScreen.CloseInternal` 不清 `_pendingOpen`/`_pendingHandoff`**（连按两次 ESC 可能多开一屏，置信度中）；
+4. **§6.3 协防对玩家"每日重问、永不过期"**（"稍后再议"次日必再弹）；
+5. **§6.2 单一数据源**：中性基准 `1f/3f` 仍被重写 4 处（`DraftGenerator`×3、`ResolutionCost`）、`GetHeroTraitProfile` 绕过唯一读口、`IsSettlementMatchingKind` 死分支把大远征映成 `IsTown`；
+6. **§6.5 立族专项**：性格自愈判据会被**玩法改动**触发（每次读档重刷）→ 改幂等标记；`PickSuccessor` 无"必须成年"闸门；`ClanFoundationEngine` **拆 partial**（3,867 行）；
+7. **§6.4 工程卫生**：`tools/*` 硬编码旧路径、源码树更名前残渣 zip、跨战局静态残留、**MCM 键改名（`UiLanguage`→`ModLanguage`）需补一次迁移**（老玩家语言被静默重置是**已发生**的事实）。
+
+---
+
