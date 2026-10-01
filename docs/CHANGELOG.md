@@ -2208,3 +2208,17 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
 §6.5 性格自愈幂等 ＋ `ClanFoundationEngine` 拆 partial、§6.4 `tools/*` 旧路径/残渣 zip/跨战局静态残留/**MCM 改名迁移**。
 
 ---
+## [Unreleased] - 2026-10-01（十三）（P3 尾巴三：大远征死分支订正 ＋ 五特质唯一取数口归口）
+
+- **§6.2 IsSettlementMatchingKind 死分支**：GreatExpedition 原写 eturn settlement.IsTown，与 KindMatches 对该档的 	rue **相悖**
+  （大远征矛头是**整国** ⇒ 据点层面任何据点都匹配）。当前调用点在该档提前返回 ⇒ 这是**不可达的潜在坑**，日后有人在新路径用它
+  会把"整国目标"静默缩成"只认城市"。现订正为 eturn true ＋ 说明注释。
+- **§6.2 五特质唯一取数口**：GetHeroTraitProfile 原先**自己手写五连** GetTraitLevel，与自称"唯一取数口"的 RawTraitLevels 构成**两份实现**。
+  现新增 RawTraitLevels(Hero,…)（真正实现），Clan 版与 GetHeroTraitProfile **都委派**它 ⇒ 只有一个读口（判据一字未改，只并实现）。
+- **产物**：dll **566784** B / `D1FCE717D315A157F536BCFEFEE41EFB56FDD9856E2ACBA976FEE52E3B19C5E0`（pdb **145848** B）；-c Release、**0 警告 0 错误**；五道门禁全绿（deploy 23/全 none、keys Zh=En=671、code dead-key=0、save PASS、release PASS）。
+- **踩坑（留痕）**：脚本化改码"删到第一个 }"的假设**错了两轮**（体内有嵌套 if {}；随后又误删新方法体的关键行与签名续行），三轮才收敛；
+  中途**特意 git checkout -- <file> 回 HEAD 再重做**，未留半成品。⇒ 教训：脚本改 C# 应"按整段已知文本替换"或"按配对括号计数"，**每轮必须 -t:Rebuild 验证，报错先回干净点**。
+- **未闭环（第十四批 · P3 余下）**：协防"每日重问、永不过期"、性格自愈**幂等**、ClanFoundationEngine **拆 partial**、
+  	ools/* 旧路径／源码树更名前残渣 zip／跨战局静态残留／**MCM 改名迁移**。
+
+---

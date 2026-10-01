@@ -990,8 +990,11 @@ namespace CalradiaRoundtable.Core
                 case MobilizationLevel.Harass: return settlement.IsVillage;
                 case MobilizationLevel.Raid: return settlement.IsCastle;
                 case MobilizationLevel.Expedition: return settlement.IsTown;
-                // 大远征矛头是"国家"，但主攻方向仍落到城池：据点层面按城市列出
-                case MobilizationLevel.GreatExpedition: return settlement.IsTown;
+                // **P3 §6.2（2026-10-01 交叉审核）**：大远征的矛头是**整个国家**，据点层面**任何据点都算匹配**
+                // （与 `KindMatches` 对该档返回 `true` 的口径对齐）。原实现写 `IsTown`，与 `KindMatches` **相悖**；
+                // 当前调用点（`:906` 起）在该档会提前返回，故这是一条**不可达的潜在坑**——一旦日后有人
+                // 在新路径上用它，就会把"整国目标"静默缩成"只认城市"。
+                case MobilizationLevel.GreatExpedition: return true;
                 default: return false;
             }
         }

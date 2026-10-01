@@ -98,14 +98,17 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public static TraitProfile GetHeroTraitProfile(Hero hero)
         {
+            // **P3 §6.2（2026-10-01 交叉审核）**：改走 `RawTraitLevels`（**五特质唯一取数口**）——
+            // 原先本方法自己手写五连 `GetTraitLevel`，与 `RawTraitLevels` 构成**两份"读哪五项"**的实现（迟早漂移）。
             if (hero == null) return TraitProfile.Normalize(1f, 1f, 1f, 1f, 1f); // 无英雄视为无偏好
-
+        
+            RawTraitLevels(hero, out int valor, out int calculating, out int honor, out int mercy, out int generosity);
             return TraitProfile.Normalize(
-                NormalizeTraitLevel(hero.GetTraitLevel(DefaultTraits.Valor)),
-                NormalizeTraitLevel(hero.GetTraitLevel(DefaultTraits.Calculating)),
-                NormalizeTraitLevel(hero.GetTraitLevel(DefaultTraits.Honor)),
-                NormalizeTraitLevel(hero.GetTraitLevel(DefaultTraits.Mercy)),
-                NormalizeTraitLevel(hero.GetTraitLevel(DefaultTraits.Generosity)));
+                NormalizeTraitLevel(valor),
+                NormalizeTraitLevel(calculating),
+                NormalizeTraitLevel(honor),
+                NormalizeTraitLevel(mercy),
+                NormalizeTraitLevel(generosity));
         }
 
         /// <summary>
@@ -123,21 +126,29 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         private static void RawTraitLevels(Clan clan, out int valor, out int calculating,
             out int honor, out int mercy, out int generosity)
+            => RawTraitLevels(clan?.Leader, out valor, out calculating, out honor, out mercy, out generosity);
+        
+        /// <summary>
+        /// **按英雄**读五特质原始档位（**唯一取数口** · 2026-10-01 交叉审核 P3 §6.2 补）。
+        ///
+        /// 由来：<see cref="GetHeroTraitProfile"/> 原先自己手写五连 `GetTraitLevel`，与上方的 `Clan` 版
+        /// 构成**两份"读哪五项"**的实现；现统一委派到这里 ⇒ 五特质只有一个读口。
+        /// </summary>
+        private static void RawTraitLevels(Hero hero, out int valor, out int calculating,
+            out int honor, out int mercy, out int generosity)
         {
-            var leader = clan?.Leader;
-            if (leader == null)
+            if (hero == null)
             {
                 valor = calculating = honor = mercy = generosity = 0;
                 return;
             }
-
-            valor = leader.GetTraitLevel(DefaultTraits.Valor);
-            calculating = leader.GetTraitLevel(DefaultTraits.Calculating);
-            honor = leader.GetTraitLevel(DefaultTraits.Honor);
-            mercy = leader.GetTraitLevel(DefaultTraits.Mercy);
-            generosity = leader.GetTraitLevel(DefaultTraits.Generosity);
+        
+            valor = hero.GetTraitLevel(DefaultTraits.Valor);
+            calculating = hero.GetTraitLevel(DefaultTraits.Calculating);
+            honor = hero.GetTraitLevel(DefaultTraits.Honor);
+            mercy = hero.GetTraitLevel(DefaultTraits.Mercy);
+            generosity = hero.GetTraitLevel(DefaultTraits.Generosity);
         }
-
         /// <summary>
         /// 原始档位向量的紧凑文本（**诊断/验收专用**），形如 `2/0/-1/1/0`，
         /// 顺序为 勇武/算计/荣誉/仁慈/慷慨。用于 §7.2「画像唯一数」的按原始向量去重读数
