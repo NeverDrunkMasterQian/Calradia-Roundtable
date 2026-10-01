@@ -2033,3 +2033,33 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
 
 ---
 
+## [Unreleased] - 2026-10-01（七）（**交叉审核整改 · 第七批**：P2-14 / P2-15 ＋ P2-20 · P2-21 复核）
+
+**① P2-15 宿主屏被原版弹掉 ⇒ 战役时间可能永久停在 `Stop`（本批最要紧）**
+- `M2LayerHost` 新增 **`StillAttached`**（`_layer != null && _hostScreen != null && _hostScreen.HasLayer(_layer)`）与 **`ConfirmDetached()`**
+  （**连续两帧**确认才收口，避开"刚 `AddLayer`、枚举尚未反映"的瞬时假阳性）。
+- `M2ChoiceScreen.ProcessPendingHandoff` / `M2CouncilSelectScreen.ProcessPendingHandoff` 每帧核对：
+  `Host.IsOpen && Host.ConfirmDetached()` ⇒ **`LogError` 留痕 ＋ 按取消收口**（`M2ChoiceScreen` 与 ESC 分支同规：摘事件、回调 `OnCancel`、挂到下一帧交接；`M2CouncilSelectScreen` 的 ESC 语义本就是"关屏、什么都不发生"，故直接 `Close()`）。
+- 修的是这条链：宿主屏若被换屏/原生接管而消失，`IsOpen` 仍为 true ⇒ 帧处理与 ESC 轮询**全部提前返回**，
+  而 `Close()` 是**唯一**还原战役时间之处（`RestoreCampaignTime` 只被它调用）⇒ **世界可能再也不推进**。
+
+**② P2-14 `PoliticalEcologyUI` 兜底复位的计时基准不随层级推进**
+- `Request(...)` 与 `ShowPicker(...)`（二级/三级入口，`M2ChoiceScreen.Request` 之前）**都刷新 `_showingSinceMs`**。
+- 原状：只在 `ProcessPending` 写一次 ⇒ 玩家在一级停留超过 `ShownGraceMs`(2s) 后，**每次**进二级都会误判
+  "本次请求没成屏"、把本类状态机**静默复位**并打一条**误导性 `LogError`**（帧序上二级其实不会被丢弃——报告已按帧序纠正初判，真实后果就是这个）。
+
+**③ P2-20 / P2-21 复核结论（本批不改代码）**
+- **P2-20 已不成立**：实测部署模块目录只剩 **5 项**（`bin` / `GUI` / `ModuleData` / `README.txt` / `SubModule.xml`，共 23 文件，`src\` 下 **0** 个）
+  ⇒ 报告点名的"整棵 `src\` ＋ `.csproj` ＋ probe/verify 脚本"**已在本轮前几批清理**。
+  ⚠️ 但**门禁盲区仍在**：`_audit_deploy.ps1` 的"多余文件"检查**只扫 `GUI` / `ModuleData` / `bin` 三个子目录**，
+  对**模块根**的杂项无感 ⇒ 列入下一批（把检查面扩到模块根）。
+- **P2-21 已闭环**：`RoundtableSubModule.OnApplicationTick` 的**顶层兜底**已在 2026-10-01（一批）按 P0-2 后半补上
+  （`try` 块＋注释「每帧入口是最后一道防线」）；报告建议的"写成 §十五 检查项"列入下一批随规范一起回灌。
+
+**产物（本追加）**：`CalradiaRoundtable.dll` **563712** B / SHA256 `A01CB7B35C915026F05C9B3FEDA17E63739009071DE86A9196D914080A3099BF`（`.pdb` 144,996 B）；`-c Release`、**0 警告 0 错误**；已部署（逐位一致）。
+**门禁**：deploy 期望 23／[1][2][3] 全 none；keys `Zh=En=667`；code `dead-key=0`；save **PASS**；release **PASS**（包内 `A01CB7B3…`）。
+
+**未闭环（第八批）**：**P2-23**（定制 NPC 技能写了、**perk 一个都没给**：`ClearSkills/SetSkillValue` 不触发 `PerkHelper`，`ClearPerks()` 也未调）、**P2-24**（诺德装备集 10 套**全无远程武器**，`Select-String "Bow|Crossbow|Thrown"` 0 命中 ⇒「弓手统领」回落必拿近战套且静默；**待定**：游戏内诺德远程物品 id 需实证——`Native`/`SandBoxCore` 的 XML 里**搜不到** `nord_*` 远程 id，得先定位物品所在模块）、**P2-20 门禁扩面**、**P2-21 规范条**；**P3** 其余。
+
+---
+

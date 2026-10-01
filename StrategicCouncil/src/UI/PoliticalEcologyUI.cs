@@ -52,7 +52,13 @@ namespace CalradiaRoundtable.UI
         private const int ShownGraceMs = 2000;
 
         /// <summary>由御前会议议事单调用：登记一次政治生态界面，下一帧挂牌。</summary>
-        public static void Request(Kingdom kingdom) { _pending = kingdom; }
+        // **P2-14（2026-10-01 交叉审核）**：登记时**一并刷新计时基准**。
+        // `_showingSinceMs` 是"兜底复位"（展示态超宽限仍未挂层 ⇒ 复位入口）的计时起点：
+        // 二级/三级界面（`ShowPicker`）**不经过** `ProcessPending` 的写点，若只在那一处写，
+        // 玩家在一级停留超过 `ShownGraceMs` 后再进二级，就会**每次**误判"本次请求没成屏"、
+        // 把本类状态机静默复位并打一条**误导性** `LogError`（帧序上本类 ProcessPending 早于
+        // `M2ChoiceScreen.ProcessPending`，所以二级其实没被丢弃——但日志会骗人，状态机也会乱）。
+        public static void Request(Kingdom kingdom) { _pending = kingdom; _showingSinceMs = Environment.TickCount; }
 
         /// <summary>由 RoundtableSubModule.OnApplicationTick 每帧驱动。</summary>
         public static void ProcessPending()
@@ -513,6 +519,11 @@ namespace CalradiaRoundtable.UI
                 }
                 Reset();
             };
+
+            // **P2-14（2026-10-01 交叉审核）**：进二级/三级时**刷新兜底复位的计时基准** ——
+            // 本方法不经过 `ProcessPending` 的写点，不刷新的话：玩家在一级停留超过 `ShownGraceMs` 后
+            // 每次进二级都会误判"本次请求没成屏"、把状态机静默复位并打一条**误导性** `LogError`。
+            _showingSinceMs = Environment.TickCount;
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {

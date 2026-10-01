@@ -218,6 +218,22 @@ namespace CalradiaRoundtable.UI.Gauntlet
         /// </summary>
         public static void ProcessPendingHandoff()
         {
+            // **P2-15（2026-10-01 交叉审核）**：**宿主脱落检测** —— 若原版把宿主屏弹掉（换屏 / 原生接管），
+            // 本层随之消失，而 `Host.IsOpen` 仍是 true：此后帧处理与 ESC 轮询全部提前返回，
+            // `CloseInternal()`（**唯一**还原战役时间之处）**永远不会被走到** ⇒ 战役时间可能**永久停在 `Stop`**。
+            // 这里每帧核对一次（连续两帧确认才收口，避开刚挂层时的瞬时假阳性），按"取消"处理。
+            if (Host.IsOpen && Host.ConfirmDetached())
+            {
+                RoundtableDiagnostics.LogError(
+                    $"{_req?.LogTag} 宿主屏已脱落（层不在宿主上）⇒ 按取消收口，并还原战役时间");
+                var detachedReq = _req;
+                if (detachedReq != null) DetachEvents();
+                var detachedCancel = detachedReq?.OnCancel;
+                CloseInternal();
+                if (detachedCancel != null) _pendingHandoff = detachedCancel;
+                return;
+            }
+
             if (Host.PollEscape())
             {
                 RoundtableDiagnostics.Log($"{_req?.LogTag} ESC 关闭（等同取消）");

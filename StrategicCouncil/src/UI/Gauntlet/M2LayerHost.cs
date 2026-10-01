@@ -181,6 +181,30 @@ namespace CalradiaRoundtable.UI.Gauntlet
             _savedTimeControl = null;
         }
 
+        /// <summary>**P2-15**：宿主脱落观察计数（**连续两帧确认**才收口，避开"刚 AddLayer、枚举尚未反映"的瞬时假阳性）。</summary>
+        private int _detachedStrikes;
+
+        /// <summary>
+        /// **宿主屏是否仍挂着我方层**（**P2-15 / 2026-10-01 交叉审核**）。
+        ///
+        /// `IsOpen` 只是"本层认为自己是开的"；若原版流程把**宿主屏**弹掉（换屏 / 原生接管），
+        /// 层会随之消失而 `IsOpen` 仍为 true ⇒ 帧处理与 ESC 轮询都提前返回、`Close()`（**唯一**还原
+        /// 战役时间之处）永远走不到 ⇒ **战役时间可能被永久钉在 `Stop`**（世界不再推进）。
+        /// </summary>
+        public bool StillAttached
+            => _layer != null && _hostScreen != null && _hostScreen.HasLayer(_layer);
+
+        /// <summary>
+        /// 连续两帧确认"宿主已脱落"才返回 true（供每帧交接处调用；调用方据此按取消收口）。
+        /// 见 <see cref="StillAttached"/> 的说明。
+        /// </summary>
+        public bool ConfirmDetached()
+        {
+            if (StillAttached) { _detachedStrikes = 0; return false; }
+            _detachedStrikes++;
+            return _detachedStrikes >= 2;
+        }
+
         /// <summary>摘层（幂等：未开时调用无副作用）。</summary>
         public void Close()
         {

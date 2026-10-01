@@ -124,6 +124,17 @@ namespace CalradiaRoundtable.UI.Gauntlet
         /// </summary>
         public static void ProcessPendingHandoff()
         {
+            // **P2-15（2026-10-01 交叉审核）**：**宿主脱落检测**（与兄弟类 `M2ChoiceScreen` 同规）——
+            // 宿主屏被原版弹掉时 `Host.IsOpen` 仍为 true，`Close()`（**唯一**还原战役时间之处）就走不到 ⇒
+            // 战役时间可能**永久停在 `Stop`**。本屏 ESC 语义是"关屏、什么都不发生" ⇒ 直接关屏即可。
+            if (Host.IsOpen && Host.ConfirmDetached())
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[M2] 宿主屏已脱落（层不在宿主上）⇒ 关屏并还原战役时间");
+                Close();
+                return;
+            }
+
             if (Host.IsOpen && TaleWorlds.InputSystem.Input.IsKeyPressed(TaleWorlds.InputSystem.InputKey.Escape))
             {
                 RoundtableDiagnostics.Log("[M2] ESC 关闭（未做任何决定）");
