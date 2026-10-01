@@ -2326,3 +2326,20 @@ eturn true ＋ 说明注释。
 把 `ClanFoundationEngine` 其余 6 块职责（AI 提议判据／动议受理裁决／`Found` 装配＋回滚／定制 NPC 全套／家族旗／初始关系）**也**拆出去。
 
 ---
+## [v1.2.4] - 2026-10-02（**工坊定版发版**）
+
+> **发布元数据**：`tools\WorkshopUpdate.xml`（创意工坊 Item `3800890935`，ManifestID `4231650995733128549`）与 `release-notes\steam_20261002.md` 同版更新。
+
+| 项 | 值 |
+|---|---|
+| 对外版本 | **v1.2.4**（`SubModule.xml` 的 `<Version>` **仍为 `v1.2.0.0`，刻意不动**——存档兼容开关） |
+| 上传源 | `release\CalradiaRoundtable\`（**干净构建**：本机 `_local_*.cs` 已在构建前移出） |
+| 干净构建 DLL | **568,832** B / SHA256 `0197DAA2F60E6D87…` |
+| 本机自用 DLL | 570,880 B（含本机 RTS 布阵加固，**不进包**，已部署游戏） |
+| 发布包 | `release\CalradiaRoundtable_v1.2.4.0_20261002.zip`（352,869 B / 13 条目 / 顶层 `CalradiaRoundtable\`） |
+| 上传 | `TaleWorlds.MountAndBlade.SteamWorkshop.exe tools\WorkshopUpdate.xml` ⇒ 客户端日志 `Upload finished … : OK` |
+| 只改 | `ItemDescription` 两条首行（中英各升 `v1.2.4`）＋ `ChangeNotes`；`Visibility`／`Image` 仍刻意不写（沿用线上） |
+
+**本版内容（对外口径）**：协防请求选「稍后」后**不再次日重复弹出**；定制 NPC 的**性格不再被读档重置**（保留事件带来的变化）；**换局/读档清理上一战局残留**（旧局引用与界面挂起）。内部：`ClanFoundationEngine` 拆 partial、**交叉审核 P0/P1/P2/P3 全部闭环**。
+
+---

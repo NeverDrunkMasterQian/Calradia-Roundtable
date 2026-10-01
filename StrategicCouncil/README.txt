@@ -1,5 +1,5 @@
 ============================================
- 卡拉迪亚圆桌会议 (Calradia Roundtable)  v1.2.3
+ 卡拉迪亚圆桌会议 (Calradia Roundtable)  v1.2.4
 ============================================
 
 一、这是什么
@@ -49,11 +49,14 @@
    - 封臣不忠值、私人行为（烧村 / 伏击 / 私盟）、国家精神健康度
      每日更新，并向其他 MOD 广播事件（叛国预警等）。
 
-6. 本版新增（v1.2.3 · 2026-10-01）
+6. 本版新增（v1.2.4 · 2026-10-02）
+   稳健性小修：协防请求选「稍后」后不再次日重复弹出；定制 NPC 的性格不再被读档重置（保留事件带来的变化）；
+   换局/读档时清理上一战局残留的引用与界面挂起。
+7. 上一版新增（v1.2.3 · 2026-10-01）
    本次为修复与稳健性整批：停战复核改为目标达成当刻触发；封臣可在停战复核上游说主和／主战（决议权仍在君主）；
    诺德随从补带弓装备、定制 NPC 补齐 perk；并修复战役时间可能被钉在暂停、空选无响应、设置语言回到默认等问题。
 
-7. 上一版新增（v1.2.2 · 2026-09-24）
+8. 上一版新增（v1.2.2 · 2026-09-24）
    - 档位跷跷板：六个动员档位由"代价递增表"改为「一根平衡木」，以【骚扰】为中轴——
      建设 / 防御 会「提升」城镇繁荣、忠诚、治安、民兵与属村户数（建设：每日每块封地
      繁荣 +6、忠诚与治安 +0.5、民兵 +2、属村户数 +3）；骚扰档各项归零，
@@ -117,14 +120,14 @@
     政体 / 私盟 / 派系会随存档保存（读档不清零，否则长期战争的代价可被反复读档洗掉）；
     进行中的竞标、战线偏好等运行期状态不保存。
     代价：MOD 停用后存档里这部分数据无法再反序列化，需彻底拔模时请趁仍启用另存一份干净存档。
-  - 本版为正式 v1.2.3。存档兼容：目前 mod 各版本存档不兼容，
+  - 本版为正式 v1.2.4。存档兼容：目前 mod 各版本存档不兼容，
     如果需要使用 MOD 建议提前预留纯净存档。
   - 日志文件（如需排查）：
     Modules\CalradiaRoundtable\bin\Win64_Shipping_Client\council_debug.log
     （需在 MCM 中开启"详细日志"；council_observe.log 始终输出）
 
 ============================================
- English  |  Calradia Roundtable  v1.2.3
+ English  |  Calradia Roundtable  v1.2.4
 ============================================
 
 1. WHAT IS THIS
@@ -200,11 +203,14 @@ strategic course of the whole continent becomes traceable.
      pacts) and national mental health update daily, and are broadcast as
      events to other mods (e.g. treason warnings).
 
-6. NEW IN THIS VERSION (v1.2.3 - 2026-10-01)
+6. NEW IN THIS VERSION (v1.2.4 - 2026-10-02)
+   Robustness fixes: a deferred defense request no longer pops up again the next day; custom NPC traits are no
+   longer re-rolled on every load (event-driven changes are kept); stale per-campaign references are cleared on a new session.
+7. PREVIOUS VERSION (v1.2.3 - 2026-10-01)
    Fixes & robustness batch: the peace review now fires the moment objectives are met; vassals may lobby for peace or war (the ruler still decides);
    Nordic companions receive bow loadouts and custom NPCs receive perks; fixed a stuck campaign pause, unresponsive empty selection and settings language reset.
 
-7. PREVIOUS VERSION (v1.2.2 - 2026-09-24)
+8. PREVIOUS VERSION (v1.2.2 - 2026-09-24)
    - Stance seesaw: the six mobilisation tiers are no longer a plain "rising
      cost" table but a balance beam with Harass at its centre. Build / Defend now
      RAISE town prosperity, loyalty, security, militia and village hearths
