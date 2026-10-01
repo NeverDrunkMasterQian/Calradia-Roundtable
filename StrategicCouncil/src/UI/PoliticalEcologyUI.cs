@@ -173,9 +173,10 @@ namespace CalradiaRoundtable.UI
                 //   行标题带**自然聚类标签**（拍板 7：不显式命名三派，如"集权·主战·功绩"），
                 //   副行带**纪律档位与凝聚力/从属度**——这正是"派系存在感差"的显示侧补丁：
                 //   玩家一眼能看出"朝中有哪几派、各自主张什么、内部齐不齐"。
-                string stanceTitle = "【" + RoundtableEngine.FactionStanceLabel(f) + "】";
-                string stanceHint = " · " + RoundtableEngine.DisciplineName(f.Cohesion)
-                                    + $"（凝聚 {f.Cohesion}／从属 {f.Adherence}）";
+                // **P3 §6.3（2026-10-01）**：改走 `Localizer`（原先硬编码中文 ⇒ 切英文后**中英混排**）
+                string stanceTitle = Localizer.Get("politics_stance_title", RoundtableEngine.FactionStanceLabel(f));
+                string stanceHint = Localizer.Get("politics_stance_hint",
+                    RoundtableEngine.DisciplineName(f.Cohesion), f.Cohesion, f.Adherence);
 
                 items.Add(new M2ChoiceItem(
                     "faction_" + f.LeaderClanId,

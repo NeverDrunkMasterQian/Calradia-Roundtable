@@ -645,6 +645,11 @@ namespace CalradiaRoundtable.Core
         // **2026-10-01**：协防的**两个方向**补上流水键（P2-2 —— 原先只改数值、不写来由）
         ["violation_defense_denied"] = "协防请援被驳回：「{0}」",
         ["violation_merit_reinforce"] = "驰援「{0}」，忠勤抵过",
+        // **2026-10-01**：自绘界面去硬编码中文（P3 §6.3）——补 4 键
+        ["politics_stance_title"] = "【{0}】",
+        ["politics_stance_hint"] = " · {0}（凝聚 {1}／从属 {2}）",
+        ["m2_head_spirit"] = "国家精神 {0}",
+        ["m2_head_wealth"] = "财力：影响力 {0} / 第纳尔 {1}",
             // 品牌名：MOD 自绘内容的署名（Harmony 补丁说明行经 RoundtableConstants.ModName 转发）。
             // 注意：MCM 面板标题**不**走这里——它走游戏本地化键 crt_panel_title（见 RoundtableSettings）。
             ["mod_name"] = "卡拉迪亚圆桌会议",
@@ -1386,6 +1391,11 @@ namespace CalradiaRoundtable.Core
         // **2026-10-01**: ledger keys for both directions of a defense request (P2-2)
         ["violation_defense_denied"] = "Rejected a defense request for \"{0}\"",
         ["violation_merit_reinforce"] = "Reinforced \"{0}\" upon request",
+        // **2026-10-01**: de-hardcode the self-drawn UI (P3 6.3) - 4 keys
+        ["politics_stance_title"] = "[{0}]",
+        ["politics_stance_hint"] = " · {0} (cohesion {1} / adherence {2})",
+        ["m2_head_spirit"] = "National spirit {0}",
+        ["m2_head_wealth"] = "Treasury: influence {0} / denars {1}",
             // Mod brand name: the mod's own self-attribution (Harmony patch explanation lines forward it
             // through RoundtableConstants.ModName). The MCM panel title does NOT use this - see the
             // game localization key crt_panel_title in RoundtableSettings.

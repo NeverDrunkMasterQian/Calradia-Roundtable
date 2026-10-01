@@ -186,8 +186,9 @@ namespace CalradiaRoundtable.UI.Gauntlet
             _viewModel.SetTopIndices(
                 Norm01(_state.IdIndex / 100f), Norm01(_state.EgoIndex / 100f), Norm01(_state.SuperEgoIndex / 100f),
                 $"{_state.IdIndex:F0}", $"{_state.EgoIndex:F0}", $"{_state.SuperEgoIndex:F0}",
-                $"国家精神 {_state.NationalSpirit:F0}",
-                $"财力：影响力 {_playerClan.Influence:F0} / 第纳尔 {_playerClan.Leader?.Gold ?? _playerClan.Gold}");
+                // **P3 §6.3（2026-10-01）**：改走 `Localizer`（原先硬编码中文 ⇒ 切英文后**中英混排**）
+                Localizer.Get("m2_head_spirit", $"{_state.NationalSpirit:F0}"),
+                Localizer.Get("m2_head_wealth", $"{_playerClan.Influence:F0}", $"{_playerClan.Leader?.Gold ?? _playerClan.Gold}"));
             for (int i = 0; i < _cards.Count; i++)
             {
                 var card = _cards[i];

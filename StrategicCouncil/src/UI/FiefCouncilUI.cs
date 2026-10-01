@@ -203,6 +203,7 @@ namespace CalradiaRoundtable.UI
                 LogTag = "[分封]",
                 OnConfirm = ids =>
                 {
+                    if (ids == null || ids.Count == 0) { Reset(); return; }   // P3 §6.3：补判空（空选 NRE 被 catch 吞掉=点了没反应）
                     try { Apply(kingdom, state, settlement, ids[0]); }
                     catch (Exception ex)
                     {

@@ -36,8 +36,8 @@ namespace CalradiaRoundtable.Core
         {
             if (clan?.Heroes == null) return null;
             return clan.Heroes
-                .Where(h => h != null && h.IsAlive && h.Clan == clan && !taken.Contains(h))
-                .OrderByDescending(h => h.IsChild ? 0 : 1)          // 成年优先
+                .Where(h => h != null && h.IsAlive && h.Clan == clan && !taken.Contains(h) && !h.IsChild)   // P3 §6.5：**必须成年**
+                .OrderByDescending(h => h.IsChild ? 0 : 1)          // 等级降序（成年闸门已在上面 Where 内）
                 .ThenByDescending(h => h.Level)
                 .FirstOrDefault();
         }

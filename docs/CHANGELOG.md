@@ -2181,3 +2181,30 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
 **未闭环（第十二批 · P3 余下）**：§6.3 自绘界面**硬编码中文**（中英混排）、§6.3 协防"**每日重问、永不过期**"、FiefCouncilUI:205 与 RoundtableUI:744 两处同类判空、§6.2 GetHeroTraitProfile 绕读口 ＋ IsSettlementMatchingKind 死分支、§6.5 性格自愈幂等 ＋ PickSuccessor 成年闸门 ＋ ClanFoundationEngine 拆 partial、§6.4 	ools/* 旧路径/残渣 zip/跨战局静态残留/**MCM 改名迁移**。
 
 ---
+
+## [Unreleased] - 2026-10-01（十二）（**交叉审核整改 · 第十二批**：P3 尾巴第二批 —— 去硬编码中文/判空/成年闸门）
+
+**① §6.3 自绘界面**去硬编码中文**（3 处，补 4 键）**
+- `PoliticalEcologyUI`：立场标签行（外层拼"【…】"）与副行（拼" · 纪律（凝聚 x／从属 y）"）原先**在 C# 里写死中文**
+  ⇒ 切英文后**中英混排**（`FactionStanceLabel`/`DisciplineName` 内部走 `Localizer`，外层却写死）。现改走 `Localizer.Get("politics_stance_title"/"politics_stance_hint", …)`。
+- `M2CouncilSelectScreen`：会议头两行（国家精神 / 财力）⇒ 改走 `Localizer.Get("m2_head_spirit"/"m2_head_wealth", …)`。
+- `Localizer` 补 **4 键 × Zh/En** ⇒ **667 → 671**（`_audit_keys` 复核 `Zh=En=671`；`_audit_code` 复核 `dead-key=0` ⇒ 新键**都被引用**）。
+
+**② §6.3 `ids[0]` 再补两处判空**：`FiefCouncilUI:206`（御前会议处置）、`RoundtableUI:744`（大远征点名目标）
+⇒ 空选 NRE 被 `catch` 吞掉 = "点了没反应"；两处按同仓写法补 `if (ids == null || ids.Count == 0) { … return; }`。
+
+**③ §6.5 `PickSuccessor` 加**成年闸门**：原 `OrderByDescending(h => h.IsChild ? 0 : 1)` 只是**排序偏好**
+⇒ 族内只有孩子时仍立**未成年族长**；而原版多处按"成年领主"取人（封地处置、`Clan.GetHeirApparents`）
+⇒ 表现近似"残壳"。现改 `Where(… && !h.IsChild)`：**无成年人返回 null**；两个调用点**都已处理 null**（`:76` 判空跳过、`:147` 记 `stuck++` 并留痕）。
+
+**产物（本追加）**：`CalradiaRoundtable.dll` **566784** B / SHA256 `21665E76C2868A36EAAB84B0E86E23B7C436A517C5D48E716F7CB30F6F9DFBAB`（`.pdb` **145796** B）；`-c Release`、**0 警告 0 错误**（全量重建）；已部署（逐位一致）。
+**门禁**：deploy 期望 23／[1][2][3] 全 none；keys `Zh=En=671`；code `dead-key=0`；save **PASS**；release **PASS**（`SAME 21665E76…`）。
+
+**本批踩坑（留痕）**：脚本里"**函数返回 `List[string]`**"的写法被 PowerShell **枚举成定长数组** ⇒ `RemoveAt`/`Insert` 静默失败，
+而我的 ✓ 日志照打、**编译也照样过**（因为代码根本没改）。⇒ 教训：**脚本化改码之后必须"按内容复检"**（本批复检才发现 5 处未落地并重做）。
+另：本批提交命令首次写成双引号字符串、内含全角引号 ⇒ PowerShell 词法解析失败、**整段脚本未执行**（改用单引号 here-string ＋ 占位符替换后成功）。
+
+**未闭环（第十三批 · P3 余下）**：§6.3 协防"**每日重问、永不过期**"、§6.2 `GetHeroTraitProfile` 绕唯一读口 ＋ `IsSettlementMatchingKind` 死分支、
+§6.5 性格自愈幂等 ＋ `ClanFoundationEngine` 拆 partial、§6.4 `tools/*` 旧路径/残渣 zip/跨战局静态残留/**MCM 改名迁移**。
+
+---

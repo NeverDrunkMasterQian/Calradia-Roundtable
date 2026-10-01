@@ -741,6 +741,7 @@ namespace CalradiaRoundtable.UI
                 LogTag = "[提案目标]",
                 OnConfirm = ids =>
                 {
+                    if (ids == null || ids.Count == 0) { RoundtableDiagnostics.LogError("[提案目标] 回调空选（已忽略，不改变状态）"); return; }   // P3 §6.3：补判空
                     var target = Kingdom.All.FirstOrDefault(x => x.StringId == ids[0]);
                     FinalizeResolution(kingdom, state, playerClan, MobilizationLevel.GreatExpedition,
                         null, isRuler, influenceCost, goldCost, target);
