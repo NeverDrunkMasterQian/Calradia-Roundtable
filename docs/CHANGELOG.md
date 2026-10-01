@@ -1996,3 +1996,23 @@ bool ok = proposer && (viaLord || viaOwnFamily);                               /
 
 ---
 
+## [Unreleased] - 2026-10-01（五）（**交叉审核整改 · 第五批**：P2-2 / P2-4 / P2-5 / P2-17）
+
+**① P2-2 不忠值两处直写 ⇒ 收进唯一公开入口**
+- **`GovernmentUI` 的改革震荡**：原**手工建记录 ＋ 直写 `DisloyaltyScore`**（与统一入口逐字重复）⇒ 改走 `StateManager.AddDisloyalty`；**从此有留痕**（`[离心] … 不忠 x → y（violation_reform）`）——改革是全王国**最重**的一次震荡，原先恰恰**没有记录**。
+- **`DefenseRequestEngine.AdjustDisloyalty`**：原只改数值、**不写流水** ⇒ 两个方向分别改走 `AddDisloyalty`（驳回：`violation_defense_denied`）与 `ReduceDisloyalty`（驰援：`violation_merit_reinforce`），并把**据点名透传**进流水（两个调用点补传 `settlement`）。
+- 新增 **2 键 × Zh/En**（`violation_defense_denied` / `violation_merit_reinforce`）⇒ `Localizer` **665 → 667**（`_audit_keys` 复核 `Zh=En=667` ✓）。
+
+**② P2-4 决策线补放大口径**：`DraftGenerator` 的族性 ±1（勇武 +1／算计 −1）原用**裸画像**与中性线比较，而决策线**其余 10 处**一律 `.Spread(DecisionSpreadFactor)` ⇒ 补上（否则**微小偏离**即触发，"族性过敏化"、同档家族点数差异过频）。
+
+**③ P2-5 `TriggerCouncil` 同日去重**：自动入口有**两条互不相干**的链（每日战况链 / 战争目标链），同日先后命中会**连开两届**，后一届把前届刚定的决议**悄悄顶掉** ⇒ 加同日去重 ＋ **三条刻意例外**：`Reload`（读档静默补齐，去重会让它永远补不上）、`Manual`（玩家主动召集——点了没反应就是"坏掉了"）、**`ObjectiveReached`**（停战复核：宁可多开一届，**绝不吞掉**，2026-09-30 刚因它没开会）。被跳过的自动原因**留痕**，且它已写好的状态（`PendingPeaceEnemyId`／`PreferredTargetIds`）**保持不动**。
+
+**④ P2-17 设置持久化**：① `Save` 改**原子替换**（写 `.tmp` → `File.Replace`；目标不存在则 `Move`）——原先直写目标文件，**写一半被强杀即截断**，`ReadInto` 只读到前几项、其余静默回默认值（玩家体感＝"设置自己变回去了"）；② `Tick` **降频**（原**每帧**反射建字典比对 ⇒ 每 60 帧≈1 秒一次）。
+
+**产物（本追加）**：`CalradiaRoundtable.dll` **562688** B / SHA256 `8303629EE60D4CD4AAA787C8A3A79A6EAD7F6FB29EB300F9BD6CD895BE84C2F5`（`.pdb` **144844** B）；`-c Release`、**0 警告 0 错误**；已部署（逐位一致）。
+**门禁**：deploy 期望 23／[1][2][3] 全 none；keys `Zh=En=667`；code `dead-key=0`；save **PASS**；release **PASS**（包内 `8303629E…` ＝ 仓库产物 —— 首跑仍照例先报 `staleDll=1`，刷新后转绿）。
+
+**未闭环（第六批）**：**P2-14/15**（`PoliticalEcologyUI` 计时基准／宿主屏脱落检测）、**P2-3**（战功回落两份实现）、**P2-7**（探针加开关）、**P2-8**（协防零驰援仍给忠诚）、**P2-18**（`GameTextOverride` 永久闩锁）、**P2-22**（编队兜底告警）、**P2-23**（perk 缺失）、**P2-24**（诺德远程武器）；**P3** 其余（源码树更名前残渣 zip、`tools/*` 硬编码旧路径、跨战局静态残留、`Localizer` 类注释、`ClanFoundationEngine` 拆 partial、§十八 F 规范订正）。
+
+---
+

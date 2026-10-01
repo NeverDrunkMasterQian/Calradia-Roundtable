@@ -558,6 +558,36 @@ namespace CalradiaRoundtable.Core
             Kingdom kingdom, RoundtableReason reason, bool showUi = true, bool notify = true)
         {
             var state = GetOrCreateState(kingdom);
+
+            // ══════════════════════════════════════════════════════════════════
+            //  **同日去重（P2-5 · 2026-10-01 交叉审核）**：同一天内，同一王国**至多开一届**会议。
+            //
+            //  来由：自动入口有**两条互相独立**的链——每日战况链（`RoundtableBehavior`：WarOpened /
+            //  TargetLost / Peacetime / 到期复核）与战争目标链（`WarObjectiveEngine` → 停战复核）。
+            //  两条在同一格里先后命中，就会**同一天连开两届**：后一届把前届刚定下的决议悄悄顶掉
+            //  （日志里表现为同一天两条 `[圆桌会议]`，而前一条决议从未生效）。
+            //
+            //  三条**刻意例外**（都不去重，理由各自独立）：
+            //   · `Reload` —— 读档/开局首帧的**静默补齐**，只重算状态、不弹窗不播报（去重会让它永远补不上）；
+            //   · `Manual` —— 玩家**主动**召集的御前会议（点了没反应是"坏掉了"的体感；宁多开、勿拒开）；
+            //   · `ObjectiveReached` —— **停战复核**：本 MOD 最要紧的一次集体决策（2026-09-30 用户实机
+            //     报过"停战以后没开御前会议"）⇒ 宁可多开一届，**也绝不把它吞掉**。
+            //  被跳过的自动原因**留痕**（不是静默丢弃），且它自己已写好的状态
+            //  （`PendingPeaceEnemyId` / `PreferredTargetIds` 等）**保持不动** ⇒ 下次会议照样看得到。
+            // ══════════════════════════════════════════════════════════════════
+            if (reason != RoundtableReason.Reload
+                && reason != RoundtableReason.Manual
+                && reason != RoundtableReason.ObjectiveReached
+                && state.CouncilTerm > 0
+                && state.CouncilDay == CurrentDay)
+            {
+                RoundtableDiagnostics.Log(
+                    $"[圆桌会议] {kingdom.Name} 第 {CurrentDay} 天已开过会议（第 {state.CouncilTerm} 届："
+                    + $"{state.CouncilTermLabel}）⇒ 本次「{BuildTermLabel(reason)}」**不再重复召开**"
+                    + "（P2-5 同日去重；被跳过者已写的状态保持不动，下次会议照常生效）");
+                return;
+            }
+
             state.CouncilTerm = ++_councilSeq;              // 召开序号：仅用于日志/界面显示，不参与任何判定
             state.RoundtableReason = reason;
             state.CouncilTermLabel = BuildTermLabel(reason);

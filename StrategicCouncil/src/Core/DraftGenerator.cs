@@ -581,7 +581,12 @@ namespace CalradiaRoundtable.Core
             //   · **算计 Calculating** 高于中性 ⇒ 精算收束：**点更少处**（−1），且目标国改挑**最肥**的一个（见下）。
             // 档位基线保留（骚扰 1 / 袭击 2 / 远征 3），族性在其上做 ±1，夹在 [1, MaxAiTargets]。
             // ⇒ 同档次不同家族会点出不同数量/不同国家，多样性由此恢复（而不是所有 AI 一个样）。
-            var rulerTraits = RoundtableEngine.GetClanTraitProfile(kingdom?.RulingClan);
+            // **P2-4（2026-10-01 交叉审核）**：补上 `Spread(DecisionSpreadFactor)` 放大口径——
+            // 决策线上**其余 10 处**取画像一律先 `.Spread(...)` 再与中性线比较（`RoundtableEngine.ClanPolitics`
+            // 的立场票、`FiefAuctionEngine` 的授地/荣誉倾向、本类多处…）。本处漏乘 ⇒ 与中性线的偏离
+            // 没被放大，**微小偏离就足以**触发 ±1 目标数（族性被"过敏化"，同档家族的点数差异过频）。
+            var rulerTraits = RoundtableEngine.GetClanTraitProfile(kingdom?.RulingClan)
+                .Spread(DecisionSpreadFactor);
             bool aggressive = rulerTraits.Valor > TraitProfile.Neutral;
             bool scheming = rulerTraits.Calculating > TraitProfile.Neutral;
 

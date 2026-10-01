@@ -639,6 +639,9 @@ namespace CalradiaRoundtable.Core
             ["violation_merit_siege"] = "参战攻城「{0}」，忠勤抵过",
             ["violation_merit_top"] = "攻城战功第一「{0}」，忠勤抵过",
             ["violation_reform"] = "政体改革（{0} → {1}）",
+        // **2026-10-01**：协防的**两个方向**补上流水键（P2-2 —— 原先只改数值、不写来由）
+        ["violation_defense_denied"] = "协防请援被驳回：「{0}」",
+        ["violation_merit_reinforce"] = "驰援「{0}」，忠勤抵过",
             // 品牌名：MOD 自绘内容的署名（Harmony 补丁说明行经 RoundtableConstants.ModName 转发）。
             // 注意：MCM 面板标题**不**走这里——它走游戏本地化键 crt_panel_title（见 RoundtableSettings）。
             ["mod_name"] = "卡拉迪亚圆桌会议",
@@ -1377,6 +1380,9 @@ namespace CalradiaRoundtable.Core
             ["violation_merit_siege"] = "Loyal service at the siege of \"{0}\"",
             ["violation_merit_top"] = "Ranked first in war merit at \"{0}\"",
             ["violation_reform"] = "Government reform ({0} -> {1})",
+        // **2026-10-01**: ledger keys for both directions of a defense request (P2-2)
+        ["violation_defense_denied"] = "Rejected a defense request for \"{0}\"",
+        ["violation_merit_reinforce"] = "Reinforced \"{0}\" upon request",
             // Mod brand name: the mod's own self-attribution (Harmony patch explanation lines forward it
             // through RoundtableConstants.ModName). The MCM panel title does NOT use this - see the
             // game localization key crt_panel_title in RoundtableSettings.

@@ -550,7 +550,7 @@ namespace CalradiaRoundtable.Core
                 }
 
                 // 请求方更感倚仗：不忠略降
-                AdjustDisloyalty(state, clan, -1.0f);
+                AdjustDisloyalty(state, clan, -1.0f, settlement);
 
                 RoundtableDiagnostics.Log(
                     $"[协防] {kingdom.Name}：应 {cName} 之请驰援「{sName}」，需求 {RequiredMilitia(settlement)} 名，"
@@ -570,7 +570,7 @@ namespace CalradiaRoundtable.Core
                 // 驳回：请求方与出兵方之间关系受损（10 点）
                 AdjustRelation(provider, clan, -DenyRelationPenalty);
                 if (couldHelp)
-                    AdjustDisloyalty(state, clan, DenyRelationPenalty * RelationToDisloyaltyRatio);
+                    AdjustDisloyalty(state, clan, DenyRelationPenalty * RelationToDisloyaltyRatio, settlement);
 
                 RoundtableDiagnostics.Log(
                     $"[协防] {kingdom.Name}：{pName} 驳回 {cName} 对「{sName}」的协防请求"
@@ -597,19 +597,22 @@ namespace CalradiaRoundtable.Core
             catch { /* 关系调整失败不影响协防判定 */ }
         }
 
-        /// <summary>微调请求方家族的不忠值（封臣对君主的离心），夹在 [0,10]。</summary>
-        private static void AdjustDisloyalty(KingdomState state, Clan clan, float delta)
+        /// <summary>微调请求方家族的不忠值（封臣对君主的离心）。
+        /// **P2-2（2026-10-01 交叉审核）**：改走 `StateManager` 的**唯一公开入口**（不再直写 `DisloyaltyScore`）——
+        /// 原实现只改数值、**不写流水**（`Violations`）："协防被驳回"这种政治怠慢在家族的离心账面上
+        /// 查不到来由；两处直写（本方法 ＋ `GovernmentUI` 的改革震荡）也正是报告点名的口子。</summary>
+        private static void AdjustDisloyalty(KingdomState state, Clan clan, float delta, Settlement settlement = null)
         {
-            if (state == null || clan == null) return;
-            state.ObedienceRecords ??= new List<ClanObedienceRecord>();
-            var rec = state.ObedienceRecords.FirstOrDefault(r => r.ClanId == clan.StringId);
-            if (rec == null)
-            {
-                rec = new ClanObedienceRecord { ClanId = clan.StringId };
-                state.ObedienceRecords.Add(rec);
-            }
-            rec.DisloyaltyScore = Math.Max(0f, Math.Min(10f, rec.DisloyaltyScore + delta));
+            if (state == null || clan == null || delta == 0f) return;
+            string sName = settlement?.Name?.ToString() ?? "";
+
+            if (delta > 0f)
+                StateManager.AddDisloyalty(state, clan.StringId, delta, "violation_defense_denied",
+                    ViolationEntry.Text(sName));
+            else
+                StateManager.ReduceDisloyalty(state, clan, -delta, "violation_merit_reinforce", sName);
         }
+
 
         /// <summary>
         /// 御前会议「议协防」：君主**主动**为某座城调拨守备（2026-09-10）。

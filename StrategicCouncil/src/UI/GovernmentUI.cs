@@ -223,26 +223,19 @@ namespace CalradiaRoundtable.UI
             state.Government = target;
 
             // 不忠震荡：换制度必有人失势
-            state.ObedienceRecords ??= new List<ClanObedienceRecord>();
+            // **P2-2（2026-10-01 交叉审核）**：改走 `StateManager.AddDisloyalty`（**唯一公开入口**）——
+            // 原先在此**手工建记录 + 直写 `DisloyaltyScore`**：与统一入口逐字重复，且绕开了
+            // `[离心] … 不忠 x → y（reason）` 那条留痕日志（改革是全王国最重的一次震荡，却恰恰没有记录）。
             foreach (var clan in kingdom.Clans)
             {
                 if (clan?.Leader == null || clan == kingdom.RulingClan) continue;
-                var rec = state.ObedienceRecords.FirstOrDefault(r => r.ClanId == clan.StringId);
-                if (rec == null)
-                {
-                    rec = new ClanObedienceRecord { ClanId = clan.StringId };
-                    state.ObedienceRecords.Add(rec);
-                }
                 int rel = kingdom.RulingClan != null ? clan.GetRelationWithClan(kingdom.RulingClan) : 0;
                 float shock = rel < 0 ? ReformShockDisliked : ReformShockNeutral;
-                rec.DisloyaltyScore = Math.Min(10f, rec.DisloyaltyScore + shock);
-                rec.Violations.Add(ViolationEntry.Create(
-                    "violation_reform",
-                    shock,
+                StateManager.AddDisloyalty(state, clan.StringId, shock, "violation_reform",
                     beforeType.HasValue
                         ? ViolationEntry.Government(beforeType.Value)
                         : ViolationEntry.GovernmentNone(),
-                    ViolationEntry.Government(target)));
+                    ViolationEntry.Government(target));
             }
 
             RoundtableDiagnostics.Log(

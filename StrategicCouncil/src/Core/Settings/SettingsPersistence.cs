@@ -74,11 +74,20 @@ namespace CalradiaRoundtable.Core.Settings
         /// <summary>每帧调用：设置被改动后即时落盘（覆盖 MCM 自动持久化未生效的情况）。</summary>
         public static void Tick()
         {
+            // **P2-17a（2026-10-01 交叉审核）**：**降频**——本方法原为"每帧"比对，而 `Snapshot(...)`
+            // 是**反射遍历全部属性并新建一个字典**（每帧一次分配）。设置项是玩家在菜单里手改的，
+            // 一秒内必然察觉不到差别 ⇒ 每 60 帧（≈1 秒）比对一次即可，把它从"每帧 GC 来源"里摘出去。
+            if (++_tickCounter % TickIntervalFrames != 0) return;
+
             var inst = RoundtableSettings.Instance;
             if (inst == null) return;
             var snap = Snapshot(inst);
             if (!DictEquals(snap, _snapshot)) { Save(inst); _snapshot = snap; }
         }
+
+        /// <summary>设置比对的降频间隔（帧）。60 帧 ≈ 1 秒（60fps）——见 `Tick()` 注释。</summary>
+        private const int TickIntervalFrames = 60;
+        private static int _tickCounter;
 
         /// <summary>当前 MOD 语言（读盘值，供启动日志与"存档是否真的存住"的排查用）。</summary>
         public static string PeekModLanguage()
@@ -136,7 +145,15 @@ namespace CalradiaRoundtable.Core.Settings
                     if (!prop.CanRead) continue;
                     lines.Add($"{prop.Name}={Normalize(prop.GetValue(inst))}");
                 }
-                File.WriteAllLines(FilePath, lines);
+                // **P2-17b（2026-10-01 交叉审核）**：**原子替换** —— 原先直接 `WriteAllLines(FilePath)`，
+                // 写一半被强杀（崩溃／杀进程／断电）就留下**截断的设置文件**：`ReadInto` 只读到前几项，
+                // 其余**静默回默认值**（玩家看到的是"我的设置自己变回去了"，且无从解释）。
+                // 先写 `.tmp` 再整体替换：`File.Replace` 要求目标已存在，首次落盘没有目标 ⇒ 退化为 `Move`
+                // （`Move`/`Replace` 都是同卷原子操作）。
+                string tmp = FilePath + ".tmp";
+                File.WriteAllLines(tmp, lines);
+                if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null);
+                else File.Move(tmp, FilePath);
             }
             catch { /* 写失败静默，下帧重试 */ }
         }
