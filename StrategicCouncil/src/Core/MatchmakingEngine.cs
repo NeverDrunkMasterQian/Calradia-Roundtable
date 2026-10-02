@@ -2,6 +2,7 @@
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using CalradiaRoundtable.Models;
+using System;
 
 namespace CalradiaRoundtable.Core
 {
@@ -85,6 +86,18 @@ namespace CalradiaRoundtable.Core
                 return false;
             }
 
+            // **案一 §六（2026-10-03 补齐）**：**意愿评估** ⇒ 不过就**被拒**（关系 −2 面子、留痕、婚事不办、不占账）。
+            // 公式见 `MatchWillingness`；嫁女档：f ＝ 两家关系（君主家 ↔ 目标家），k ＝ 0（不重复计一次关系）。
+            int will = MatchWillingness.Score(
+                kingdom.RulingClan.Leader.GetRelation(target.Leader), bride.Age, groom.Age,
+                kingdom.RulingClan.Tier, target.Tier, 0);
+            if (!MatchWillingness.IsWilling(will))
+            {
+                ChangeRelationSafe(kingdom.RulingClan.Leader, target.Leader, -MatchWillingness.RefusalRelationPenalty);
+                RoundtableDiagnostics.LogError(
+                    $"[赐婚] {target.Name} **婉拒**了皇室嫁女（意愿 {will} < 0）｜关系 -{MatchWillingness.RefusalRelationPenalty}");
+                return false;
+            }
             Marry(bride, groom);
             ChangeRelationSafe(kingdom.RulingClan.Leader, target.Leader, DowryRelationGain);
             FavorLedger.RecordRoyalFavor(state.RoyalFavors, target.StringId, (int)DowryRoyalFavor, RoundtableEngine.CurrentDay);
@@ -108,6 +121,20 @@ namespace CalradiaRoundtable.Core
                 return false;
             }
 
+            // **案一 §六（2026-10-03 补齐）**：**两家各自的意愿**都要过 —— 任一方婉拒 ⇒ 亲事不成（关系 −2 面子）。
+            // 撮合档：f ＝ 两家关系，k ＝ 君主与该家的关系（各算各的）。
+            int willA = MatchWillingness.Score(a.GetRelationWithClan(b), pa.Age, pb.Age, a.Tier, b.Tier,
+                kingdom.RulingClan.Leader.GetRelation(a.Leader));
+            int willB = MatchWillingness.Score(a.GetRelationWithClan(b), pa.Age, pb.Age, a.Tier, b.Tier,
+                kingdom.RulingClan.Leader.GetRelation(b.Leader));
+            if (!MatchWillingness.IsWilling(willA) || !MatchWillingness.IsWilling(willB))
+            {
+                var refuser = willA <= willB ? a : b;
+                ChangeRelationSafe(kingdom.RulingClan.Leader, refuser.Leader, -MatchWillingness.RefusalRelationPenalty);
+                RoundtableDiagnostics.LogError(
+                    $"[赐婚] {refuser.Name} **婉拒**了君主的撮合（意愿 {Math.Min(willA, willB)} < 0）｜关系 -{MatchWillingness.RefusalRelationPenalty}");
+                return false;
+            }
             Marry(pa, pb);
             ChangeRelationSafe(a.Leader, b.Leader, BrokerRelationGain);
             ChangeRelationSafe(kingdom.RulingClan.Leader, a.Leader, BrokerRulerRelationGain);
@@ -115,16 +142,97 @@ namespace CalradiaRoundtable.Core
             FavorLedger.RecordRoyalFavor(state.RoyalFavors, a.StringId, (int)BrokerRoyalFavor, RoundtableEngine.CurrentDay);
             FavorLedger.RecordRoyalFavor(state.RoyalFavors, b.StringId, (int)BrokerRoyalFavor, RoundtableEngine.CurrentDay);
 
-            // ⚠️ 草稿还要求"两家若分属敌对派系 ⇒ 派系敌对缓解"——派系敌对（第一案机制七）本轮尚未实施，
-            //    故此处**只留接口位**，等机制七落地后在此追加一次"敌对缓解"调用（不留假逻辑）。
+            // **案一 §六 ＋ 案二 §十（2026-10-03 补齐）**：两家若分属**敌对派系** ⇒ 做媒促成**派系敌对缓解**
+            // （机制七已落地：三轴曼哈顿距离；把差距最大的一轴各挪一步 ⇒ 距离 −2，并留痕）。
+            RoundtableEngine.EaseHostileFactions(state, a, b);
             RoundtableDiagnostics.LogError(
                 $"[赐婚] 君主撮合：{a.Name} 的 {pa.Name} × {b.Name} 的 {pb.Name}"
                 + $"｜两家关系 +{BrokerRelationGain}｜君主与两家各 +{BrokerRulerRelationGain}、各记君恩 +{BrokerRoyalFavor:F0}");
             return true;
         }
 
+        // ── **作媒成婚的登记**（供原生 `MarriageAction` 钩子区分"作媒成婚 / 被抢先"）──────────
+        private static readonly System.Collections.Generic.HashSet<string> PlannedPairs = new System.Collections.Generic.HashSet<string>();
+
+        private static string PairKey(Hero a, Hero b)
+        {
+            if (a == null || b == null) return null;
+            string x = a.StringId ?? a.Name?.ToString() ?? "";
+            string y = b.StringId ?? b.Name?.ToString() ?? "";
+            return string.CompareOrdinal(x, y) <= 0 ? x + "|" + y : y + "|" + x;
+        }
+
+        /// <summary>登记"这一对是本府作媒"（成婚钩子据此销账；被抢先时也要认得出人）。</summary>
+        public static void NotePlanned(Hero a, Hero b)
+        {
+            string k = PairKey(a, b);
+            if (!string.IsNullOrEmpty(k)) PlannedPairs.Add(k);
+        }
+
+        /// <summary>成婚钩子用：这一对**是**本府作媒 ⇒ 销账并返回 true。</summary>
+        public static bool ConsumePlanned(Hero a, Hero b)
+        {
+            string k = PairKey(a, b);
+            return !string.IsNullOrEmpty(k) && PlannedPairs.Remove(k);
+        }
+
+        /// <summary>成婚钩子用：此人是否在任一"本府作媒"的婚约里（识别**被抢亲**）。</summary>
+        public static bool IsPendingHero(Hero h)
+        {
+            if (h == null) return false;
+            string id = h.StringId ?? h.Name?.ToString() ?? "";
+            if (string.IsNullOrEmpty(id)) return false;
+            foreach (var k in PlannedPairs)
+                if (k != null && (k.StartsWith(id + "|") || k.EndsWith("|" + id))) return true;
+            return false;
+        }
+
+        /// <summary>被抢先之后清账（免得同一个人反复触发"抢先"日志）。</summary>
+        public static void ForgetPending(Hero h)
+        {
+            if (h == null) return;
+            string id = h.StringId ?? h.Name?.ToString() ?? "";
+            if (string.IsNullOrEmpty(id)) return;
+            PlannedPairs.RemoveWhere(k => k != null && (k.StartsWith(id + "|") || k.EndsWith("|" + id)));
+        }
+
+        // ── **AI 向玩家家族求配**（2026-10-03 补齐 · 案一 §六 · 红线 8：不代玩家决策）──────────
+
+        /// <summary>玩家婉拒求配：关系 −2（面子）＋ 留痕（不记君恩、不占任何账）。</summary>
+        public static void NotePlayerRefusal(Kingdom kingdom, Clan playerClan)
+        {
+            if (kingdom?.RulingClan?.Leader == null || playerClan?.Leader == null) return;
+            ChangeRelationSafe(kingdom.RulingClan.Leader, playerClan.Leader, -MatchWillingness.RefusalRelationPenalty);
+            RoundtableDiagnostics.LogError(
+                $"[赐婚] 你婉拒了 {kingdom.RulingClan.Name} 的求配｜关系 -{MatchWillingness.RefusalRelationPenalty}");
+        }
+
+        /// <summary>
+        /// AI 君主可向"**臣属于本国的玩家家族**"献女求配（**弹确认框**，见 `UI.RoyalMarriageAsk`）。
+        /// 频控与 AI 做媒同源（每国每 `AutoMatchIntervalDays` 天 ≤1 次：问过就等下一轮，免得骚扰）。
+        /// 口径：这一档**不套意愿公式** —— 公式是给 NPC 家的；对玩家，**红线 8 高于公式**（只问人不问数）。
+        /// </summary>
+        public static void TryAskPlayerClan(Kingdom kingdom, KingdomState state)
+        {
+            if (!Enabled || kingdom?.RulingClan == null || state == null) return;
+
+            var playerClan = Clan.PlayerClan;
+            if (playerClan == null || playerClan.Kingdom != kingdom || playerClan == kingdom.RulingClan) return;
+            if (playerClan.Leader == null) return;
+
+            int today = RoundtableEngine.CurrentDay;
+            string key = kingdom.StringId ?? "";
+            if (LastAutoMatch.TryGetValue(key, out int last) && today - last < AutoMatchIntervalDays) return;
+            if (!CanDowry(kingdom, playerClan, out _)) return;
+
+            LastAutoMatch[key] = today;
+            RoundtableDiagnostics.LogError($"[赐婚] {kingdom.Name} 君主向你的家族提出**求配**（求配 ≠ 抢亲：须你应允）");
+            UI.RoyalMarriageAsk.Ask(kingdom, state, playerClan);
+        }
+
         private static void Marry(Hero a, Hero b)
         {
+            NotePlanned(a, b);   // 2026-10-03：登记"本府作媒" ⇒ 成婚钩子可区分"作媒成婚 / 被抢先"
             try { MarriageAction.Apply(a, b, true); }
             catch (System.Exception ex)
             {
@@ -183,8 +291,10 @@ namespace CalradiaRoundtable.Core
         {
             if (!Enabled || kingdom?.RulingClan == null || state == null) return;
 
-            // 红线 8：玩家所在的国不代决（AI 向玩家求配要弹确认；本期先不做"求配"，只做 AI 之间的）
-            if (kingdom == Clan.PlayerClan?.Kingdom) return;
+            // 红线 8：玩家所在的国不代决 —— **但"AI 向玩家家族求配"是允许的**（弹确认框，仍由玩家拍板）。
+            // **2026-10-03 补齐**：原来这一行 return 把"求配"整条挡掉了（旧注释也明说"本期先不做"）。
+            if (kingdom == Clan.PlayerClan?.Kingdom && kingdom.RulingClan == Clan.PlayerClan) return;   // 玩家当君主 ⇒ 走他自己的恩典/赐婚 UI
+            TryAskPlayerClan(kingdom, state);
 
             int today = RoundtableEngine.CurrentDay;
             string key = kingdom.StringId ?? "";

@@ -393,7 +393,15 @@ $favorConstants = @(
     @{ Name = 'RewardFiefRelationGain';   File = 'src\Core\GraceEngine.cs'; Min = 20; Max = 20 },
     @{ Name = 'RewardFiefRoyalFavor';     File = 'src\Core\GraceEngine.cs'; Min = 2; Max = 2 },
     @{ Name = 'RewardItemRoyalFavor';     File = 'src\Core\GraceEngine.cs'; Min = 1; Max = 1 },
-    @{ Name = 'ItemValuePerRelation';     File = 'src\Core\GraceEngine.cs'; Min = 100; Max = 100000 }
+    @{ Name = 'ItemValuePerRelation';     File = 'src\Core\GraceEngine.cs'; Min = 100; Max = 100000 },
+    @{ Name = 'Base';                  File = 'src\Core\MatchWillingness.cs'; Min = 0; Max = 50 },
+    @{ Name = 'RelationDivisor';       File = 'src\Core\MatchWillingness.cs'; Min = 1; Max = 10 },
+    @{ Name = 'RelationCap';           File = 'src\Core\MatchWillingness.cs'; Min = 0; Max = 50 },
+    @{ Name = 'AgeBonus';              File = 'src\Core\MatchWillingness.cs'; Min = 0; Max = 30 },
+    @{ Name = 'AgeGapLimit';           File = 'src\Core\MatchWillingness.cs'; Min = 0; Max = 20 },
+    @{ Name = 'TierPenaltyPerStep';    File = 'src\Core\MatchWillingness.cs'; Min = 0; Max = 20 },
+    @{ Name = 'RulerRelationDivisor';  File = 'src\Core\MatchWillingness.cs'; Min = 1; Max = 10 },
+    @{ Name = 'RefusalRelationPenalty'; File = 'src\Core\MatchWillingness.cs'; Min = 2; Max = 2 }
 )
 $favorValues = @{}
 foreach ($c in $favorConstants) {

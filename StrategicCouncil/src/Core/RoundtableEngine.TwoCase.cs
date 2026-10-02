@@ -96,6 +96,39 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
+        /// **做媒促成派系敌对缓解**（案一 §六 ＋ 案二 §十；**2026-10-03 补齐**）：
+        /// 两家分属**敌对派系**（三轴曼哈顿距离 ≥ `FactionRelations.HostileDistance`）时，
+        /// 把**差距最大的那一轴**各挪一步（双方各 ±1，只会朝对方走 ⇒ 不会越过原有档位）⇒ 距离 −2，并留痕。
+        /// **零新字段**（只用 `ClanFaction` 既有三轴）：缓解写在**立场值**上，`Distance` 立刻可见。
+        /// 开关关闭 ⇒ 不动；非敌对 ⇒ 不动（不做锦上添花）。
+        /// </summary>
+        public static void EaseHostileFactions(KingdomState state, Clan a, Clan b)
+        {
+            if (Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled != true) return;
+            if (state == null || a == null || b == null) return;
+
+            var fa = FactionOf(state, a);
+            var fb = FactionOf(state, b);
+            if (fa == null || fb == null || fa == fb) return;
+
+            int before = FactionRelations.Distance(fa, fb);
+            if (before < FactionRelations.HostileDistance) return;
+
+            int dp = fa.StancePol - fb.StancePol;
+            int dm = fa.StanceMil - fb.StanceMil;
+            int de = fa.StanceEco - fb.StanceEco;
+            int ap = Math.Abs(dp), am = Math.Abs(dm), ae = Math.Abs(de);
+
+            if (ap >= am && ap >= ae && dp != 0) { fa.StancePol -= Math.Sign(dp); fb.StancePol += Math.Sign(dp); }
+            else if (am >= ae && dm != 0) { fa.StanceMil -= Math.Sign(dm); fb.StanceMil += Math.Sign(dm); }
+            else if (de != 0) { fa.StanceEco -= Math.Sign(de); fb.StanceEco += Math.Sign(de); }
+
+            RoundtableDiagnostics.LogError(
+                $"[赐婚·和解] 做媒促成派系回摆：{FactionLabel(fa, 0)} × {FactionLabel(fb, 0)}"
+                + $"｜距离 {before} → {FactionRelations.Distance(fa, fb)}（敌对门槛 >={FactionRelations.HostileDistance}）");
+        }
+
+        /// <summary>
         /// **角逐让位的人情记账**（**2026-10-02 第 7 批** · 案二 §七 记账事件①②）：
         /// 让位改变了封地归属，是**最重的人情之一**。
         ///

@@ -35,6 +35,7 @@ namespace CalradiaRoundtable.Core
                 //   DefaultPartySizeLimitModel.CalculateMobilePartyMemberSizeLimit（规模层）
                 // 蓝图原列的 MobilePartyAI.DecideRecruitment / ClanAI.CalculateSupportForPolicy 在 1.5.2 不存在，
                 // 真实扩展点是 Default*Model 的公开虚方法；PatchAll 自动发现并应用本程序集内全部 [HarmonyPatch]。
+            HarmonyPatches.MarriageRecordPatch.Install(_harmony);
                 _harmony.PatchAll();
                 Log("Harmony PatchAll 成功：全部 Patch 已应用");
             }

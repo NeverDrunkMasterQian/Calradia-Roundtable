@@ -2782,3 +2782,20 @@ eturn true ＋ 说明注释。
 - **踩坑留痕（三条）**：① `Clan.Fiefs` 的元素是 **`Town`**、要 `.Settlement` 壳，**`Prosperity` 也在 `Town` 上**（仓内 `ClanFoundationEngine.Propose.cs:239` 早有 ⚠️ 注，我没先查）；② PowerShell **`$K` 与 `$k` 是同一变量**（大小写不敏感）⇒ 列表与下标撞车；③ here-string 是 `\n`、源码是 `\r\n` ⇒ 匹配前必须先归一化。
 
 ---
+## [Unreleased] - 2026-10-03（四十二）（**案一·赐婚补全**：意愿与被拒 ＋ AI 求配弹框 ＋ 成婚钩子 ＋ 做媒和解）
+
+- **① 婚配意愿（§六）**：新增纯函数 `Core/MatchWillingness`（`意愿 = 基础值 ＋ f(两家关系) ＋ g(年龄匹配) − h(家族等级差) ＋ k(与君主关系)`；**系数案里未给 ⇒ 本版拍定并登记**）；
+  **不过 ⇒ 被拒**：关系 −2（面子）＋ 留痕 `婉拒`，婚事不办、不占账。嫁女门套在 `Dowry`（f＝两家关系、k＝0 不重复计），
+  撮合门套在 `Broker`（**两家各自**的意愿都要过，任一方不过即成不了）。
+- **② AI 向玩家家族求配 ⇒ 弹确认框（§六 · 红线 8）**：新增 `TryAskPlayerClan` ＋ `UI/RoyalMarriageAsk`（走 `M2ChoiceScreen` 排队弹屏，tick 里调用安全）；
+  **原来那一行 `if (kingdom == Clan.PlayerClan?.Kingdom) return;` 把"求配"整条挡掉了**（旧注释也写着"本期先不做"）——现改为：玩家当君主才直接返回，玩家当**臣属**时 AI 可献女求配，**应允/婉拒由玩家拍板**（婉拒 关系 −2）。频率与 AI 做媒同源（每国每 90 天 ≤1），不骚扰。
+- **③ 成婚钩子（§六"抢亲冲突面"）**：新增 `HarmonyPatches/MarriageRecordPatch` —— **只挂 `MarriageAction.Apply` 的 Postfix**，
+  且**签名不猜**（用 `object[] __args` 取参，故本机版本参数名不可考也不影响）；登记表在 `MatchmakingEngine.PlannedPairs`：
+  **本府作媒 ⇒ `[赐婚·成婚]` 销账**；**登记过的人被别人娶走 ⇒ `[赐婚·抢先]` 留痕**（求配 ≠ 抢亲：我们不抢，但要让玩家查得出"人为什么没娶上"）。全程 try/catch。
+- **④ 做媒促成派系敌对缓解（§六 ＋ 案二 §十）**：`RoundtableEngine.EaseHostileFactions` —— 敌对两派做媒成功后，
+  把**差距最大的那一轴**各挪一步（双方各 ±1，只朝对方走，不越原有档位）⇒ **距离 −2**，`[赐婚·和解]` 留痕。**零新字段**（只用既有三轴）。
+  一并**删掉**了 `Broker` 里那条"机制七尚未实施、只留接口位"的注释。
+- **门禁**：`[M]` +8（意愿系数，`RefusalRelationPenalty` 锁死 2 ＝ 案一原值）。**测试**：新增 `MatchWillingnessTests`（7 项，含"0 分算愿意"与上下限封顶）。
+- **踩坑留痕**：`MatchmakingEngine.cs` 没有 `using System;`（旧代码没直接用 `Math`）——新代码一用就编译错；**跨文件搬公式前先看该文件的 using**。
+
+---
