@@ -1,0 +1,61 @@
+﻿using HarmonyLib;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.CampaignSystem.GameComponents;
+using CalradiaRoundtable.Core;
+using CalradiaRoundtable.Core.Settings;
+
+namespace CalradiaRoundtable.HarmonyPatches
+{
+    /// <summary>
+    /// PACT ARMY SYNERGY (2026-10-03, batch 6 of the two-case pipeline).
+    ///
+    /// A clan that joins the army of its private-pact ally pays HALF the influence
+    /// (draft: pact partners cost x0.5). That is the concrete payoff of a pact:
+    /// allies actually fight together instead of just voting together.
+    ///
+    /// Signatures were read OFFLINE from the shipped assembly by reflection:
+    ///   DefaultArmyManagementCalculationModel.CalculatePartyInfluenceCost(MobileParty armyLeaderParty, MobileParty party)
+    ///
+    /// Safety: (a) Postfix only, never rewrites the original body;
+    ///         (b) returns immediately when the MCM switch is OFF, so the OFF state is legacy behaviour;
+    ///         (c) everything is inside try/catch: a failure can never break army management.
+    /// If this never fires in game, the runtime model is a different subclass -
+    /// then patch the interface method ArmyManagementCalculationModel instead.
+    /// </summary>
+    [HarmonyPatch(typeof(DefaultArmyManagementCalculationModel), "CalculatePartyInfluenceCost")]
+    public static class ArmyPactCostPatch
+    {
+        /// <summary>Pact partners pay this fraction of the influence cost (draft: x0.5).</summary>
+        public const float PactCostFactor = 0.5f;
+
+        [HarmonyPostfix]
+        public static void Postfix(MobileParty armyLeaderParty, MobileParty party, ref int __result)
+        {
+            if (__result <= 0) return;
+            try
+            {
+                if (RoundtableSettings.Instance?.PactFactionDepthEnabled != true) return;
+
+                var a = armyLeaderParty?.LeaderHero?.Clan;
+                var b = party?.LeaderHero?.Clan;
+                if (a == null || b == null || a == b) return;
+
+                var kingdom = a.Kingdom;
+                if (kingdom == null || kingdom != b.Kingdom) return;
+
+                var state = RoundtableEngine.GetOrCreateState(kingdom);
+                if (state == null || !RoundtableEngine.HasPact(state, a, b)) return;
+
+                int reduced = (int)(__result * PactCostFactor);
+                if (reduced < 1) reduced = 1;
+                if (reduced >= __result) return;
+
+                RoundtableDiagnostics.Log(
+                    $"[军团协同] {b.Name} 加入盟友 {a.Name} 的军团 ⇒ 影响力 {__result} → {reduced}（盟约 x{PactCostFactor}）");
+                __result = reduced;
+            }
+            catch { }
+        }
+    }
+}

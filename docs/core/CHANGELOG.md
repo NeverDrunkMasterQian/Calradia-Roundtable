@@ -2694,3 +2694,16 @@ eturn true ＋ 说明注释。
 - **已知小瑕疵（登记）**：`GraceUI` 与两处文档有 1 条编译警告（未使用变量/字段级），下一批顺手清；另：本地化首轮因 PowerShell **嵌套数组拍平**只插进 1 键，已改用**文件表**（`_gracekeys.txt`）重插并逐文件打印条数。
 
 ---
+## [Unreleased] - 2026-10-03（三十四）（**第 6 批：军团协同（盟约双方消耗 ×0.5）**）
+
+- **依据**：案二 §九 军事项（"盟约双方军团消耗 ×0.5"）。
+- **签名来源（关键）**：**离线反射读出**（上一轮"类型未找到"是因为按旧命名空间猜）——
+  真实签名 `DefaultArmyManagementCalculationModel.CalculatePartyInfluenceCost(MobileParty armyLeaderParty, MobileParty party)`；
+  另有 `CalculateTotalInfluenceCost(Army, float)`、`GetCohesionBoostInfluenceCost(Army, int)` 备选。
+- **新增**：`HarmonyPatches/ArmyPactCostPatch.cs` —— **Postfix**（绝不重写原体）：两人所属家族**互有私盟**（且同王国）⇒ 影响力消耗 **×0.5**（`PactCostFactor`），并写一行 `[军团协同] …` 日志。
+- **三条安全护栏**：① 只加 Postfix；② **开关关闭 ⇒ 首行即返回**（关态＝原版行为）；③ 全程 `try/catch`，任何失败都不影响军团管理。
+- **⚠️ 实机判据**：若始终看不到 `[军团协同]` 行，说明运行期模型被别的 MOD 覆盖 ⇒ 改打接口 `ArmyManagementCalculationModel`（已写在文件注释里）。
+- **验证**：重建 0 错误（1 警告）；七道门禁 PASS；测试 86 项（82/4/0）；已部署。
+- **遗留（下一批）**：`PactCostFactor` 未进 `[M]` 门禁（与那 1 条编译警告一起清）；**劝退屏**插入点已探明（`FiefContestUI` 的 `TryShow/TryShowBackroom/OnConfirm` ＋ Id 前缀 `accept:`/`buy:` ⇒ 加 `dismiss:`）。
+
+---
