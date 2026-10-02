@@ -154,6 +154,17 @@ namespace CalradiaRoundtable.UI
                         true, null,
                         Localizer.Get("grace_agenda_detail")));
                 }
+
+                // **赐婚（2026-10-03 第 4 批 ·《王恩与皇室赐婚》§六）**：嫁女＝重恩、撮合＝做媒。
+                if (MatchmakingEngine.Enabled)
+                {
+                    items.Add(new M2ChoiceItem("marriage",
+                        Localizer.Pick("赐婚", "Royal Marriage"),
+                        Localizer.Pick("嫁女 / 撮合", "Dowry / brokering"),
+                        true, null,
+                        Localizer.Pick("皇室嫁女（关系 +20、君恩 +2）与撮合两家族（两家 +15；君主与两家各 +5、各记君恩 +1）。",
+                                       "Dowry a royal bride (relation +20, favour +2) or broker a match (both houses +15; ruler +5 and favour +1 each).")));
+                }
             }
 
             // 政治生态（2026-09-13）：**不限君主**——封臣同样身在朝中、同样要经营人脉；
@@ -212,6 +223,10 @@ namespace CalradiaRoundtable.UI
                     return;
 
                 case "defense":
+                 case "marriage":
+                     RoyalMarriageUI.Show(kingdom);   // 赐婚：嫁女 / 撮合（三跳）
+                     return;
+
                  case "grace":
                      GraceUI.Show(kingdom);   // 恩典：赦 / 赏（三跳：议事单 → 恩典屏 → 确认）
                      return;
