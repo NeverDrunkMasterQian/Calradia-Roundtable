@@ -53,3 +53,6 @@ _mod_compat_audit.ps1
 # 本机专用的第三方兼容补丁（不入库）—— 口径：别人 MOD 的兼容/硬伤只在本机解决
 StrategicCouncil/src/HarmonyPatches/_local_*.cs
 /_local_*.md
+
+# 老档验收样本快照（本机二进制，不入库；见 docs/reviews/重构前基线-2026-10-02.md §七）
+_save_samples/

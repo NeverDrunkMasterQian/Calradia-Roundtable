@@ -75,3 +75,15 @@ dotnet test -c Release tests\CalradiaRoundtable.Tests\CalradiaRoundtable.Tests.c
   `DefaultTraits` / `DefaultSkills`，这些**只有游戏进程初始化后才非 null** ⇒ 在测试进程里 `.cctor`
   直接抛 NRE，整个类型不可用（相关用例标 `Skip` 并写明原因；那批口径由静态门禁 `[F]~[J]` 守）。
   不碰静态字段的静态方法（如 `AttitudeKeyOf`）不受影响 —— `beforefieldinit` 语义。
+## 六、老档验收检查器（`check-save-smoke.ps1`，2026-10-02 立）
+
+```powershell
+# 先启动游戏读一次老档（读档是"人"的动作），再跑：
+pwsh -File tools/audit/check-save-smoke.ps1 `
+  -Log "<ModulesCalradiaRoundtable\bin\Win64_Shipping_Client\council_debug.log>" -MinMotions 18 -MinFoundations 14
+```
+
+- 判据＝`docs/reviews/重构前基线-2026-10-02.md` **§七.3** 的 S1~S3 / F1~F2：本次会话无致命行 / 出现 `[OnGameStart]` / **政治生态恢复行必须同时含"私盟"与"派系"** / 三行恢复 / 立族动议与记录的条数 ≥ 基线。
+- 它**只读日志**，不触发读档；验收样本与快照做法见基线文档 §七.1（**快照在 `_save_samples\`，已在 `.gitignore`**）。
+- ⚠️ 首版踩的坑（留痕）：条数用 `(\d+)` 取到了**行首时间戳**（`2026-…`）⇒ "看着会过、其实没在查"。现改为**从短语内**捕获（`已恢复 (\d+) 条立族动议`），并用"注入低条数 ＋ 假失败行"反证过它会红。
+- 用途：玩法重构期每批跑一次（轻量冒烟 S1~S3；每个碰存档的批次跑全量 F1~F2 ＋ 写回再读）。
