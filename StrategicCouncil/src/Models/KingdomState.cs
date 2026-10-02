@@ -135,6 +135,7 @@ namespace CalradiaRoundtable.Models
         public List<PactBetrayalRecord> PactBetrayals { get; set; } = new List<PactBetrayalRecord>();
         public List<RoyalFavorRecord> RoyalFavors { get; set; } = new List<RoyalFavorRecord>();
         public List<GraceRecord> Graces { get; set; } = new List<GraceRecord>();   // 恩典流水（案一 §四.3 频控；2026-10-03 新增）
+        public List<AiActionRecord> AiActions { get; set; } = new List<AiActionRecord>();   // AI 动作频控（持久化，号段 9）
 
         /// <summary>
         /// 进行中的军功贷款（变更案 §2）：战功家族财力不足时可贷款参与竞标，按季还款。

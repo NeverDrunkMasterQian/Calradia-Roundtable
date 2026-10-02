@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using TaleWorlds.SaveSystem;
 
 namespace CalradiaRoundtable.Models
@@ -40,5 +40,6 @@ namespace CalradiaRoundtable.Models
         /// <summary>**恩典流水**（案一 §四.3 频控所需；**2026-10-03 新增**，号段 8）：逐次记录"谁·哪档·哪天"，
         /// 冷却（180 天/对象/选项）、周限（赏金每周 ≤1）、AI 恩典频控**全部从它推导**，不另存计数器。</summary>
         [SaveableProperty(8)] public List<GraceRecord> Graces { get; set; } = new List<GraceRecord>();
+        [SaveableProperty(9)] public List<AiActionRecord> AiActions { get; set; } = new List<AiActionRecord>();   // AI 动作频控（2026-10-03 持久化）
     }
 }

@@ -436,6 +436,7 @@ namespace CalradiaRoundtable.Core
                     PactBetrayals = st.PactBetrayals != null ? new List<PactBetrayalRecord>(st.PactBetrayals) : new List<PactBetrayalRecord>(),
                     RoyalFavors = st.RoyalFavors != null ? new List<RoyalFavorRecord>(st.RoyalFavors) : new List<RoyalFavorRecord>(),
             Graces = st.Graces != null ? new List<GraceRecord>(st.Graces) : new List<GraceRecord>(),
+            AiActions = st.AiActions != null ? new List<AiActionRecord>(st.AiActions) : new List<AiActionRecord>(),
                 });
             }
             return list;
@@ -470,6 +471,7 @@ namespace CalradiaRoundtable.Core
                 state.PactBetrayals = snap.PactBetrayals ?? new List<PactBetrayalRecord>();
                 state.RoyalFavors = snap.RoyalFavors ?? new List<RoyalFavorRecord>();
             state.Graces = snap.Graces ?? new List<GraceRecord>();
+            state.AiActions = snap.AiActions != null ? new List<AiActionRecord>(snap.AiActions) : new List<AiActionRecord>();   // 读档不清频控（老档为空 ⇒ 首个动作即刻可办）
                 ledgerRecords += state.PactFavors.Count + state.PactBetrayals.Count + state.RoyalFavors.Count;
 
                 // **启动/读档自检（2026-10-02 加固）**：一行写明"开关状态 ＋ 三个账本读回多少条"，

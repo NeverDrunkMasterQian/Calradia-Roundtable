@@ -177,8 +177,6 @@ namespace CalradiaRoundtable.Core
         /// <summary>是否已到"不等窗口"的年纪（**纯函数**）：≥28（含已过 30 硬线者）。</summary>
         public static bool IsDowryUrgent(float age) => age >= AiDowryUrgentAge;
 
-        private static readonly System.Collections.Generic.Dictionary<string, int> LastAutoDowry =
-            new System.Collections.Generic.Dictionary<string, int>();
 
         /// <summary>王室可婚女性，**按年龄降序**（先出嫁老的，再出嫁小的；≥<see cref="AiDowryMaxAge"/> 不参与）。</summary>
         public static System.Collections.Generic.List<Hero> RoyalBridesByAge(Clan royal)
@@ -206,7 +204,7 @@ namespace CalradiaRoundtable.Core
             bool urgent = IsDowryUrgent(bride.Age);                  // 28 岁起不等窗口；≥30 属"已破硬线"更要赶
             int today = RoundtableEngine.CurrentDay;
             string key = kingdom.StringId ?? "";
-            if (!urgent && LastAutoDowry.TryGetValue(key, out int last) && today - last < AiDowryIntervalDays) return;
+            if (!urgent && !AiActionLedger.IsDue(state?.AiActions, key, AiActionLedger.Dowry, today, AiDowryIntervalDays)) return;
 
             Clan best = null;
             Hero groom = null;
@@ -228,7 +226,7 @@ namespace CalradiaRoundtable.Core
             if (best == null) return;
 
             bool done = Dowry(kingdom, state, best);
-            if (done || !urgent) LastAutoDowry[key] = today;         // 非急件：试过就等下一窗口（免得天天骚扰同一家）
+            if (done || !urgent) AiActionLedger.Note(state?.AiActions, key, AiActionLedger.Dowry, today);         // 非急件：试过就等下一窗口（免得天天骚扰同一家）
 
             if (done)
             {
@@ -316,10 +314,10 @@ namespace CalradiaRoundtable.Core
 
             int today = RoundtableEngine.CurrentDay;
             string key = kingdom.StringId ?? "";
-            if (LastAutoMatch.TryGetValue(key, out int last) && today - last < AutoMatchIntervalDays) return;
+            if (!AiActionLedger.IsDue(state?.AiActions, key, AiActionLedger.Matchmake, today, AutoMatchIntervalDays)) return;
             if (!CanDowry(kingdom, playerClan, out _)) return;
 
-            LastAutoMatch[key] = today;
+            AiActionLedger.Note(state?.AiActions, key, AiActionLedger.Matchmake, today);
             RoundtableDiagnostics.LogError($"[赐婚] {kingdom.Name} 君主向你的家族提出**求配**（求配 ≠ 抢亲：须你应允）");
             UI.RoyalMarriageAsk.Ask(kingdom, state, playerClan);
         }
@@ -356,8 +354,6 @@ namespace CalradiaRoundtable.Core
         /// <summary>"大配小"的 Tier 差下限（昭然强弱）。</summary>
         public const int TierWideGap = 3;
 
-        private static readonly System.Collections.Generic.Dictionary<string, int> LastAutoMatch =
-            new System.Collections.Generic.Dictionary<string, int>();
 
         /// <summary>实力档判据（纯函数）：1＝近似搭配、2＝大配小、0＝中间态（pass）。</summary>
         public static int PowerPairKind(int tierA, int tierB)
@@ -392,7 +388,7 @@ namespace CalradiaRoundtable.Core
 
             int today = RoundtableEngine.CurrentDay;
             string key = kingdom.StringId ?? "";
-            if (LastAutoMatch.TryGetValue(key, out int last) && today - last < AutoMatchIntervalDays) return;
+            if (!AiActionLedger.IsDue(state?.AiActions, key, AiActionLedger.Matchmake, today, AutoMatchIntervalDays)) return;
 
             var vassals = kingdom.Clans
                 .Where(c => c != null && c != kingdom.RulingClan && c.Leader != null)
@@ -420,7 +416,7 @@ namespace CalradiaRoundtable.Core
 
                     if (Broker(kingdom, state, a, b))
                     {
-                        LastAutoMatch[key] = today;
+                        AiActionLedger.Note(state?.AiActions, key, AiActionLedger.Matchmake, today);
                         RoundtableDiagnostics.LogError(
                             $"[赐婚] **AI 君主做媒**：{a.Name} × {b.Name}"
                             + $"（实力档 {(kind == 1 ? "近似搭配" : "大配小")}，Tier {a.Tier}/{b.Tier}，关系 {a.GetRelationWithClan(b)}）"

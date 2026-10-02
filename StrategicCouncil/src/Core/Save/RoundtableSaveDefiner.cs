@@ -55,6 +55,7 @@ namespace CalradiaRoundtable.Core.Save
             AddClassDefinition(typeof(PactBetrayalRecord), 14, null);
             AddClassDefinition(typeof(RoyalFavorRecord), 15, null);
             AddClassDefinition(typeof(GraceRecord), 16, null);   // 恩典流水（2026-10-03 · 案一 §四.3 频控）
+            AddClassDefinition(typeof(AiActionRecord), 17, null);   // AI 动作频控（2026-10-03 持久化）
         }
 
         protected override void DefineContainerDefinitions()
@@ -89,6 +90,7 @@ namespace CalradiaRoundtable.Core.Save
             ConstructContainerDefinition(typeof(List<PactBetrayalRecord>));
             ConstructContainerDefinition(typeof(List<RoyalFavorRecord>));
             ConstructContainerDefinition(typeof(List<GraceRecord>));
+            ConstructContainerDefinition(typeof(List<AiActionRecord>));
         }
     }
 }
