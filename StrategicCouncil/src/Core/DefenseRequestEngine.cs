@@ -371,12 +371,18 @@ namespace CalradiaRoundtable.Core
 
             // **2026-09-27**：拆成"性格/决策模块核" ＋ "**军事轴立场调制（④-2）**"两层。
             // ⚠️ 立场这一层**独立于**性格与决策模块两个开关 —— 否则三个开关互相依赖，验收时根本验不动。
-            // **2026-10-03 订正（用户裁决"搞"）**：关系层**移到钳位之外**。
-            // 病（实机取证）：`意愿 ×1.20`（同派）出现 7 次，而 `意愿 ×1.50`（盟约）**一次都没出现** ——
-            // 因为关系层被 `ClampWillingness` 的上限吃掉了（1.5 越界 ⇒ 夹回上限）。
-            // 语义依据：钳位管的是"**性格核 × 立场调制**"这两层的性情区间；而"愿不愿意为盟友多出把力"是
-            // **关系**加上去的，两者不该互相压制（案二 §四：盟约档必须与同派档拉开量级）。
-            return ClampWillingness(ReliefWillingnessScaleCore(provider) * StanceReliefFactor(provider))
+            // **2026-10-03 订正（用户裁决"搞"）**：关系层**移到钳位之外**。
+
+            // 病（实机取证）：`意愿 ×1.20`（同派）出现 7 次，而 `意愿 ×1.50`（盟约）**一次都没出现** ——
+
+            // 因为关系层被 `ClampWillingness` 的上限吃掉了（1.5 越界 ⇒ 夹回上限）。
+
+            // 语义依据：钳位管的是"**性格核 × 立场调制**"这两层的性情区间；而"愿不愿意为盟友多出把力"是
+
+            // **关系**加上去的，两者不该互相压制（案二 §四：盟约档必须与同派档拉开量级）。
+
+            return ClampWillingness(ReliefWillingnessScaleCore(provider) * StanceReliefFactor(provider))
+
                 * RelationReliefFactor(provider, requester);
         }
 
@@ -889,7 +895,14 @@ namespace CalradiaRoundtable.Core
                 if (!IsQualifiedProvider(c, kingdom, target)) continue;
                 list.Add(c);
             }
-            return list.OrderByDescending(c => ClanMilitiaAvailable(c, target)).ToList();
+            // **案二 §四（2026-10-03 补齐）**：**盟友候选置顶** —— 私盟 > 同派 > 其余，组内仍按可出兵数降序
+            var st = RoundtableEngine.GetOrCreateState(kingdom);
+            return list.OrderByDescending(c => RoundtableEngine.HasPact(st, c, requester) ? 2
+                                             : RoundtableEngine.SameFaction(st, c, requester) ? 1 : 0)
+                       .ThenByDescending(c => ClanMilitiaAvailable(c, target)).ToList();
+            return list.OrderByDescending(c => RoundtableEngine.HasPact(st, c, requester) ? 2
+                                             : RoundtableEngine.SameFaction(st, c, requester) ? 1 : 0)
+                       .ThenByDescending(c => ClanMilitiaAvailable(c, target)).ToList();
         }
 
         /// <summary>自家名下是否有据点正遭敌军威胁——自家都火烧眉毛了，就不该被拉去帮别人。</summary>

@@ -1,10 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
 using CalradiaRoundtable.UI.Gauntlet;
+using TaleWorlds.CampaignSystem.Settlements;
 
 namespace CalradiaRoundtable.UI
 {
@@ -30,6 +31,57 @@ namespace CalradiaRoundtable.UI
         /// <summary>与 `FiefAuctionEngine` 的让位关系门槛**同一数字**（那里是 `private const int YieldRelation = 30`）。</summary>
         private const int FreeYieldRelation = 30;
 
+        /// <summary>穷地门槛（案二 §七"城池估值 vs 自身出价"的估值项）：低于它 ⇒ 讲人情就能让。</summary>
+        private const int CheapFiefValue = 4000;
+
+        /// <summary>让位价的估值放大上限（倍）：好地不白拿。</summary>
+        private const float MaxYieldPriceRatio = 2f;
+
+        /// <summary>城池估值 ＝ 该定居点繁荣度（取不到 ⇒ 0，按穷地处理）。</summary>
+        private static int EstimateFiefValue(FiefAuctionState auction)
+        {
+            try
+            {
+                var s = Settlement.All?.FirstOrDefault(x => x != null && x.Name?.ToString() == auction?.SettlementName);
+                return (int)(s?.Town?.Prosperity ?? 0f);
+            }
+            catch { return 0; }
+        }
+
+        /// <summary>自己的出价 × 估值放大（估值越高越贵，封顶 `MaxYieldPriceRatio` 倍）。</summary>
+        private static int YieldPrice(int ownBid, int fiefValue)
+        {
+            float ratio = 1f + Math.Min(1f, fiefValue / 10000f);
+            return (int)Math.Round(Math.Max(0, ownBid) * Math.Min(MaxYieldPriceRatio, ratio));
+        }
+
+        /// <summary>
+        /// **让位判定的单一口径**（案二 §七 · 2026-10-03 补齐）：**账值 ＋ 关系 ＋ 城池估值 vs 自身出价**。
+        /// · 账值：他本就欠你（`FavorLedger.FavorBetween`）⇒ 这一让是**还账**，免费；
+        /// · 私盟／同派：盟约与集团内部讲交情，免费；
+        /// · 关系 ＋ 估值：**穷地**（≤ `CheapFiefValue`）讲人情就能让，**好地**得谈钱；
+        /// · 出价：`YieldPrice` 按估值放大 ⇒ **地越好越不该白拿**。
+        /// 三处调用点（展示 / 列表 / 执行）共用它 ⇒ **界面说的和落地的永远是同一句话**。
+        /// </summary>
+        private static bool WouldYield(KingdomState state, Clan me, Clan clan, FiefAuctionState auction,
+            int ownBid, out int price, out string why)
+        {
+            int rel = me.GetRelationWithClan(clan);
+            int owed = FavorLedger.FavorBetween(state.PactFavors, me.StringId, clan.StringId, RoundtableEngine.CurrentDay);
+            int fiefValue = EstimateFiefValue(auction);
+            bool free = RoundtableEngine.SameFaction(state, me, clan)
+                        || RoundtableEngine.HasPact(state, me, clan)
+                        || owed > 0
+                        || (rel >= FreeYieldRelation && fiefValue <= CheapFiefValue);
+            price = YieldPrice(ownBid, fiefValue);
+            why = owed > 0 ? $"他欠你人情 {owed}"
+                : RoundtableEngine.HasPact(state, me, clan) ? "有私盟"
+                : RoundtableEngine.SameFaction(state, me, clan) ? "同派"
+                : free ? $"关系 {rel} ＋ 穷地（估值 {fiefValue}）"
+                : $"估值 {fiefValue}（好地须谈钱）";
+            return free;
+        }
+
         public static void Show(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
         {
             var me = Clan.PlayerClan;
@@ -42,15 +94,15 @@ namespace CalradiaRoundtable.UI
                 if (clan == null || clan == me || clan.Leader == null) continue;
 
                 int rel = me.GetRelationWithClan(clan);
-                bool free = RoundtableEngine.SameFaction(state, me, clan) || rel >= FreeYieldRelation;
-                int price = (int)c.BuyoutPrice;
+                // 判据见 `WouldYield`（账值／私盟／同派／关系＋估值／出价）—— 三处共用一份口径
+                bool free = WouldYield(state, me, clan, auction, (int)c.BuyoutPrice, out int price, out string why);
 
                 items.Add(new M2ChoiceItem(
                     "dismiss:" + c.ClanId,
                     Localizer.Pick(clan.Name + " · 劝他退出", clan.Name + " · Ask to stand down"),
                     free
-                        ? Localizer.Pick($"同派/关系 {rel} ⇒ 会答应（免费，记人情 +1）", $"Faction/relation {rel} - will accept (free, favour +1)")
-                        : Localizer.Pick($"需影响力 {price} 买他退出（付费不记人情）", $"Costs {price} influence (no favour)"),
+                         ? Localizer.Pick($"{why} ⇒ 会答应（免费，记人情 +1）", $"{why} - will accept (favour +1)")
+                         : Localizer.Pick($"需影响力 {price} 买他退出（{why}；付费不记人情）", $"Costs {price} influence ({why}; no favour)"),
                     true, null,
                     Localizer.Pick("他让出参选资格 ⇒ 你少一个对手；若他本就欠你人情，这一让**抵一笔账**。",
                                    "He steps aside: one rival less. If he already owed you a favour, this settles it.")));
@@ -92,9 +144,9 @@ namespace CalradiaRoundtable.UI
             var c = auction.Contestants.FirstOrDefault(x => x != null && x.ClanId == clanId && !x.Withdrawn);
             if (clan == null || me == null || c == null) return;
 
-            int rel = me.GetRelationWithClan(clan);
-            bool free = RoundtableEngine.SameFaction(state, me, clan) || rel >= FreeYieldRelation;
-            int price = (int)c.BuyoutPrice;
+                int rel = me.GetRelationWithClan(clan);
+                // 判据见 `WouldYield`（账值／私盟／同派／关系＋估值／出价）—— 三处共用一份口径
+                bool free = WouldYield(state, me, clan, auction, (int)c.BuyoutPrice, out int price, out string why);
 
             if (!free)
             {
@@ -116,7 +168,7 @@ namespace CalradiaRoundtable.UI
             RoundtableEngine.NoteYield(state, me, c);
 
             RoundtableDiagnostics.LogError(
-                $"[劝退] {me.Name} 劝退 {clan.Name}（关系 {rel}，{(free ? "免费档：同派/关系够" : $"付费档：影响力 -{price}")}）"
+                $"[劝退] {me.Name} 劝退 {clan.Name}（关系 {rel}／{why}，{(free ? "免费档：同派/关系够" : $"付费档：影响力 -{price}")}）"
                 + $"⇒ 该家退出本次角逐；人情账见 [人情账] 行");
         }
 
@@ -131,12 +183,13 @@ namespace CalradiaRoundtable.UI
                 var clan = FindClan(kingdom, c.ClanId);
                 if (clan == null || clan == me || clan.Leader == null) continue;
                 int rel = me.GetRelationWithClan(clan);
-                bool free = RoundtableEngine.SameFaction(state, me, clan) || rel >= FreeYieldRelation;
-                int price = (int)c.BuyoutPrice;
+                // 判据见 `WouldYield`（账值／私盟／同派／关系＋估值／出价）—— 三处共用一份口径
+                bool free = WouldYield(state, me, clan, auction, (int)c.BuyoutPrice, out int price, out string why);
                 items.Add(new M2ChoiceItem("dismiss:" + c.ClanId,
                     Localizer.Pick("劝退 " + clan.Name, "Ask " + clan.Name + " to stand down"),
-                    free ? Localizer.Pick($"同派/关系 {rel} ⇒ 会答应（免费，记人情 +1）", $"Relation {rel} - free, favour +1")
-                         : Localizer.Pick($"需影响力 {price} 买退（付费不记人情）", $"Costs {price} influence"),
+                     free
+                         ? Localizer.Pick($"{why} ⇒ 会答应（免费，记人情 +1）", $"{why} - will accept (favour +1)")
+                         : Localizer.Pick($"需影响力 {price} 买他退出（{why}；付费不记人情）", $"Costs {price} influence ({why}; no favour)"),
                     true, null,
                     Localizer.Pick("勾选并按确认 ⇒ 他让出参选资格；若他本就欠你人情则抵一笔。", "Tick and confirm: he stands down; settles a favour if he owed one.")));
             }
@@ -150,9 +203,9 @@ namespace CalradiaRoundtable.UI
             var clan = FindClan(kingdom, clanId);
             var c = auction?.Contestants?.FirstOrDefault(x => x != null && x.ClanId == clanId && !x.Withdrawn);
             if (me == null || clan == null || c == null) return false;
-            int rel = me.GetRelationWithClan(clan);
-            bool free = RoundtableEngine.SameFaction(state, me, clan) || rel >= FreeYieldRelation;
-            int price = (int)c.BuyoutPrice;
+                int rel = me.GetRelationWithClan(clan);
+                // 判据见 `WouldYield`（账值／私盟／同派／关系＋估值／出价）—— 三处共用一份口径
+                bool free = WouldYield(state, me, clan, auction, (int)c.BuyoutPrice, out int price, out string why);
             if (!free)
             {
                 if (me.Influence < price) { RoundtableDiagnostics.LogError($"[劝退] 影响力不足：劝 {clan.Name} 需 {price}，现有 {(int)me.Influence} ⇒ 婉拒"); return false; }
@@ -161,7 +214,7 @@ namespace CalradiaRoundtable.UI
             c.Withdrawn = true;
             c.WithdrawReason = free ? Localizer.Pick("应你所请（同派/旧交）", "Stood down on your word") : Localizer.Pick("收了你的影响力退让", "Stood down for influence");
             RoundtableEngine.NoteYield(state, me, c);
-            RoundtableDiagnostics.LogError($"[劝退] {me.Name} 劝退 {clan.Name}（关系 {rel}，{(free ? "免费档" : $"付费 -{price}")}）⇒ 该家退出本次角逐");
+            RoundtableDiagnostics.LogError($"[劝退] {me.Name} 劝退 {clan.Name}（关系 {rel}／{why}，{(free ? "免费档" : $"付费 -{price}")}）⇒ 该家退出本次角逐");
             return true;
         }
 

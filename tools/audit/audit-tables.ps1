@@ -401,7 +401,9 @@ $favorConstants = @(
     @{ Name = 'AgeGapLimit';           File = 'src\Core\MatchWillingness.cs'; Min = 0; Max = 20 },
     @{ Name = 'TierPenaltyPerStep';    File = 'src\Core\MatchWillingness.cs'; Min = 0; Max = 20 },
     @{ Name = 'RulerRelationDivisor';  File = 'src\Core\MatchWillingness.cs'; Min = 1; Max = 10 },
-    @{ Name = 'RefusalRelationPenalty'; File = 'src\Core\MatchWillingness.cs'; Min = 2; Max = 2 }
+    @{ Name = 'RefusalRelationPenalty'; File = 'src\Core\MatchWillingness.cs'; Min = 2; Max = 2 },
+    @{ Name = 'CheapFiefValue';        File = 'src\UI\FiefDismissUI.cs'; Min = 0; Max = 20000 },
+    @{ Name = 'MaxYieldPriceRatio';    File = 'src\UI\FiefDismissUI.cs'; Min = 1; Max = 5 }
 )
 $favorValues = @{}
 foreach ($c in $favorConstants) {

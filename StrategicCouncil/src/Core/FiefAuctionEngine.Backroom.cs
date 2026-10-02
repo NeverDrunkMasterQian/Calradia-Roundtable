@@ -189,6 +189,24 @@ namespace CalradiaRoundtable.Core
             // ③ 死对头：给多少钱都不让——私人恩怨高于利益
             if (RoundtableEngine.AreRivals(sellerClan, buyerClan)) return false;
 
+            // **案二 §十（2026-10-03 补齐）**：**敌对派系不让**（机制七落地后的第三类"不让"）——
+            //   与"死对头"同性质但更公共：**阵营对着干** ⇒ 不搞桌下交易（留痕，否则玩家看不出这次为什么没让成）。
+            if (FactionRelations.AreHostile(RoundtableEngine.FactionOf(state, sellerClan), RoundtableEngine.FactionOf(state, buyerClan)))
+            {
+                RoundtableDiagnostics.Log($"[分封·桌下] {sellerClan.Name} 与 {buyerClan.Name} 分属**敌对派系** ⇒ 不让（阵营对抗盖过个人利益）");
+                return false;
+            }
+
+            // **案二 §七（2026-10-03 补齐）**：**AI 主动退出的"请求—确认"流**（红线 8：不代玩家决定）——
+            //   走到这里 ⇒ 对方荣誉型、关系也够 ⇒ 他会**免费让位给你**，代价是你**欠他一笔人情**。
+            //   花的是玩家的信用 ⇒ **先问再办**：点头才真让（`UI/FiefYieldAsk` ⇒ `ApplyYieldAccepted`）。
+            if (buyerClan == Clan.PlayerClan && IsHonorable(sellerClan)
+                && sellerClan.Leader.GetRelation(buyerClan.Leader) >= YieldRelation)
+            {
+                UI.FiefYieldAsk.Ask(state, auction, seller, sellerClan, buyerClan);
+                return true;   // 本次按"已受理"处理：让位与否等玩家答复
+            }
+
             // ④ 荣誉型且与买方关系够好：先讲人情
             int rel = sellerClan.Leader.GetRelation(buyerClan.Leader);
             if (IsHonorable(sellerClan) && rel >= YieldRelation)
@@ -209,6 +227,27 @@ namespace CalradiaRoundtable.Core
             RoundtableDiagnostics.Log(
                 $"[分封·桌下] {clan.Name} {logWord}，退出「{auction.SettlementName}」角逐");
             return true;
+        }
+
+        /// <summary>
+        /// **玩家应允"对方让位"的落点**（案二 §七 · `UI/FiefYieldAsk` 专用入口）：
+        /// 让位 ＋ 人情记账（`NoteYield`：受益人欠让位者一次）。**只有玩家点头后才会走到这里**，
+        /// 所以本方法不做"人品/关系"复检（那是给玩家的判断题，不是给代码的）。二次调用安全（`Withdrawn` 已是 true ⇒ 直接返回）。
+        /// </summary>
+        public static bool ApplyYieldAccepted(KingdomState state, FiefAuctionState auction,
+            FiefContestant seller, Clan sellerClan)
+        {
+            if (state == null || auction == null || seller == null || sellerClan == null) return false;
+            if (seller.Withdrawn) return false;
+
+            bool ok = WithdrawV2(auction, seller, sellerClan, "玩家应允（AI 主动请求退出）", "依请求退出");
+            if (ok)
+            {
+                RoundtableEngine.NoteYield(state, Clan.PlayerClan, seller);
+                RoundtableDiagnostics.LogError(
+                    $"[分封·桌下] 你应允了 {sellerClan.Name} 的让位请求 ⇒ 该家退出「{auction.SettlementName}」；记人情 +1（**你欠他一次**）");
+            }
+            return ok;
         }
 
         /// <summary>
