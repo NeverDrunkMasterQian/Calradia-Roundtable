@@ -2511,3 +2511,25 @@ eturn true ＋ 说明注释。
 - **同批小修（留痕）**：门禁头部检查清单首版把 `[F]~[I]` **写了两遍**（短版 ＋ 插入块自带的长版）⇒ 已删短版去重；正文无改动。**下一步（D 项第二件的两个选项）**：① 按同一模式继续扩不变量（性格池"三正两负"、节流常量单点定义等）；② 在仓库里立**独立测试工程**（xunit，**只能本机跑**：需要游戏程序集），把纯函数（`AttitudeKeyOf` / `RequiredRelation` / `BuyoutPriceOf` / `EstimatePrice`）纳入回归 —— **待定**。
 
 ---
+## [Unreleased] - 2026-10-02（二十二）（**测试种子（二）**：`audit-tables` 加 `[J][L]`、`audit-save` 加 `[E]`）
+
+- **[J] 性格池"三正两负"**（`audit-tables`）：`FounderTraitPool` 条目数必须 == `FounderPositiveTraitCount`(3) **+ 2**、条目互不重复、幅度 ≥ 1。
+  为什么：池里多写一个特质**不会报错**，只会让每个定制 NPC **多一项阴性**（静默改掉所有人的性格）；重复项则双计数。
+- **[L] 节奏常量单点定义**（`audit-tables`）：`DefenseCooldownDays`／`FoundRateLimitDays`／`LeaveProtectionDays`／`MotionApprovalDelayDays`／`MotionExpiryDays`
+  各自**只允许一处 `const int` 定义**（并打印值 ＋ 引用次数）。正是十六批"协防重问降频"要防的那类病：**同一行为两套时钟**。
+- **[E] 存档序号唯一**（`audit-save`）：每个类型内 `[SaveableProperty(n)]`/`[SaveableField(n)]` **不得重号**，并打印"各类型已用号段"总览。
+  为什么：重号会**静默毁档**（后写覆盖先写）；序号纪律本就是红线 9 —— 这条对**即将到来的大改动**（会新增存档字段）尤其关键。
+- **反证（门禁必须能红）**：假仓库 ① 池加第 6 项（含重复项）⇒ `FAIL trait pool has 6 entries but 3 positive + 2 negative = 5` ＋ `FAIL … duplicate entries`；
+  ② 复制一份 `DefenseRequestEngine.cs`（第二套时钟）⇒ `FAIL DefenseCooldownDays: defined 2 times … a second clock will drift`；
+  ③ 一个类里两个 `[SaveableProperty(1)]`⇒ `DUPLICATE: Foo #1 at Dup.cs:2 and Dup.cs:3`、`RESULT: FAIL`、退出码 1。正本两条门禁：`RESULT: PASS`。
+- **现状读数**：`audit-tables` → `tables=7 exceptions=1 violations=0 npcProfiles=7 fallbacks=15 rhythm=5`；
+  `audit-save` → 12 个存档类型、**无重号**（`ClanFoundationRecord=12`／`RoundtableSaveState=21`／…）。
+- **踩坑留痕（脚本自伤，值得记）**：给 `audit-tables` 插入 [J]/[L] 时，我**先用 CRLF 文本算插入点、再做行尾归一化**（CRLF→LF 每行少 1 字符）⇒ 插入点整体偏后，
+  把 SUMMARY 之后的 `if ($fail -eq 0) { … }` 切开（症状：`}# ---- [J] …` 粘成一行、`rhythm=0`、RESULT 逻辑断裂）。
+  **修正法**：① 锚点索引必须**在行尾归一化之后**再取；② 重建时按**行锚点**（SUMMARY / `if ($fail -eq 0) {` / `else {`）重新拼装并逐条断言；
+  ③ 改完立刻按"段头/段尾/SUMMARY/RESULT"四点复检结构。**教训：文本类脚本改动，先归一化、后取索引，最后复检结构。**
+
+**产物**：本批**不改 C# 代码**（无新 DLL）；改动仅 `tools/audit/audit-tables.ps1`（282 → 337 行）、`tools/audit/audit-save.ps1`（112 → 137 行）与 `tools/audit/README.md`。
+**下一步（D 项第二件 · 第二片）**：立 **xunit 测试工程**（仅本机可跑：需要游戏程序集），从**纯函数数值表**开跑。
+
+---

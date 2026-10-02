@@ -154,6 +154,8 @@ Write-Output ''
 #   [G]                              CivilTable  -> 3 profiles x 10 skills, each sum == CivilBudget
 #   [H] the two tables are disjoint and together cover the 18 vanilla skills (no skill in both)
 #   [I] `... Instance?.Prop ?? N`  ==>  N equals the declared default of Prop (numeric props only)
+#   [J] (2026-10-02) trait pool = 3 positive + 2 negative, entries distinct, magnitude >= 1
+#   [L] (2026-10-02) rhythm day-counts (defence / found-rate / leave / motion) are defined exactly once
 
 function Get-ConstInt([string]$text, [string]$name) {
     $m = [regex]::Match($text, 'const\s+int\s+' + $name + '\s*=\s*(\d+)')
@@ -272,11 +274,64 @@ if (Test-Path $settingsFile) {
     Fail ('settings source not found: ' + $settingsFile)
 }
 
-Write-Output ("SUMMARY: tables={0}  exceptions={1}  violations={2}  npcProfiles={3}  fallbacks={4}  source=StanceBalance+Npc+Settings" -f $tables.Count, $exceptions.Count, $fail, $npcProfiles, $fallbackChecked)
+# ---- [J] trait pool: "3 positive / 2 negative" ---------------------------------
+# WHY: every custom NPC gets `FounderPositiveTraitCount` positive traits and the REST of the pool
+# negative (FounderTraitPool order is also the combo-signature order, so it must stay stable). The
+# numbers are hand-written and the failure is silent: a 6th trait in the pool would silently become a
+# THIRD negative (changing every NPC's personality), and a duplicated entry would double-count.
+#   [J] pool entries == FounderPositiveTraitCount + 2  (the "3 positive / 2 negative" rule)
+#       FounderPositiveTraitCount == 3 (the declared rule) | pool entries distinct | magnitude >= 1
+Write-Output ''
+Write-Output '--- [J] custom-NPC trait pool: 3 positive / 2 negative ---'
+if (Test-Path $script:npcFile) {
+    $poolMatch = [regex]::Match($npcText, 'TraitObject\[\]\s+FounderTraitPool\s*=\s*\{(.*?)\}\s*;', 'Singleline')
+    if (-not $poolMatch.Success) {
+        Fail 'FounderTraitPool not found (renamed?)'
+    } else {
+        $traits = @([regex]::Matches($poolMatch.Groups[1].Value, 'DefaultTraits\.(\w+)') | ForEach-Object { $_.Groups[1].Value })
+        $posCount = Get-ConstInt $npcText 'FounderPositiveTraitCount'
+        $magnitude = Get-ConstInt $npcText 'FounderTraitMagnitude'
+        $distinct = @($traits | Sort-Object -Unique).Count
+        if ($posCount -ne 3) { Fail ('FounderPositiveTraitCount = ' + $posCount + ' (the declared rule is 3 positive / 2 negative)') }
+        if ($traits.Count -ne $posCount + 2) {
+            Fail ('trait pool has ' + $traits.Count + ' entries but ' + $posCount + ' positive + 2 negative = ' + ($posCount + 2) + ' (a new trait silently becomes another NEGATIVE)')
+        }
+        if ($distinct -ne $traits.Count) { Fail ('trait pool has duplicate entries (' + ($traits -join ', ') + ')') }
+        if ($null -eq $magnitude -or $magnitude -lt 1) { Fail ('FounderTraitMagnitude = ' + $magnitude + ' (expected >= 1)') }
+        Write-Output ('  OK    pool = ' + $traits.Count + ' traits [' + ($traits -join ', ') + '] = ' + $posCount + ' positive + 2 negative, magnitude ' + $magnitude)
+    }
+}
+
+# ---- [L] rhythm constants: one definition each --------------------------------
+# WHY: the interesting day-counts (defence re-ask / found rate limit / leave protection / motion
+# delay+expiry) are the ones the player feels, and the 2026-10-02 review found exactly this failure
+# mode: a SECOND clock for the same behaviour (re-ask had its own cadence next to the create-side
+# cooldown). One definition per constant is what keeps review from having to hunt for the other copy.
+Write-Output ''
+Write-Output '--- [L] rhythm constants are defined exactly once ---'
+$rhythm = @('DefenseCooldownDays', 'FoundRateLimitDays', 'LeaveProtectionDays', 'MotionApprovalDelayDays', 'MotionExpiryDays')
+$srcAll = @{}
+foreach ($f2 in (Get-ChildItem (Join-Path $Repo 'src') -Recurse -File -Filter *.cs)) {
+    $srcAll[$f2.Name] = [IO.File]::ReadAllText($f2.FullName, [Text.Encoding]::UTF8)
+}
+foreach ($name in $rhythm) {
+    $defs = @()
+    $uses = 0
+    foreach ($k in $srcAll.Keys) {
+        $d = [regex]::Matches($srcAll[$k], 'const\s+int\s+' + $name + '\s*=\s*(\d+)')
+        foreach ($m in $d) { $defs += ($k + ' = ' + $m.Groups[1].Value) }
+        $uses += [regex]::Matches($srcAll[$k], '\b' + $name + '\b').Count
+    }
+    if ($defs.Count -eq 0) { Fail ($name + ': no `const int` definition found') }
+    elseif ($defs.Count -gt 1) { Fail ($name + ': defined ' + $defs.Count + ' times (' + ($defs -join ' | ') + ') -- a second clock will drift') }
+    else { Write-Output ('  OK    ' + $defs[0] + '   (' + ($uses - 1) + ' use(s))') }
+}
+Write-Output ("SUMMARY: tables={0}  exceptions={1}  violations={2}  npcProfiles={3}  fallbacks={4}  rhythm={5}  source=StanceBalance+Npc+Settings" -f $tables.Count, $exceptions.Count, $fail, $npcProfiles, $fallbackChecked, $rhythm.Count)
 if ($fail -eq 0) {
     Write-Output 'RESULT: PASS'
     exit 0
-} else {
+}# ---- [J] trait pool: "3 positive / 2 negative" ---------------------------------
+ else {
     Write-Output 'RESULT: FAIL (see sections above)'
     exit 1
 }

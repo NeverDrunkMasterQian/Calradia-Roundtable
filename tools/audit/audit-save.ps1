@@ -11,7 +11,8 @@
 #   [A] every type carrying [SaveableProperty]/[SaveableField] is registered (AddClassDefinition)
 #   [B] every container used by those properties is registered (ConstructContainerDefinition)
 #   [C] registered class types that no longer appear in source (dead registrations)
-#   [D] nested containers (List<List<...>>) -- not supported by this design, must be zero
+#   [D] nested containers (List<List<...>>) -- not supported by this design, must be zero
+#   [E] SaveableProperty/Field numbering unique inside each type (duplicates corrupt saves)
 #
 # Usage:  .\_audit_save.ps1 -Repo <project dir containing \src> [-DefinerFile <path to definer .cs>]
 
@@ -43,6 +44,8 @@ foreach ($m in [regex]::Matches($definer, 'ConstructContainerDefinition\(\s*type
 }
 
 # ---- scan source: saveable types and the containers their properties use -----
+$numbers = @{}                     # class -> @{ number -> file:line }
+$dupNums = New-Object System.Collections.Generic.List[string]
 $saveableTypes = New-Object System.Collections.Generic.List[string]
 $usedContainers = New-Object System.Collections.Generic.List[string]
 $nested = New-Object System.Collections.Generic.List[string]
@@ -58,7 +61,18 @@ foreach ($f in $csFiles) {
         for ($j = $i; $j -ge 0; $j--) {
             if ($lines[$j] -match 'class\s+([A-Za-z0-9_]+)') { $cls = $Matches[1]; break }
         }
-        if ($cls -and -not $saveableTypes.Contains($cls)) { $saveableTypes.Add($cls) }
+        if ($cls -and -not $saveableTypes.Contains($cls)) { $saveableTypes.Add($cls) }
+        # [E] numbering must be unique INSIDE one type (a duplicate silently corrupts saves)
+        $nm = [regex]::Match($lines[$i], '\[Saveable(?:Property|Field)\((\d+)\)')
+        if ($nm.Success -and $cls) {
+            $n = [int]$nm.Groups[1].Value
+            if (-not $numbers.ContainsKey($cls)) { $numbers[$cls] = @{} }
+            if ($numbers[$cls].ContainsKey($n)) {
+                $dupNums.Add("$cls #$n  at $($numbers[$cls][$n])  and  $($f.Name):$($i+1)")
+            } else {
+                $numbers[$cls][$n] = "$($f.Name):$($i+1)"
+            }
+        }
 
         # `List<T>` on this declaration (or the next 1 line, for declarations split by the attr)
         $decl = $lines[$i]
@@ -104,9 +118,15 @@ Write-Output '--- [D] nested containers (unsupported) ---'
 if ($nested.Count -eq 0) { Write-Output '  (none)' } else { $nested | ForEach-Object { Write-Output ('  NESTED: ' + $_) } }
 Write-Output ''
 
-if ($badA + $badB + $nested.Count -gt 0) {
-    Write-Output ("RESULT: FAIL  (A=$badA B=$badB D=$($nested.Count) | info: legacy=$badC)")
+Write-Output '--- [E] SaveableProperty/Field numbering unique inside each type ---'
+if ($dupNums.Count -eq 0) { Write-Output '  (no duplicates)' } else { foreach ($d in $dupNums) { Write-Output ('  DUPLICATE: ' + $d) } }
+$used = @()
+foreach ($k in ($numbers.Keys | Sort-Object)) { $used += ($k + '=' + @($numbers[$k].Keys).Count) }
+Write-Output ('  numbering in use: ' + ($used -join '  '))
+Write-Output ''
+if ($badA + $badB + $nested.Count + $dupNums.Count -gt 0) {
+    Write-Output ("RESULT: FAIL  (A=$badA B=$badB D=$($nested.Count) E=$($dupNums.Count) | info: legacy=$badC)")
     exit 1
 }
-Write-Output ("RESULT: PASS  (all saveable types and containers are registered | info: legacy=$badC)")
+Write-Output ("RESULT: PASS  (all saveable types and containers are registered | numbering unique | info: legacy=$badC)")
 exit 0
