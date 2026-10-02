@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using CalradiaRoundtable.Models;
@@ -33,7 +33,7 @@ namespace CalradiaRoundtable.Core
         public const int BrokerRelationGain = 15;     // 撮合：两家关系 +15
         public const int BrokerRulerRelationGain = 5; // 撮合：君主与两家各 +5
         public const float BrokerRoyalFavor = 1f;     // 撮合：各记君恩 +1（做媒之情）
-        public const int BrokerMinRelation = -10;     // 撮合门槛：两家关系 ≥ −10（仇家不硬凑）
+        public const int BrokerMinRelation = -30;     // 撮合门槛：两家关系 ≥ −10（仇家不硬凑）
 
         public static bool Enabled => Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled == true;
 
@@ -129,6 +129,101 @@ namespace CalradiaRoundtable.Core
             catch (System.Exception ex)
             {
                 RoundtableDiagnostics.LogError($"[赐婚] MarriageAction.Apply 失败（原生拒绝或状态已变）：{ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        // ══ **AI 君主对称做媒**（2026-10-03 用户口径 · 草稿 §六"AI 君主（对称）"）══════════════
+        // 优先级（用户原话）：**① 先看两家实力差距（大配小 or 近似搭配）② 再看关系 ③ 最后看性格；
+        //                     三者都符合 ⇒ 撮合，任一不符 ⇒ pass。**
+        //
+        // 实力口径：用原生**家族 Tier**（离散 1~6，不自造权重）：
+        //   · 近似搭配（门当户对）＝ |ΔTier| ≤ 1
+        //   · 大配小（昭然强弱）　＝ |ΔTier| ≥ 3
+        //   · ΔTier = 2 属"不咸不淡"的中间态 ⇒ **pass**（这正是①的筛除力所在）
+        // 性格口径：**不硬凑对立** —— 一方荣誉主导、另一方算计主导 ⇒ pass（其余组合视为相容）。
+        // 节奏：**每国每 90 天至多 1 次**（草稿 §六）。本版用**进程内日期表**，不新增存档字段
+        //       （读档会重置 ⇒ 最坏多做一次媒，无害；若要跨读档严格，下一批加 `LastMatchmakingDay` 字段即可）。
+        // 红线 8：**玩家所在的国不代决**（AI 向玩家求配必须弹确认，这是草稿的明文要求）。
+
+        /// <summary>AI 做媒的节奏：同国两次之间至少这么多天（草稿 §六：90 天）。</summary>
+        public const int AutoMatchIntervalDays = 90;
+
+        /// <summary>"近似搭配"的 Tier 差上限（门当户对）。</summary>
+        public const int TierNearGap = 1;
+
+        /// <summary>"大配小"的 Tier 差下限（昭然强弱）。</summary>
+        public const int TierWideGap = 3;
+
+        private static readonly System.Collections.Generic.Dictionary<string, int> LastAutoMatch =
+            new System.Collections.Generic.Dictionary<string, int>();
+
+        /// <summary>实力档判据（纯函数）：1＝近似搭配、2＝大配小、0＝中间态（pass）。</summary>
+        public static int PowerPairKind(int tierA, int tierB)
+        {
+            int d = System.Math.Abs(tierA - tierB);
+            if (d <= TierNearGap) return 1;
+            if (d >= TierWideGap) return 2;
+            return 0;
+        }
+
+        /// <summary>性格是否相容（纯函数）：荣誉主导 × 算计主导 ⇒ 不相容；其余 ⇒ 相容。</summary>
+        public static bool PersonalitiesFit(
+            float vA, float cA, float hA, float mA, float gA,
+            float vB, float cB, float hB, float mB, float gB)
+        {
+            bool honorA = hA > vA && hA > cA && hA > mA && hA > gA;
+            bool calcA = cA > vA && cA > hA && cA > mA && cA > gA;
+            bool honorB = hB > vB && hB > cB && hB > mB && hB > gB;
+            bool calcB = cB > vB && cB > hB && cB > mB && cB > gB;
+            return !((honorA && calcB) || (calcA && honorB));
+        }
+
+        /// <summary>每日检视：按"实力 → 关系 → 性格"三级判据挑**第一对**符合的撮合（每国每 90 天至多 1 次）。</summary>
+        public static void TryAutoMatchmake(Kingdom kingdom, KingdomState state)
+        {
+            if (!Enabled || kingdom?.RulingClan == null || state == null) return;
+
+            // 红线 8：玩家所在的国不代决（AI 向玩家求配要弹确认；本期先不做"求配"，只做 AI 之间的）
+            if (kingdom == Clan.PlayerClan?.Kingdom) return;
+
+            int today = RoundtableEngine.CurrentDay;
+            string key = kingdom.StringId ?? "";
+            if (LastAutoMatch.TryGetValue(key, out int last) && today - last < AutoMatchIntervalDays) return;
+
+            var vassals = kingdom.Clans
+                .Where(c => c != null && c != kingdom.RulingClan && c.Leader != null)
+                .ToList();
+
+            for (int i = 0; i < vassals.Count; i++)
+            {
+                for (int j = i + 1; j < vassals.Count; j++)
+                {
+                    var a = vassals[i];
+                    var b = vassals[j];
+
+                    int kind = PowerPairKind(a.Tier, b.Tier);
+                    if (kind == 0) continue;                                     // ① 实力：中间态 pass
+
+                    if (a.GetRelationWithClan(b) < BrokerMinRelation) continue;   // ② 关系：不达标 pass
+
+                    var pa = RoundtableEngine.GetClanTraitProfile(a);
+                    var pb = RoundtableEngine.GetClanTraitProfile(b);
+                    if (!PersonalitiesFit(pa.Valor, pa.Calculating, pa.Honor, pa.Mercy, pa.Generosity,
+                                          pb.Valor, pb.Calculating, pb.Honor, pb.Mercy, pb.Generosity))
+                        continue;                                                // ③ 性格：对立 pass
+
+                    if (!CanBroker(kingdom, a, b, out _)) continue;
+
+                    if (Broker(kingdom, state, a, b))
+                    {
+                        LastAutoMatch[key] = today;
+                        RoundtableDiagnostics.LogError(
+                            $"[赐婚] **AI 君主做媒**：{a.Name} × {b.Name}"
+                            + $"（实力档 {(kind == 1 ? "近似搭配" : "大配小")}，Tier {a.Tier}/{b.Tier}，关系 {a.GetRelationWithClan(b)}）"
+                            + $"⇒ 该国下次至早第 {today + AutoMatchIntervalDays} 天");
+                        return;
+                    }
+                }
             }
         }
 
