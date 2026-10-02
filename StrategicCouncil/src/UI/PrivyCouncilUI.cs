@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.Core;          // MBInformationManager
@@ -143,6 +143,17 @@ namespace CalradiaRoundtable.UI
                         Localizer.Pick(gov.Summary, gov.SummaryEn),
                         GovernmentUI.ReformInfluenceCost,
                         GovernmentUI.ReformGoldCost)));
+
+                // **恩典（2026-10-03 第 3 批 ·《王恩与皇室赐婚》§四）**：君主侧"有威无恩"的补位。
+                // 显示条件照本文件既有口径：**开态 ＋ 仅君主**（关态零新增）。
+                if (GraceEngine.Enabled)
+                {
+                    items.Add(new M2ChoiceItem("grace",
+                        Localizer.Get("grace_agenda"),
+                        Localizer.Get("grace_agenda_hint"),
+                        true, null,
+                        Localizer.Get("grace_agenda_detail")));
+                }
             }
 
             // 政治生态（2026-09-13）：**不限君主**——封臣同样身在朝中、同样要经营人脉；
@@ -201,6 +212,10 @@ namespace CalradiaRoundtable.UI
                     return;
 
                 case "defense":
+                 case "grace":
+                     GraceUI.Show(kingdom);   // 恩典：赦 / 赏（三跳：议事单 → 恩典屏 → 确认）
+                     return;
+
                     DefenseCouncilUI.Request(kingdom);   // 君主主动调拨守备
                     return;
 

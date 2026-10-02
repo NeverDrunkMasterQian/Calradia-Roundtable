@@ -110,5 +110,28 @@
     <string id="politics_block_pact_taint_relation" text="「{0}」背盟污点在身：与之结盟须关系 ≥{2}（你 {1}）—— 污点者门槛上浮" />
     <string id="politics_block_pact_taint_honor" text="「{0}」是名节之士，不愿与背盟者结盟（荣誉主导画像）" />
     <string id="notify_pact_broken" text="[私盟] {0} 撕毁了与 {1} 的盟约 —— {2}" />
+    <string id="112" text="" />
+    <string id="grace_title" text="恩典" />
+    <string id="grace_head" text="君主之惠，可施亦可夺" />
+    <string id="grace_sub" text="三跳内完成：议事单 → 恩典屏 → 确认" />
+    <string id="grace_foot" text="选中一行查看代价；置灰项点开有原因" />
+    <string id="grace_agenda" text="恩典" />
+    <string id="grace_agenda_hint" text="赦 / 赏" />
+    <string id="grace_agenda_detail" text="赦免（清不忠）／赏赐（资金）；夺档与封地档下一版" />
+    <string id="grace_row_pardon" text="{0} · 赦免" />
+    <string id="grace_hint_pardon" text="影响力 {0} ＋ 金 {1} ⇒ 不忠清零，关系 +{2}" />
+    <string id="grace_detail_pardon" text="{0} 当前不忠 {1}；赦免后归零并留痕" />
+    <string id="grace_row_reward" text="{0} · 赏金 {1}" />
+    <string id="grace_hint_reward" text="君主付 {0} ⇒ 关系 +{1}" />
+    <string id="grace_detail_reward" text="该家君恩累计 {0}（窗口 720 天）" />
+    <string id="grace_row_fief" text="{0} · 赏/夺封地" />
+    <string id="grace_hint_fief_locked" text="需原生划拨链路" />
+    <string id="grace_reason_next_version" text="本版暂未开放（下一版）" />
+    <string id="grace_reason_disabled" text="恩典未启用（MCM 开关）" />
+    <string id="grace_reason_ruling" text="不可对统治家族自己施恩" />
+    <string id="grace_reason_clean" text="该家清白，无忠可赦" />
+    <string id="grace_reason_no_leader" text="该家无族长" />
+    <string id="grace_reason_influence" text="影响力不足（需 {0}，现有 {1}）" />
+    <string id="grace_reason_gold" text="第纳尔不足（需 {0}，现有 {1}）" />
   </strings>
 </base>
