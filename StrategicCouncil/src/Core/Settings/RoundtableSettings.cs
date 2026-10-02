@@ -126,6 +126,16 @@ namespace CalradiaRoundtable.Core.Settings
         public bool PactFactionDepthEnabled { get; set; } = false;
 
         /// <summary>
+        /// **案一《王恩与皇室赐婚》独立开关**（**2026-10-03** · 案一 §十 原话"总开关 `RoyalFavorEnabled`"）。
+        /// 与案二那个开关**并列**：开任意一个，恩典／君恩／赐婚这一套就生效（`GraceEngine.Enabled`／`MatchmakingEngine.Enabled` 已 OR 它）。
+        /// 默认关 ＝ 既有行为。
+        /// </summary>
+        [SettingPropertyBool("{=crt_set_royal_favor}王恩与皇室赐婚（实验）", Order = 21, RequireRestart = false,
+            HintText = "{=crt_hint_royal_favor}开启后：君主可赦／赏／夺（三档 × 三载体）、君恩账影响支持度与派系表态、皇室赐婚两入口（含 AI 向玩家求配弹框）。关闭＝既有行为。")]
+        [SettingPropertyGroup("{=crt_grp_general}通用", GroupOrder = 0)]
+        public bool RoyalFavorEnabled { get; set; } = false;
+
+        /// <summary>
         /// 「启用政体」总开关（2026-09-11 政体重磅更新）。
         /// 关闭时 `RoundtableEngine.GetGovernment` 一律返回中性档案 —— 便于对比"有/无政体"的差异。
         /// </summary>

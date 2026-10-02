@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace CalradiaRoundtable.Core
 {
@@ -35,6 +35,17 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>分档的"不分胜负"带宽：两组权重之差不超过它 ⇒ 归**中等**（保守，不轻易给极端档）。</summary>
         public const float RulerTierBand = 0.1f;
+
+        // ── **派系军事权重**（案二 §九 · 2026-10-03 补齐）────────────────────────────
+        /// <summary>主战的派系（军事轴 &gt; 0）推动力 ×1.2。</summary>
+        public const float MilStanceBoost = 1.2f;
+
+        /// <summary>主和的派系（军事轴 &lt; 0）×0.8（拖后腿）。</summary>
+        public const float MilStancePenalty = 0.8f;
+
+        /// <summary>军事轴立场 ⇒ 倍率（中庸 0 ⇒ 1.0）。纯函数，可单测。</summary>
+        public static float MilStanceFactor(int stanceMil)
+            => stanceMil > 0 ? MilStanceBoost : (stanceMil < 0 ? MilStancePenalty : 1f);
 
         /// <summary>计票结果。<see cref="Blocked"/> 的语义是"反对派严格多于支持派"（平票**不拦**）。</summary>
         public struct Result

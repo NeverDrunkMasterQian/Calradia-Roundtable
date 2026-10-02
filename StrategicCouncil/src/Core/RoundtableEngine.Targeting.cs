@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
@@ -43,6 +43,7 @@ namespace CalradiaRoundtable.Core
             // 政体（2026-09-11 执行层）：中央越弱、决议越指挥不动军队。
             // 专制 ×1.15（令行禁止）、联邦 ×0.85（成员自治，各打各的）。
             boost *= GetGovernment(kingdom).ArmyBoostScale;
+            boost *= MilitaryStanceBoost(GetState(kingdom));    // 案二 §九（2026-10-03）：派系军事权重（主战 ×1.2／主和 ×0.8，影响力加权）
 
             // 玩家点名了具体据点：命中的那一处再乘一层专注加成，让兵力真正集中过去；
             // 同类型的其余据点仍保留类型加成——若除点名目标外一律不给分，

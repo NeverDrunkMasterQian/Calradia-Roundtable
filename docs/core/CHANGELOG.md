@@ -2814,3 +2814,14 @@ eturn true ＋ 说明注释。
 - **踩坑留痕（三条，这次踩得很齐）**：① `[IO.File]::ReadAllLines` 返回**定长数组**（不是 List）⇒ `Insert` 全部静默失败，那 7 行"敌对不让"根本没落盘（我打的"✓"是假的：**返回码没检查**）；② 同一位置**顺序 Insert 会把整块倒序**（FiefDismissUI 语法炸 31 错）⇒ 必须 `InsertRange` 或倒序插入；③ **锚点撞多处**：同一句文案在 `Show`／`BuildItems`／`ApplyOne` 各有一份 ⇒ `Contains` 命中第一处、改错方法；**改多义锚点前先数命中数**。
 
 ---
+## [Unreleased] - 2026-10-03（四十四）（**补齐收尾**：军事权重 ＋ 玩家侧代价预告 ＋ 政治生态账目 ＋ 独立开关）
+
+- **① 派系军事权重（案二 §九）**：`FactionVote.MilStanceFactor`（主战 ×1.2／主和 ×0.8／中庸 ×1.0）＋ `RoundtableEngine.MilitaryStanceBoost`（按**派系影响力加权**合成一个系数）⇒ 乘进 AI 选目标打分（`GetResolutionTargetBoost`，与政体系数同层）。开关关闭或无效派系 ⇒ 恒 1.0。
+- **② 玩家君主侧"代价预告"（案二 §八 红线 8）**：立族动议**裁决屏底部**追加 `【派系表态】` 逐派读数 ＋ **强推代价警告**（反对派影响力占优时写明"你可以强推，但反对派系的 N 家会各记不忠 +X"）。AI 侧仍是"谨慎搁置／强硬照推"，玩家侧一律**可强推但要先看账**。
+- **③ 政治生态页"账与污点"（案一 §九 ＋ 案二 §十二）**：`PoliticalEcologyUI.LedgerSummary` —— 一屏读出 **君恩（我受）／人情（他欠我·我欠他）／背盟污点（含门槛与费用后果）／敌对派系（含距离）**。
+- **④ 协防意愿读数（案二 §十二）**：意愿行开态追加 `（关系层 ×K）`（盟约 1.50／同派 1.20／敌对 0.00 一眼可见）；**关态不追加 ⇒ 逐字同旧**。
+- **⑤ 派系距离 3 日缓存（案二 §十）**：`FactionRelations.DistanceCached`（**只给显示用**）；**敌对判定仍走实时**——否则做媒和解改完立场，玩家要等 3 天才看见。
+- **⑥ 案一独立开关（案一 §十）**：新增 `RoyalFavorEnabled`（默认关）＋ 中英各 2 个本地化键；`GraceEngine.Enabled`／`MatchmakingEngine.Enabled` 改为 **两开关取 OR**（案一那套挂它、案二那套仍挂原开关）。
+- **门禁**：`[M]` +2（军事权重）。**踩坑留痕**：UI 命名空间下 `Settings.X` 解析不到（要写全限定名 `CalradiaRoundtable.Core.Settings.X`）—— `Settings` 是 `CalradiaRoundtable.Core.Settings`，只在 Core 内部才好简写。
+
+---

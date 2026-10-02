@@ -102,6 +102,26 @@ namespace CalradiaRoundtable.Core
         /// **零新字段**（只用 `ClanFaction` 既有三轴）：缓解写在**立场值**上，`Distance` 立刻可见。
         /// 开关关闭 ⇒ 不动；非敌对 ⇒ 不动（不做锦上添花）。
         /// </summary>
+        /// <summary>
+        /// **派系军事权重**（案二 §九 · 2026-10-03 补齐）：主战的派系（军事轴 &gt; 0）×1.2、主和的 ×0.8，
+        /// 按**派系影响力加权**合成一个系数（中庸派以 ×1.0 参与平均）⇒ 喂给 AI 选目标打分。
+        /// 开关关闭 或 无有效派系 ⇒ 恒 1.0（关态＝既有行为）。
+        /// </summary>
+        public static float MilitaryStanceBoost(KingdomState state)
+        {
+            if (Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled != true || state?.Factions == null) return 1f;
+            float num = 0f, den = 0f;
+            foreach (var f in state.Factions)
+            {
+                if (f == null) continue;
+                float w = FactionInfluenceSum(f);
+                if (w <= 0f) continue;
+                num += w * FactionVote.MilStanceFactor(f.StanceMil);
+                den += w;
+            }
+            return den <= 0f ? 1f : num / den;
+        }
+
         public static void EaseHostileFactions(KingdomState state, Clan a, Clan b)
         {
             if (Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled != true) return;

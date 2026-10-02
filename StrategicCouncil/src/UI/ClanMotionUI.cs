@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
@@ -8,6 +8,8 @@ using TaleWorlds.Library;       // InquiryElement / MultiSelectionInquiryData
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
 using CalradiaRoundtable.UI.Gauntlet;
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using CalradiaRoundtable.Core.Settings;
 
 namespace CalradiaRoundtable.UI
 {
@@ -103,6 +105,46 @@ namespace CalradiaRoundtable.UI
         //  第一级：列出待批动议
         // ══════════════════════════════════════════════════════════════════
 
+
+        /// <summary>
+        /// **玩家君主侧的"代价预告"**（案二 §八 红线 8 · **2026-10-03 补齐**）：
+        /// 裁决屏底部直接告诉你——**派系怎么表态、照推会让谁记恨、代价多大**（AI 侧是"谨慎搁置／强硬照推"，玩家侧一律**可强推**，但要先把账摆出来）。
+        /// 开关关闭 ⇒ 返回空串（裁决屏文案**逐字同旧**）。
+        /// </summary>
+        private static string FactionStancePreview()
+        {
+            try
+            {
+                if (CalradiaRoundtable.Core.Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled != true) return string.Empty;
+                var kingdom = Clan.PlayerClan?.Kingdom;
+                if (kingdom == null) return string.Empty;
+                var state = RoundtableEngine.GetOrCreateState(kingdom);
+                if (state == null) return string.Empty;
+
+                var vote = RoundtableEngine.TallyFactionVote(state, FactionVote.ProDisintegration, out var lines, out var opposing);
+                if (vote.Total <= 0) return string.Empty;
+
+                var sb = new System.Text.StringBuilder();
+                sb.Append(Localizer.Pick("\n\n【派系表态】", "\n\n[Faction stances]"));
+                foreach (var l in lines) sb.Append("\n· ").Append(l);
+                if (vote.Blocked)
+                {
+                    var ruler = kingdom.RulingClan?.Leader;
+                    float cost = ruler == null ? 0f : FactionVote.PushThroughDisloyalty(
+                        ruler.GetTraitLevel(DefaultTraits.Valor), ruler.GetTraitLevel(DefaultTraits.Calculating),
+                        ruler.GetTraitLevel(DefaultTraits.Honor), ruler.GetTraitLevel(DefaultTraits.Mercy));
+                    sb.Append("\n").Append(Localizer.Pick(
+                        $"⚠️ 反对派影响力占优（{vote.Against:F0} > {vote.With:F0}）：**你可以强推**，但反对派系的 {opposing.Count} 家成员家族会各记不忠 +{cost:F1}（画像档）",
+                        $"⚠️ Opposing factions out-weigh you ({vote.Against:F0} > {vote.With:F0}): you may push through, but each member clan of the opposing factions takes +{cost:F1} disloyalty"));
+                }
+                else
+                {
+                    sb.Append("\n").Append(Localizer.Pick("派系不构成阻力（反对派未占优）。", "Factions do not block this motion."));
+                }
+                return sb.ToString();
+            }
+            catch { return string.Empty; }
+        }
         private static void ShowMotionPicker(Kingdom kingdom)
         {
             var list = ClanMotionRegistry.PendingFor(kingdom);
@@ -199,7 +241,7 @@ namespace CalradiaRoundtable.UI
                 Title = Localizer.Get("motion_action_title"),
                 HeadLine = DescribeMotion(_motion),
                 SubLine = Localizer.Get("motion_action_sub"),
-                FootNote = Localizer.Get("motion_action_footnote", ClanFoundationEngine.SourceSupportGold),
+                FootNote = Localizer.Get("motion_action_footnote", ClanFoundationEngine.SourceSupportGold) + FactionStancePreview(),
                 Items = items,
                 MultiSelect = false,
                 PrimaryLabel = Localizer.Get("motion_action_confirm"),

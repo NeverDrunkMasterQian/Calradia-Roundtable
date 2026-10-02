@@ -550,6 +550,9 @@ namespace CalradiaRoundtable.Core
                         {
                             goal = Math.Min((int)(goal * willingness), affordable);
                             willText = $"意愿 ×{willingness:F2}，目标 {goal} 名；";
+                            // 案二 §十二（2026-10-03 补齐）：意愿行补**关系层读数**（关态不追加 ⇒ 逐字同旧）。
+                            if (Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled == true)
+                                willText = $"意愿 ×{willingness:F2}（关系层 ×{RelationReliefFactor(provider, clan):F2}），目标 {goal} 名；";
                         }
                     }
 
@@ -897,9 +900,6 @@ namespace CalradiaRoundtable.Core
             }
             // **案二 §四（2026-10-03 补齐）**：**盟友候选置顶** —— 私盟 > 同派 > 其余，组内仍按可出兵数降序
             var st = RoundtableEngine.GetOrCreateState(kingdom);
-            return list.OrderByDescending(c => RoundtableEngine.HasPact(st, c, requester) ? 2
-                                             : RoundtableEngine.SameFaction(st, c, requester) ? 1 : 0)
-                       .ThenByDescending(c => ClanMilitiaAvailable(c, target)).ToList();
             return list.OrderByDescending(c => RoundtableEngine.HasPact(st, c, requester) ? 2
                                              : RoundtableEngine.SameFaction(st, c, requester) ? 1 : 0)
                        .ThenByDescending(c => ClanMilitiaAvailable(c, target)).ToList();

@@ -53,7 +53,8 @@ namespace CalradiaRoundtable.Core
         public const string PardonReasonKey = "violation_royal_pardon";
 
         /// <summary>开关是否允许恩典（关闭 ⇒ 入口不出现、动作不执行）。</summary>
-        public static bool Enabled => Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled == true;
+        public static bool Enabled => Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled == true
+            || Settings.RoundtableSettings.Instance?.RoyalFavorEnabled == true;   // 案一独立开关（2026-10-03）
 
         /// <summary>某封臣当前不忠值（读 `state.ObedienceRecords`；无记录 ⇒ 0）。</summary>
         public static float DisloyaltyOf(KingdomState state, Clan clan)

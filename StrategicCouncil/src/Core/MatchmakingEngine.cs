@@ -36,7 +36,8 @@ namespace CalradiaRoundtable.Core
         public const float BrokerRoyalFavor = 1f;     // 撮合：各记君恩 +1（做媒之情）
         public const int BrokerMinRelation = -30;     // 撮合门槛：两家关系 ≥ −10（仇家不硬凑）
 
-        public static bool Enabled => Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled == true;
+        public static bool Enabled => Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled == true
+            || Settings.RoundtableSettings.Instance?.RoyalFavorEnabled == true;   // 案一独立开关（2026-10-03）
 
         /// <summary>某家的"可婚成员"：存活 ＋ 未婚 ＋ 适龄 ＋ 指定性别（null ⇒ 不限）。</summary>
         public static Hero FindEligible(Clan clan, bool? female)

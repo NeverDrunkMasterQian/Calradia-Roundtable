@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using CalradiaRoundtable.Models;
 
 namespace CalradiaRoundtable.Core
@@ -40,6 +40,30 @@ namespace CalradiaRoundtable.Core
             => a != null && b != null && Distance(a, b) >= HostileDistance;
 
         /// <summary>是否亲近（距离 ≤ <see cref="CloseDistance"/>；第一版仅用于显示）。</summary>
+        // ── 3 日缓存（案二 §十 · 2026-10-03 补齐）────────────────────────────────
+        // **用途受限：只给"显示"**。敌对判定（`AreHostile`）一律走实时 ——
+        // 否则做媒和解改完立场，玩家要等 3 天才看见变化（本缓存到期才刷新）。
+        private static System.Collections.Generic.Dictionary<string, int> _distCache;
+        private static int _distCacheDay = -1;
+
+        /// <summary>`Distance` 的 **3 日缓存版**（案二 §十 原话"缓存 3 日"；键含两端家族 ⇒ 无碰撞）。</summary>
+        public static int DistanceCached(ClanFaction a, ClanFaction b)
+        {
+            if (a == null || b == null) return 0;
+            string x = a.LeaderClanId ?? "?", y = b.LeaderClanId ?? "?";
+            string key = string.CompareOrdinal(x, y) <= 0 ? x + "|" + y : y + "|" + x;
+            int today = RoundtableEngine.CurrentDay;
+            if (_distCache == null || today - _distCacheDay >= 3)
+            {
+                _distCache = new System.Collections.Generic.Dictionary<string, int>();
+                _distCacheDay = today;
+            }
+            if (_distCache.TryGetValue(key, out int d)) return d;
+            d = Distance(a, b);
+            _distCache[key] = d;
+            return d;
+        }
+
         public static bool AreClose(ClanFaction a, ClanFaction b)
             => a != null && b != null && Distance(a, b) <= CloseDistance;
     }

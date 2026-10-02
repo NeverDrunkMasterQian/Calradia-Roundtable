@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
@@ -7,6 +7,7 @@ using TaleWorlds.Library;       // InquiryElement / MultiSelectionInquiryData
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
 using CalradiaRoundtable.UI.Gauntlet;
+using CalradiaRoundtable.Core.Settings;
 
 namespace CalradiaRoundtable.UI
 {
@@ -106,6 +107,68 @@ namespace CalradiaRoundtable.UI
 
         // ———————————————— 一级：总览 + 举措 ————————————————
 
+
+        /// <summary>
+        /// **政治生态页的"账与污点"摘要**（案一 §九"君恩账明细可查" ＋ 案二 §十二"人情账／污点窗口／派系敌对可查" · **2026-10-03 补齐**）：
+        /// 一屏读懂"我受的君恩、谁欠我、我欠谁、我背过盟、谁跟我敌对"。开关关闭 ⇒ 返回空串（**关态文案逐字同旧**）。
+        /// </summary>
+        private static string LedgerSummary(KingdomState state)
+        {
+            try
+            {
+                if (CalradiaRoundtable.Core.Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled != true || state == null) return string.Empty;
+                int today = RoundtableEngine.CurrentDay;
+                var me = Clan.PlayerClan;
+                if (me == null) return string.Empty;
+
+                var sb = new System.Text.StringBuilder();
+                sb.Append(Localizer.Pick($"\n\n【账与污点】（窗口 {FavorLedger.FavorWindowDays} 天）", $"\n\n[Ledgers] (window {FavorLedger.FavorWindowDays} days)"));
+
+                int favor = FavorLedger.RoyalFavorOf(state.RoyalFavors, me.StringId, today);
+                sb.Append("\n").Append(Localizer.Pick($"君恩（我受）：{favor}", $"Royal favour (mine): {favor}"));
+
+                var owedToMe = new List<string>();
+                var iOwe = new List<string>();
+                var clanList = me.Kingdom != null ? me.Kingdom.Clans : null;
+                if (clanList != null)
+                {
+                    foreach (var c in clanList)
+                    {
+                        if (c == null || c == me) continue;
+                        int credit = FavorLedger.FavorBetween(state.PactFavors, me.StringId, c.StringId, today);
+                        if (credit > 0) owedToMe.Add($"{c.Name}×{credit}");
+                        else if (credit < 0) iOwe.Add($"{c.Name}×{-credit}");
+                    }
+                }
+                if (owedToMe.Count > 0)
+                    sb.Append("\n").Append(Localizer.Pick("人情（他欠我）：", "Favours owed to me: ")).Append(string.Join("、", owedToMe));
+                if (iOwe.Count > 0)
+                    sb.Append("\n").Append(Localizer.Pick("人情（我欠他）：", "Favours I owe: ")).Append(string.Join("、", iOwe));
+
+                int taint = FavorLedger.BetrayalCount(state.PactBetrayals, me.StringId, today);
+                if (taint > 0)
+                    sb.Append("\n").Append(Localizer.Pick(
+                        $"背盟污点：{taint}（缔约门槛 +{PactTaint.ThresholdBonus}、费用 ×{PactTaint.CostMultiplier:F1}）",
+                        $"Betrayal taint: {taint} (pact threshold +{PactTaint.ThresholdBonus}, cost x{PactTaint.CostMultiplier:F1})"));
+
+                var hostile = new List<string>();
+                var myFac = RoundtableEngine.FactionOf(state, me);
+                if (myFac != null && state.Factions != null)
+                {
+                    foreach (var f in state.Factions)
+                    {
+                        if (f == null || f == myFac) continue;
+                        if (FactionRelations.AreHostile(myFac, f))
+                            hostile.Add($"{RoundtableEngine.FactionLabel(f, 0)}（距离 {FactionRelations.DistanceCached(myFac, f)}）");
+                    }
+                }
+                sb.Append("\n").Append(hostile.Count > 0
+                    ? Localizer.Pick("敌对派系：" + string.Join("、", hostile), "Hostile factions: " + string.Join(", ", hostile))
+                    : Localizer.Pick("敌对派系：无", "Hostile factions: none"));
+                return sb.ToString();
+            }
+            catch { return string.Empty; }
+        }
         private static void ShowOverview(Kingdom kingdom)
         {
             var state = RoundtableEngine.GetOrCreateState(kingdom);
@@ -224,7 +287,7 @@ namespace CalradiaRoundtable.UI
                 Title = Localizer.Get("politics_title"),
                 HeadLine = headLine,
                 SubLine = Localizer.Get("politics_sub"),
-                FootNote = Localizer.Get("politics_footnote"),
+                FootNote = Localizer.Get("politics_footnote") + LedgerSummary(RoundtableEngine.GetOrCreateState(Clan.PlayerClan?.Kingdom)),
                 Items = items,
                 MultiSelect = false,
                 PrimaryLabel = Localizer.Get("politics_next"),
