@@ -465,8 +465,47 @@ namespace CalradiaRoundtable.Core
 
                 if (!PactTaint.ShouldAiBreak(age, rel, debt)) continue;
 
-                Clan breaker = aOwed >= PactTaint.DebtBreakThreshold ? b                 // 欠债方掀桌子
+
+
+
+                // **性格钳位（2026-10-03 用户裁决"加强性格钳位"）**：**名节之士（荣誉主导）不会撕毁盟约**——
+
+                // 与"名节之士拒签污点者"用同一套画像判据（`PactTaint.IsHonorDominant`：荣誉必须**严格最高**）。
+
+                // 两侧都是名节之士 ⇒ 这份盟约**不撕**（宁可忍着）；只有一侧是 ⇒ **由不重诺的那一侧动手**。
+
+                // 实测背景：旧口径一晚跑出 85 次破盟 ⇒ 密度过高；性格钳位把"谁才会掀桌子"交还给画像。
+
+                var pa = GetClanTraitProfile(a);
+
+                var pb = GetClanTraitProfile(b);
+
+                bool honorA = PactTaint.IsHonorDominant(pa.Valor, pa.Calculating, pa.Honor, pa.Mercy, pa.Generosity);
+
+                bool honorB = PactTaint.IsHonorDominant(pb.Valor, pb.Calculating, pb.Honor, pb.Mercy, pb.Generosity);
+
+                if (honorA && honorB)
+
+                {
+
+                    RoundtableDiagnostics.Log(
+
+                        $"[背盟] {a.Name}×{b.Name} 已满足破裂判据，但**双方都是名节之士** ⇒ 宁可忍着、不撕约（性格钳位）");
+
+                    continue;
+
+                }
+
+
+
+                Clan breaker = honorA ? b                                                // 名节之士不撕 ⇒ 由对方动手
+
+                             : honorB ? a
+
+                             : aOwed >= PactTaint.DebtBreakThreshold ? b                 // 欠债方掀桌子
+
                              : bOwed >= PactTaint.DebtBreakThreshold ? a
+
                              : (a.Influence >= b.Influence ? a : b);                     // 关系恶化：强势方先动手
                 string reason = PactTaint.BreakReason(age, rel, debt) ?? "盟约已无意义";
 
