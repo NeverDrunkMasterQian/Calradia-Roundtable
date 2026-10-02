@@ -65,6 +65,40 @@ namespace CalradiaRoundtable.Core
 
                     int rel = a.GetRelationWithClan(b);
                     if (rel < threshold) continue;
+                    // ══ **背盟污点门槛（2026-10-02 第 5 批 · 案二 §六；三处同源之一：AI 候选闸门）** ══
+                    // 任一方背盟污点在身 ⇒ 关系门槛 **+15**（没污点的那一侧要更多关系才肯与背信者共盟）；
+                    // 若另一方**荣誉主导**（名节之士）且对方有污点 ⇒ **直接拒签**。
+                    // 与玩家侧（`PlayerPactBlockReason`，界面禁批 ＋ 执行前拦截）用同一批纯函数 ⇒ 三处口径不漂移。
+                    if (Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled == true)
+                    {
+                        int taintA = TaintOf(state, a);
+                        int taintB = TaintOf(state, b);
+                        if (taintA > 0 || taintB > 0)
+                        {
+                            int needRel = threshold + Math.Max(
+                                PactTaint.ThresholdBonusFor(taintA), PactTaint.ThresholdBonusFor(taintB));
+                            if (rel < needRel)
+                            {
+                                RoundtableDiagnostics.Log(
+                                    $"[背盟] {a.Name}×{b.Name} 关系 {rel} 未达污点门槛 {needRel}"
+                                    + $"（污点 {taintA}/{taintB}，门槛 +{PactTaint.ThresholdBonus}）⇒ 本日不结盟");
+                                continue;
+                            }
+
+                            var pa = GetClanTraitProfile(a);
+                            var pb = GetClanTraitProfile(b);
+                            bool honorRefuse =
+                                (taintB > 0 && PactTaint.IsHonorDominant(pa.Valor, pa.Calculating, pa.Honor, pa.Mercy, pa.Generosity))
+                                || (taintA > 0 && PactTaint.IsHonorDominant(pb.Valor, pb.Calculating, pb.Honor, pb.Mercy, pb.Generosity));
+                            if (honorRefuse)
+                            {
+                                RoundtableDiagnostics.Log(
+                                    $"[背盟] {(taintA > 0 ? a.Name : b.Name)} 背盟污点在身 ⇒"
+                                    + $" 名节之士 {(taintA > 0 ? b.Name : a.Name)} **拒签**盟约（荣誉主导画像，案二 §六）");
+                                continue;
+                            }
+                        }
+                    }
 
                     state.Pacts.Add(new ClanPactRecord
                     {
@@ -386,6 +420,76 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>家族名（按 StringId 反查）；查无此族返回「无」。供界面与日志展示。</summary>
         public static string ClanNameById(string clanId) => ClanNameOf(clanId);
+
+        /// <summary>
+        /// **背盟破裂的每日检视**（**2026-10-02 第 5 批** · 案二 §六）。
+        ///
+        /// 为什么必须有：污点若只能由玩家撕约产生，本机制就是**玩家歧视条款**（案二原话）——
+        /// 故 AI 也要有对称路径，且**只对"此刻有效"的盟约**动手（与 `HasPact` / `ActivePacts` 同源判据）。
+        ///
+        /// 两条破裂路径（`PactTaint.ShouldAiBreak`）：
+        /// ① **负账触发**：一方对另一方的"欠"（人情账 imbalance）≥ <see cref="PactTaint.DebtBreakThreshold"/> ⇒ 立即破裂，
+        ///    不看盟龄；破裂方＝**欠债方**（就是那个"本可出兵却拒"的家主）。
+        /// ② **关系恶化**：关系 &lt; 0 且盟龄 ≥ <see cref="PactTaint.AiBreakMinPactAgeDays"/> 天 ⇒ 破裂；
+        ///    破裂方＝**影响力较大的一方**（强势方先掀桌子）。
+        ///
+        /// 破裂的后果：**移出盟约表 ＋ 记一笔背盟污点（只记破裂方）＋ 一行日志 ＋ 国中播报**。
+        /// ⚠️ **不加罚关系**：两条触发路径本身都以"关系已经很差/已欠账"为前提，再扣一遍就是重复惩罚（案二 §六：
+        /// 「撕毁时的关系代价维持 −10 不动」——那 −10 是**玩家主动撕约**的既有代价，AI 路径不叠加）。
+        ///
+        /// ⚠️ **口径近似登记**：见 <see cref="PactTaint.AiBreakMinPactAgeDays"/> 的说明（"持续 30 天"用"盟龄 ≥30 ∧ 当前为负"近似）。
+        /// </summary>
+        public static void TryBreakPacts(Kingdom kingdom, KingdomState state)
+        {
+            if (kingdom == null || state?.Pacts == null || state.Pacts.Count == 0) return;
+            if (Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled != true) return;
+
+            int today = CurrentDay;
+            for (int i = state.Pacts.Count - 1; i >= 0; i--)
+            {
+                var pact = state.Pacts[i];
+                if (pact == null) continue;
+                if (pact.DurationDays <= 0 || today - pact.StartDay >= pact.DurationDays) continue;   // 到期自然消散：**不记污点**
+
+                var a = Clan.All.FirstOrDefault(x => x?.StringId == pact.ClanAId);
+                var b = Clan.All.FirstOrDefault(x => x?.StringId == pact.ClanBId);
+                if (a == null || b == null) continue;
+
+                int age = today - pact.StartDay;
+                float rel = a.GetRelationWithClan(b);
+
+                // 方向口径（与第 1 批的记账方向一致）：FavorBetween(creditor, debtor) ⇒ 请求方记债权、拒绝方欠。
+                int aOwed = FavorLedger.FavorBetween(state.PactFavors, a.StringId, b.StringId, today);   // b 欠 a
+                int bOwed = FavorLedger.FavorBetween(state.PactFavors, b.StringId, a.StringId, today);   // a 欠 b
+                int debt = Math.Max(aOwed, bOwed);
+
+                if (!PactTaint.ShouldAiBreak(age, rel, debt)) continue;
+
+                Clan breaker = aOwed >= PactTaint.DebtBreakThreshold ? b                 // 欠债方掀桌子
+                             : bOwed >= PactTaint.DebtBreakThreshold ? a
+                             : (a.Influence >= b.Influence ? a : b);                     // 关系恶化：强势方先动手
+                string reason = PactTaint.BreakReason(age, rel, debt) ?? "盟约已无意义";
+
+                state.Pacts.RemoveAt(i);
+                FavorLedger.RecordBetrayal(state.PactBetrayals, breaker.StringId, today);
+
+                RoundtableDiagnostics.LogError(
+                    $"[背盟] {breaker.Name} **撕毁**与 {(breaker == a ? b : a).Name} 的盟约"
+                    + $"（盟龄 {age} 天，关系 {rel:F0}，方向账 {aOwed}/{bOwed}）—— 理由：{reason}"
+                    + $"｜记背盟污点 +1（窗口 {PactTaint.WindowDays} 天）");
+
+                if (kingdom == Clan.PlayerClan?.Kingdom)
+                    RoundtableDiagnostics.Notify(
+                        Localizer.Get("notify_pact_broken", breaker.Name, (breaker == a ? b : a).Name, reason));
+            }
+        }
+
+        /// <summary>某家族当前背盟污点计数（读 <c>PactBetrayals</c>）；供 UI/其它引擎层复用。</summary>
+        public static int TaintOf(KingdomState state, Clan clan)
+        {
+            if (state == null || clan == null) return 0;
+            return FavorLedger.BetrayalCount(state.PactBetrayals, clan.StringId, CurrentDay);
+        }
 
         // （原此处是「贵族个人评分（性格权重）」region 的 `#endregion` —— 该 region 的正文横跨两个文件，
         //   收口已挪到主文件 `RoundtableEngine.ClanPolitics.cs`，故本行改为说明。2026-10-02 拆分。）

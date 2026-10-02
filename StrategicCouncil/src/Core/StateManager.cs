@@ -152,6 +152,10 @@ namespace CalradiaRoundtable.Core
                 // 关系够好的两家在和平期会主动结盟，联邦政体下门槛更低（结盟是其集结票数的主要手段）。
                 RoundtableEngine.TryFormPacts(kingdom, state);
 
+                // 背盟破裂的每日检视（**2026-10-02 第 5 批** · 案二 §六）：负账 ≥2 或 关系恶化且盟龄够长 ⇒
+                // AI 对称撕约（记污点、播报）—— 没有这条，污点机制就只打玩家（案二原话）。
+                RoundtableEngine.TryBreakPacts(kingdom, state);
+
                 // ⑨ 协防请求：封臣据点遭敌威胁时向君主请援（玩家君主弹 UI，AI 君主自动裁定）
                 DefenseRequestEngine.UpdateDefenseRequests(kingdom, state);
             }

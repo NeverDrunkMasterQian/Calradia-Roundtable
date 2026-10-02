@@ -351,7 +351,12 @@ $favorConstants = @(
     @{ Name = 'PushThroughDisloyaltyHard';     File = 'src\Core\FactionVote.cs'; Min = 2; Max = 3 },
     @{ Name = 'PushThroughDisloyaltyModerate'; File = 'src\Core\FactionVote.cs'; Min = 1; Max = 2 },
     @{ Name = 'PushThroughDisloyaltySoft';     File = 'src\Core\FactionVote.cs'; Min = 0; Max = 1 },
-    @{ Name = 'RulerTierBand';                 File = 'src\Core\FactionVote.cs'; Min = 0; Max = 0.5 }
+    @{ Name = 'RulerTierBand';                 File = 'src\Core\FactionVote.cs'; Min = 0; Max = 0.5 },
+    @{ Name = 'WindowDays';               File = 'src\Core\PactTaint.cs'; Min = 600; Max = 900 },
+    @{ Name = 'ThresholdBonus';           File = 'src\Core\PactTaint.cs'; Min = 1; Max = 50 },
+    @{ Name = 'CostMultiplier';           File = 'src\Core\PactTaint.cs'; Min = 1; Max = 3 },
+    @{ Name = 'DebtBreakThreshold';       File = 'src\Core\PactTaint.cs'; Min = 1; Max = 10 },
+    @{ Name = 'AiBreakMinPactAgeDays';    File = 'src\Core\PactTaint.cs'; Min = 1; Max = 180 }
 )
 $favorValues = @{}
 foreach ($c in $favorConstants) {
