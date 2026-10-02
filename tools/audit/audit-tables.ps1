@@ -356,7 +356,25 @@ $favorConstants = @(
     @{ Name = 'ThresholdBonus';           File = 'src\Core\PactTaint.cs'; Min = 1; Max = 50 },
     @{ Name = 'CostMultiplier';           File = 'src\Core\PactTaint.cs'; Min = 1; Max = 3 },
     @{ Name = 'DebtBreakThreshold';       File = 'src\Core\PactTaint.cs'; Min = 1; Max = 10 },
-    @{ Name = 'AiBreakMinPactAgeDays';    File = 'src\Core\PactTaint.cs'; Min = 1; Max = 180 }
+    @{ Name = 'AiBreakMinPactAgeDays';    File = 'src\Core\PactTaint.cs'; Min = 1; Max = 180 },
+    @{ Name = 'PactCostFactor';            File = 'src\HarmonyPatches\ArmyPactCostPatch.cs'; Min = 0.1; Max = 1 },
+    @{ Name = 'PardonInfluenceCost';       File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 2000 },
+    @{ Name = 'PardonGoldPerDisloyalty';   File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 20000 },
+    @{ Name = 'PardonRelationGain';        File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 50 },
+    @{ Name = 'RewardGoldMin';             File = 'src\Core\GraceEngine.cs'; Min = 100; Max = 100000 },
+    @{ Name = 'RewardGoldMax';             File = 'src\Core\GraceEngine.cs'; Min = 100; Max = 1000000 },
+    @{ Name = 'RewardGoldRelationCap';     File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 50 },
+    @{ Name = 'RewardGoldTier';            File = 'src\Core\GraceEngine.cs'; Min = 100; Max = 100000 },
+    @{ Name = 'RoyalFavorPerGrace';        File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 5 },
+    @{ Name = 'AdultAge';                  File = 'src\Core\MatchmakingEngine.cs'; Min = 14; Max = 25 },
+    @{ Name = 'DowryRelationGain';         File = 'src\Core\MatchmakingEngine.cs'; Min = 0; Max = 50 },
+    @{ Name = 'DowryRoyalFavor';           File = 'src\Core\MatchmakingEngine.cs'; Min = 0; Max = 5 },
+    @{ Name = 'BrokerRelationGain';        File = 'src\Core\MatchmakingEngine.cs'; Min = 0; Max = 50 },
+    @{ Name = 'BrokerRulerRelationGain';   File = 'src\Core\MatchmakingEngine.cs'; Min = 0; Max = 50 },
+    @{ Name = 'BrokerRoyalFavor';          File = 'src\Core\MatchmakingEngine.cs'; Min = 0; Max = 5 },
+    @{ Name = 'AutoMatchIntervalDays';     File = 'src\Core\MatchmakingEngine.cs'; Min = 1; Max = 365 },
+    @{ Name = 'TierNearGap';               File = 'src\Core\MatchmakingEngine.cs'; Min = 0; Max = 3 },
+    @{ Name = 'TierWideGap';               File = 'src\Core\MatchmakingEngine.cs'; Min = 1; Max = 6 }
 )
 $favorValues = @{}
 foreach ($c in $favorConstants) {

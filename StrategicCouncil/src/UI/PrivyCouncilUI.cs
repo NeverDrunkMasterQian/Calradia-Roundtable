@@ -223,6 +223,9 @@ namespace CalradiaRoundtable.UI
                     return;
 
                 case "defense":
+                    DefenseCouncilUI.Request(kingdom);   // 君主主动调拨守备
+                    return;
+
                  case "marriage":
                      RoyalMarriageUI.Show(kingdom);   // 赐婚：嫁女 / 撮合（三跳）
                      return;
@@ -231,8 +234,6 @@ namespace CalradiaRoundtable.UI
                      GraceUI.Show(kingdom);   // 恩典：赦 / 赏（三跳：议事单 → 恩典屏 → 确认）
                      return;
 
-                    DefenseCouncilUI.Request(kingdom);   // 君主主动调拨守备
-                    return;
 
                 case "expedite":
                     FiefExpediteUI.Request(kingdom);    // 立刻推进某城的归属

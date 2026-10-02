@@ -2718,3 +2718,27 @@ eturn true ＋ 说明注释。
 - **两案流水线现状**：**只剩"赐婚"未开工**（原生婚姻 patch ＋ `MarriageOfferCampaignBehavior` 抢亲行为，需实机在场确认）。
 
 ---
+## [Unreleased] - 2026-10-03（三十六）（**第 4 批：皇室赐婚** —— 两入口一套引擎）
+
+- **依据**：《王恩与皇室赐婚》§六；数值全取草稿（嫁女 关系 +20／君恩 +2，门槛与君主关系 ≥ 0；撮合 两家 +15／君主与两家各 +5、各记君恩 +1，门槛两家关系 ≥ −30（用户 2026-10-03 订正，原 −10））。
+- **婚姻唯一出口**：`MarriageAction.Apply(Hero, Hero, bool)` —— **离线反射核实签名**（与草稿"P0 求证后定为唯一出口"一致）。
+- **执行原子性**（草稿点名的最大冲突面＝原生自动婚姻抢亲）：执行前一刻复核**存活／未婚／适龄**；复核不过 ⇒ **不执行并留痕**（`[赐婚] …复核未过…`），绝不半途。
+- **新增**：`Core/MatchmakingEngine.cs` ＋ `UI/RoyalMarriageUI.cs`（一屏两档：`嫁女:` / `撮合:` 行，置灰可点给理由）＋ 议事单「赐婚」项（开态＋仅君主）⇒ **三跳**（议事单 → 赐婚屏 → 确认）；文案走 `Localizer.Pick` ⇒ 零新增键。
+
+## [Unreleased] - 2026-10-03（三十七）（**AI 君主对称做媒** ＋ 撮合门槛订正）
+
+- **三级判据（用户口径：实力 → 关系 → 性格，全过才撮合）**：
+  ① **实力**：用原生 `Clan.Tier`（不自造权重）——**Δ≤1 ＝近似搭配**｜**Δ≥3 ＝大配小**｜**Δ=2 ＝中间态 ⇒ pass**；
+  ② **关系** ≥ 撮合门槛；③ **性格**："不硬凑对立"（荣誉主导 × 算计主导 ⇒ pass）。
+- **节奏**：每国 **90 天 ≤1 次**（草稿 §六）；本版用**进程内日期表**（不新增存档字段；读档重置最坏多做一次媒）。
+- **红线 8**：**玩家所在的国不代决**（AI 向玩家求配必须弹确认——本期只跑 AI 之间）。
+- **门槛订正**：`BrokerMinRelation` **−10 → −30**（用户 2026-10-03），玩家屏与 AI 判据**共用同一常量** ⇒ 一处改、两处生效。
+
+## [Unreleased] - 2026-10-03（三十八）（**收尾**：0 警告 ＋ 门禁补登 ＋ 桌面清理）
+
+- **修掉唯一一条警告**：`PrivyCouncilUI` 的**两处路由分支错位**（我插入 `case "marriage"` / `case "grace"` 时插进了 `case "defense":` 与它自己的函数体之间，把该 case 拆开 ⇒ `CS0162 不可达代码`）⇒ 已重建该段；**重建后 0 错误 0 警告**。
+- **`[M]` 门禁 +18 常量**：赐婚（`AdultAge`／`DowryRelationGain`／`DowryRoyalFavor`／`BrokerRelationGain`／`BrokerRulerRelationGain`／`BrokerRoyalFavor`／`AutoMatchIntervalDays`／`TierNearGap`／`TierWideGap`）、恩典（`PardonInfluenceCost`／`PardonGoldPerDisloyalty`／`PardonRelationGain`／`RewardGoldMin`／`RewardGoldMax`／`RewardGoldRelationCap`／`RewardGoldTier`／`RoyalFavorPerGrace`）、军团 patch（`PactCostFactor`）⇒ 这批数值**全部进闸**（`violations=0`）。
+- **桌面清理**：临时拼接文本 **13 个已删**（`_ins*`／`_fix*`／`_gracekeys.txt`）；本机工具脚本（`_rts_*.ps1` 等）**保留不动**。
+- ⚠️ **本批只在本地提交、未推 git**：按用户 2026-10-03 指示"先实测 → 有问题修完再回填 → 最后一起推"。
+
+---
