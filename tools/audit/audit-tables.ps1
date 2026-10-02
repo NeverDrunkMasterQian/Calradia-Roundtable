@@ -374,7 +374,10 @@ $favorConstants = @(
     @{ Name = 'BrokerRoyalFavor';          File = 'src\Core\MatchmakingEngine.cs'; Min = 0; Max = 5 },
     @{ Name = 'AutoMatchIntervalDays';     File = 'src\Core\MatchmakingEngine.cs'; Min = 1; Max = 365 },
     @{ Name = 'TierNearGap';               File = 'src\Core\MatchmakingEngine.cs'; Min = 0; Max = 3 },
-    @{ Name = 'TierWideGap';               File = 'src\Core\MatchmakingEngine.cs'; Min = 1; Max = 6 }
+    @{ Name = 'TierWideGap';               File = 'src\Core\MatchmakingEngine.cs'; Min = 1; Max = 6 },
+    @{ Name = 'SeizeMinDisloyalty';   File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 10 },
+    @{ Name = 'SeizeRelationPenalty';   File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 50 },
+    @{ Name = 'SeizeDisloyaltyGain';    File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 10 }
 )
 $favorValues = @{}
 foreach ($c in $favorConstants) {

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
@@ -153,6 +153,77 @@ namespace CalradiaRoundtable.Core
                 $"[恩典] {ruling.Name} **赏赐** {clan.Name} {amount} 第纳尔"
                 + $"｜关系 +{gain}（封顶 +{RewardGoldRelationCap}）｜君恩 +{RoyalFavorPerGrace:F0}"
                 + $"｜该家君恩累计 {RoyalFavorOf(state, clan)}");
+            return true;
+        }
+
+        // ── 褫夺（罚）────────────────────────────────────────────────────────
+        // **这一档在案里是定好的**（草稿 §三 表行 1：恩典三选项＝赦免/赏赐/褫夺；§四 给了「褫夺·封地」整行数值），
+        // 2026-10-03 我误把"载体没实现"当成"档位没定"、把褫夺从菜单里删了 ⇒ 已恢复。
+        //
+        // 草稿 §四 只给了**封地**那一行（不忠 ≥5｜关系 −20｜不忠 +3 记恨｜君恩 −2）；**资金档沿用同一罚则**
+        // （§三 的 Amount 注释只写"罚金/装备夺 −1"，未给前提与幅度）—— 此处是**借用口径**，已在 CHANGELOG 登记，
+        // 等你补一行（或草稿更新）即可换成独立数值。
+
+        /// <summary>褫夺的前置：目标家不忠 ≥ 此值（草稿「褫夺·封地」行）。</summary>
+        public const float SeizeMinDisloyalty = 5f;
+
+        /// <summary>褫夺的关系代价（草稿同行 −20）。</summary>
+        public const int SeizeRelationPenalty = 20;
+
+        /// <summary>褫夺的记恨：目标家不忠 +3（唯一入口 `AddDisloyalty`）。</summary>
+        public const float SeizeDisloyaltyGain = 3f;
+
+        /// <summary>褫夺的君恩额度：−2（草稿同行 −2）。</summary>
+        public const int SeizeRoyalFavorMagnitude = 2;
+
+        /// <summary>`AddDisloyalty` 的流水键（草稿指定 `violation_royal_forfeiture`）。</summary>
+        public const string SeizeReasonKey = "violation_royal_forfeiture";
+
+        /// <summary>罚金的额度档（与赏金同域，取 1000~50000 内的小/中/大 ⇒ 每屏恒三选项）。</summary>
+        public static readonly int[] SeizeGoldTiers = { 1000, 10000, 50000 };
+
+        /// <summary>能否褫夺资金：开关开 ＋ 非统治家族 ＋ **不忠 ≥ 5** ＋ 该家拿得出这笔钱。</summary>
+        public static bool CanSeizeGold(Kingdom kingdom, KingdomState state, Clan clan, int amount, out string reason)
+        {
+            reason = null;
+            if (!Enabled || kingdom?.RulingClan == null || clan == null) { reason = Localizer.Get("grace_reason_disabled"); return false; }
+            if (clan == kingdom.RulingClan) { reason = Localizer.Get("grace_reason_ruling"); return false; }
+            if (kingdom.RulingClan.Leader == null || clan.Leader == null) { reason = Localizer.Get("grace_reason_no_leader"); return false; }
+
+            float dis = DisloyaltyOf(state, clan);
+            if (dis < SeizeMinDisloyalty)
+            {
+                reason = Localizer.Pick($"不忠 {dis:F1} < {SeizeMinDisloyalty:F0}：罚要立得住，先看他是否已离心",
+                                        $"Disloyalty {dis:F1} < {SeizeMinDisloyalty:F0}: not enough to justify a seizure");
+                return false;
+            }
+            if (clan.Leader.Gold < amount)
+            {
+                reason = Localizer.Pick($"他家拿不出 {amount} 第纳尔（现有 {clan.Leader.Gold}）",
+                                        $"That house cannot pay {amount} denars (has {clan.Leader.Gold})");
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>**褫夺·资金**：君主收没这笔钱 ⇒ 关系 −20、目标不忠 +3（记恨）、君恩 −2。</summary>
+        public static bool SeizeGold(Kingdom kingdom, KingdomState state, Clan clan, int amount)
+        {
+            if (!CanSeizeGold(kingdom, state, clan, amount, out _)) return false;
+
+            var ruling = kingdom.RulingClan;
+            clan.Leader.ChangeHeroGold(-amount);
+            ruling.Leader.ChangeHeroGold(amount);
+
+            ChangeRelationSafe(ruling.Leader, clan.Leader, -SeizeRelationPenalty);
+            StateManager.AddDisloyalty(state, clan.StringId, SeizeDisloyaltyGain, SeizeReasonKey);
+
+            bool booked = FavorLedger.RecordRoyalFavor(state.RoyalFavors, clan.StringId, -SeizeRoyalFavorMagnitude, RoundtableEngine.CurrentDay);
+
+            RoundtableDiagnostics.LogError(
+                $"[恩典] {ruling.Name} **褫夺** {clan.Name} {amount} 第纳尔"
+                + $"｜关系 -{SeizeRelationPenalty}｜不忠 +{SeizeDisloyaltyGain:F1}（记恨）｜君恩 -{SeizeRoyalFavorMagnitude}"
+                + (booked ? "" : "（账本拒收负值 ⇒ 君恩变动未入账，已留痕）"));
             return true;
         }
 
