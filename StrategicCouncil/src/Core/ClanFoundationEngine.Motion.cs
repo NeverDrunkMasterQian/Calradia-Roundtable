@@ -159,6 +159,44 @@ namespace CalradiaRoundtable.Core
                                 + $"不足 {FoundRateLimitDays} 天（今天第 {day} 天）";
                     }
 
+                    // ══ **派系正式表态（2026-10-02 第 2 批 · 案二 §八）** ══════════════════════
+                    // 立族＝朝中权力稀释 ⇒ **集权派（StancePol < 0）反对、分权派（> 0）支持、中庸弃权**；
+                    // 反对派合计影响力 > 支持派 ⇒ 门槛层生效（**严格多数**，平票不拦 —— 与政体改革同口径）。
+                    // 权重口径 = 派系成员家族影响力之和（`RoundtableEngine.FactionInfluenceSum`）。
+                    // 分流（案二 §八）：**谨慎型（荣誉+仁慈 ≥ 勇武+算计）⇒ 搁置**（动议驳回、留痕）；
+                    //   **强硬型 ⇒ 照推**（不驳回，只留痕 —— 其"付派系成员不忠"的代价属**数值口径未定**，
+                    //   留待后续批次，本期不发明数字）。
+                    // 红线 8：本闸**只作用于 AI 君主**（方法开头对玩家君主已提前返回）；玩家侧将来走"UI 预告代价"。
+                    if (why == null
+                        && Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled == true
+                        && !m.IsFromPlayerClan)
+                    {
+                        var state2 = RoundtableEngine.GetOrCreateState(kingdom);
+                        var vote = RoundtableEngine.TallyFactionVote(
+                            state2, FactionVote.ProDisintegration, out var voteLines);
+
+                        if (vote.Total > 0 && voteLines.Count > 0)
+                        {
+                            foreach (var line in voteLines)
+                                RoundtableDiagnostics.Log($"[派系表态] {kingdom.Name} 动议 {m.Id}｜{line}");
+
+                            if (vote.Blocked)
+                            {
+                                var profile = RoundtableEngine.GetClanTraitProfile(kingdom.RulingClan);
+                                if (FactionVote.IsCautiousRuler(profile.Valor, profile.Calculating, profile.Honor, profile.Mercy))
+                                {
+                                    why = $"{vote.AgainstCount}/{vote.Total} 派反对（合计影响力 {vote.Against:F0} > {vote.With:F0}）：朝中权力再稀释要出乱子";
+                                }
+                                else
+                                {
+                                    RoundtableDiagnostics.LogError(
+                                        $"[派系表态] {kingdom.Name}：{vote.AgainstCount}/{vote.Total} 派反对动议 {m.Id}"
+                                        + $"（{vote.Against:F0} > {vote.With:F0}），但君主为**强硬型** ⇒ **照推**"
+                                        + "（派系成员的不忠代价属数值口径未定，见 CHANGELOG（二十六））");
+                                }
+                            }
+                        }
+                    }
                     if (why != null)
                     {
                         ClanMotionRegistry.Decide(m, false, null, day);
