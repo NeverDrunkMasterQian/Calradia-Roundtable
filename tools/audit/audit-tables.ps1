@@ -377,7 +377,23 @@ $favorConstants = @(
     @{ Name = 'TierWideGap';               File = 'src\Core\MatchmakingEngine.cs'; Min = 1; Max = 6 },
     @{ Name = 'SeizeMinDisloyalty';   File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 10 },
     @{ Name = 'SeizeRelationPenalty';   File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 50 },
-    @{ Name = 'SeizeDisloyaltyGain';    File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 10 }
+    @{ Name = 'SeizeDisloyaltyGain';    File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 10 },
+    @{ Name = 'SeizeRoyalFavorMagnitude';  File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 5 },
+    @{ Name = 'FineMinDisloyalty';        File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 10 },
+    @{ Name = 'FineRatePercent';          File = 'src\Core\GraceEngine.cs'; Min = 25; Max = 25 },
+    @{ Name = 'FineRelationPenalty';      File = 'src\Core\GraceEngine.cs'; Min = 10; Max = 10 },
+    @{ Name = 'FineDisloyaltyGain';       File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 10 },
+    @{ Name = 'FineRoyalFavorMagnitude';  File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 5 },
+    @{ Name = 'GearMinDisloyalty';        File = 'src\Core\GraceEngine.cs'; Min = 3; Max = 3 },
+    @{ Name = 'GearRelationPenalty';      File = 'src\Core\GraceEngine.cs'; Min = 8; Max = 8 },
+    @{ Name = 'GearDisloyaltyGain';       File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 10 },
+    @{ Name = 'GearRoyalFavorMagnitude';  File = 'src\Core\GraceEngine.cs'; Min = 0; Max = 5 },
+    @{ Name = 'RewardFiefOwnMin';         File = 'src\Core\GraceEngine.cs'; Min = 3; Max = 3 },
+    @{ Name = 'RewardFiefKeepMin';        File = 'src\Core\GraceEngine.cs'; Min = 2; Max = 2 },
+    @{ Name = 'RewardFiefRelationGain';   File = 'src\Core\GraceEngine.cs'; Min = 20; Max = 20 },
+    @{ Name = 'RewardFiefRoyalFavor';     File = 'src\Core\GraceEngine.cs'; Min = 2; Max = 2 },
+    @{ Name = 'RewardItemRoyalFavor';     File = 'src\Core\GraceEngine.cs'; Min = 1; Max = 1 },
+    @{ Name = 'ItemValuePerRelation';     File = 'src\Core\GraceEngine.cs'; Min = 100; Max = 100000 }
 )
 $favorValues = @{}
 foreach ($c in $favorConstants) {

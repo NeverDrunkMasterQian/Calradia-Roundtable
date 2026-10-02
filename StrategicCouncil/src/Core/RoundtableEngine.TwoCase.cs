@@ -61,14 +61,35 @@ namespace CalradiaRoundtable.Core
                 float w = FactionInfluenceSum(f);
                 if (w <= 0f) continue;
 
+                int side = f.StancePol * direction;
+
+                // **案一 §五②（2026-10-03）**：君恩消费点② —— **君恩 ≥2 的成员家族不随本派反对**（"吃人嘴短"）。
+                // 口径：只在"该派投反对"时削权重（把享豁免成员的影响力从反对票里扣掉）；扣到 0 ⇒ 该派按**弃权**参与计票
+                // （计票本体不动，仍走 `FactionVote.Tally`）。开关关闭 ⇒ 不豁免 ⇒ 读数与计票**逐字同旧**。
+                if (side < 0 && GraceEngine.Enabled && f.MemberClanIds != null)
+                {
+                    float exempt = 0f;
+                    int exemptHouses = 0;
+                    foreach (var id in f.MemberClanIds)
+                    {
+                        var mc = Clan.All.FirstOrDefault(x => x != null && x.StringId == id);
+                        if (mc == null || !RoyalFavorLayer.IsExempt(GraceEngine.RoyalFavorOf(state, mc))) continue;
+                        exempt += Math.Max(1f, mc.Influence);   // 与 FactionInfluenceSum 同一口径
+                        exemptHouses++;
+                    }
+                    if (exempt > 0f)
+                    {
+                        w = Math.Max(0f, w - exempt);
+                        lines.Add($"[派系表态·君恩] {FactionLabel(f, i + 1)}：{exemptHouses} 家君恩 ≥{RoyalFavorLayer.FactionExemptFavor} ⇒ 不随派反对（反对权重 -{exempt:F0}）");
+                    }
+                }
+
                 stances.Add(f.StancePol);
                 weights.Add(w);
-
-                int side = f.StancePol * direction;
-                string stance = side > 0 ? "支持" : side < 0 ? "反对" : "弃权";
+                string stance = side > 0 ? "支持" : side < 0 ? (w > 0f ? "反对" : "弃权") : "弃权";
                 lines.Add($"{FactionLabel(f, i + 1)} {stance} 影响力 {w:F0}");
 
-                if (side < 0 && f.MemberClanIds != null) opposingClanIds.AddRange(f.MemberClanIds);
+                if (side < 0 && w > 0f && f.MemberClanIds != null) opposingClanIds.AddRange(f.MemberClanIds);
             }
 
             return FactionVote.Tally(stances.ToArray(), weights.ToArray(), direction);

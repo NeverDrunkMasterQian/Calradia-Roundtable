@@ -4,6 +4,9 @@ using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using CalradiaRoundtable.Models;
+using TaleWorlds.Core;
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using TaleWorlds.CampaignSystem.Settlements;
 
 namespace CalradiaRoundtable.Core
 {
@@ -156,77 +159,358 @@ namespace CalradiaRoundtable.Core
             return true;
         }
 
-        // ── 褫夺（罚）────────────────────────────────────────────────────────
-        // **这一档在案里是定好的**（草稿 §三 表行 1：恩典三选项＝赦免/赏赐/褫夺；§四 给了「褫夺·封地」整行数值），
-        // 2026-10-03 我误把"载体没实现"当成"档位没定"、把褫夺从菜单里删了 ⇒ 已恢复。
-        //
-        // 草稿 §四 只给了**封地**那一行（不忠 ≥5｜关系 −20｜不忠 +3 记恨｜君恩 −2）；**资金档沿用同一罚则**
-        // （§三 的 Amount 注释只写"罚金/装备夺 −1"，未给前提与幅度）—— 此处是**借用口径**，已在 CHANGELOG 登记，
-        // 等你补一行（或草稿更新）即可换成独立数值。
+        // ══ **褫夺（罚）· 三载体 ＋ 赏赐的两件载体**（**2026-10-03 补齐**）══════════════════════
+        // 数值**逐字取自案一 §四 表格**。⚠️ 更正：旧版"褫夺·资金 自选 1000~50000"是我早先自造的
+        // （案里的"夺"只有三档：**罚金＝金库 25%** ／ **封地＝一座** ／ **装备＝最贵 1 件**），已删除。
+        // 频控（同对象同选项 180 天；赏金每周 ≤1）、流水记账（`GraceRecord` 号段 8）、播报（§九）同步落地。
 
-        /// <summary>褫夺的前置：目标家不忠 ≥ 此值（草稿「褫夺·封地」行）。</summary>
-        public const float SeizeMinDisloyalty = 5f;
-
-        /// <summary>褫夺的关系代价（草稿同行 −20）。</summary>
-        public const int SeizeRelationPenalty = 20;
-
-        /// <summary>褫夺的记恨：目标家不忠 +3（唯一入口 `AddDisloyalty`）。</summary>
-        public const float SeizeDisloyaltyGain = 3f;
-
-        /// <summary>褫夺的君恩额度：−2（草稿同行 −2）。</summary>
-        public const int SeizeRoyalFavorMagnitude = 2;
-
-        /// <summary>`AddDisloyalty` 的流水键（草稿指定 `violation_royal_forfeiture`）。</summary>
+        /// <summary>`AddDisloyalty` 的流水键（案一 §四表原样）。</summary>
         public const string SeizeReasonKey = "violation_royal_forfeiture";
 
-        /// <summary>罚金的额度档（与赏金同域，取 1000~50000 内的小/中/大 ⇒ 每屏恒三选项）。</summary>
-        public static readonly int[] SeizeGoldTiers = { 1000, 10000, 50000 };
+        // ── 褫夺-罚金（不忠 ≥3；罚其金库 25%；关系 −10；不忠 +1；君恩 −1）──
+        public const float FineMinDisloyalty = 3f;
+        public const int FineRatePercent = 25;
+        public const int FineRelationPenalty = 10;
+        public const float FineDisloyaltyGain = 1f;
+        public const int FineRoyalFavorMagnitude = 1;
 
-        /// <summary>能否褫夺资金：开关开 ＋ 非统治家族 ＋ **不忠 ≥ 5** ＋ 该家拿得出这笔钱。</summary>
-        public static bool CanSeizeGold(Kingdom kingdom, KingdomState state, Clan clan, int amount, out string reason)
+        // ── 褫夺-封地（不忠 ≥5；收回一座归王室；关系 −20；不忠 +3；君恩 −2）──
+        public const float SeizeMinDisloyalty = 5f;
+        public const int SeizeRelationPenalty = 20;
+        public const float SeizeDisloyaltyGain = 3f;
+        public const int SeizeRoyalFavorMagnitude = 2;
+
+        // ── 褫夺-装备（不忠 ≥3；没收族长最贵装备 1 件；关系 −8；不忠 +1；君恩 −1）──
+        public const float GearMinDisloyalty = 3f;
+        public const int GearRelationPenalty = 8;
+        public const float GearDisloyaltyGain = 1f;
+        public const int GearRoyalFavorMagnitude = 1;
+
+        // ── 赏赐-封地（王室自有 ≥3 且赏出后仍余 ≥2；一座；关系 +20；君恩 +2）──
+        public const int RewardFiefOwnMin = 3;
+        public const int RewardFiefKeepMin = 2;
+        public const int RewardFiefRelationGain = 20;
+        public const int RewardFiefRoyalFavor = 2;
+
+        // ── 赏赐-物品（玩家库存选件；关系 +f(基价) 封顶 +5；君恩 +1）──
+        public const int RewardItemRoyalFavor = 1;
+        public const int ItemValuePerRelation = 2000;
+
+        // ── 频控（§四.3）：180 天／对象／选项；赏金每周 ≤1；物品封顶 +5 ────────────────
+
+        /// <summary>频控与前置的统一原因出口（UI 与 AI 共用；**null ＝ 可办**）。</summary>
+        public static string CooldownReason(KingdomState state, Clan clan, string kind)
         {
-            reason = null;
-            if (!Enabled || kingdom?.RulingClan == null || clan == null) { reason = Localizer.Get("grace_reason_disabled"); return false; }
-            if (clan == kingdom.RulingClan) { reason = Localizer.Get("grace_reason_ruling"); return false; }
-            if (kingdom.RulingClan.Leader == null || clan.Leader == null) { reason = Localizer.Get("grace_reason_no_leader"); return false; }
+            if (!Enabled) return Localizer.Get("grace_reason_disabled");
+            int today = RoundtableEngine.CurrentDay;
+            var log = state?.Graces;
+            if (GraceCooldown.KindOnCooldown(log, clan?.StringId, kind, today))
+                return Localizer.Pick($"此人对这一档 180 天内刚受过恩（同对象同选项只办一次）",
+                                      $"Same option on the same house is on cooldown (180 days)");
+            if (kind == GraceKinds.RewardGold && GraceCooldown.RewardWeekFull(log, today))
+                return Localizer.Pick("赏金每周只办一次（本周已用）", "Gold reward is once per week (already used)");
+            return null;
+        }
 
-            float dis = DisloyaltyOf(state, clan);
-            if (dis < SeizeMinDisloyalty)
+        /// <summary>执行留痕（一次恩典 = 一条；频控与 AI 频率都从它推导）。UI 与 AI 的**唯一记账入口**。</summary>
+        public static void NoteExecuted(KingdomState state, Clan clan, string kind, int amount)
+        {
+            if (state == null || clan == null) return;
+            state.Graces ??= new List<GraceRecord>();
+            int today = RoundtableEngine.CurrentDay;
+            GraceCooldown.Prune(state.Graces, today);
+            state.Graces.Add(new GraceRecord { ClanId = clan.StringId, Kind = kind, Day = today, Amount = amount });
+        }
+
+        /// <summary>**本王国播报**（案一 §九）：一次恩典／赐婚一条，写明对象、档位、代价、账目。</summary>
+        public static void Announce(string message)
+        {
+            if (string.IsNullOrEmpty(message)) return;
+            RoundtableDiagnostics.Notify(message);
+        }
+
+        /// <summary>王室"自有城镇/城堡"（按繁荣度升序 ⇒ 优先赏出最小的那座：留好的给自己）。</summary>
+        public static List<Settlement> RulerFiefs(Kingdom kingdom)
+            => kingdom?.RulingClan?.Fiefs?
+                   .Where(s => s != null && (s.IsTown || s.IsCastle) && s.Settlement != null)   // ⚠️ 元素是 Town，要 .Settlement 这层壳（口径同 ClanFoundationEngine.Propose.cs:239）
+                   .OrderBy(s => s.Prosperity)
+                   .Select(s => s.Settlement).ToList()
+               ?? new List<Settlement>();
+
+        // ── 赏赐-封地 ───────────────────────────────────────────────────────
+        public static bool CanRewardFief(Kingdom kingdom, Clan target, out string reason, out Settlement picked)
+        {
+            reason = null; picked = null;
+            if (!Enabled || kingdom?.RulingClan?.Leader == null || target == null) { reason = Localizer.Get("grace_reason_disabled"); return false; }
+            if (target == kingdom.RulingClan) { reason = Localizer.Get("grace_reason_ruling"); return false; }
+            if (target.Leader == null) { reason = Localizer.Get("grace_reason_no_leader"); return false; }
+
+            var mine = RulerFiefs(kingdom);
+            if (mine.Count < RewardFiefOwnMin)
             {
-                reason = Localizer.Pick($"不忠 {dis:F1} < {SeizeMinDisloyalty:F0}：罚要立得住，先看他是否已离心",
-                                        $"Disloyalty {dis:F1} < {SeizeMinDisloyalty:F0}: not enough to justify a seizure");
+                reason = Localizer.Pick($"王室自有城镇/城堡只有 {mine.Count} 座 < {RewardFiefOwnMin} ⇒ 不够赏",
+                                        $"The crown holds only {mine.Count} towns/castles (needs >= {RewardFiefOwnMin})");
                 return false;
             }
-            if (clan.Leader.Gold < amount)
+            if (mine.Count - 1 < RewardFiefKeepMin)
             {
-                reason = Localizer.Pick($"他家拿不出 {amount} 第纳尔（现有 {clan.Leader.Gold}）",
-                                        $"That house cannot pay {amount} denars (has {clan.Leader.Gold})");
+                reason = Localizer.Pick($"赏出后只剩 {mine.Count - 1} 座 < {RewardFiefKeepMin} ⇒ 王室家底须留住",
+                                        $"Only {mine.Count - 1} would remain (needs >= {RewardFiefKeepMin})");
                 return false;
             }
+            picked = mine[0];
             return true;
         }
 
-        /// <summary>**褫夺·资金**：君主收没这笔钱 ⇒ 关系 −20、目标不忠 +3（记恨）、君恩 −2。</summary>
-        public static bool SeizeGold(Kingdom kingdom, KingdomState state, Clan clan, int amount)
+        /// <summary>**赏赐·封地**：一座王室领直授该家 ⇒ 关系 +20、君恩 +2（原生划拨，仓内 5 处同款用法）。</summary>
+        public static bool RewardFief(Kingdom kingdom, KingdomState state, Clan target)
         {
-            if (!CanSeizeGold(kingdom, state, clan, amount, out _)) return false;
+            if (!CanRewardFief(kingdom, target, out _, out var fief)) return false;
+            var ruler = kingdom.RulingClan.Leader;
 
-            var ruling = kingdom.RulingClan;
-            clan.Leader.ChangeHeroGold(-amount);
-            ruling.Leader.ChangeHeroGold(amount);
-
-            ChangeRelationSafe(ruling.Leader, clan.Leader, -SeizeRelationPenalty);
-            StateManager.AddDisloyalty(state, clan.StringId, SeizeDisloyaltyGain, SeizeReasonKey);
-
-            bool booked = FavorLedger.RecordRoyalFavor(state.RoyalFavors, clan.StringId, -SeizeRoyalFavorMagnitude, RoundtableEngine.CurrentDay);
+            ChangeOwnerOfSettlementAction.ApplyByDefault(target.Leader, fief);
+            ChangeRelationSafe(ruler, target.Leader, RewardFiefRelationGain);
+            FavorLedger.RecordRoyalFavor(state.RoyalFavors, target.StringId, RewardFiefRoyalFavor, RoundtableEngine.CurrentDay);
+            NoteExecuted(state, target, GraceKinds.RewardFief, 0);
 
             RoundtableDiagnostics.LogError(
-                $"[恩典] {ruling.Name} **褫夺** {clan.Name} {amount} 第纳尔"
-                + $"｜关系 -{SeizeRelationPenalty}｜不忠 +{SeizeDisloyaltyGain:F1}（记恨）｜君恩 -{SeizeRoyalFavorMagnitude}"
-                + (booked ? "" : "（账本拒收负值 ⇒ 君恩变动未入账，已留痕）"));
+                $"[恩典] {kingdom.RulingClan.Name} **赏赐·封地** {target.Name}：「{fief.Name}」直授｜关系 +{RewardFiefRelationGain}｜君恩 +{RewardFiefRoyalFavor}");
             return true;
         }
 
+        // ── 赏赐-物品 ───────────────────────────────────────────────────────
+        /// <summary>君主库存里按基价降序的前 N 件（选件屏的数据源）。</summary>
+        public static List<ItemObject> RulerItems(Kingdom kingdom, int max = 12)
+        {
+            var roster = kingdom?.RulingClan?.Leader?.PartyBelongedTo?.ItemRoster;
+            if (roster == null) return new List<ItemObject>();
+            return roster.Where(e => e.Amount > 0 && e.EquipmentElement.Item != null)
+                         .Select(e => e.EquipmentElement.Item)
+                         .Distinct()
+                         .OrderByDescending(i => i.Value)
+                         .Take(max).ToList();
+        }
+
+        /// <summary>物品价值 ⇒ 关系增益：每 `ItemValuePerRelation` 基价 +1，**单次封顶 +5**（案一 §四表）。</summary>
+        public static int ItemRelation(int value)
+            => Math.Min(GraceCooldown.ItemRelationCap, Math.Max(1, value / ItemValuePerRelation));
+
+        public static bool CanRewardItem(Kingdom kingdom, Clan target, ItemObject item, out string reason)
+        {
+            reason = null;
+            if (!Enabled || kingdom?.RulingClan?.Leader == null || target == null || item == null) { reason = Localizer.Get("grace_reason_disabled"); return false; }
+            if (target == kingdom.RulingClan) { reason = Localizer.Get("grace_reason_ruling"); return false; }
+            if (target.Leader == null) { reason = Localizer.Get("grace_reason_no_leader"); return false; }
+            if (target.Leader.PartyBelongedTo == null) { reason = Localizer.Pick("他家族长没有随行队伍 ⇒ 收不到实物", "That leader has no party to receive goods"); return false; }
+            if (kingdom.RulingClan.Leader.PartyBelongedTo?.ItemRoster == null) { reason = Localizer.Pick("君主库存不可用（需随行队伍）", "Ruler inventory unavailable (needs a party)"); return false; }
+            return true;
+        }
+
+        /// <summary>**赏赐·物品**：库存转移 1 件 ⇒ 关系 +f(基价)（封顶 +5）、君恩 +1。</summary>
+        public static bool RewardItem(Kingdom kingdom, KingdomState state, Clan target, ItemObject item)
+        {
+            if (!CanRewardItem(kingdom, target, item, out _)) return false;
+
+            kingdom.RulingClan.Leader.PartyBelongedTo.ItemRoster.AddToCounts(item, -1);
+            target.Leader.PartyBelongedTo.ItemRoster.AddToCounts(item, 1);
+
+            int gain = ItemRelation(item.Value);
+            ChangeRelationSafe(kingdom.RulingClan.Leader, target.Leader, gain);
+            FavorLedger.RecordRoyalFavor(state.RoyalFavors, target.StringId, RewardItemRoyalFavor, RoundtableEngine.CurrentDay);
+            NoteExecuted(state, target, GraceKinds.RewardItem, item.Value);
+
+            RoundtableDiagnostics.LogError(
+                $"[恩典] {kingdom.RulingClan.Name} **赏赐·物品** {target.Name}：「{item.Name}」（基价 {item.Value}）⇒ 关系 +{gain}（封顶 +{GraceCooldown.ItemRelationCap}）｜君恩 +{RewardItemRoyalFavor}");
+            return true;
+        }
+
+        // ── 褫夺的公共落账（资金转移 ＋ 关系 ＋ 记恨 ＋ 君恩 ＋ 流水 ＋ 日志）────────
+        private static void ApplySeize(Kingdom kingdom, KingdomState state, Clan clan, int goldTaken,
+            int relationPenalty, float disloyaltyGain, int favorMagnitude, string kind, string label)
+        {
+            var ruling = kingdom.RulingClan;
+            if (goldTaken > 0 && clan.Leader != null)
+            {
+                clan.Leader.ChangeHeroGold(-goldTaken);
+                ruling.Leader.ChangeHeroGold(goldTaken);
+            }
+            if (relationPenalty != 0) ChangeRelationSafe(ruling.Leader, clan.Leader, -relationPenalty);
+            StateManager.AddDisloyalty(state, clan.StringId, disloyaltyGain, SeizeReasonKey);
+
+            bool booked = FavorLedger.RecordRoyalFavor(state.RoyalFavors, clan.StringId, -favorMagnitude, RoundtableEngine.CurrentDay);
+            NoteExecuted(state, clan, kind, goldTaken);
+
+            RoundtableDiagnostics.LogError(
+                $"[恩典] {ruling.Name} **褫夺·{label}** {clan.Name}"
+                + (goldTaken > 0 ? $" {goldTaken} 第纳尔" : "")
+                + $"｜关系 -{relationPenalty}｜不忠 +{disloyaltyGain:F1}（记恨）｜君恩 -{favorMagnitude}"
+                + (booked ? "" : "（账本拒收负值 ⇒ 君恩变动未入账，已留痕）"));
+        }
+
+        private static bool SeizePrecondition(Kingdom kingdom, KingdomState state, Clan clan, float minDisloyalty,
+            string kind, out string reason)
+        {
+            reason = null;
+            if (!Enabled || kingdom?.RulingClan?.Leader == null || clan == null) { reason = Localizer.Get("grace_reason_disabled"); return false; }
+            if (clan == kingdom.RulingClan) { reason = Localizer.Get("grace_reason_ruling"); return false; }
+            if (clan.Leader == null) { reason = Localizer.Get("grace_reason_no_leader"); return false; }
+
+            float dis = DisloyaltyOf(state, clan);
+            if (dis < minDisloyalty)
+            {
+                reason = Localizer.Pick($"不忠 {dis:F1} < {minDisloyalty:F0}：罚要立得住，先看他是否已离心",
+                                        $"Disloyalty {dis:F1} < {minDisloyalty:F0}: not enough to justify a seizure");
+                return false;
+            }
+            var cd = CooldownReason(state, clan, kind);
+            if (cd != null) { reason = cd; return false; }
+            return true;
+        }
+
+        // ── 褫夺-罚金 ───────────────────────────────────────────────────────
+        public static bool CanSeizeFine(Kingdom kingdom, KingdomState state, Clan clan, out string reason, out int amount)
+        {
+            amount = 0;
+            if (!SeizePrecondition(kingdom, state, clan, FineMinDisloyalty, GraceKinds.SeizeFine, out reason)) return false;
+            amount = Math.Max(1, clan.Leader.Gold * FineRatePercent / 100);
+            if (amount <= 0) { reason = Localizer.Pick("他家金库已空 ⇒ 罚不出东西", "Their treasury is empty"); return false; }
+            return true;
+        }
+
+        public static bool SeizeFine(Kingdom kingdom, KingdomState state, Clan clan)
+        {
+            if (!CanSeizeFine(kingdom, state, clan, out _, out int amount)) return false;
+            ApplySeize(kingdom, state, clan, amount, FineRelationPenalty, FineDisloyaltyGain,
+                FineRoyalFavorMagnitude, GraceKinds.SeizeFine, $"罚金（金库 {FineRatePercent}%）");
+            return true;
+        }
+
+        // ── 褫夺-封地 ───────────────────────────────────────────────────────
+        public static bool CanSeizeFief(Kingdom kingdom, KingdomState state, Clan clan, out string reason, out Settlement picked)
+        {
+            picked = null;
+            if (!SeizePrecondition(kingdom, state, clan, SeizeMinDisloyalty, GraceKinds.SeizeFief, out reason)) return false;
+
+            picked = clan.Fiefs?.Where(s => s != null && (s.IsTown || s.IsCastle) && s.Settlement != null)
+                           .OrderByDescending(s => s.Prosperity)
+                           .Select(s => s.Settlement).FirstOrDefault();
+            if (picked == null) { reason = Localizer.Pick("他家没有城镇/城堡可收", "That house holds no town or castle"); return false; }
+            return true;
+        }
+
+        /// <summary>**褫夺·封地**：收回其最值钱的一座归王室（惩罚性质，故取繁荣度最高者）。</summary>
+        public static bool SeizeFief(Kingdom kingdom, KingdomState state, Clan clan)
+        {
+            if (!CanSeizeFief(kingdom, state, clan, out _, out var fief)) return false;
+            ChangeOwnerOfSettlementAction.ApplyByDefault(kingdom.RulingClan.Leader, fief);
+            ApplySeize(kingdom, state, clan, 0, SeizeRelationPenalty, SeizeDisloyaltyGain,
+                SeizeRoyalFavorMagnitude, GraceKinds.SeizeFief, $"封地（{fief.Name}）");
+            return true;
+        }
+
+        // ── 褫夺-装备 ───────────────────────────────────────────────────────
+        /// <summary>遍历战斗套装槽位（0..`NumEquipmentSetSlots`−1；**禁用 Enum.GetValues** —— 会混入 None/哨兵值）。</summary>
+        public static ItemObject MostExpensiveWorn(Clan clan)
+        {
+            var eq = clan?.Leader?.BattleEquipment;
+            if (eq == null) return null;
+            ItemObject best = null;
+            for (int i = 0; i < (int)EquipmentIndex.NumEquipmentSetSlots; i++)
+            {
+                var it = eq[i].Item;
+                if (it != null && (best == null || it.Value > best.Value)) best = it;
+            }
+            return best;
+        }
+
+        public static bool CanSeizeGear(Kingdom kingdom, KingdomState state, Clan clan, out string reason, out ItemObject picked)
+        {
+            picked = null;
+            if (!SeizePrecondition(kingdom, state, clan, GearMinDisloyalty, GraceKinds.SeizeGear, out reason)) return false;
+            picked = MostExpensiveWorn(clan);
+            if (picked == null) { reason = Localizer.Pick("他家族长身上没有装备可缴", "Their leader wears nothing to confiscate"); return false; }
+            if (kingdom.RulingClan.Leader.PartyBelongedTo?.ItemRoster == null)
+            {
+                reason = Localizer.Pick("君主库存不可用 ⇒ 缴来的装备无处安放", "Ruler inventory unavailable to hold confiscated gear");
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>**褫夺·装备**（羞辱档）：缴其最贵 1 件入君主库存、清空该槽 ⇒ 关系 −8、不忠 +1。</summary>
+        public static bool SeizeGear(Kingdom kingdom, KingdomState state, Clan clan)
+        {
+            if (!CanSeizeGear(kingdom, state, clan, out _, out var item)) return false;
+
+            var eq = clan.Leader.BattleEquipment;
+            for (int i = 0; i < (int)EquipmentIndex.NumEquipmentSetSlots; i++)
+            {
+                if (eq[i].Item == item) { eq[i] = default(EquipmentElement); break; }
+            }
+            kingdom.RulingClan.Leader.PartyBelongedTo.ItemRoster.AddToCounts(item, 1);
+
+            ApplySeize(kingdom, state, clan, 0, GearRelationPenalty, GearDisloyaltyGain,
+                GearRoyalFavorMagnitude, GraceKinds.SeizeGear, $"装备（{item.Name}）");
+            return true;
+        }
+
+        // ── AI 君主的恩典（案一 §四要点4 / §十一③）────────────────────────────
+        /// <summary>
+        /// 画像分流 ＋ **每国每 7 天 ≤1 次** ＋ 逐条播报（§九）。
+        /// 分流口径（案只说"按画像分流"，档位由我拍、已登记 CHANGELOG）：
+        /// **勇武＋算计 明显占优 ⇒ 罚**（夺·罚金，动最能闹的）／**荣誉＋仁慈 明显占优 ⇒ 赦**（救不忠最深的）／**均衡 ⇒ 赏**（拉拢影响力最高者）。
+        /// </summary>
+        public static void TryAutoGrace(Kingdom kingdom)
+        {
+            if (!Enabled || kingdom?.RulingClan?.Leader == null) return;
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            if (state == null) return;
+
+            int today = RoundtableEngine.CurrentDay;
+            state.Graces ??= new List<GraceRecord>();
+            if (state.Graces.Any(r => r != null && r.Day > 0 && today - r.Day < 7)) return;   // 每国每周 ≤1
+
+            var ruler = kingdom.RulingClan.Leader;
+            float harsh = ruler.GetTraitLevel(DefaultTraits.Valor) + ruler.GetTraitLevel(DefaultTraits.Calculating);
+            float soft = ruler.GetTraitLevel(DefaultTraits.Honor) + ruler.GetTraitLevel(DefaultTraits.Mercy);
+
+            var vassals = kingdom.Clans.Where(x => x != null && x != kingdom.RulingClan && x.Leader != null).ToList();
+            if (vassals.Count == 0) return;
+
+            if (harsh - soft > FactionVote.RulerTierBand)
+            {
+                var t = vassals.Where(x => DisloyaltyOf(state, x) >= FineMinDisloyalty)
+                               .OrderByDescending(x => DisloyaltyOf(state, x)).FirstOrDefault();
+                if (t != null && SeizeFine(kingdom, state, t))
+                    Announce(Localizer.Pick($"[王恩] {kingdom.Name}：{ruler.Name} 罚 {t.Name} 金库（AI·褫夺·罚金）",
+                                            $"[Royal grace] {kingdom.Name}: {ruler.Name} fines {t.Name} (AI)"));
+            }
+            else if (soft - harsh > FactionVote.RulerTierBand)
+            {
+                var t = vassals.Where(x => DisloyaltyOf(state, x) > 0f)
+                               .OrderByDescending(x => DisloyaltyOf(state, x)).FirstOrDefault();
+                if (t != null && CooldownReason(state, t, GraceKinds.Pardon) == null && Pardon(kingdom, state, t))
+                {
+                    NoteExecuted(state, t, GraceKinds.Pardon, 0);
+                    Announce(Localizer.Pick($"[王恩] {kingdom.Name}：{ruler.Name} 赦 {t.Name}（AI·赦免）",
+                                            $"[Royal grace] {kingdom.Name}: {ruler.Name} pardons {t.Name} (AI)"));
+                }
+            }
+            else
+            {
+                var t = vassals.OrderByDescending(x => x.Influence)
+                               .ThenBy(x => RoyalFavorOf(state, x)).FirstOrDefault();
+                int amount = RewardGoldTier;
+                if (t != null && CooldownReason(state, t, GraceKinds.RewardGold) == null && RewardGold(kingdom, state, t, amount))
+                {
+                    NoteExecuted(state, t, GraceKinds.RewardGold, amount);
+                    Announce(Localizer.Pick($"[王恩] {kingdom.Name}：{ruler.Name} 赏 {t.Name} {amount} 第纳尔（AI·赏赐）",
+                                            $"[Royal grace] {kingdom.Name}: {ruler.Name} rewards {t.Name} {amount} denars (AI)"));
+                }
+            }
+        }
+
+        // ── 关系变更的统一容错入口（既有，未改）──────────────────────────────
         /// <summary>关系变更统一走原生流程并容错（与玩家撕约处同一做法：失败不影响恩典本身）。</summary>
         private static void ChangeRelationSafe(Hero a, Hero b, int delta)
         {

@@ -435,6 +435,7 @@ namespace CalradiaRoundtable.Core
                     PactFavors = st.PactFavors != null ? new List<PactFavorRecord>(st.PactFavors) : new List<PactFavorRecord>(),
                     PactBetrayals = st.PactBetrayals != null ? new List<PactBetrayalRecord>(st.PactBetrayals) : new List<PactBetrayalRecord>(),
                     RoyalFavors = st.RoyalFavors != null ? new List<RoyalFavorRecord>(st.RoyalFavors) : new List<RoyalFavorRecord>(),
+            Graces = st.Graces != null ? new List<GraceRecord>(st.Graces) : new List<GraceRecord>(),
                 });
             }
             return list;
@@ -468,6 +469,7 @@ namespace CalradiaRoundtable.Core
                 state.PactFavors = snap.PactFavors ?? new List<PactFavorRecord>();
                 state.PactBetrayals = snap.PactBetrayals ?? new List<PactBetrayalRecord>();
                 state.RoyalFavors = snap.RoyalFavors ?? new List<RoyalFavorRecord>();
+            state.Graces = snap.Graces ?? new List<GraceRecord>();
                 ledgerRecords += state.PactFavors.Count + state.PactBetrayals.Count + state.RoyalFavors.Count;
 
                 // **启动/读档自检（2026-10-02 加固）**：一行写明"开关状态 ＋ 三个账本读回多少条"，
@@ -651,6 +653,9 @@ namespace CalradiaRoundtable.Core
 
                     // 每日状态更新（轻量，蓝图 §4.2）——对所有王国每日执行，是否召开圆桌会议无关
                     StateManager.DailyUpdate(kingdom);
+
+                    // **案一 §四要点4 / §十一③（2026-10-03）**：AI 君主的恩典 —— 画像分流、每国每 7 天 ≤1 次、逐条播报。
+                    GraceEngine.TryAutoGrace(kingdom);
                     }
                     catch (Exception ex)
                     {
