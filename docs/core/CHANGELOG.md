@@ -2707,3 +2707,14 @@ eturn true ＋ 说明注释。
 - **遗留（下一批）**：`PactCostFactor` 未进 `[M]` 门禁（与那 1 条编译警告一起清）；**劝退屏**插入点已探明（`FiefContestUI` 的 `TryShow/TryShowBackroom/OnConfirm` ＋ Id 前缀 `accept:`/`buy:` ⇒ 加 `dismiss:`）。
 
 ---
+## [Unreleased] - 2026-10-03（三十五）（**第 7 批 UI 侧：劝退** —— 角逐桌上一键请对手让路）
+
+- **依据**：案二 §七 记账事件②"应邀退出"；用户"三跳以内"愿景。
+- **做法（比预案更好）**：**不另开一屏** —— `dismiss:<clanId>` 行**直接嵌进角逐屏的选项列表**（`FiefContestUI.Show` 的 items），勾选＋确认即生效 ⇒ **总跳数仍是 3**。
+- **同意判据（零自创数字）**：**同派** 或 **关系 ≥ 既有 `YieldRelation`(30)** ⇒ 免费答应；否则若影响力 ≥ 该家既有 `BuyoutPrice` ⇒ **付费买退**（付费不记人情）；付不起 ⇒ 婉拒并留痕（不扣费、不改状态）。
+- **记账**：复用第 7 批引擎侧 `RoundtableEngine.NoteYield`（欠 ⇒ 清账一笔；否则 ⇒ 记 +1）。日志 `[劝退] … ⇒ 该家退出本次角逐`。
+- **文案**：全走 `Localizer.Pick(zh, en)` ⇒ **零新增键**。
+- **验证**：重建 0 错误（1 警告）；code 门禁 `dead-private=0 dead-save=0 dead-key=0`；已部署。
+- **两案流水线现状**：**只剩"赐婚"未开工**（原生婚姻 patch ＋ `MarriageOfferCampaignBehavior` 抢亲行为，需实机在场确认）。
+
+---

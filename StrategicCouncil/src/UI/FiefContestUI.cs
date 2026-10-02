@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -207,6 +207,9 @@ namespace CalradiaRoundtable.UI
                     true, null,
                     string.Format(Localizer.Get("fief_contest_accept_detail"),
                         leaderClan.Name, acceptOption.Price)));
+
+            // 劝退入口（2026-10-03 第 7 批 UI 侧）：每个可劝对手一行 dismiss: ⇒ 三跳完成。
+            items.AddRange(FiefDismissUI.BuildItems(kingdom, state, auction));
             }
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
@@ -247,6 +250,13 @@ namespace CalradiaRoundtable.UI
                     if (id.StartsWith(IdAcceptPrefix, StringComparison.Ordinal))
                     {
                         if (!int.TryParse(id.Substring(IdAcceptPrefix.Length), out int price)) continue;
+                    // 劝退分支（2026-10-03 第 7 批 UI 侧）：让位/买退 + 人情记账都在 FiefDismissUI 里。
+                    if (id.StartsWith("dismiss:", StringComparison.Ordinal))
+                    {
+                        FiefDismissUI.ApplyOne(kingdom, state, auction, id.Substring("dismiss:".Length));
+                        continue;
+                    }
+
 
                         // 买方在确认时重新解析（原生是弹窗时捕获；一帧延迟内等价，且更稳）。
                         // 口径必须与弹窗时一致：桌下按出价最高者，展开角逐时按名单首位。
