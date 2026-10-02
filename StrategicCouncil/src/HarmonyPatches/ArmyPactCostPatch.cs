@@ -29,6 +29,13 @@ namespace CalradiaRoundtable.HarmonyPatches
         /// <summary>Pact partners pay this fraction of the influence cost (draft: x0.5).</summary>
         public const float PactCostFactor = 0.5f;
 
+        private static readonly System.Collections.Generic.HashSet<string> LoggedPairs =
+            new System.Collections.Generic.HashSet<string>();
+
+        /// <summary>Each pair logs at most once per day: the model is called in UI loops, per-call logging would flood.</summary>
+        private static bool ShouldLogOnce(Clan a, Clan b)
+            => LoggedPairs.Add((a?.StringId ?? "") + "|" + (b?.StringId ?? "") + "|" + RoundtableEngine.CurrentDay);
+
         [HarmonyPostfix]
         public static void Postfix(MobileParty armyLeaderParty, MobileParty party, ref int __result)
         {
@@ -51,6 +58,7 @@ namespace CalradiaRoundtable.HarmonyPatches
                 if (reduced < 1) reduced = 1;
                 if (reduced >= __result) return;
 
+                if (ShouldLogOnce(a, b))
                 RoundtableDiagnostics.Log(
                     $"[军团协同] {b.Name} 加入盟友 {a.Name} 的军团 ⇒ 影响力 {__result} → {reduced}（盟约 x{PactCostFactor}）");
                 __result = reduced;
