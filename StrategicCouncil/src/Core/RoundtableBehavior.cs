@@ -431,6 +431,10 @@ namespace CalradiaRoundtable.Core
                     Government = st.Government.HasValue ? (int)st.Government.Value : -1,
                     Pacts = st.Pacts != null ? new List<ClanPactRecord>(st.Pacts) : new List<ClanPactRecord>(),
                     Factions = st.Factions != null ? new List<ClanFaction>(st.Factions) : new List<ClanFaction>(),
+                    // 人情经济账本（2026-10-02 第 0 批）：与私盟/派系同容器、同 key（social_v1）
+                    PactFavors = st.PactFavors != null ? new List<PactFavorRecord>(st.PactFavors) : new List<PactFavorRecord>(),
+                    PactBetrayals = st.PactBetrayals != null ? new List<PactBetrayalRecord>(st.PactBetrayals) : new List<PactBetrayalRecord>(),
+                    RoyalFavors = st.RoyalFavors != null ? new List<RoyalFavorRecord>(st.RoyalFavors) : new List<RoyalFavorRecord>(),
                 });
             }
             return list;
@@ -447,6 +451,7 @@ namespace CalradiaRoundtable.Core
         private static void ApplySocialSnapshot(List<KingdomSocialSnapshot> social)
         {
             int n = 0;
+            int ledgerRecords = 0;
             foreach (var snap in social)
             {
                 if (snap == null || string.IsNullOrEmpty(snap.KingdomId)) continue;
@@ -459,9 +464,16 @@ namespace CalradiaRoundtable.Core
                     : (GovernmentType?)null;
                 state.Pacts = snap.Pacts ?? new List<ClanPactRecord>();
                 state.Factions = snap.Factions ?? new List<ClanFaction>();
+                // 人情经济账本（2026-10-02 第 0 批）
+                state.PactFavors = snap.PactFavors ?? new List<PactFavorRecord>();
+                state.PactBetrayals = snap.PactBetrayals ?? new List<PactBetrayalRecord>();
+                state.RoyalFavors = snap.RoyalFavors ?? new List<RoyalFavorRecord>();
+                ledgerRecords += state.PactFavors.Count + state.PactBetrayals.Count + state.RoyalFavors.Count;
                 n++;
             }
             RoundtableDiagnostics.LogError($"[存档] 已恢复 {n} 个王国的政治生态（政体/私盟/派系）");
+            // 第 0 批：账本读回也要**可见**（否则"存了没存/读没读"只能靠猜；也满足 dead-save 门禁的"字段须有读写点"）
+            RoundtableDiagnostics.LogError($"[存档] 已恢复 {ledgerRecords} 条人情/背盟/君恩账目");
         }
 
         /// <summary>按 StringId 取据点；据点不存在或 ID 无效时返回 null。</summary>

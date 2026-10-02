@@ -156,6 +156,7 @@ Write-Output ''
 #   [I] `... Instance?.Prop ?? N`  ==>  N equals the declared default of Prop (numeric props only)
 #   [J] (2026-10-02) trait pool = 3 positive + 2 negative, entries distinct, magnitude >= 1
 #   [L] (2026-10-02) rhythm day-counts (defence / found-rate / leave / motion) are defined exactly once
+#   [M] (2026-10-02) favour-ledger window & faction-distance thresholds: one definition, sane range, close < hostile
 
 function Get-ConstInt([string]$text, [string]$name) {
     $m = [regex]::Match($text, 'const\s+int\s+' + $name + '\s*=\s*(\d+)')
@@ -326,7 +327,52 @@ foreach ($name in $rhythm) {
     elseif ($defs.Count -gt 1) { Fail ($name + ': defined ' + $defs.Count + ' times (' + ($defs -join ' | ') + ') -- a second clock will drift') }
     else { Write-Output ('  OK    ' + $defs[0] + '   (' + ($uses - 1) + ' use(s))') }
 }
-Write-Output ("SUMMARY: tables={0}  exceptions={1}  violations={2}  npcProfiles={3}  fallbacks={4}  rhythm={5}  source=StanceBalance+Npc+Settings" -f $tables.Count, $exceptions.Count, $fail, $npcProfiles, $fallbackChecked, $rhythm.Count)
+# ---- [M] favour ledgers & faction distance (added 2026-10-02) -------------------
+# WHY: the two change proposals (私盟与派系 / 王恩与赐婚) put the SAME numbers at the centre of the new
+# gameplay: the ledger window (720 in-game days) and the faction-distance thresholds (hostile / close).
+# They are hand-written constants that several mechanisms will read (defence, contest, faction stance),
+# and the 2026-10-02 review established this failure mode twice already (a second clock for the same
+# behaviour; a fallback drifting from its declared default). So: one definition each, plus a sanity range
+# and the ordering invariant (close < hostile).
+#
+#   [M] FavorWindowDays / MaxRecordsPerClan / HostileDistance / CloseDistance: defined exactly once,
+#       inside their sane range, and close < hostile.
+Write-Output ''
+Write-Output '--- [M] favour-ledger & faction-distance constants ---'
+$favorConstants = @(
+    @{ Name = 'FavorWindowDays';  File = 'src\Core\FavorLedger.cs';       Min = 30; Max = 7200 },
+    @{ Name = 'MaxRecordsPerClan'; File = 'src\Core\FavorLedger.cs';      Min = 20; Max = 5000 },
+    @{ Name = 'HostileDistance';  File = 'src\Core\FactionRelations.cs';  Min = 1;  Max = 6 },
+    @{ Name = 'CloseDistance';    File = 'src\Core\FactionRelations.cs';  Min = 0;  Max = 5 }
+)
+$favorValues = @{}
+foreach ($c in $favorConstants) {
+    $defs = @()
+    foreach ($k in $srcAll.Keys) {
+        foreach ($m in [regex]::Matches($srcAll[$k], 'const\s+int\s+' + $c.Name + '\s*=\s*(\d+)')) {
+            $defs += ($k + ' = ' + $m.Groups[1].Value)
+            $favorValues[$c.Name] = [int]$m.Groups[1].Value
+        }
+    }
+    $where = Join-Path $Repo $c.File
+    if (-not (Test-Path $where)) { Fail ($c.Name + ': expected file missing: ' + $c.File); continue }
+    if ($defs.Count -eq 0) { Fail ($c.Name + ': no `const int` definition found') }
+    elseif ($defs.Count -gt 1) { Fail ($c.Name + ': defined ' + $defs.Count + ' times (' + ($defs -join ' | ') + ')') }
+    else {
+        $v = $favorValues[$c.Name]
+        if ($v -lt $c.Min -or $v -gt $c.Max) { Fail ($c.Name + ' = ' + $v + ' (outside the sane range ' + $c.Min + '..' + $c.Max + ')') }
+        else { Write-Output ('  OK    ' + $defs[0]) }
+    }
+}
+if ($favorValues.ContainsKey('CloseDistance') -and $favorValues.ContainsKey('HostileDistance')) {
+    if ($favorValues['CloseDistance'] -ge $favorValues['HostileDistance']) {
+        Fail ('CloseDistance (' + $favorValues['CloseDistance'] + ') must be < HostileDistance (' + $favorValues['HostileDistance'] + ')')
+    } else {
+        Write-Output ('  OK    close(' + $favorValues['CloseDistance'] + ') < hostile(' + $favorValues['HostileDistance'] + ')')
+    }
+}
+
+Write-Output ("SUMMARY: tables={0}  exceptions={1}  violations={2}  npcProfiles={3}  fallbacks={4}  rhythm={5}  source=StanceBalance+Npc+Settings+Favor+Faction" -f $tables.Count, $exceptions.Count, $fail, $npcProfiles, $fallbackChecked, $rhythm.Count)
 if ($fail -eq 0) {
     Write-Output 'RESULT: PASS'
     exit 0

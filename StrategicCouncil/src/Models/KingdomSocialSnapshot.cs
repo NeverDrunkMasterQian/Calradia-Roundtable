@@ -27,5 +27,14 @@ namespace CalradiaRoundtable.Models
 
         /// <summary>本国派系（领袖 + 成员）。</summary>
         [SaveableProperty(4)] public List<ClanFaction> Factions { get; set; } = new List<ClanFaction>();
+        // ── **人情经济账本**（2026-10-02 第 0 批地基；两案共用下层）─────────────────
+        /// <summary>封臣↔封臣的**人情账**（案二 §三）。⚠️ **跟人走、不跟约走**：盟约解除**不清账**。</summary>
+        [SaveableProperty(5)] public List<PactFavorRecord> PactFavors { get; set; } = new List<PactFavorRecord>();
+
+        /// <summary>**背盟记录**（案二 §六）：盟期中主动撕毁、或负账累计破裂时记一笔；到期自然消散**不记**。</summary>
+        [SaveableProperty(6)] public List<PactBetrayalRecord> PactBetrayals { get; set; } = new List<PactBetrayalRecord>();
+
+        /// <summary>**君恩账**（案一 §三）：君主→封臣的恩/怨净流水（正 = 受恩，负 = 结怨）。</summary>
+        [SaveableProperty(7)] public List<RoyalFavorRecord> RoyalFavors { get; set; } = new List<RoyalFavorRecord>();
     }
 }

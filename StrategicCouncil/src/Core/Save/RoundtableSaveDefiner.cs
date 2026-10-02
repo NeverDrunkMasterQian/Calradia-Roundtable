@@ -49,6 +49,11 @@ namespace CalradiaRoundtable.Core.Save
             AddClassDefinition(typeof(ClanFoundationRecord), 10, null);
             // **战争目标账本**（2026-09-28）：只有 string / List<string> / int ⇒ 容器可枚举、可注册
             AddClassDefinition(typeof(Models.WarObjective), 12, null);
+            // **人情经济账本**（2026-10-02 第 0 批）：三个纯数据类（string/int ⇒ 容器可枚举、可注册）。
+            // 编号 **13/14/15**（12 已被 WarObjective 占用；同上：**只追加、绝不复用**）。
+            AddClassDefinition(typeof(PactFavorRecord), 13, null);
+            AddClassDefinition(typeof(PactBetrayalRecord), 14, null);
+            AddClassDefinition(typeof(RoyalFavorRecord), 15, null);
         }
 
         protected override void DefineContainerDefinitions()
@@ -78,7 +83,10 @@ namespace CalradiaRoundtable.Core.Save
             //   真正进存档的是**容器的实例**（`List<WarObjective>`），漏了它一样存不了。
             //   ⇒ 本批顺带加了 `_audit_save.ps1`：**机械核对"每个 SaveableProperty 属性用到的容器都已注册"**，
             //     把这类漏项从"靠人记"改成"靠脚本查"。
-            ConstructContainerDefinition(typeof(List<WarObjective>));
+            ConstructContainerDefinition(typeof(List<WarObjective>));            // 人情经济账本的容器（⚠️ 上面那条 2026-09-28 的教训：**注册类 ≠ 注册容器**，缺一都存不了）
+            ConstructContainerDefinition(typeof(List<PactFavorRecord>));
+            ConstructContainerDefinition(typeof(List<PactBetrayalRecord>));
+            ConstructContainerDefinition(typeof(List<RoyalFavorRecord>));
         }
     }
 }

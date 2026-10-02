@@ -127,6 +127,13 @@ namespace CalradiaRoundtable.Models
         /// 这里补上记录，让盟友能在投票中互相背书、在角逐中互相让位。
         /// </summary>
         public List<ClanPactRecord> Pacts { get; set; } = new List<ClanPactRecord>();
+        // ══ **人情经济账本**（2026-10-02 第 0 批地基）══════════════════════════════
+        // 运行期字段；**进存档的是 `KingdomSocialSnapshot` 的 5/6/7 号段**（social_v1 同容器、同 key），
+        // 故这里**刻意不加 `[SaveableProperty]`** —— `KingdomState` 只作旧档消费式读取，
+        // 不动它的字段布局（加字段会牵连既有存档，见 `RoundtableSaveDefiner` 头部说明）。
+        public List<PactFavorRecord> PactFavors { get; set; } = new List<PactFavorRecord>();
+        public List<PactBetrayalRecord> PactBetrayals { get; set; } = new List<PactBetrayalRecord>();
+        public List<RoyalFavorRecord> RoyalFavors { get; set; } = new List<RoyalFavorRecord>();
 
         /// <summary>
         /// 进行中的军功贷款（变更案 §2）：战功家族财力不足时可贷款参与竞标，按季还款。
