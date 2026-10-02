@@ -114,5 +114,8 @@
     <string id="dr_will_hostile_refusal" text="Hostile faction: refuses to send relief" />
     <string id="dr_cost_hostile_refusal" text="Hostile faction refused outright" />
     <string id="obedience_reason_faction_pushthrough" text="The ruler pushed the motion through over faction objections" />
+    <string id="politics_block_pact_taint_relation" text="'{0}' carries the taint of a broken pact: you need relation >= {2} (yours {1}) - their threshold is raised." />
+    <string id="politics_block_pact_taint_honor" text="'{0}' is a person of honour and will not pact with an oath-breaker." />
+    <string id="notify_pact_broken" text="[Pacts] {0} has torn up the pact with {1} - {2}" />
   </strings>
 </base>

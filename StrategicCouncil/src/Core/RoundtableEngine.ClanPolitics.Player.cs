@@ -118,13 +118,32 @@ namespace CalradiaRoundtable.Core
                 return Localizer.Get("politics_block_pact_target_full", other.Name, MaxPactsPerClan);
 
             int rel = playerClan.GetRelationWithClan(other);
-            if (rel < PlayerPactMinRelation)
-                return Localizer.Get("politics_block_pact_relation", other.Name, rel, PlayerPactMinRelation);
 
-            if (playerClan.Influence < PlayerPactInfluenceCost)
-                return Localizer.Get("politics_block_pact_influence", PlayerPactInfluenceCost, (int)playerClan.Influence);
-            if (playerClan.Gold < PlayerPactGoldCost)
-                return Localizer.Get("politics_block_pact_gold", PlayerPactGoldCost, playerClan.Gold);
+            // **背盟污点（2026-10-02 第 5 批 · 案二 §六；三处同源之②③：界面禁批 ＋ 执行前拦截，两处都走本方法）**：
+            // 对方有污点 ⇒ 门槛 +15、费用 ×1.5；**我**背过盟 ∧ 对方是名节之士 ⇒ 对方拒签（只拦 NPC 一侧，
+            // 玩家自己的取向不拦 —— 红线 8：不代玩家决策）。开关关闭 ⇒ 污点按 0 读，逐字同旧。
+            bool depthOn = RoundtableSettings.Instance?.PactFactionDepthEnabled == true;
+            int myTaint = depthOn ? TaintOf(state, playerClan) : 0;
+            int otherTaint = depthOn ? TaintOf(state, other) : 0;
+            int needRel = PlayerPactMinRelation + PactTaint.ThresholdBonusFor(otherTaint);
+
+            if (rel < needRel)
+                return otherTaint > 0
+                    ? Localizer.Get("politics_block_pact_taint_relation", other.Name, rel, needRel)
+                    : Localizer.Get("politics_block_pact_relation", other.Name, rel, needRel);
+
+            var po = GetClanTraitProfile(other);
+            if (myTaint > 0
+                && PactTaint.IsHonorDominant(po.Valor, po.Calculating, po.Honor, po.Mercy, po.Generosity))
+                return Localizer.Get("politics_block_pact_taint_honor", other.Name);
+
+            int infCost = (int)(PlayerPactInfluenceCost * PactTaint.CostMultiplierFor(otherTaint));
+            int goldCost = (int)(PlayerPactGoldCost * PactTaint.CostMultiplierFor(otherTaint));
+
+            if (playerClan.Influence < infCost)
+                return Localizer.Get("politics_block_pact_influence", infCost, (int)playerClan.Influence);
+            if (playerClan.Gold < goldCost)
+                return Localizer.Get("politics_block_pact_gold", goldCost, playerClan.Gold);
             return null;
         }
 
@@ -146,8 +165,13 @@ namespace CalradiaRoundtable.Core
                 return false;
             }
 
-            playerClan.Influence -= PlayerPactInfluenceCost;
-            playerClan.Leader.ChangeHeroGold(-PlayerPactGoldCost);
+            // 费用与门槛同源（案二 §六：污点对手 ⇒ ×1.5；开关关闭 ⇒ 倍率 1.0）
+            bool depthOnPay = RoundtableSettings.Instance?.PactFactionDepthEnabled == true;
+            int payInf = (int)(PlayerPactInfluenceCost * PactTaint.CostMultiplierFor(depthOnPay ? TaintOf(state, other) : 0));
+            int payGold = (int)(PlayerPactGoldCost * PactTaint.CostMultiplierFor(depthOnPay ? TaintOf(state, other) : 0));
+
+            playerClan.Influence -= payInf;
+            playerClan.Leader.ChangeHeroGold(-payGold);
 
             state.Pacts ??= new List<ClanPactRecord>();
             state.Pacts.Add(new ClanPactRecord
@@ -162,7 +186,7 @@ namespace CalradiaRoundtable.Core
             // 开关控制）——否则开关一关，"玩家到底做过什么"就零留痕（2026-09-13 曾因此误判）。
             RoundtableDiagnostics.LogError(
                 $"[私盟] 玩家亲自与 {other.Name} 缔结盟约（关系 {playerClan.GetRelationWithClan(other)}，"
-                + $"代价：影响力 {PlayerPactInfluenceCost}、{PlayerPactGoldCost} 第纳尔）");
+                + $"代价：影响力 {payInf}、{payGold} 第纳尔）");
             RoundtableDiagnostics.Notify(Localizer.Get("notify_pact_formed_self", other.Name));
             return true;
         }
@@ -181,6 +205,17 @@ namespace CalradiaRoundtable.Core
             state.Pacts.RemoveAll(p => p != null
                 && ((p.ClanAId == playerClan.StringId && p.ClanBId == other.StringId)
                  || (p.ClanAId == other.StringId && p.ClanBId == playerClan.StringId)));
+
+                // **背盟污点（2026-10-02 第 5 批 · 案二 §六）**：**盟期中主动撕毁**要留痕（到期自然消散不记），
+                // 窗口 720 天、滚动；撕毁的关系代价沿用既有 −10（污点是"新增层"而非"加重层"）。
+                // 开关关闭 ⇒ 不记（关态逐字同旧）。
+                if (RoundtableSettings.Instance?.PactFactionDepthEnabled == true)
+                {
+                    FavorLedger.RecordBetrayal(state.PactBetrayals, playerClan.StringId, CurrentDay);
+                    RoundtableDiagnostics.LogError(
+                        $"[背盟] 玩家 **主动撕毁**与 {other.Name} 的盟约 —— 记背盟污点 +1"
+                        + $"（窗口 {PactTaint.WindowDays} 天）");
+                }
 
             var ha = playerClan.Leader;
             var hb = other.Leader;

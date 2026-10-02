@@ -107,5 +107,8 @@
     <string id="dr_will_hostile_refusal" text="敌对派系：不愿驰援（道不同）" />
     <string id="dr_cost_hostile_refusal" text="敌对派系直拒 —— 无兵可派" />
     <string id="obedience_reason_faction_pushthrough" text="君主不顾派系反对照推（君威压派）" />
+    <string id="politics_block_pact_taint_relation" text="「{0}」背盟污点在身：与之结盟须关系 ≥{2}（你 {1}）—— 污点者门槛上浮" />
+    <string id="politics_block_pact_taint_honor" text="「{0}」是名节之士，不愿与背盟者结盟（荣誉主导画像）" />
+    <string id="notify_pact_broken" text="[私盟] {0} 撕毁了与 {1} 的盟约 —— {2}" />
   </strings>
 </base>
