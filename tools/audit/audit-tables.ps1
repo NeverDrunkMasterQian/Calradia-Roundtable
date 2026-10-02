@@ -14,9 +14,6 @@
 #       (military) -- with every known exception DECLARED below (currently: MilitiaPerDay(GreatExpedition))
 #   [D] Tick is the documented ladder -2,-1,0,+1,+2,+3 (strictly increasing, step 1)
 #   [E] magnitude sanity: |daily| <= 100, ArmySizeFactor in (0,3], Tick in [-3,3]
-#   [F][G] (2026-10-02) clan-foundation NPC tables: 4 combat / 3 civil profiles, every sum == its budget
-#   [H] (2026-10-02) the two NPC tables are disjoint and cover the 18 vanilla skills
-#   [I] (2026-10-02) every numeric `Instance?.X ?? N` matches the declared default of X
 #
 # Usage: pwsh -File tools/audit/audit-tables.ps1 [-Repo <path to StrategicCouncil>]
 # ASCII-only source: PowerShell 5.1 decodes a BOM-less file as ANSI (see tools/audit/README.md).

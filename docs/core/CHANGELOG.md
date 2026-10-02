@@ -2508,6 +2508,6 @@ eturn true ＋ 说明注释。
 - **CI 无需改动**：CI 跑的就是 `audit-all.ps1`，已含 `audit-tables` ⇒ 新检查**自动进门禁链**，且**不需要游戏程序集**。
 
 **产物**：本批**不改 C# 代码**（本机自用 DLL 与发布包均不变，无新指纹）；改动仅 `tools/audit/audit-tables.ps1`（153 → 285 行）＋ `tools/audit/README.md` 的表述。
-**下一步（D 项第二件的两个选项）**：① 按同一模式继续扩不变量（性格池"三正两负"、节流常量单点定义等）；② 在仓库里立**独立测试工程**（xunit，**只能本机跑**：需要游戏程序集），把纯函数（`AttitudeKeyOf` / `RequiredRelation` / `BuyoutPriceOf` / `EstimatePrice`）纳入回归 —— **待定**。
+- **同批小修（留痕）**：门禁头部检查清单首版把 `[F]~[I]` **写了两遍**（短版 ＋ 插入块自带的长版）⇒ 已删短版去重；正文无改动。**下一步（D 项第二件的两个选项）**：① 按同一模式继续扩不变量（性格池"三正两负"、节流常量单点定义等）；② 在仓库里立**独立测试工程**（xunit，**只能本机跑**：需要游戏程序集），把纯函数（`AttitudeKeyOf` / `RequiredRelation` / `BuyoutPriceOf` / `EstimatePrice`）纳入回归 —— **待定**。
 
 ---
