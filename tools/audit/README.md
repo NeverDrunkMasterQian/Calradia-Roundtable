@@ -67,6 +67,8 @@ dotnet test -c Release tests\CalradiaRoundtable.Tests\CalradiaRoundtable.Tests.c
   GitHub runner 上没有骑砍2 安装 ⇒ 本工程只在**本机/自建 runner** 跑。CI 的契约仍是上面七道**静态**门禁。
 - **分工**：静态门禁读**源码文本**（改写法就可能失效）；测试读**编译产物**（抓 `switch` 漏档、
   枚举与表脱节、实现与自己的注释不一致）。**同一份口径两层守**，任一层红了都值得看一眼。
+- ⚠️ **顺序坑（2026-10-02 实测）**：`-Tests` 会经测试工程的 `ProjectReference` **重新编译 MOD** ⇒ 产物哈希会变（同源、同尺寸、不同哈希）。
+  故 **`-Tests` 要放在 deploy 门禁之前**（或跑完测试后重新部署一次）；判"部署一致"永远以 deploy 门禁的逐文件比对为准。
 - **`-c Release` 是必须的**：MOD 工程的 `OutputPath` 不含配置名 ⇒ 用 Debug 跑测试会**覆盖**
   `bin\Win64_Shipping_Client\` 里那份已部署的 Release DLL。
 - ⚠️ **游戏外不可构造的类型**（2026-10-02 实测）：`ClanFoundationEngine` 的静态初始化器读
