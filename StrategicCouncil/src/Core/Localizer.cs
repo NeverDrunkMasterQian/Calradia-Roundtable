@@ -587,6 +587,8 @@ namespace CalradiaRoundtable.Core
             ["dr_fallback_provider"] = "友邻家族",
             ["dr_cost_no_royal_militia"] = "无（王室无兵可调）",
             ["dr_cost_requester_cannot_pay"] = "无（请求方付不起）",
+            ["dr_will_hostile_refusal"] = "敌对派系：不愿驰援（道不同）",
+            ["dr_cost_hostile_refusal"] = "敌对派系直拒 —— 无兵可派",
             ["dr_cost_none_sent"] = "无（无人出兵）",
             ["dr_part_line"] = "{0} 收 {1}",
             ["dr_part_sep"] = "；",

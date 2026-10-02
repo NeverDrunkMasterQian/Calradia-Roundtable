@@ -362,15 +362,17 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>
         /// 被请求出兵方的驰援意愿倍数（1.0 = 按需足额，即旧行为）。钳位见 <see cref="MinWillingness"/>。
-        /// 开关关闭或家族缺失时返回 1.0，逐字保持旧行为。
+        /// 开关关闭或家族缺失时返回 1.0，逐字保持旧行为。**2026-10-02 第 1 批**：追加第三层"关系层"（盟约/同派/敌对），
+        /// 请求方信息由调用点传入（保持本函数纯粹），见 <see cref="RelationReliefFactor"/>。
         /// </summary>
-        private static float ReliefWillingnessScale(Clan provider)
+        private static float ReliefWillingnessScale(Clan provider, Clan requester)
         {
             if (provider == null) return 1f;
 
             // **2026-09-27**：拆成"性格/决策模块核" ＋ "**军事轴立场调制（④-2）**"两层。
             // ⚠️ 立场这一层**独立于**性格与决策模块两个开关 —— 否则三个开关互相依赖，验收时根本验不动。
-            return ClampWillingness(ReliefWillingnessScaleCore(provider) * StanceReliefFactor(provider));
+            return ClampWillingness(ReliefWillingnessScaleCore(provider) * StanceReliefFactor(provider)
+                * RelationReliefFactor(provider, requester));
         }
 
         /// <summary>
@@ -393,6 +395,23 @@ namespace CalradiaRoundtable.Core
 
         private const float StanceReliefHoldBonus = 1.2f;
         private const float StanceReliefWarPenalty = 0.9f;
+        // ══ **第三层：关系层**（2026-10-02 第 1 批 · 案二 §四「品性即通道」）══════════════
+        // 前两层（性格核 / 军事轴立场）都不认"请求方是谁"；本层补上：盟约 ×1.5、同派 ×1.2、
+        // 敌对派系 0（直拒）、无关 1.0。**开关关闭 ⇒ 恒 1.0**（`RelationReliefFactor` 首行即返回），
+        // 故关态与原实现逐字一致。映射本体在 `ReliefRelationLayer`（纯函数，可单测）。
+        private static float RelationReliefFactor(Clan provider, Clan requester)
+        {
+            if (RoundtableSettings.Instance?.PactFactionDepthEnabled != true) return 1f;
+            if (provider?.Kingdom == null || requester == null || provider == requester) return 1f;
+
+            var state = RoundtableEngine.GetOrCreateState(provider.Kingdom);
+            bool pact = RoundtableEngine.HasPact(state, provider, requester);
+            bool same = RoundtableEngine.SameFaction(state, provider, requester);
+            bool hostile = !pact && !same && FactionRelations.AreHostile(
+                RoundtableEngine.FactionOf(state, provider), RoundtableEngine.FactionOf(state, requester));
+
+            return ReliefRelationLayer.FactorFor(pact, same, hostile);
+        }
 
         /// <summary>驰援意愿的**性格核**：按提供方家族的**五特质画像**与"驰援"立场的契合度缩放。</summary>
         private static float ReliefWillingnessScaleCore(Clan provider)
@@ -485,6 +504,7 @@ namespace CalradiaRoundtable.Core
                 // 守军总量不变、只是挪了地方，故王室自己的城会相应空虚——
                 // 旧实现"凭空造兵"正是"一旦敌方协防基本打不进去"的根源，此处从根上改掉。
                 int sent = 0;
+                bool hostileRefusal = false;   // 第 1 批：敌对派系直拒（免道义账）
                 int sources = 0;
                 string costText = Localizer.Get("dr_cost_no_royal_militia");
                 string willText = string.Empty;   // 决策模块轨的意愿信息；关开关时为空，日志逐字同旧
@@ -506,8 +526,16 @@ namespace CalradiaRoundtable.Core
                     // 口径：日志打出"意愿 ×K"与调整后的目标，验收时直接按 K 分组比对"目标/需求"。
                     if (goal > 0 && !manual)
                     {
-                        float willingness = ReliefWillingnessScale(provider);
-                        if (willingness != 1f)
+                        float willingness = ReliefWillingnessScale(provider, clan);
+                        if (willingness <= 0f)
+                        {
+                            // **第 1 批（案二 §四 第四档）**：敌对派系 ⇒ 直拒（意愿 ×0）。
+                            // "道不同"是公开立场、**不是背信** ⇒ 免道义账（拒绝侧的罚则在下方 else 分支同步免除）。
+                            goal = 0;
+                            willText = Localizer.Get("dr_will_hostile_refusal");
+                            hostileRefusal = true;
+                        }
+                        else if (willingness != 1f)
                         {
                             goal = Math.Min((int)(goal * willingness), affordable);
                             willText = $"意愿 ×{willingness:F2}，目标 {goal} 名；";
@@ -516,7 +544,7 @@ namespace CalradiaRoundtable.Core
 
                     if (goal <= 0)
                     {
-                        costText = Localizer.Get("dr_cost_requester_cannot_pay");
+                        costText = hostileRefusal ? Localizer.Get("dr_cost_hostile_refusal") : Localizer.Get("dr_cost_requester_cannot_pay");
                     }
                     else
                     {
@@ -566,6 +594,16 @@ namespace CalradiaRoundtable.Core
                 // 给封臣**刷忠诚**。口径：只有**真的派出了兵**才算"倚仗"。
                 if (sent > 0) AdjustDisloyalty(state, clan, -1.0f, settlement);
 
+                // **第 1 批（案二 §四 正向联动 / §七 记账事件 ③）**：盟约"打仗时真出力"要记人情。
+                // 方向口径：**驰援方记功** ⇒ creditor=出兵方（provider）、debtor=请求方（clan）。
+                // 只记"有盟约的驰援"（无盟者帮忙是既有行为，不新开账目线）。
+                if (sent > 0 && RoundtableSettings.Instance?.PactFactionDepthEnabled == true
+                    && provider != clan && RoundtableEngine.HasPact(state, provider, clan))
+                {
+                    if (FavorLedger.RecordFavor(state.PactFavors, provider.StringId, clan.StringId, 1, RoundtableEngine.CurrentDay))
+                        RoundtableDiagnostics.Log($"[人情账] {provider.Name} 驰援 {clan.Name}「{sName}」记 +1（盟约履约）");
+                }
+
                 RoundtableDiagnostics.Log(
                     $"[协防] {kingdom.Name}：应 {cName} 之请驰援「{sName}」，需求 {RequiredMilitia(settlement)} 名，"
                     + $"实到 {sent} 名（{willText}动用 {sources} 座城池，起于 {pName}）；请求方付出 {costText}");
@@ -581,16 +619,44 @@ namespace CalradiaRoundtable.Core
                 bool couldHelp = ClanMilitiaAvailable(provider, settlement) > 0
                                  && AffordableMilitia(clan) > 0;
 
-                // 驳回：请求方与出兵方之间关系受损（10 点）
-                AdjustRelation(provider, clan, -DenyRelationPenalty);
-                if (couldHelp)
-                    AdjustDisloyalty(state, clan, DenyRelationPenalty * RelationToDisloyaltyRatio, settlement);
+                // **第 1 批（案二 §四 道义账分层）**：拒绝的代价按关系分层 ——
+                //   盟友：关系 −10（不改既有值）＋ 人情**负账** +1（方向：请求方记债权 ⇒ 出兵方欠；
+                //         负账累计 ≥2 ⇒ 盟约破裂 ＋ 背盟污点，在**第 5 批**实现）
+                //   同派系：关系 −5（轻罚，**不接凝聚力** —— 避免动现有聚合逻辑）
+                //   敌对派系：**全免**（"道不同"是公开立场，不是背信）
+                //   无关：沿用既有 DenyRelationPenalty（用 null 表示"不覆盖"，不复制常量值）
+                // 开关关闭 ⇒ layeredPenalty=null / hostileExempt=false ⇒ 行为与日志**逐字同旧**。
+                int? layeredPenalty = null;
+                bool hostileExempt = false;
+                if (RoundtableSettings.Instance?.PactFactionDepthEnabled == true && provider != clan)
+                {
+                    bool pact = RoundtableEngine.HasPact(state, provider, clan);
+                    bool same = RoundtableEngine.SameFaction(state, provider, clan);
+                    bool hostile = !pact && !same && FactionRelations.AreHostile(
+                        RoundtableEngine.FactionOf(state, provider), RoundtableEngine.FactionOf(state, clan));
+
+                    layeredPenalty = ReliefRelationLayer.RefusalRelationPenalty(pact, same, hostile);
+                    hostileExempt = hostile;
+
+                    if (pact && couldHelp
+                        && FavorLedger.RecordFavor(state.PactFavors, clan.StringId, provider.StringId, 1, RoundtableEngine.CurrentDay))
+                    {
+                        RoundtableDiagnostics.Log($"[人情账] {provider.Name} 拒绝驰援 {clan.Name}（本可出兵）记负账 +1");
+                    }
+                }
+
+                int denyPenalty = layeredPenalty ?? DenyRelationPenalty;
+                if (denyPenalty != 0) AdjustRelation(provider, clan, -denyPenalty);
+                if (couldHelp && !hostileExempt)
+                    AdjustDisloyalty(state, clan, denyPenalty * RelationToDisloyaltyRatio, settlement);
 
                 RoundtableDiagnostics.Log(
                     $"[协防] {kingdom.Name}：{pName} 驳回 {cName} 对「{sName}」的协防请求"
-                    + $"（关系 -{DenyRelationPenalty}"
-                    + (couldHelp ? $"；本可出兵却拒绝，不忠 +{DenyRelationPenalty * RelationToDisloyaltyRatio:F1}" : "；无兵/对方付不起，不记不忠")
-                    + "）");
+                    + (hostileExempt
+                        ? "（敌对派系：道义账全免 —— 公开立场不是背信）"
+                        : $"（关系 -{denyPenalty}"
+                          + (couldHelp ? $"；本可出兵却拒绝，不忠 +{denyPenalty * RelationToDisloyaltyRatio:F1}" : "；无兵/对方付不起，不记不忠")
+                          + "）"));
 
                 if (provider == Clan.PlayerClan)
                     RoundtableDiagnostics.Notify(

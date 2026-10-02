@@ -159,8 +159,8 @@ Write-Output ''
 #   [M] (2026-10-02) favour-ledger window & faction-distance thresholds: one definition, sane range, close < hostile
 
 function Get-ConstInt([string]$text, [string]$name) {
-    $m = [regex]::Match($text, 'const\s+int\s+' + $name + '\s*=\s*(\d+)')
-    if ($m.Success) { return [int]$m.Groups[1].Value }
+    $m = [regex]::Match($text, 'const\s+(?:int|float)\s+' + $name + '\s*=\s*([\d.]+)f?')
+    if ($m.Success) { return [double]$m.Groups[1].Value }
     return $null
 }
 
@@ -343,15 +343,19 @@ $favorConstants = @(
     @{ Name = 'FavorWindowDays';  File = 'src\Core\FavorLedger.cs';       Min = 30; Max = 7200 },
     @{ Name = 'MaxRecordsPerClan'; File = 'src\Core\FavorLedger.cs';      Min = 20; Max = 5000 },
     @{ Name = 'HostileDistance';  File = 'src\Core\FactionRelations.cs';  Min = 1;  Max = 6 },
-    @{ Name = 'CloseDistance';    File = 'src\Core\FactionRelations.cs';  Min = 0;  Max = 5 }
+    @{ Name = 'CloseDistance';    File = 'src\Core\FactionRelations.cs';  Min = 0;  Max = 5 },
+    @{ Name = 'PactReliefBonus';                 File = 'src\Core\ReliefRelationLayer.cs'; Min = 1; Max = 3 },
+    @{ Name = 'SameFactionReliefBonus';          File = 'src\Core\ReliefRelationLayer.cs'; Min = 1; Max = 3 },
+    @{ Name = 'AllyRefusalRelationPenalty';      File = 'src\Core\ReliefRelationLayer.cs'; Min = 0; Max = 50 },
+    @{ Name = 'SameFactionRefusalRelationPenalty'; File = 'src\Core\ReliefRelationLayer.cs'; Min = 0; Max = 50 }
 )
 $favorValues = @{}
 foreach ($c in $favorConstants) {
     $defs = @()
     foreach ($k in $srcAll.Keys) {
-        foreach ($m in [regex]::Matches($srcAll[$k], 'const\s+int\s+' + $c.Name + '\s*=\s*(\d+)')) {
+        foreach ($m in [regex]::Matches($srcAll[$k], 'const\s+(?:int|float)\s+' + $c.Name + '\s*=\s*([\d.]+)f?')) {
             $defs += ($k + ' = ' + $m.Groups[1].Value)
-            $favorValues[$c.Name] = [int]$m.Groups[1].Value
+            $favorValues[$c.Name] = [double]$m.Groups[1].Value
         }
     }
     $where = Join-Path $Repo $c.File

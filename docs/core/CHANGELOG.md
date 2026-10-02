@@ -2575,3 +2575,18 @@ eturn true ＋ 说明注释。
 **踩坑留痕（两处自伤）**：① 编辑脚本的 here-string 收尾写成 `'@ 1); …`（**收尾符后不许有别的字符**）⇒ 命令尾巴被写进 C# 源文件（症状：编译报 L436 转义序列 + `PactFavors` 落进 `BuildSocialSnapshot`）⇒ 按行锚点外科修复；**教训：here-string 收尾独占一行**。② 测试期望值算错窗口（"后一条记录仍在窗内"）⇒ 实现没错、修正期望并补了边界断言。
 
 ---
+## [Unreleased] - 2026-10-02（二十五）（**第 1 批**：协防关系层 —— 盟约 ×1.5 / 同派 ×1.2 / 敌对直拒 + 人情账开张）
+
+- **依据**：案二《私盟与派系玩法补全》§四（机制一 协防意愿分层"品性即通道"）＋ §七 记账事件 ③；**落地顺序**见 `docs/reviews/两案落地评审-2026-10-02.md` §五（用户 2026-10-02 拍板采纳）。
+- **新增**：`Core/ReliefRelationLayer.cs`（**纯函数**：布尔 → 倍率/罚则，可单测）＋ 8 项测试；`RoundtableSettings.PactFactionDepthEnabled`（**默认关 ＝ 既有行为**）＋ 4 个本地化键（CNs/EN 各 4，Zh=En 对等）。
+- **接线**：`DefenseRequestEngine`
+  - `ReliefWillingnessScale(provider)` → `(provider, requester)`，追加**第三层**关系层（前两层＝性格核、军事轴立场）；**关态恒 1.0 ⇒ 逐字同旧**；
+  - **敌对派系 ⇒ 意愿 ×0（直拒）**：`goal=0` ＋ 专属文案（不再复用"请求方付不起"）；
+  - **驰援记人情**（`sent>0` 且有盟约）：**方向口径＝驰援方记功**（`creditor=出兵方`、`debtor=请求方`）；
+  - **拒绝的代价按关系分层**：盟友关系 −10（不改既有值）＋ **负账 +1**（方向＝请求方记债权 ⇒ 出兵方欠；负账 ≥2 触发破裂 ＋ 背盟污点留给**第 5 批**）／同派 −5（轻罚、不接凝聚力）／**敌对派系全免（道义账）**／无关沿用既有 `DenyRelationPenalty`（用 `null` 表示"不覆盖"，不复制常量值）。
+- **优先级裁定落地**：**私盟 > 派系** —— 有盟约者即使同属敌对派系也走盟约档（测试 `Pact_beats_faction_even_when_factions_are_hostile` 固定此语义）。
+- **门禁**：`audit-tables` **[M]** 扩到 8 个常量（新 4 个：`PactReliefBonus`／`SameFactionReliefBonus`／`AllyRefusalRelationPenalty`／`SameFactionRefusalRelationPenalty`），并修好 [M] 的正则（原先只认 `const int`，现兼容 `const float`）。
+- **验证**：全量重建 **0 警告 0 错误**；七道门禁 **全绿**（keys Zh=En=674；code `dead-key=0`／`dead-save=0`；tables `violations=0`）；**测试 63 项：58 过 / 5 跳过 / 0 挂**；deploy 逐文件一致。
+- ⚠️ **两处口径留痕（待你确认）**：① "负账"的方向解读为"请求方记债权 ⇒ 拒绝方欠"（案二原文只说"负账 −1"未写方向）；② 盟友拒绝的 关系 −10 与既有 `DenyRelationPenalty` 同值但**另立常量**（显式登记在 `ReliefRelationLayer`，门禁守单点定义）。
+
+---

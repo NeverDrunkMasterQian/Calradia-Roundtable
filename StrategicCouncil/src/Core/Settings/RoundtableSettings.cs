@@ -111,6 +111,21 @@ namespace CalradiaRoundtable.Core.Settings
         public bool VerboseLogging { get; set; } = false;
 
         /// <summary>
+        /// **私盟与派系的"深化"总开关**（**2026-10-02 第 1 批**；两案实施期的实验开关）。
+        ///
+        /// 挂它的是"两案"新增的机制：协防关系层（盟约 ×1.5 / 同派 ×1.2 / 敌对直拒）、
+        /// 人情账（驰援记功、拒绝记负账）、背盟污点、派系表态门槛、恩典与赐婚…
+        /// **默认关 ＝ 既有行为**（关态逐行为一致是每批的硬验收，见 `docs/reviews/两案落地评审-2026-10-02.md`）。
+        ///
+        /// 为什么默认关：两案是玩法重构级变更，必须能"一键回到旧世界"做 A/B；
+        /// 按项目既有纪律（§五"转正即删旧路"），验收转正后**删开关与旧路**，同一件事不留两份实现。
+        /// </summary>
+        [SettingPropertyBool("{=crt_set_pact_depth}私盟与派系深化（实验）", Order = 20, RequireRestart = false,
+            HintText = "{=crt_hint_pact_depth}开启后：协防意愿按关系分层（盟约 ×1.5 / 同派 ×1.2 / 敌对派系直拒且免道义账），并启用两案的人情账、背盟污点、派系表态、恩典与赐婚等新机制。关闭＝既有行为。")]
+        [SettingPropertyGroup("{=crt_grp_general}通用", GroupOrder = 0)]
+        public bool PactFactionDepthEnabled { get; set; } = false;
+
+        /// <summary>
         /// 「启用政体」总开关（2026-09-11 政体重磅更新）。
         /// 关闭时 `RoundtableEngine.GetGovernment` 一律返回中性档案 —— 便于对比"有/无政体"的差异。
         /// </summary>

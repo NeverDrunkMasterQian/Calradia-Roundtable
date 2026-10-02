@@ -563,6 +563,8 @@ namespace CalradiaRoundtable.Core
             ["dr_fallback_provider"] = "a neighbouring clan",
             ["dr_cost_no_royal_militia"] = "none (the royal clan has no militia to spare)",
             ["dr_cost_requester_cannot_pay"] = "none (the requester cannot pay)",
+            ["dr_will_hostile_refusal"] = "Hostile faction: refuses to send relief",
+            ["dr_cost_hostile_refusal"] = "Hostile faction refused outright",
             ["dr_cost_none_sent"] = "none (no one sent troops)",
             ["dr_part_line"] = "{0} receives {1}",
             ["dr_part_sep"] = "; ",
