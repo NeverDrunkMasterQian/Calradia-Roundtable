@@ -469,6 +469,15 @@ namespace CalradiaRoundtable.Core
                 state.PactBetrayals = snap.PactBetrayals ?? new List<PactBetrayalRecord>();
                 state.RoyalFavors = snap.RoyalFavors ?? new List<RoyalFavorRecord>();
                 ledgerRecords += state.PactFavors.Count + state.PactBetrayals.Count + state.RoyalFavors.Count;
+
+                // **启动/读档自检（2026-10-02 加固）**：一行写明"开关状态 ＋ 三个账本读回多少条"，
+                // 让"读老档挂机 15 分钟"这种最小实测能**直接**得出结论（不必等事件发生）；
+                // 用 LogError ⇒ 不受「详细日志」开关控制，永远可见。
+                RoundtableDiagnostics.LogError(
+                    $"[自检] 两案账本：人情 {state.PactFavors.Count} 条 / 背盟 {state.PactBetrayals.Count} 条 / 君恩 {state.RoyalFavors.Count} 条"
+                    + $"｜私盟与派系深化={(RoundtableSettings.Instance?.PactFactionDepthEnabled == true ? "开" : "关")}"
+                    + $"｜详细日志={(RoundtableSettings.Instance?.VerboseLogging == true ? "开" : "关")}"
+                    + $"｜MOD={(RoundtableSettings.Instance?.ModEnabled == false ? "关" : "开")}");
                 n++;
             }
             RoundtableDiagnostics.LogError($"[存档] 已恢复 {n} 个王国的政治生态（政体/私盟/派系）");
