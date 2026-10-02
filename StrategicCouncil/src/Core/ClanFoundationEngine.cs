@@ -1027,7 +1027,12 @@ namespace CalradiaRoundtable.Core
                         }
                         if (strayed.Count > 0)
                             why = $"随迁名单已过期：{strayed.Count} 人已不属于源家族 —— " + string.Join("；", strayed);
-                        else if (!RateLimitAllows(kingdom, out var limitClanId, out var limitFoundDay))
+                        // ⚠️ **口径（2026-10-02 自查订正）**：限速**只约束 AI 动议** —— 与提议侧同口径
+                        //    （原话："限速只约束 AI；玩家自己的动议不受此闸影响"）。玩家所提的动议
+                        //    **只过名单复检**（那是正确性护栏，不是冷却）；若把限速也套到玩家头上，
+                        //    会出现"别人的家族 3 天前成立过 ⇒ 我这份动议被作废"这种违背口径的误杀。
+                        else if (!m.IsFromPlayerClan
+                                 && !RateLimitAllows(kingdom, out var limitClanId, out var limitFoundDay))
                             why = $"立族限速：{kingdom.Name} 距上次成立（`{limitClanId}` 第 {limitFoundDay} 天）"
                                 + $"不足 {FoundRateLimitDays} 天（今天第 {day} 天）";
                     }
