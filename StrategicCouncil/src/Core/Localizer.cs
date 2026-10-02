@@ -784,6 +784,7 @@ namespace CalradiaRoundtable.Core
             ["motion_ruler_rejected"] = "已否决立族：{0} 驳回了你家的立族动议（{1}）——动议作废，族中可再提。",
             ["motion_reason_no_ruler_fief"] = "君主名下没有可划拨的封地",
             ["motion_ruler_expired"] = "立族动议已自动作废：第 {0} 天提出、逾 {1} 天无人裁决——族中可再提（不设冷却）。",
+            ["motion_reason_invalidated"] = "动议在落地前复核不通过（随迁名单已过期，或同王国刚成立过新家族）",
             ["motion_purge_notice"] = "立族动议已按新规则清理：你先前提出的动议属历史积压，已作废；请在家族会议重新提议。",
         };
 

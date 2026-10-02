@@ -750,6 +750,7 @@ namespace CalradiaRoundtable.Core
             ["motion_ruler_rejected"] = "Founding rejected: {0} has turned down your house's founding motion ({1}) - it is void, and your clan may raise it again.",
             ["motion_reason_no_ruler_fief"] = "the ruler holds no holding free to grant",
             ["motion_ruler_expired"] = "The founding motion has lapsed: raised on day {0} and left unrulled for {1} days - your clan may raise it again (no cooldown).",
+            ["motion_reason_invalidated"] = "The motion failed the pre-execution re-check (its migrant list is stale, or another clan was founded in this kingdom too recently)",
             ["motion_purge_notice"] = "Founding motions were purged under the new rules: your earlier motion was legacy backlog and is now void. Please raise it again in the clan meeting.",
         };
     }

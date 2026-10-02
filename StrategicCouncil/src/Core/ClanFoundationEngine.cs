@@ -835,6 +835,17 @@ namespace CalradiaRoundtable.Core
                 return;
             }
 
+            // **正向留痕（2026-10-02 补）**：限速**通过**时也写一行 —— 原先只有「被限」才写日志，
+            // 事后**无法判断这道闸到底跑没跑**（2026-10-02「两条同源动议」事件里就没有任何线索，
+            // 只能靠反推）。与本处相对的另一道闸是**落地复检**（见本文件 `受理` 段的注释）——
+            // 限速只管「提议」，动议能否真正落地由落地复检把关。
+            RoundtableDiagnostics.LogError(
+                $"[立族·AI 提议] {kingdom.Name}｜**限速通过**："
+                + (lastFoundDay == int.MinValue
+                    ? "该王国尚无成立记录"
+                    : $"距最近一次成立（`{lastClanId}` 第 {lastFoundDay} 天）已 {(int)CampaignTime.Now.ToDays - lastFoundDay} 天 ≥ {FoundRateLimitDays}")
+                + "（限速只约束提议；落地另有落地复检）");
+
             // 挑一个合规家族——**排除玩家家族**（那是玩家自己的 B 路径）
             Clan source = null;
             foreach (var c in CollectCandidates(kingdom))
@@ -981,6 +992,61 @@ namespace CalradiaRoundtable.Core
                 }
 
                 var source = ClanMotionRegistry.ResolveClan(m.SourceClanId);
+
+                // ══════════════════════════════════════════════════════════════════
+                //  **落地复检（2026-10-02 立 · 用户实机日志取证：新家族被"同源动议"掏空）**
+                //
+                //  病（`council_debug.log` 2026-10-02 实证）：动议在**提出时**就把随迁名单算好存进
+                //  `ClanMotionRecord.MemberIds`，而**两条同源动议**（同一主家、同一对夫妻）可以并存、
+                //  数天内先后落地。第二条落地时名单里的人**早已随第一条迁进了新家族**，却仍被照单迁走：
+                //    01:05/01:07 两条动议（奥米多夫 · 伊斯凡 × 瓦尔卡娃）⇒
+                //    01:12:32 鲁汉诺夫成立（随迁 4 ＋ 注入 3）⇒ 01:14:28 苏拉托夫成立（**同一个伊斯凡**）
+                //    ⇒ 鲁汉诺夫两秒内换两任族长、01:20:30 成员=**3**（只剩注入的定制 NPC）。
+                //  治法（两道闸，都放在**执行之前**；任一不过 ⇒ 该动议**作废**并留痕）：
+                //    ① **名单复检**：每个随迁者必须仍属于动议指定的源家族（`Clan == source`）；
+                //       有人已改属他族（正是"被第二条动议带走"的形态）⇒ 作废。
+                //       （`h.Clan == null` 视为无害：无族可偷，且玩家同伴路径可能如此。）
+                //    ② **限速复检**：同王国 `FoundRateLimitDays` 天内已成立过 ⇒ 作废 —— 原先限速**只在
+                //       "提出动议"时**算，两条并存动议谁也拦不住（这正是本条病的并发窗口）。
+                // ══════════════════════════════════════════════════════════════════
+                {
+                    string why = null;
+                    if (source == null)
+                    {
+                        why = "源家族已不存在";
+                    }
+                    else
+                    {
+                        var strayed = new List<string>();
+                        foreach (var id in m.MemberIds)
+                        {
+                            var h = ClanMotionRegistry.ResolveHero(id);
+                            if (h == null || !h.IsAlive) { strayed.Add(id + "（已不在世）"); continue; }
+                            if (h.Clan != null && h.Clan != source)
+                                strayed.Add($"{h.Name}（现在 {h.Clan.Name}）");
+                        }
+                        if (strayed.Count > 0)
+                            why = $"随迁名单已过期：{strayed.Count} 人已不属于源家族 —— " + string.Join("；", strayed);
+                        else if (!RateLimitAllows(kingdom, out var limitClanId, out var limitFoundDay))
+                            why = $"立族限速：{kingdom.Name} 距上次成立（`{limitClanId}` 第 {limitFoundDay} 天）"
+                                + $"不足 {FoundRateLimitDays} 天（今天第 {day} 天）";
+                    }
+
+                    if (why != null)
+                    {
+                        ClanMotionRegistry.Decide(m, false, null, day);
+                        RoundtableDiagnostics.LogError(
+                            $"[立族·落地复检] {kingdom.Name} 的动议 {m.Id} **不予执行 ⇒ 作废**：{why}"
+                            + $"｜来源 {source?.Name}｜随迁名单 {m.MemberIds.Count} 人｜提案日 {m.ProposedDay}"
+                            + "（两道闸：名单仍属源家族 ＋ 立族限速；见本处注释与 CHANGELOG（二十三））");
+                        if (m.IsFromPlayerClan)
+                            RoundtableDiagnostics.Notify(Localizer.Get("motion_ruler_rejected",
+                                kingdom.Name, Localizer.Get("motion_reason_invalidated")));
+                        acted++;
+                        continue;
+                    }
+                }
+
                 bool payInGold = string.IsNullOrEmpty(m.OfferedSettlementId);
                 string fiefId = payInGold ? PickRulerFief(kingdom) : m.OfferedSettlementId;
 

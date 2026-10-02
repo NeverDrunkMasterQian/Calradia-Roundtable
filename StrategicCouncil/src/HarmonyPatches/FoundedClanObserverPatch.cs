@@ -137,6 +137,26 @@ namespace CalradiaRoundtable.HarmonyPatches
                         + $"（id={r.NewClanId}，成立于第 {r.FoundedDay} 天，母家 {r.SourceClanId}）"
                         + $"｜**现在**：{now}"
                         + $"｜**上一帧**：{prev}");
+
+                    // **自检告警（2026-10-02 立 · 鲁汉诺夫实证）**：新建家族若只剩**注入的那几名定制 NPC**，
+                    // 说明随迁来的人**全走了** —— 典型成因是「**同源动议先后落地**，第二条把随迁者**再迁一次**」
+                    // （实证 `council_debug.log`：01:12:32 鲁汉诺夫成立 ⇒ 01:14:28 苏拉托夫成立（同一个伊斯凡）
+                    // ⇒ 01:20:30 鲁汉诺夫 成员=3）。受理段已加「落地复检」两道闸拦它；这里是**事后兜底** ——
+                    // 再发生就当场出声，不必等玩家打开家族页才发现。
+                    try
+                    {
+                        int members = clan?.Heroes?.Count ?? -1;
+                        int injected = r.InjectedNpcIds?.Count ?? 0;
+                        if (clan != null && injected > 0 && members == injected)
+                        {
+                            RoundtableDiagnostics.LogError(
+                                $"{Tag} ⚠️ **只剩注入的定制 NPC**：{clan.Name}（id={r.NewClanId}）"
+                                + $"成员={members} ＝ 注入 {injected} ⇒ **随迁来的人已全部离开**。"
+                                + "典型成因：同源动议先后落地，后一条把随迁者再迁一次（2026-10-02 鲁汉诺夫实证）。"
+                                + "受理段的「落地复检」已在拦；若仍出现，请把本条与相邻 `[立族·…]` 行一并留档。");
+                        }
+                    }
+                    catch { }
                 }
             }
             catch (Exception ex)
