@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/BUTR/Bannerlord.XmlSchemas/master/ModuleLanguage.xsd">
   <tags>
     <tag language="简体中文"/>
@@ -133,5 +133,7 @@
     <string id="grace_reason_no_leader" text="该家无族长" />
     <string id="grace_reason_influence" text="影响力不足（需 {0}，现有 {1}）" />
     <string id="grace_reason_gold" text="第纳尔不足（需 {0}，现有 {1}）" />
+    <string id="crt_set_royal_favor" text="王恩与皇室赐婚（实验）" />
+    <string id="crt_hint_royal_favor" text="开启后：君主可赦／赏／夺（三档 × 三载体）、君恩账影响支持度与派系表态、皇室赐婚两入口（含 AI 向玩家求配弹框）。关闭＝既有行为。" />
   </strings>
 </base>

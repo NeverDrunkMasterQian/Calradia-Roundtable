@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <base xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'
       xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/BUTR/Bannerlord.XmlSchemas/master/ModuleLanguage.xsd" >
   <tags>
@@ -140,5 +140,7 @@
     <string id="grace_reason_no_leader" text="No clan leader" />
     <string id="grace_reason_influence" text="Not enough influence (need {0}, have {1})" />
     <string id="grace_reason_gold" text="Not enough gold (need {0}, have {1})" />
+    <string id="crt_set_royal_favor" text="Royal Favour & Marriage (experimental)" />
+    <string id="crt_hint_royal_favor" text="When on: the ruler may pardon/reward/seize (three kinds x three carriers), royal favour feeds support and faction stances, and royal marriage has two entries (incl. AI asking the player). Off = legacy." />
   </strings>
 </base>
