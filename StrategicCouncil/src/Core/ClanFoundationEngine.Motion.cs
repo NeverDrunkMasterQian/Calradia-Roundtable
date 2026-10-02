@@ -173,7 +173,7 @@ namespace CalradiaRoundtable.Core
                     {
                         var state2 = RoundtableEngine.GetOrCreateState(kingdom);
                         var vote = RoundtableEngine.TallyFactionVote(
-                            state2, FactionVote.ProDisintegration, out var voteLines);
+                            state2, FactionVote.ProDisintegration, out var voteLines, out var opposingClanIds);
 
                         if (vote.Total > 0 && voteLines.Count > 0)
                         {
@@ -189,10 +189,24 @@ namespace CalradiaRoundtable.Core
                                 }
                                 else
                                 {
+                                    // **照推的代价（2026-10-02 用户拍板：强硬 2~3 ／ 中等 1~2 ／ 软弱 0~1）**：
+                                    // 各派照旧挡不住，但**反对派系的成员家族**要为此记不忠（唯一入口 StateManager.AddDisloyalty）。
+                                    // 幅度按君主画像分三档（纯函数 `FactionVote.PushThroughDisloyalty` ＋ 门禁 [M] 守值域）。
+                                    float pushCost = FactionVote.PushThroughDisloyalty(
+                                        profile.Valor, profile.Calculating, profile.Honor, profile.Mercy);
+                                    int pushed = 0;
+                                    foreach (var cid in opposingClanIds)
+                                    {
+                                        if (string.IsNullOrEmpty(cid)) continue;
+                                        StateManager.AddDisloyalty(state2, cid, pushCost, "obedience_reason_faction_pushthrough");
+                                        pushed++;
+                                    }
+
                                     RoundtableDiagnostics.LogError(
                                         $"[派系表态] {kingdom.Name}：{vote.AgainstCount}/{vote.Total} 派反对动议 {m.Id}"
                                         + $"（{vote.Against:F0} > {vote.With:F0}），但君主为**强硬型** ⇒ **照推**"
-                                        + "（派系成员的不忠代价属数值口径未定，见 CHANGELOG（二十六））");
+                                        + $"：反对派 {pushed} 家各记不忠 +{pushCost:F1}"
+                                        + "（档位：强硬 2~3 / 中等 1~2 / 软弱 0~1）");
                                 }
                             }
                         }

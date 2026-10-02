@@ -568,12 +568,9 @@ namespace CalradiaRoundtable.Core
             {
                 if (f?.MemberClanIds == null || f.MemberClanIds.Count == 0) continue;
 
-                float w = 0f;
-                foreach (var id in f.MemberClanIds)
-                {
-                    var c = Clan.All.FirstOrDefault(x => x?.StringId == id);
-                    if (c != null) w += Math.Max(1f, c.Influence);
-                }
+                // 影响力口径已抽成**共享实现**（2026-10-02 用户拍板"收口"）：与两案新机制（派系表态计票）
+                // 用的是同一个 `FactionInfluenceSum`，同一口径从此只有一处实现。
+                float w = FactionInfluenceSum(f);
                 if (w <= 0f) continue;
 
                 total++;

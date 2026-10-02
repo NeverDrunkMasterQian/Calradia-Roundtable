@@ -4,10 +4,11 @@ using Xunit;
 namespace CalradiaRoundtable.Tests
 {
     /// <summary>
-    /// **派系计票**（2026-10-02 第 2 批 · 案二 §八）的运行期测试。
+    /// **派系计票与"照推的代价"**（2026-10-02 第 2 批 · 案二 §八）的运行期测试。
     ///
     /// 纯函数 ⇒ 可穷举：空派系、中庸弃权、平票不拦、严格多数拦、权重为 0 的派系不参与、方向取反、
-    /// 以及"谨慎/强硬"的分流线。**数值本身**（门槛是"严格多数"）也在这里固定下来 —— 改它会改玩家可见的成败。
+    /// 谨慎/强硬分流线，以及**照推代价的三档**（2026-10-02 用户拍板：强硬 2~3 ／ 中等 1~2 ／ 软弱 0~1）。
+    /// 数值本身由门禁 `[M]` 与这些用例**双重**固定 —— 改它会改玩家可见的成败。
     /// </summary>
     public class FactionVoteTests
     {
@@ -38,12 +39,10 @@ namespace CalradiaRoundtable.Tests
         [Fact]
         public void Strict_majority_blocks_a_tie_does_not()
         {
-            // 平票：反对 == 支持 ⇒ **不拦**（与 ReformBlockReason 的 `against <= with` 同口径）
             var tie = FactionVote.Tally(new[] { -1, 1 }, new[] { 100f, 100f }, ProDisintegration);
             Assert.True(tie.IsTie);
             Assert.False(tie.Blocked);
 
-            // 严格多数 ⇒ 拦
             var strict = FactionVote.Tally(new[] { -1, 1 }, new[] { 101f, 100f }, ProDisintegration);
             Assert.Equal(1, strict.AgainstCount);
             Assert.True(strict.Blocked);
@@ -52,7 +51,6 @@ namespace CalradiaRoundtable.Tests
         [Fact]
         public void Direction_decides_who_is_for_and_who_is_against()
         {
-            // 立族＝权力稀释：分权派（+1）支持；把方向取反后，同一批派系立场互换
             var pro = FactionVote.Tally(new[] { 1, -1 }, new[] { 10f, 90f }, FactionVote.ProDisintegration);
             Assert.Equal(10f, pro.With);
             Assert.Equal(90f, pro.Against);
@@ -79,6 +77,40 @@ namespace CalradiaRoundtable.Tests
         public void Ruler_split_is_cautious_vs_hard_line(float valor, float calculating, float honor, float mercy, bool cautious)
         {
             Assert.Equal(cautious, FactionVote.IsCautiousRuler(valor, calculating, honor, mercy));
+        }
+
+        [Theory]
+        [InlineData(0.5f, 0.4f, 0.05f, 0.05f, FactionVote.PushThroughDisloyaltyHard)]      // 强硬 ⇒ 高档
+        [InlineData(0.28f, 0.28f, 0.25f, 0.25f, FactionVote.PushThroughDisloyaltyModerate)]   // 之差 0.06（明确在带宽内）⇒ 中等
+        public void Push_through_cost_tiers_cover_hard_and_soft(float v, float c, float h, float m, float expected)
+        {
+            // 注：上一行的期望值由用例自身给出 —— 用 InlineData 枚举"画像 → 档位"的映射（改动档位必须改这里）
+            Assert.Equal(expected, FactionVote.PushThroughDisloyalty(v, c, h, m));
+        }
+
+        [Fact]
+        public void Push_through_cost_tiers_are_ordered_and_within_the_agreed_bands()
+        {
+            // 用户拍板的三档：强硬 2~3 ／ 中等 1~2 ／ 软弱 0~1
+            Assert.InRange(FactionVote.PushThroughDisloyaltyHard, 2f, 3f);
+            Assert.InRange(FactionVote.PushThroughDisloyaltyModerate, 1f, 2f);
+            Assert.InRange(FactionVote.PushThroughDisloyaltySoft, 0f, 1f);
+
+            // 顺序不可倒（硬 > 中 > 软）
+            Assert.True(FactionVote.PushThroughDisloyaltyHard > FactionVote.PushThroughDisloyaltyModerate);
+            Assert.True(FactionVote.PushThroughDisloyaltyModerate > FactionVote.PushThroughDisloyaltySoft);
+
+            // 极端画像落到两端；平均画像落中间
+            Assert.Equal(FactionVote.PushThroughDisloyaltyHard,
+                FactionVote.PushThroughDisloyalty(0.5f, 0.5f, 0f, 0f));
+            Assert.Equal(FactionVote.PushThroughDisloyaltySoft,
+                FactionVote.PushThroughDisloyalty(0f, 0f, 0.5f, 0.5f));
+            Assert.Equal(FactionVote.PushThroughDisloyaltyModerate,
+                FactionVote.PushThroughDisloyalty(0.25f, 0.25f, 0.25f, 0.25f));
+
+            // 带宽内（之差 ≤ 0.1）⇒ 一律中等，不轻易给极端档
+            Assert.Equal(FactionVote.PushThroughDisloyaltyModerate,
+                FactionVote.PushThroughDisloyalty(0.26f, 0.25f, 0.25f, 0.24f));
         }
     }
 }

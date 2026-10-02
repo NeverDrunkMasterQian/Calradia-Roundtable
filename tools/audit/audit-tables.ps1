@@ -347,7 +347,11 @@ $favorConstants = @(
     @{ Name = 'PactReliefBonus';                 File = 'src\Core\ReliefRelationLayer.cs'; Min = 1; Max = 3 },
     @{ Name = 'SameFactionReliefBonus';          File = 'src\Core\ReliefRelationLayer.cs'; Min = 1; Max = 3 },
     @{ Name = 'AllyRefusalRelationPenalty';      File = 'src\Core\ReliefRelationLayer.cs'; Min = 0; Max = 50 },
-    @{ Name = 'SameFactionRefusalRelationPenalty'; File = 'src\Core\ReliefRelationLayer.cs'; Min = 0; Max = 50 }
+    @{ Name = 'SameFactionRefusalRelationPenalty'; File = 'src\Core\ReliefRelationLayer.cs'; Min = 0; Max = 50 },
+    @{ Name = 'PushThroughDisloyaltyHard';     File = 'src\Core\FactionVote.cs'; Min = 2; Max = 3 },
+    @{ Name = 'PushThroughDisloyaltyModerate'; File = 'src\Core\FactionVote.cs'; Min = 1; Max = 2 },
+    @{ Name = 'PushThroughDisloyaltySoft';     File = 'src\Core\FactionVote.cs'; Min = 0; Max = 1 },
+    @{ Name = 'RulerTierBand';                 File = 'src\Core\FactionVote.cs'; Min = 0; Max = 0.5 }
 )
 $favorValues = @{}
 foreach ($c in $favorConstants) {

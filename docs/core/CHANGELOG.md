@@ -2604,3 +2604,13 @@ eturn true ＋ 说明注释。
 - 踩坑留痕：跨命名空间引用要写限定名（`Settings.RoundtableSettings`）—— 该 partial 文件没有 `using CalradiaRoundtable.Core.Settings`。
 
 ---
+## [Unreleased] - 2026-10-02（二十七）（**口径回填（四件）**：用户拍板后的落地）
+
+- **① `MilitaryWeight` 改线性（方案 A）**：`clamp(Tick,0,2)/2` → `(clamp(Tick,−2,2)+2)/4` ⇒ **Build 0 / Defend 0.25 / Harass 0.5 / Raid 0.75 / Expedition 1 / GreatExpedition 1**，与它自己的注释（"中轴 0.5、建设端 0、远征端 1"）终于一致。原实现把 **Build/Defend/Harass 三档全塌成 0**（测试网里那条被 `Skip` 的"已知差距"用例发现）。⚠️ **该函数目前没有生产调用点**（AI 判分尚未接线）⇒ 本次改实现**不改变任何既有行为**；那条用例已**去掉 `Skip` 转正**为验收判据。
+- **② "负账"方向确认**（用户："可以"）：盟友拒援记 `creditor=请求方 / debtor=出兵方`＝"请求方记债权 ⇒ 拒绝方欠"，**与第 1 批实现一致**，无需改码，仅登记口径。
+- **③ "照推的代价"三档落地**（用户拍板：**强硬 2~3 ／ 中等 1~2 ／ 软弱 0~1**）：新增 `FactionVote.PushThroughDisloyalty(勇武,算计,荣誉,仁慈)`（三档取区间**中点** 2.5/1.5/0.5；带宽 `RulerTierBand = 0.1`，差 ≤ 带宽归中等）；接入第 2 批的"强硬型照推"分支 ⇒ **反对派系的成员家族各记不忠**（唯一入口 `StateManager.AddDisloyalty`）；新增本地化键 `obedience_reason_faction_pushthrough`（CN/EN 字典 ＋ XML 各 1 条）。
+- **④ 口径收口**（用户："动吧"）：`ReformBlockReason` 的内联影响力聚合改为调用共享的 `RoundtableEngine.FactionInfluenceSum` ⇒ 派系影响力口径**从此只有一处实现**（行为逐字不变）。
+- **门禁**：`[M]` 新增 4 常量（`PushThroughDisloyaltyHard/Moderate/Soft` ＋ `RulerTierBand`，各带拍板区间作 Min/Max）；keys 门禁 Zh=En 对等。
+- **测试**：`FactionVoteTests` 扩到含"照推代价"三档；**踩坑留痕**：测试数据一开始把画像之差写成**正好压带宽边界**（0.6−0.5，浮点误差 0.100000024 > 0.1 ⇒ 归强硬档）⇒ 改为明确落在带宽内的 0.06。**教训：门限类用例的数据别压在边界上（浮点会让"正好等于"落到哪一侧不可预期）。**
+
+---

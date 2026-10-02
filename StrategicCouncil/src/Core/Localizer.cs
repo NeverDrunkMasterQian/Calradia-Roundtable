@@ -589,6 +589,7 @@ namespace CalradiaRoundtable.Core
             ["dr_cost_requester_cannot_pay"] = "无（请求方付不起）",
             ["dr_will_hostile_refusal"] = "敌对派系：不愿驰援（道不同）",
             ["dr_cost_hostile_refusal"] = "敌对派系直拒 —— 无兵可派",
+            ["obedience_reason_faction_pushthrough"] = "君主不顾派系反对照推（君威压派）",
             ["dr_cost_none_sent"] = "无（无人出兵）",
             ["dr_part_line"] = "{0} 收 {1}",
             ["dr_part_sep"] = "；",

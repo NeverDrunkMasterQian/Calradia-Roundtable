@@ -106,5 +106,6 @@
     <string id="crt_hint_pact_depth" text="开启后：协防意愿按关系分层（盟约 ×1.5 / 同派 ×1.2 / 敌对派系直拒且免道义账），并启用两案的人情账、背盟污点、派系表态、恩典与赐婚等新机制。关闭＝既有行为。" />
     <string id="dr_will_hostile_refusal" text="敌对派系：不愿驰援（道不同）" />
     <string id="dr_cost_hostile_refusal" text="敌对派系直拒 —— 无兵可派" />
+    <string id="obedience_reason_faction_pushthrough" text="君主不顾派系反对照推（君威压派）" />
   </strings>
 </base>

@@ -117,10 +117,9 @@ namespace CalradiaRoundtable.Tests
         ///
         /// 为什么**不擅自改**：`MilitaryWeight` 是 **AI 判分**在用的量（注释指向变更案 §3），
         /// 改成线性映射会改变既有判分口径（属行为变更，不是修 bug 的静默动作）。
-        /// 用户拍板后：改实现 ⇒ 把本用例的 Skip 去掉即成为验收判据；若确认现有口径才是想要的 ⇒
-        /// 把这条用例删掉、改注释（注释与实现必须有一方让路）。
+        /// **2026-10-02 用户拍板：方案 A（线性）** ⇒ 已改实现、本用例去掉 `Skip` 转正为验收判据。
         /// </summary>
-        [Fact(Skip = "已知差距：MilitaryWeight 用 tick/2，Build/Defend/Harass 三档塌成 0；文档说中轴 0.5。待用户裁定（改实现 or 改注释）")]
+        [Fact]
         public void Military_weight_follows_its_documented_mapping()
         {
             Assert.Equal(0.0f, StanceBalance.MilitaryWeight(MobilizationLevel.Build), 3);

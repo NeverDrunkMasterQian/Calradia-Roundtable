@@ -153,13 +153,22 @@ namespace CalradiaRoundtable.Core
             _ => 1.0f,
         };
 
-        /// <summary>军事权重 ∈[0,1]：中轴 0.5，建设端 0，远征端 1（AI 判分用，见变更案 §3）。</summary>
+        /// <summary>
+        /// 军事权重 ∈[0,1]：**线性映射 —— 建设端 0 ／ 中轴 0.5 ／ 远征端 1**（大远征按远征端取满）。
+        /// `(clamp(Tick, −2, 2) + 2) / 4` ⇒ Build 0 / Defend 0.25 / Harass 0.5 / Raid 0.75 / Expedition 1 / GreatExpedition 1。
+        ///
+        /// **2026-10-02 用户拍板（方案 A：线性）**：原实现 `clamp(Tick, 0, 2) / 2` 把
+        /// Build / Defend / Harass **三档全塌成 0**（只对 ≥0 的刻度敏感），与"中轴 0.5、逐档等距"的文档口径不符
+        /// —— 由测试网里那条被 `Skip` 的"已知差距"用例发现，用户裁定改实现。
+        /// ⚠️ **现状**：`MilitaryWeight` / `CivicWeight` 目前**没有生产调用点**（AI 判分尚未接线）⇒
+        /// 本次改实现**不改变任何既有行为**；接线前的口径由 `StanceBalanceTests` 固定（该用例已转正）。
+        /// </summary>
         public static float MilitaryWeight(MobilizationLevel level)
         {
             int t = Tick(level);
-            if (t < 0) t = 0;
-            if (t > 2) t = 2;                 // 大远征按远征端取满
-            return t / 2f;
+            if (t < -2) t = -2;
+            if (t > 2) t = 2;                 // 大远征（+3）按远征端取满
+            return (t + 2) / 4f;
         }
 
         /// <summary>内政权重 ∈[0,1]：与 <see cref="MilitaryWeight"/> 互为镜像（跷跷板的两端）。</summary>

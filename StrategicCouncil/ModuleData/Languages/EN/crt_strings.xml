@@ -113,5 +113,6 @@
     <string id="crt_hint_pact_depth" text="When on: relief willingness gains a relation layer (pact x1.5 / same faction x1.2 / hostile factions refuse outright with no honour debt), and enables the favour ledgers, betrayal taint, faction stances, royal favour and royal marriage. Off = legacy behaviour." />
     <string id="dr_will_hostile_refusal" text="Hostile faction: refuses to send relief" />
     <string id="dr_cost_hostile_refusal" text="Hostile faction refused outright" />
+    <string id="obedience_reason_faction_pushthrough" text="The ruler pushed the motion through over faction objections" />
   </strings>
 </base>

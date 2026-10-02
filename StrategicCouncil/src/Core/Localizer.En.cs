@@ -565,6 +565,7 @@ namespace CalradiaRoundtable.Core
             ["dr_cost_requester_cannot_pay"] = "none (the requester cannot pay)",
             ["dr_will_hostile_refusal"] = "Hostile faction: refuses to send relief",
             ["dr_cost_hostile_refusal"] = "Hostile faction refused outright",
+            ["obedience_reason_faction_pushthrough"] = "The ruler pushed the motion through over faction objections",
             ["dr_cost_none_sent"] = "none (no one sent troops)",
             ["dr_part_line"] = "{0} receives {1}",
             ["dr_part_sep"] = "; ",

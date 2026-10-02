@@ -6,7 +6,7 @@ namespace CalradiaRoundtable.Core
     /// **派系正式表态的计票**（**2026-10-02 第 2 批**；案二 §八"君主也要看大贵族脸色"）。
     ///
     /// 先例是政体改革的 `ReformBlockReason`（反对派权重 &gt; 支持派 ⇒ 推不动）；本机制＝**该先例向立族动议的推广**，
-    /// 不是新造 —— 权重口径也**完全一致**（派系成员家族影响力之和）。
+    /// 不是新造 —— 权重口径也**完全一致**（派系成员家族影响力之和，已抽成 `RoundtableEngine.FactionInfluenceSum`）。
     ///
     /// 为什么单列成**纯函数**：计票规则要能被穷举验证（空派系 / 中庸弃权 / 平票 / 严格多数 /
     /// 权重为 0 的派系不参与 / 方向取反），而"派系"本身是游戏对象 ⇒ 拆成
@@ -19,6 +19,22 @@ namespace CalradiaRoundtable.Core
     {
         /// <summary>立族动议的"方向"：立族＝朝中权力稀释 ⇒ **分权派（`StancePol &gt; 0`）支持**、集权派反对。</summary>
         public const int ProDisintegration = 1;
+
+        // ── "照推的代价"（2026-10-02 用户拍板：强硬 2~3 ／ 中等 1~2 ／ 软弱 0~1）──────────────
+        // 三档各取区间**中点**；区间由门禁 [M] 守（Min/Max ＝ 拍板的区间端点），改档位＝改这三行常量。
+        // 语义：派系挡不住强硬君主的意志，但**反对派系的成员家族**会为此记不忠。
+
+        /// <summary>强硬型君主（勇武＋算计 明显压过 荣誉＋仁慈）照推的代价：档位 2~3，取 2.5。</summary>
+        public const float PushThroughDisloyaltyHard = 2.5f;
+
+        /// <summary>中等画像照推的代价：档位 1~2，取 1.5。</summary>
+        public const float PushThroughDisloyaltyModerate = 1.5f;
+
+        /// <summary>软弱型君主（荣誉＋仁慈 明显压过 勇武＋算计）照推的代价：档位 0~1，取 0.5。</summary>
+        public const float PushThroughDisloyaltySoft = 0.5f;
+
+        /// <summary>分档的"不分胜负"带宽：两组权重之差不超过它 ⇒ 归**中等**（保守，不轻易给极端档）。</summary>
+        public const float RulerTierBand = 0.1f;
 
         /// <summary>计票结果。<see cref="Blocked"/> 的语义是"反对派严格多于支持派"（平票**不拦**）。</summary>
         public struct Result
@@ -61,5 +77,20 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public static bool IsCautiousRuler(float valor, float calculating, float honor, float mercy)
             => honor + mercy >= valor + calculating;
+
+        /// <summary>
+        /// **"照推的代价"的档位**（2026-10-02 用户拍板）：强硬 2~3 ／ 中等 1~2 ／ 软弱 0~1。
+        /// 判据只用四权重之差（带宽 <see cref="RulerTierBand"/> 内归中等）；与 <see cref="IsCautiousRuler"/> 同源，
+        /// 但**多一档**（软弱）—— 因为"照推"只发生在强硬君主身上，而代价要按他有多硬给。
+        /// </summary>
+        public static float PushThroughDisloyalty(float valor, float calculating, float honor, float mercy)
+        {
+            float hard = valor + calculating;
+            float soft = honor + mercy;
+
+            if (hard - soft > RulerTierBand) return PushThroughDisloyaltyHard;
+            if (soft - hard > RulerTierBand) return PushThroughDisloyaltySoft;
+            return PushThroughDisloyaltyModerate;
+        }
     }
 }

@@ -17,9 +17,8 @@ namespace CalradiaRoundtable.Core
         /// <summary>
         /// **派系影响力**＝成员家族影响力之和（每家族下限 1）。
         ///
-        /// ⚠️ 口径与政体改革的 `ReformBlockReason` **逐字相同**（同一段公式）——那是"派系真的能挡住国策"的既有判据，
-        /// 本方法把它抽出来给新机制共用。**遗留**：`ReformBlockReason` 自己还留着那份内联实现，
-        /// 本期刻意不去动它（夜里不碰既有机制），下一批顺手收口成同一处。
+        /// 口径与政体改革的 `ReformBlockReason` **逐字相同** —— 那是"派系真的能挡住国策"的既有判据。
+        /// **2026-10-02 用户拍板"收口"**：`ReformBlockReason` 已改为调用本方法，同一口径从此**只有一处实现**。
         /// </summary>
         public static float FactionInfluenceSum(ClanFaction f)
         {
@@ -42,12 +41,15 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
-        /// 把"派系层"翻译成纯计票函数的输入（`FactionVote.Tally`），并产出**逐派读数**（写日志用）：
-        /// `<派名> 支持/反对/弃权 影响力 X`。
+        /// 把"派系层"翻译成纯计票函数的输入（`FactionVote.Tally`），并产出：
+        /// · <paramref name="lines"/>：**逐派读数**（写日志用）`<派名> 支持/反对/弃权 影响力 X`；
+        /// · <paramref name="opposingClanIds"/>：**投反对的派系之成员家族 id**（"照推的代价"按家族记账用）。
         /// </summary>
-        public static FactionVote.Result TallyFactionVote(KingdomState state, int direction, out List<string> lines)
+        public static FactionVote.Result TallyFactionVote(KingdomState state, int direction,
+            out List<string> lines, out List<string> opposingClanIds)
         {
             lines = new List<string>();
+            opposingClanIds = new List<string>();
             if (state?.Factions == null) return new FactionVote.Result();
 
             var stances = new List<int>();
@@ -65,6 +67,8 @@ namespace CalradiaRoundtable.Core
                 int side = f.StancePol * direction;
                 string stance = side > 0 ? "支持" : side < 0 ? "反对" : "弃权";
                 lines.Add($"{FactionLabel(f, i + 1)} {stance} 影响力 {w:F0}");
+
+                if (side < 0 && f.MemberClanIds != null) opposingClanIds.AddRange(f.MemberClanIds);
             }
 
             return FactionVote.Tally(stances.ToArray(), weights.ToArray(), direction);
