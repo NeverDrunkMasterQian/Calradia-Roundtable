@@ -1,0 +1,79 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ============================================================================
+       CalradiaRoundtable.Tests —— **本机可跑**的回归测试工程（2026-10-02 立）。
+
+       为什么放在仓库根、而不是 StrategicCouncil/ 下：
+         MOD 工程是 SDK 风格、默认包含 **/*.cs ⇒ 测试代码放在它下面会被一起编进 MOD 的 DLL。
+
+       为什么需要游戏程序集（且必须 Private=true）：
+         被测类型（StanceBalance / ClanFoundationEngine / …）的签名与静态字段含 TaleWorlds 类型，
+         测试进程加载它们就要能解析这些程序集；MOD 工程是 Private=false（运行时由游戏提供），
+         而测试进程没有游戏宿主 ⇒ 本工程把同一批程序集复制到测试输出目录。
+
+       ⚠️ CI 不跑本工程：GitHub runner 上没有骑栏2 安装。CI 跑的是 tools/audit/audit-all.ps1
+          （静态门禁）；本工程是本机回归网，见 tools/audit/README.md §五。
+
+       路径：与 MOD 工程同一套（BannerlordDir / WorkshopDir），可在**未跟踪**的
+             Directory.Build.props 里覆盖（本仓库已在 .gitignore 里排除该文件）。
+       ============================================================================ -->
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>CalradiaRoundtable.Tests</AssemblyName>
+    <RootNamespace>CalradiaRoundtable.Tests</RootNamespace>
+
+    <BannerlordDir Condition="'$(BannerlordDir)' == ''">D:\Steam\steamapps\common\Mount &amp; Blade II Bannerlord</BannerlordDir>
+    <WorkshopDir Condition="'$(WorkshopDir)' == ''">D:\Steam\steamapps\workshop\content\261550</WorkshopDir>
+
+    <BannerlordManaged>$(BannerlordDir)\bin\Win64_Shipping_Client</BannerlordManaged>
+    <BannerlordHarmony>$(WorkshopDir)\2859188632\bin\Win64_Shipping_Client</BannerlordHarmony>
+    <BannerlordUIEE>$(WorkshopDir)\2859222409\bin\Win64_Shipping_Client</BannerlordUIEE>
+    <BannerlordButterLib>$(WorkshopDir)\2859232415\bin\Win64_Shipping_Client</BannerlordButterLib>
+    <BannerlordMCM>$(WorkshopDir)\2859238197\bin\Win64_Shipping_Client</BannerlordMCM>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.9.0" />
+    <PackageReference Include="xunit" Version="2.7.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.7" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\StrategicCouncil\CalradiaRoundtable.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 与 MOD 工程同一批程序集，但 Private=true（复制到测试输出，测试进程可直接解析） -->
+    <Reference Include="TaleWorlds.Core"><HintPath>$(BannerlordManaged)\TaleWorlds.Core.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="TaleWorlds.SaveSystem"><HintPath>$(BannerlordManaged)\TaleWorlds.SaveSystem.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="TaleWorlds.CampaignSystem"><HintPath>$(BannerlordManaged)\TaleWorlds.CampaignSystem.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="TaleWorlds.MountAndBlade"><HintPath>$(BannerlordManaged)\TaleWorlds.MountAndBlade.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="TaleWorlds.InputSystem"><HintPath>$(BannerlordManaged)\TaleWorlds.InputSystem.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="TaleWorlds.Library"><HintPath>$(BannerlordManaged)\TaleWorlds.Library.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="TaleWorlds.Localization"><HintPath>$(BannerlordManaged)\TaleWorlds.Localization.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="TaleWorlds.DotNet"><HintPath>$(BannerlordManaged)\TaleWorlds.DotNet.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="TaleWorlds.ModuleManager"><HintPath>$(BannerlordManaged)\TaleWorlds.ModuleManager.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="TaleWorlds.ObjectSystem"><HintPath>$(BannerlordManaged)\TaleWorlds.ObjectSystem.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="TaleWorlds.ScreenSystem"><HintPath>$(BannerlordManaged)\TaleWorlds.ScreenSystem.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="TaleWorlds.Engine.GauntletUI"><HintPath>$(BannerlordManaged)\TaleWorlds.Engine.GauntletUI.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="TaleWorlds.TwoDimension"><HintPath>$(BannerlordManaged)\TaleWorlds.TwoDimension.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BannerlordHarmony)\0Harmony.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="Bannerlord.ButterLib"><HintPath>$(BannerlordButterLib)\Bannerlord.ButterLib.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="Bannerlord.UIExtenderEx"><HintPath>$(BannerlordUIEE)\Bannerlord.UIExtenderEx.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="MCMv5"><HintPath>$(BannerlordMCM)\MCMv5.dll</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+
+  <!-- 路径不对时给**可执行**的报错，而不是一堆 "找不到 TaleWorlds.*" -->
+  <Target Name="CheckGameAssemblies" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(BannerlordManaged)\TaleWorlds.Core.dll')"
+           Text="找不到骑砍2程序集：$(BannerlordManaged)&#10;请设置 BannerlordDir（与 MOD 工程同一套路径，见 ../../StrategicCouncil/CalradiaRoundtable.csproj 顶部说明）。" />
+    <Error Condition="!Exists('$(BannerlordMCM)\MCMv5.dll')"
+           Text="找不到前置 MCM：$(BannerlordMCM)&#10;请设置 WorkshopDir 并确认已订阅四前置。" />
+  </Target>
+
+</Project>

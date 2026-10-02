@@ -13,6 +13,8 @@
 # never regress are enforced right here, explicitly:
 #   keys -> Zh count == En count          code -> dead-private == 0, dead-save == 0, dead-key == 0
 #
+# NOTE: `-Tests` runs the local-only xunit regression net (tests\CalradiaRoundtable.Tests).
+# It needs the game assemblies, so CI never passes it; the static gates above stay the CI contract.
 # WARN: `release` reports `staleDll=1` when the repo's bin/ was built with the local-only `_local_*.cs`
 # patches (that is the normal situation on the author's machine: the package holds the CLEAN build,
 # bin/ holds the local build). Everything else being zero, that is a WARN, not a failure.
@@ -24,7 +26,8 @@
 param(
     [string]$Repo,
     [switch]$Build,
-    [string]$GameDir = ''
+    [string]$GameDir = '',
+    [switch]$Tests          # local-only regression net (xunit, needs the game assemblies -- CI never passes this)
 )
 $ErrorActionPreference = 'Continue'
 if (-not $Repo) { $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\StrategicCouncil')).Path }
@@ -98,6 +101,30 @@ foreach ($g in @('audit-keys.ps1', 'audit-code.ps1', 'audit-save.ps1', 'audit-do
 }
 
 Write-Output ''
+if ($Tests) {
+    Write-Output '-- tests (dotnet test -c Release, local-only: needs the game assemblies) --'
+    $testsDir = Join-Path (Split-Path $Repo -Parent) 'tests\CalradiaRoundtable.Tests'
+    if (-not (Test-Path $testsDir)) {
+        $skipped += 'tests'
+        Write-Output ('  SKIP   tests     (project not found: ' + $testsDir + ')')
+    } else {
+        Push-Location $testsDir
+        $tout = & dotnet test -c Release --nologo -v m 2>&1
+        $tcode = $LASTEXITCODE
+        Pop-Location
+        $tline = @($tout | Select-String -Pattern '失败:|通过:|总计|Passed!|Failed!|Total tests') | Select-Object -Last 1
+        if ($tcode -eq 0) {
+            $passed += 'tests'
+            Write-Output ('  PASS   tests     ' + $(if ($tline) { $tline.Line.Trim() } else { '(green)' }))
+        } else {
+            $failed += 'tests'
+            Write-Output '  FAIL   tests'
+            @($tout | Select-String -Pattern '失败 |FAIL|错误消息|Assert|Exception') | Select-Object -First 10 |
+                ForEach-Object { Write-Output ('         ' + $_.Line.Trim()) }
+        }
+    }
+    Write-Output ''
+}
 Write-Output ("RESULT: passed={0}  failed={1}  warned={2}  skipped={3}" -f $passed.Count, $failed.Count, $warned.Count, $skipped.Count)
 if ($failed.Count -gt 0) {
     Write-Output ('  failed: ' + ($failed -join ', '))

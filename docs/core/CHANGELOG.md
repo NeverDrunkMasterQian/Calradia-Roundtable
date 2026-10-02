@@ -2533,3 +2533,20 @@ eturn true ＋ 说明注释。
 **下一步（D 项第二件 · 第二片）**：立 **xunit 测试工程**（仅本机可跑：需要游戏程序集），从**纯函数数值表**开跑。
 
 ---
+## [Unreleased] - 2026-10-02（二十三）（**D 项收口**：本机回归测试工程 `tests\CalradiaRoundtable.Tests`）
+
+- **D 项第二件第二片落地**：仓库根新增 xunit 测试工程（4 个源文件 / **45 项用例**），并给 `tools/audit/audit-all.ps1` 加 **`-Tests`** 开关（**CI 不传 ⇒ CI 契约不变**）。
+- **为什么放仓库根**：MOD 工程是 SDK 风格、默认包含 `**/*.cs` ⇒ 测试代码放 `StrategicCouncil/` 下会被编进 MOD 的 DLL。
+- **为什么需要游戏程序集（且 `Private=true`）**：被测类型的签名/静态字段含 `TaleWorlds.*`，测试进程没有游戏宿主 ⇒ 把同一批程序集（含四前置）复制进测试输出目录。**`-c Release` 是必须的**：MOD 的 `OutputPath` 不含配置名，用 Debug 跑测试会覆盖已部署的 Release DLL。
+- **分工**：静态门禁读**源码文本**，测试读**编译产物** ⇒ 同一份口径两层守（`switch` 漏档、枚举与表脱节、实现与自己的注释不一致，都只有编译层才看得见）。
+
+### 三条实测发现（"测试种子"的价值所在）
+
+1. ⚠️ **游戏外不可构造的类型（约束，非缺陷）**：`ClanFoundationEngine` 的静态初始化器读 `DefaultTraits` / `DefaultSkills` —— 这些**只有游戏进程初始化后才非 null** ⇒ 测试进程里 `.cctor` 抛 NRE（堆栈可见 `DefaultTraits.get_Valor()`），整个类型不可用。故 4 项数值表用例标 `Skip` 并写明原因（源码层同口径由 `audit-tables` **[F]~[J]** 守）；不碰静态字段的静态方法（`AttitudeKeyOf`）不受影响（`beforefieldinit` 语义 ✓ 实测通过）。
+2. ⚠️ **`MilitaryWeight` 实现与注释不符（**待用户裁定**）**：实现 `t = clamp(Tick,0,2); return t/2f;` ⇒ **Build / Defend / Harass 三档全塌成 0**（只有 Raid 0.5 / Expedition 1.0 / GreatExpedition 1.0），注释却写「中轴 0.5，建设端 0，远征端 1」（按注释应是 `(Tick+2)/4f`）。它是 **AI 判分**在用的量 ⇒ 改它是**行为变更**，**没有擅自改**：留 `Skip` 用例当判据 `Military_weight_follows_its_documented_mapping` —— 用户拍板后 ① 改实现（去掉 Skip 即成验收）或 ② 改注释（删用例）。已登记进项目报告「卡点 / 风险」。
+3. 📌 **哈希只在同一构建会话内可比（方法学）**：本批实测 —— 同源两次 clean build 哈希一致 ✓（确定性成立）；`_local` 补丁**进/出**会改产物（**572,928 B ↔ 570,880 B** ✓）；而**跨会话**的旧记录值与本批不同（同尺寸）⇒ **判"部署一致"一律用 deploy 门禁的逐文件比对**，哈希只当"这一版"的指纹。顺带**再次确认**本机补丁确实进产物 ⇒ 「发布包＝干净构建」纪律照旧。
+
+**产物**：本批**不改 C# 语义**（新增测试工程 ＋ 工具改动；发布件与新 DLL 指纹均不受影响）；改动 = `tests\CalradiaRoundtable.Tests\`（新）、`tools/audit/audit-all.ps1`（+`-Tests`）、`tools/audit/README.md`（+§五：本机回归测试）。
+**门禁**：`audit-all -Tests` ⇒ **passed=6 / failed=0 / warned=1（release `STALE` 属预期）/ skipped=1（deploy 无 `-Dest`）**；测试 **45 项：40 过 / 5 跳过 / 0 挂**；deploy 逐文件一致 ✓。
+
+---

@@ -54,3 +54,22 @@ pwsh -File tools/audit/audit-deploy.ps1 -Dest '<...>\Modules\CalradiaRoundtable'
 2. 输出守约定：分节 `--- [A] ... ---`、末行汇总 `SUMMARY: ...`、结论 `RESULT: PASS|FAIL`（需要跳过则 `SKIP: ...`）；
 3. 默认 `$Repo` 用 `Resolve-Path (Join-Path $PSScriptRoot '..\..\StrategicCouncil')` 自动定位，**不要写绝对路径**；
 4. 加进 `audit-all.ps1` 的清单与 `.github/workflows/audit.yml`，并在上表补一行。
+## 五、本机回归测试（`tests\CalradiaRoundtable.Tests`，2026-10-02 立）
+
+```powershell
+# 全部静态门禁 + 回归测试（需要游戏程序集；本机跑）
+pwsh -File tools/audit/audit-all.ps1 -Tests
+# 只跑测试
+dotnet test -c Release tests\CalradiaRoundtable.Tests\CalradiaRoundtable.Tests.csproj
+```
+
+- **为什么 CI 不跑**：测试进程要**真的加载** MOD 程序集，而它的签名/静态字段含 `TaleWorlds.*`；
+  GitHub runner 上没有骑砍2 安装 ⇒ 本工程只在**本机/自建 runner** 跑。CI 的契约仍是上面七道**静态**门禁。
+- **分工**：静态门禁读**源码文本**（改写法就可能失效）；测试读**编译产物**（抓 `switch` 漏档、
+  枚举与表脱节、实现与自己的注释不一致）。**同一份口径两层守**，任一层红了都值得看一眼。
+- **`-c Release` 是必须的**：MOD 工程的 `OutputPath` 不含配置名 ⇒ 用 Debug 跑测试会**覆盖**
+  `bin\Win64_Shipping_Client\` 里那份已部署的 Release DLL。
+- ⚠️ **游戏外不可构造的类型**（2026-10-02 实测）：`ClanFoundationEngine` 的静态初始化器读
+  `DefaultTraits` / `DefaultSkills`，这些**只有游戏进程初始化后才非 null** ⇒ 在测试进程里 `.cctor`
+  直接抛 NRE，整个类型不可用（相关用例标 `Skip` 并写明原因；那批口径由静态门禁 `[F]~[J]` 守）。
+  不碰静态字段的静态方法（如 `AttitudeKeyOf`）不受影响 —— `beforefieldinit` 语义。
