@@ -2825,3 +2825,17 @@ eturn true ＋ 说明注释。
 - **门禁**：`[M]` +2（军事权重）。**踩坑留痕**：UI 命名空间下 `Settings.X` 解析不到（要写全限定名 `CalradiaRoundtable.Core.Settings.X`）—— `Settings` 是 `CalradiaRoundtable.Core.Settings`，只在 Core 内部才好简写。
 
 ---
+## [Unreleased] - 2026-10-03（四十五）（**AI 皇室嫁女上线** —— 用户 2026-10-03 拍板四条）
+
+- **开**：`MatchmakingEngine.TryAutoDowry`（挂 `StateManager.DailyUpdate` 的每日 tick，与 AI 做媒同处），完成案一 §六最后一块"AI 按政治需要嫁女拉拢"。
+- **四条口径（用户原话落地）**：
+  1. **频率 ≈ 2 年一次**：`AiDowryIntervalDays = 720`（每国 ≤1 次；表 `LastAutoDowry`，与 `LastAutoMatch` 同为会话级）；
+  2. **先出嫁老的，再出嫁小的**：`RoyalBridesByAge` 按**年龄降序**取人（不是按政治价值挑人）；
+  3. **30 岁前必须出嫁**：`AiDowryUrgentAge = 28`（软线 ⇒ **不再等窗口**）／`AiDowryHardAge = 30`（硬线 ⇒ 日志明写"已破 30 岁硬线，当天赶办"）；
+  4. **40 岁及以上不参与**：`AiDowryMaxAge = 40`（"四十岁以上"按 **≥40** 取，宁严不宽 ⇒ 参与区间 **18 ≤ 岁 < 40**）。
+- **选女婿家（我拍、已登记）**：**高影响力 ＋ 关系冷 ＋ 君恩少 ＋ 门当户对** 加权 —— "拉拢最该拉的那一家"。被拒走 `Dowry` 的婉拒分支（关系 −2、留痕）；**非急件**记窗口免得天天试，**急件不记** ⇒ 次日继续（可换一家）。
+- **红线 8 双保险**：**玩家当君主** ⇒ 不代决（他自己在赐婚 UI 里定）；**玩家是臣属** ⇒ 不直嫁，走既有的**求配弹框**（`TryAskPlayerClan` ＋ `UI.RoyalMarriageAsk`，同源 `Dowry`）。
+- **门禁**：`[M]` +4（四条口径锁死：720／28／30／40）。**测试**：新增 `AiDowryBandTests`（年龄带 7 项 ＋ 急件线 5 项 ＋ 两条常量断言）⇒ **125 项：121 过／4 跳过／0 挂**。
+- **实测清单已同步**：`docs/reviews/两案完整版实测清单-2026-10-03.md` 的"君主行"加上 AI 嫁女判据行、"未做"清单移出该项、"口径登记"补两行。
+
+---

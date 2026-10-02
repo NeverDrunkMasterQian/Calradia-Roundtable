@@ -405,7 +405,11 @@ $favorConstants = @(
     @{ Name = 'CheapFiefValue';        File = 'src\UI\FiefDismissUI.cs'; Min = 0; Max = 20000 },
     @{ Name = 'MaxYieldPriceRatio';    File = 'src\UI\FiefDismissUI.cs'; Min = 1; Max = 5 },
     @{ Name = 'MilStanceBoost';        File = 'src\Core\FactionVote.cs';  Min = 1; Max = 2 },
-    @{ Name = 'MilStancePenalty';      File = 'src\Core\FactionVote.cs';  Min = 0.5; Max = 1 }
+    @{ Name = 'MilStancePenalty';      File = 'src\Core\FactionVote.cs';  Min = 0.5; Max = 1 },
+    @{ Name = 'AiDowryIntervalDays';  File = 'src\Core\MatchmakingEngine.cs'; Min = 720; Max = 720 },
+    @{ Name = 'AiDowryUrgentAge';     File = 'src\Core\MatchmakingEngine.cs'; Min = 28; Max = 28 },
+    @{ Name = 'AiDowryHardAge';       File = 'src\Core\MatchmakingEngine.cs'; Min = 30; Max = 30 },
+    @{ Name = 'AiDowryMaxAge';        File = 'src\Core\MatchmakingEngine.cs'; Min = 40; Max = 40 }
 )
 $favorValues = @{}
 foreach ($c in $favorConstants) {

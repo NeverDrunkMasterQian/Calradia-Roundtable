@@ -152,6 +152,99 @@ namespace CalradiaRoundtable.Core
             return true;
         }
 
+
+        // ══ **AI 皇室嫁女**（案一 §六）══════════════════════════════════════════════════════
+        // 用户 2026-10-03 拍板（**开**）四条：
+        //   ① 频率：每国**约 2 年** ≤1 次；② 顺序：**先出嫁老的，再出嫁小的**（按年龄降序）；
+        //   ③ **30 岁前必须出嫁**（28 岁起不等窗口 ＝ 软线；过 30 属已破硬线，照办）；④ **40 岁及以上不参与**。
+        // 红线 8：**玩家当君主** ⇒ 不代决（他走赐婚 UI）；**玩家是臣属** ⇒ 走 `TryAskPlayerClan` 的求配弹框（同源 `Dowry`）。
+
+        /// <summary>AI 嫁女频率：每国约 **2 年** ≤1 次（用户 2026-10-03）。</summary>
+        public const int AiDowryIntervalDays = 720;
+
+        /// <summary>软线：王室女性到 **28 岁**就**不再等窗口**（"差不多最迟 30 岁前出嫁" ⇒ 提前两年动手）。</summary>
+        public const float AiDowryUrgentAge = 28f;
+
+        /// <summary>硬线：**30 岁**（用户口径 —— 到点必须出嫁，除非确实没有可婚人选）。</summary>
+        public const float AiDowryHardAge = 30f;
+
+        /// <summary>**40 岁及以上不参与**（用户 2026-10-03；"四十岁以上"按 **≥40** 取，宁严不宽）。</summary>
+        public const float AiDowryMaxAge = 40f;
+
+        /// <summary>可婚年龄段（**纯函数**，可单测）：成年 ∧ **未满 40**。</summary>
+        public static bool InDowryBand(float age) => age >= AdultAge && age < AiDowryMaxAge;
+
+        /// <summary>是否已到"不等窗口"的年纪（**纯函数**）：≥28（含已过 30 硬线者）。</summary>
+        public static bool IsDowryUrgent(float age) => age >= AiDowryUrgentAge;
+
+        private static readonly System.Collections.Generic.Dictionary<string, int> LastAutoDowry =
+            new System.Collections.Generic.Dictionary<string, int>();
+
+        /// <summary>王室可婚女性，**按年龄降序**（先出嫁老的，再出嫁小的；≥<see cref="AiDowryMaxAge"/> 不参与）。</summary>
+        public static System.Collections.Generic.List<Hero> RoyalBridesByAge(Clan royal)
+            => royal?.Heroes == null
+                ? new System.Collections.Generic.List<Hero>()
+                : royal.Heroes.Where(h => h != null && h.IsFemale && StillEligible(h) && InDowryBand(h.Age))
+                       .OrderByDescending(h => h.Age).ToList();
+
+        /// <summary>
+        /// **AI 君主嫁女**（案一 §六"按政治需要自动做媒——高影响力家族拉拢（嫁女）"；用户 2026-10-03 拍板开）。
+        /// 选女婿家口径（我拍、已登记）：**高影响力 ＋ 关系冷 ＋ 君恩少 ＋ 门当户对** 四者加权 ——
+        /// 要的就是"**拉拢最该拉的那一家**"（关系冷、还不感恩的强者，才是嫁女能换来的东西）。
+        /// 被拒（意愿不过）走 `Dowry` 的婉拒分支（关系 −2、留痕）；**非急件**记窗口免得天天试，**急件**不记 ⇒ 次日继续试（可能换一家）。
+        /// </summary>
+        public static void TryAutoDowry(Kingdom kingdom, KingdomState state)
+        {
+            if (!Enabled || kingdom?.RulingClan?.Leader == null || state == null) return;
+            var playerClan = Clan.PlayerClan;
+            if (kingdom.RulingClan == playerClan) return;          // 红线 8：玩家当君主 ⇒ 他自己在赐婚 UI 里定
+
+            var brides = RoyalBridesByAge(kingdom.RulingClan);
+            if (brides.Count == 0) return;
+
+            var bride = brides[0];                                  // **先出嫁老的**
+            bool urgent = IsDowryUrgent(bride.Age);                  // 28 岁起不等窗口；≥30 属"已破硬线"更要赶
+            int today = RoundtableEngine.CurrentDay;
+            string key = kingdom.StringId ?? "";
+            if (!urgent && LastAutoDowry.TryGetValue(key, out int last) && today - last < AiDowryIntervalDays) return;
+
+            Clan best = null;
+            Hero groom = null;
+            int bestScore = int.MinValue;
+            foreach (var t in kingdom.Clans)
+            {
+                if (t == null || t == kingdom.RulingClan || t.Leader == null) continue;
+                if (t == playerClan) continue;                      // 玩家家走"求配弹框"那条线（红线 8）
+                if (!CanDowry(kingdom, t, out _)) continue;
+                var g = FindEligible(t, false);                     // 男丁
+                if (!StillEligible(g)) continue;
+
+                int score = (int)(t.Influence / 100f)                                        // ① 高影响力
+                          + Math.Max(0, 40 - kingdom.RulingClan.Leader.GetRelation(t.Leader)) // ② 关系冷
+                          + Math.Max(0, 10 - GraceEngine.RoyalFavorOf(state, t)) * 2          // ③ 君恩少
+                          + (PowerPairKind(kingdom.RulingClan.Tier, t.Tier) == 1 ? 5 : 0);    // ④ 门当户对
+                if (score > bestScore) { bestScore = score; best = t; groom = g; }
+            }
+            if (best == null) return;
+
+            bool done = Dowry(kingdom, state, best);
+            if (done || !urgent) LastAutoDowry[key] = today;         // 非急件：试过就等下一窗口（免得天天骚扰同一家）
+
+            if (done)
+            {
+                string why = bride.Age >= AiDowryHardAge
+                    ? $"⚠️ **已破 {AiDowryHardAge:F0} 岁硬线**（{bride.Age:F0} 岁）⇒ 不等窗口，当天赶办"
+                    : urgent
+                        ? $"**软线**（{bride.Age:F0} 岁）⇒ 不等窗口，赶在 {AiDowryHardAge:F0} 岁前"
+                        : $"常规窗口（约 {AiDowryIntervalDays / 365} 年一次）";
+                RoundtableDiagnostics.LogError(
+                    $"[赐婚] **AI 嫁女**：{kingdom.RulingClan.Name} 的 {bride.Name}（{bride.Age:F0} 岁）嫁入 {best.Name}（{groom.Name}）"
+                    + $"｜{why}｜下次至早第 {today + AiDowryIntervalDays} 天");
+                GraceEngine.Announce(Localizer.Pick(
+                    $"[赐婚] {kingdom.Name}：{bride.Name}（{bride.Age:F0} 岁）嫁入 {best.Name}",
+                    $"[Marriage] {kingdom.Name}: {bride.Name} married into {best.Name}"));
+            }
+        }
         // ── **作媒成婚的登记**（供原生 `MarriageAction` 钩子区分"作媒成婚 / 被抢先"）──────────
         private static readonly System.Collections.Generic.HashSet<string> PlannedPairs = new System.Collections.Generic.HashSet<string>();
 

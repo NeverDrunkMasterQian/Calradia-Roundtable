@@ -156,6 +156,7 @@ namespace CalradiaRoundtable.Core
                 // AI 对称撕约（记污点、播报）—— 没有这条，污点机制就只打玩家（案二原话）。
                 RoundtableEngine.TryBreakPacts(kingdom, state);
                 MatchmakingEngine.TryAutoMatchmake(kingdom, state);
+                MatchmakingEngine.TryAutoDowry(kingdom, state);   // 案一 §六 ＋ 用户 2026-10-03：AI 皇室嫁女（先老后小／约2年一次／30岁前必嫁／40以上不参与）
                 // AI 君主对称做媒（2026-10-03 用户口径）：每国每 90 天至多 1 次；玩家所在的国不代决。
 
 
