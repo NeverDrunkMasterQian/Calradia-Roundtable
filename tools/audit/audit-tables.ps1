@@ -14,6 +14,9 @@
 #       (military) -- with every known exception DECLARED below (currently: MilitiaPerDay(GreatExpedition))
 #   [D] Tick is the documented ladder -2,-1,0,+1,+2,+3 (strictly increasing, step 1)
 #   [E] magnitude sanity: |daily| <= 100, ArmySizeFactor in (0,3], Tick in [-3,3]
+#   [F][G] (2026-10-02) clan-foundation NPC tables: 4 combat / 3 civil profiles, every sum == its budget
+#   [H] (2026-10-02) the two NPC tables are disjoint and cover the 18 vanilla skills
+#   [I] (2026-10-02) every numeric `Instance?.X ?? N` matches the declared default of X
 #
 # Usage: pwsh -File tools/audit/audit-tables.ps1 [-Repo <path to StrategicCouncil>]
 # ASCII-only source: PowerShell 5.1 decodes a BOM-less file as ANSI (see tools/audit/README.md).
@@ -143,7 +146,136 @@ if ($tables['ArmySizeFactor']) {
 if ($fail -eq $before) { Write-Output '  (all values inside their sane range)' }
 Write-Output ''
 
-Write-Output ("SUMMARY: tables={0}  exceptions={1}  violations={2}  source=src\Core\StanceBalance.cs" -f $tables.Count, $exceptions.Count, $fail)
+# ---- [F]-[I] (added 2026-10-02) ------------------------------------------------
+# WHY: same failure class as [A]-[E] -- hand-edited numbers that drift silently. Two more tables
+# are hand-edited and were previously checked only at RUNTIME (Found() logs "skill table budget
+# mismatch" only AFTER a clan already exists), and every MCM fallback (`Instance?.X ?? N`) can
+# silently diverge from the declared default in RoundtableSettings.cs -- the fallback wins whenever
+# MCM is not ready, and MCM re-applies its own default on load. Both are pure data: assert them here.
+#
+#   [F] ClanFoundationEngine.Npc.cs: CombatTable -> 4 profiles x 8 skills, each sum == CombatBudget
+#   [G]                              CivilTable  -> 3 profiles x 10 skills, each sum == CivilBudget
+#   [H] the two tables are disjoint and together cover the 18 vanilla skills (no skill in both)
+#   [I] `... Instance?.Prop ?? N`  ==>  N equals the declared default of Prop (numeric props only)
+
+function Get-ConstInt([string]$text, [string]$name) {
+    $m = [regex]::Match($text, 'const\s+int\s+' + $name + '\s*=\s*(\d+)')
+    if ($m.Success) { return [int]$m.Groups[1].Value }
+    return $null
+}
+
+function Get-NpcTable([string]$text, [string]$signature) {
+    # returns @{ profile = @{ skill = value } }; the switch default lands under the key 'default'
+    $start = $text.IndexOf($signature)
+    if ($start -lt 0) { return $null }
+    $rest = $text.Substring($start)
+    $next = [regex]::Match($rest.Substring(10), '(?m)^\s*(public|private|internal)\s')
+    $body = $rest
+    if ($next.Success) { $body = $rest.Substring(0, $next.Index + 10) }
+    $out = @{}
+    $cur = $null
+    foreach ($line in ($body -split "`n")) {
+        $mc = [regex]::Match($line, 'case\s+(?:CombatProfile|CivilProfile)\.(\w+)')
+        if ($mc.Success) { $cur = $mc.Groups[1].Value; $out[$cur] = @{}; continue }
+        if ($line -match '^\s*default\s*:') { $cur = 'default'; $out[$cur] = @{}; continue }
+        foreach ($m in [regex]::Matches($line, 't\[DefaultSkills\.(\w+)\]\s*=\s*(\d+)')) {
+            if ($cur) { $out[$cur][$m.Groups[1].Value] = [int]$m.Groups[2].Value }
+        }
+    }
+    return $out
+}
+
+function Test-NpcTable([string]$label, $profiles, $budget, [int]$wantSkills) {
+    if ($null -eq $profiles) { Fail ($label + ': table not found (renamed?)'); return }
+    if ($null -eq $budget) { Fail ($label + ': budget constant not found (renamed?)'); return }
+    foreach ($p in ($profiles.Keys | Sort-Object)) {
+        $sum = 0
+        foreach ($k in $profiles[$p].Keys) { $sum += $profiles[$p][$k] }
+        if ($profiles[$p].Count -ne $wantSkills) {
+            Fail ($label + '(' + $p + '): ' + $profiles[$p].Count + ' skills (expected ' + $wantSkills + ')')
+        }
+        if ($sum -ne $budget) {
+            Fail ($label + '(' + $p + '): sum ' + $sum + ' (expected ' + $budget + ' -- table edited without the budget?)')
+        }
+    }
+    if (-not $profiles.ContainsKey('default')) { Fail ($label + ': no default case (the last profile must be the fallback)') }
+    Write-Output ('  OK    ' + $label + ': ' + $profiles.Count + ' profiles, every sum == ' + $budget)
+}
+
+$script:npcProfiles = 0
+$script:fallbackChecked = 0
+$script:npcFile = Join-Path $Repo 'src\Core\ClanFoundationEngine.Npc.cs'
+Write-Output ''
+Write-Output '--- [F][G] clan-foundation NPC skill tables sum to their budgets ---'
+if (Test-Path $script:npcFile) {
+    $npcText = [IO.File]::ReadAllText($script:npcFile, [Text.Encoding]::UTF8)
+    $combat = Get-NpcTable $npcText 'CombatTable(CombatProfile profile)'
+    $civil = Get-NpcTable $npcText 'CivilTable(CivilProfile profile)'
+    Test-NpcTable 'CombatTable' $combat (Get-ConstInt $npcText 'CombatBudget') 8
+    Test-NpcTable 'CivilTable' $civil (Get-ConstInt $npcText 'CivilBudget') 10
+    if ($combat) { $script:npcProfiles += $combat.Count }
+    if ($civil) { $script:npcProfiles += $civil.Count }
+
+    function Get-TableSkillSet($table) {
+    # skill names used anywhere in one table (profiles of the same table repeat the same 8/10 skills)
+    $s = @{}
+    if ($null -ne $table) {
+        foreach ($p in $table.Keys) { foreach ($k in $table[$p].Keys) { $s[$k] = $true } }
+    }
+    return ,@($s.Keys)
+}
+# ---- [H] disjoint + full coverage ------------------------------------------
+    Write-Output ''
+    Write-Output '--- [H] the two tables are disjoint and cover all 18 vanilla skills ---'
+    $setA = @{}
+    $setB = @{}
+    foreach ($k in (Get-TableSkillSet $combat)) { $setA[$k] = $true }
+    foreach ($k in (Get-TableSkillSet $civil)) { $setB[$k] = $true }
+    $both = @($setA.Keys | Where-Object { $setB.ContainsKey($_) })
+    if ($both.Count -gt 0) { Fail ('a skill appears in BOTH tables: ' + ($both -join ', ')) }
+    $union = @{}
+    foreach ($k in $setA.Keys) { $union[$k] = $true }
+    foreach ($k in $setB.Keys) { $union[$k] = $true }
+    if ($union.Count -ne 18) { Fail ('combat + civil cover ' + $union.Count + ' skills (expected the 18 vanilla ones)') }
+    if ($both.Count -eq 0 -and $union.Count -eq 18) { Write-Output '  OK    disjoint, union = 18 skills' }
+} else {
+    Fail ('NPC table source not found: ' + $script:npcFile)
+}
+
+# ---- [I] MCM fallback drift ----------------------------------------------------
+Write-Output ''
+Write-Output '--- [I] MCM fallbacks (Instance?.X ?? N) match the declared defaults ---'
+$settingsFile = Join-Path $Repo 'src\Core\Settings\RoundtableSettings.cs'
+if (Test-Path $settingsFile) {
+    $setText = [IO.File]::ReadAllText($settingsFile, [Text.Encoding]::UTF8)
+    $defaults = @{}
+    foreach ($m in [regex]::Matches($setText, 'public\s+(?:int|float|double|bool)\s+(\w+)\s*\{[^}]*\}\s*=\s*([\w.]+)\s*;')) {
+        $defaults[$m.Groups[1].Value] = $m.Groups[2].Value
+    }
+    $checked = 0
+    $skipped = 0
+    foreach ($srcF in (Get-ChildItem (Join-Path $Repo 'src') -Recurse -File -Filter *.cs)) {
+        $srcT = [IO.File]::ReadAllText($srcF.FullName, [Text.Encoding]::UTF8)
+        foreach ($m in [regex]::Matches($srcT, 'Instance\?\.(\w+)\s*\?\?\s*(-?\d+(?:\.\d+)?)f?')) {
+            $prop = $m.Groups[1].Value
+            if (-not $defaults.ContainsKey($prop)) { $skipped++; continue }
+            $raw = $defaults[$prop]
+            if ($raw -eq 'true' -or $raw -eq 'false') { $skipped++; continue }
+            $num = 0.0
+            if (-not [double]::TryParse($raw, [ref]$num)) { $skipped++; continue }
+            $checked++
+            if ($num -ne [double]$m.Groups[2].Value) {
+                Fail ('fallback drift: ' + $prop + ' ?? ' + $m.Groups[2].Value + ' but the declared default is ' + $raw + '  (' + $srcF.Name + ')')
+            }
+        }
+    }
+    $script:fallbackChecked = $checked
+    Write-Output ('  OK    ' + $checked + ' numeric fallbacks match declared defaults (' + $skipped + ' non-numeric/undeclared skipped)')
+} else {
+    Fail ('settings source not found: ' + $settingsFile)
+}
+
+Write-Output ("SUMMARY: tables={0}  exceptions={1}  violations={2}  npcProfiles={3}  fallbacks={4}  source=StanceBalance+Npc+Settings" -f $tables.Count, $exceptions.Count, $fail, $npcProfiles, $fallbackChecked)
 if ($fail -eq 0) {
     Write-Output 'RESULT: PASS'
     exit 0

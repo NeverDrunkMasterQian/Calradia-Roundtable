@@ -28,7 +28,7 @@ pwsh -File tools/audit/audit-deploy.ps1 -Dest '<...>\Modules\CalradiaRoundtable'
 | `audit-code.ps1` | 死私有成员 / 死存档字段 / 孤儿静态 / 残留标记 / 空 catch / 死本地化键 | 否 | ✅ |
 | `audit-save.ps1` | 每个 `[SaveableProperty]` 类型与**容器**都已注册（2026-09-28 真实事故的判据） | 否 | ✅ |
 | `audit-docs.ps1` | `*.md` 引用可解析、**已废弃文档名**、`docs/` 顶层分区形状（锚点只报告不阻断） | 否 | ✅ |
-| `audit-tables.ps1` | **数值表不变量**：档位表覆盖完整性 / 中轴全零 / 跷跷板方向（例外须显式登记）/ `Tick` 阶梯 −2…+3 / 量级合理性 | 否 | ✅ |
+| `audit-tables.ps1` | **数值表不变量**：档位表覆盖完整性 / 中轴全零 / 跷跷板方向（例外须显式登记）/ `Tick` 阶梯 −2…+3 / 量级合理性；**（2026-10-02 加 [F]~[I]）** 立族 NPC 加点表每档 Σ＝预算 / 战斗表与内政表互斥且并集＝18 技能 / 每个 `Instance?.X ?? N` 的 N ＝ 设置类声明默认值 | 否 | ✅ |
 | `audit-release.ps1` | 发布包含件白名单 / 无不许出现的 DLL / 包内 DLL 与仓库构建一致 / 无旧名与旧游戏版本 | 否（需 `release\`） | ⏭ 无包则 SKIP |
 | `audit-deploy.ps1` | 部署目录与仓库逐文件一致（缺件 / 内容差异 / 多余件） | **是** | ⏭ 无 `-Dest` 则 SKIP |
 

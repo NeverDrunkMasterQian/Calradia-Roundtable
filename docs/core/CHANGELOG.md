@@ -2490,3 +2490,24 @@ eturn true ＋ 说明注释。
 **下一件（D 项第二件）**：补测试种子 —— 需先定"测试工程 ＋ 门禁口径"（最小可编译的测试工程？只测纯函数数值表？是否进门禁/CI？），定后开工。
 
 ---
+## [Unreleased] - 2026-10-02（二十一）（**测试种子（一）**：`audit-tables` 扩到 `[F]~[I]` —— 纯数值不变量）
+
+- **背景（D 项第二件）**：七道门禁里 `audit-tables` 就是"数值表不变量"门禁（档位表覆盖 / 中轴 / 跷跷板方向 / Tick 阶梯 / 量级）。本批把**同类失效**的两处**手工数字**也纳入它 —— 它们此前**只在运行期**才可能被发现。
+
+| 检查 | 判据 | 为什么（此前靠什么兜） |
+|---|---|---|
+| **[F][G] 立族 NPC 加点表预算** | `CombatTable` **4 档 × 8 技能**，每档 Σ == `CombatBudget`；`CivilTable` **3 档 × 10 技能**，每档 Σ == `CivilBudget` | 原先只有**运行期**日志（`Found()` 打"技能表预算不符"）—— 那时家族**已经建出来了** |
+| **[H] 两表互斥 ＋ 全覆盖** | 战斗表与内政表**无交集**，并集 == **18 项原版技能** | 表头注释写着"两张表无交集"，却**没人检查**；同一技能两边都写＝静默双倍加点 |
+| **[I] MCM 兜底漂移** | 每个 `RoundtableSettings.Instance?.X ?? N` 的 **N == `RoundtableSettings.cs` 声明的默认值** | 兜底值在 MCM 未就绪时**胜出**，MCM 读档后又会用默认值覆盖一次 ⇒ 两处不一致＝"关掉面板后口径悄悄变了" |
+
+- **判据来源（单一数据源）**：预算取**源码常量**（`CombatBudget` / `CivilBudget`），默认值取**设置类初始化器** ⇒ 门禁**跟着源码走**，不自己造第二份数字。
+- **反证已做（门禁必须能红）**：临时假仓库里故意把 `OneHanded 110→120`（坏表）＋ `NationalFitInfluence ?? 200→?? 999`（坏兜底）⇒ 门禁按预期报
+  `FAIL CombatTable(Cavalry): sum 550 (expected 540 …)` 与 `FAIL fallback drift: … declared default is 200`，**退出码 1**；正本仓库 `violations=0`、`RESULT: PASS`。
+  （本仓库首版 `audit-tables` 就踩过"只打印不计数 ⇒ 看着会红其实永远 PASS"，故此步是硬要求。）
+- **取证现状**：`SUMMARY: tables=7  exceptions=1  violations=0  npcProfiles=7  fallbacks=15  source=StanceBalance+Npc+Settings`（**15 个数值兜底**当前全部与默认值一致 ✓）。
+- **CI 无需改动**：CI 跑的就是 `audit-all.ps1`，已含 `audit-tables` ⇒ 新检查**自动进门禁链**，且**不需要游戏程序集**。
+
+**产物**：本批**不改 C# 代码**（本机自用 DLL 与发布包均不变，无新指纹）；改动仅 `tools/audit/audit-tables.ps1`（153 → 285 行）＋ `tools/audit/README.md` 的表述。
+**下一步（D 项第二件的两个选项）**：① 按同一模式继续扩不变量（性格池"三正两负"、节流常量单点定义等）；② 在仓库里立**独立测试工程**（xunit，**只能本机跑**：需要游戏程序集），把纯函数（`AttitudeKeyOf` / `RequiredRelation` / `BuyoutPriceOf` / `EstimatePrice`）纳入回归 —— **待定**。
+
+---
