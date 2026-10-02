@@ -2400,3 +2400,19 @@ eturn true ＋ 说明注释。
 **此刻 >900 行**：`ClanFoundationEngine` 3595（已拆两块）、`DraftGenerator` 1171、`RoundtableEngine` 953。
 
 ---
+## [Unreleased] - 2026-10-02（二十二）（**顶千行类 · 第三刀**：`DraftGenerator` ＋ `RoundtableEngine`）
+
+| 类 | 前 → 后 | 新文件 | 内容 |
+|---|---|---|---|
+| `DraftGenerator` | **1171 → 743 行** | `DraftGenerator.Targets.cs`（444 行） | 敌方候选遴选 / 可用档位 / 目标据点匹配 / 王国中心 / 国家倾向 / 描述与战意文案 |
+| `RoundtableEngine` | **953 → 529 行** | `RoundtableEngine.Council.cs`（443 行） | 指数刷新（`RefreshNationalIndices`）/ 会期文案 / 待办与手动会议处理 / 诊断行 |
+
+手法同前：纯搬移；`DraftGenerator` 顺带把类声明改为 `partial`。
+
+**坑（第 3 条，已留痕）**：脚本里用 `if ($line -eq $decl)` 去改类声明**匹配不到** —— 实际行有**前导缩进** ⇒ 编译报 `CS0260 缺少 partial 修饰符`。改用编辑器工具按**整行含缩进**替换即可。
+
+**验证**：全量重建 **0 警告 0 错误**；门禁 `passed=5 failed=0 warned=1 skipped=1` ⇒ **PASS**（`orphan=43` 未变）；**已部署** `570,880 B / 81864DC260ECFC3D`。
+
+**当前 >1000 行**：`ClanFoundationEngine.cs` 3595（已拆两块，报告点名还有 5 块可拆）、`FiefAuctionEngine.Auction.cs` 1236（今日第一刀产出的新文件，仍偏大 ⇒ 可按"密封出价 / 桌下交易 / 荣誉判定"再切）。
+
+---
