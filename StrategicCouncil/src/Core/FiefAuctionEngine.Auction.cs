@@ -490,6 +490,10 @@ namespace CalradiaRoundtable.Core
                     {
                         c.Withdrawn = true;
                         c.WithdrawReason = Localizer.Get("fief_withdraw_same_faction", leaderClan.Name);
+                // **角逐人情账（2026-10-02 第 7 批 · 案二 §七 记账事件①②）**：让位是改变封地归属的重人情。
+                // ① 让位者本就欠受益人 ⇒ 这一让**抵一笔账**（清账）；② 否则 ⇒ 记 +1（受益人欠让位者）。
+                // 口径：**付费收买不记人情**（钱账两清，另见 `fief_withdraw_buyout` 那支）；开关关闭 ⇒ 不记账。
+                RoundtableEngine.NoteYield(state, leaderClan, c);
                         RoundtableDiagnostics.Log(
                             $"[分封] {clan.Name} 与 {leaderClan.Name} 同属一派，"
                             + $"主动退出「{auction.SettlementName}」角逐");
@@ -501,6 +505,10 @@ namespace CalradiaRoundtable.Core
                     {
                         c.Withdrawn = true;
                         c.WithdrawReason = Localizer.Get("fief_withdraw_relation", leaderClan.Name, rel);
+                // **角逐人情账（2026-10-02 第 7 批 · 案二 §七 记账事件①②）**：让位是改变封地归属的重人情。
+                // ① 让位者本就欠受益人 ⇒ 这一让**抵一笔账**（清账）；② 否则 ⇒ 记 +1（受益人欠让位者）。
+                // 口径：**付费收买不记人情**（钱账两清，另见 `fief_withdraw_buyout` 那支）；开关关闭 ⇒ 不记账。
+                RoundtableEngine.NoteYield(state, leaderClan, c);
                         RoundtableDiagnostics.Log(
                             $"[分封] {clan.Name} 与 {leaderClan.Name} 关系甚好（{rel}），"
                             + $"主动退出「{auction.SettlementName}」角逐");

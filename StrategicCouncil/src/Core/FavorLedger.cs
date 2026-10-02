@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using CalradiaRoundtable.Models;
 
 namespace CalradiaRoundtable.Core
@@ -52,6 +52,28 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>**净头寸**：某家族在人情网里的位置。正 = 被欠（别人欠我），负 = 欠人。</summary>
+        /// <summary>
+        /// **清账**（**2026-10-02 第 7 批**）：把"债户欠债主的一笔"销掉 —— 用于**欠人情者让位还账**。
+        /// 只销**窗口内**的一笔（与 <see cref="FavorBetween"/> 同窗、同方向口径）；销不到 ⇒ false
+        /// （调用方据此改为"记一笔新账"）。
+        /// </summary>
+        public static bool Settle(List<PactFavorRecord> ledger, string creditorClanId, string debtorClanId, int today)
+        {
+            if (ledger == null || string.IsNullOrEmpty(creditorClanId) || string.IsNullOrEmpty(debtorClanId)) return false;
+
+            for (int i = ledger.Count - 1; i >= 0; i--)
+            {
+                var r = ledger[i];
+                if (r != null && r.CreditorClanId == creditorClanId && r.DebtorClanId == debtorClanId
+                    && InWindow(r.Day, today))
+                {
+                    ledger.RemoveAt(i);
+                    return true;
+                }
+            }
+            return false;
+        }
+
         public static int FavorBalance(List<PactFavorRecord> ledger, string clanId, int today)
         {
             if (ledger == null || ledger.Count == 0 || string.IsNullOrEmpty(clanId)) return 0;

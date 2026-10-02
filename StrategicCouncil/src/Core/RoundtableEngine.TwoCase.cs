@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
@@ -72,6 +72,38 @@ namespace CalradiaRoundtable.Core
             }
 
             return FactionVote.Tally(stances.ToArray(), weights.ToArray(), direction);
+        }
+
+        /// <summary>
+        /// **角逐让位的人情记账**（**2026-10-02 第 7 批** · 案二 §七 记账事件①②）：
+        /// 让位改变了封地归属，是**最重的人情之一**。
+        ///
+        /// 规则：① 让位者**本就欠**受益人 ⇒ 这一让**抵一笔账**（`FavorLedger.Settle` 清账，不再新增）；
+        ///       ② 否则 ⇒ 记 +1（受益人欠让位者一次）。
+        /// 口径：**付费收买不记人情**（钱账两清，记了就重复计价）；同派／关系型让位才走这里。
+        /// 开关关闭 ⇒ 不记账（**关态逐字同旧**）。
+        /// </summary>
+        public static void NoteYield(KingdomState state, Clan beneficiary, FiefContestant yielder)
+        {
+            if (state == null || beneficiary == null || yielder == null) return;
+            if (Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled != true) return;
+            if (string.IsNullOrEmpty(yielder.ClanId) || string.IsNullOrEmpty(beneficiary.StringId)) return;
+            if (yielder.ClanId == beneficiary.StringId) return;
+
+            int today = CurrentDay;
+            string who = Clan.All.FirstOrDefault(x => x?.StringId == yielder.ClanId)?.Name?.ToString() ?? yielder.ClanId;
+            var ledger = state.PactFavors ??= new List<PactFavorRecord>();
+
+            if (FavorLedger.Settle(ledger, beneficiary.StringId, yielder.ClanId, today))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[人情账] {who} 让位于 {beneficiary.Name} ⇒ **清账一笔**（还了欠 {beneficiary.Name} 的人情，角逐人情账）");
+            }
+            else if (FavorLedger.RecordFavor(ledger, yielder.ClanId, beneficiary.StringId, 1, today))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[人情账] {who} 让位于 {beneficiary.Name} ⇒ 记 +1（{beneficiary.Name} 欠 {who} 一次，角逐人情账）");
+            }
         }
     }
 }
