@@ -129,9 +129,39 @@
     <string id="grace_reason_next_version" text="本版暂未开放（下一版）" />
     <string id="grace_reason_disabled" text="恩典未启用（MCM 开关）" />
     <string id="grace_reason_ruling" text="不可对统治家族自己施恩" />
+    <string id="politics_sta_advice_none_new" text="暂无待裁决建议（成员提建议后由你拍板）" />
+    <string id="politics_sta_attitude_row_s" text="距离 {0}｜{1}｜{2}" />
+    <string id="politics_sta_advice_line" text="【待裁决】{0} 的建议：{1} → {2}（第 {3} 天）" />
+    <string id="politics_sta_self_leader" text="领袖家族：{0}" />
+    <string id="politics_sta_self_row" text="· {0}｜纪律 {1}（凝聚 {2}／从属 {3}）{4}" />
+    <string id="politics_sta_self_head" text="【本派系】立场 · 纪律 · 训示：" />
+    <string id="politics_ord_receipt_prop_fail" text="未提交：当前不满足提建议的条件" />
+    <string id="politics_ord_receipt_fail" text="未下达：没有可调动的家族部队（本次不消耗影响力）" />
+    <string id="politics_ord_receipt_prop" text="建议已提交：{0} → {1}｜待领袖裁决" />
+    <string id="politics_ord_receipt_row" text="已下达：{0} → {1}｜调动 {2} 支部队｜影响力 −{3}" />
+    <string id="politics_ord_receipt_back" text="返回派系页" />
+    <string id="politics_ord_receipt_head" text="命令已执行，按此核对（详情见日志 [派系·命令] 行）" />
+    <string id="politics_ord_receipt_title_prop" text="建议回执" />
+    <string id="politics_ord_receipt_title" text="命令回执" />
+    <string id="politics_ord_k_raid" text="机动攻击" />
+    <string id="politics_ord_k_defend" text="领土防御" />
+    <string id="politics_ord_k_attack" text="主动出击" />
+    <string id="politics_align_eco_p1" text="出价：角逐中可被收买（金钱能左右）" />
+    <string id="politics_align_eco_0" text="中庸：角逐中不偏不倚" />
+    <string id="politics_align_eco_m1" text="功绩：角逐中拒绝收买（只看功绩）" />
+    <string id="politics_align_mil_p1" text="主战：防务支援有惩罚（求援更难获准）" />
+    <string id="politics_align_mil_0" text="中庸：防务支援无修正" />
+    <string id="politics_align_mil_m1" text="守成：防务支援有加成（求援更容易获准）" />
+    <string id="politics_align_pol_p1" text="分权：支持「立族」动议（权力稀释给各家）" />
+    <string id="politics_align_pol_0" text="中庸：立族动议上弃权" />
+    <string id="politics_align_pol_m1" text="集权：反对「立族」动议（权力越集中越好）" />
+    <string id="politics_align_note" text="三轴与他派的距离越大，越易被判敌对、越难亲近。" />
+    <string id="politics_align_cur" text="（当前）" />
+    <string id="politics_align_ok" text="确认" />
+    <string id="politics_align_now" text="当前：{0}" />
     <string id="politics_ctl_shrink_head" text="ctl_shrink_head" />
     <string id="politics_ctl_shrink_none" text="ctl_shrink_none" />
-    <string id="politics_ctl_align_head" text="ctl_align_head" />
+    <string id="politics_ctl_align_head" text="选中一行，再选挡位（−1／0／+1），每挡都写明反应" />
     <string id="politics_ctl_align_none" text="ctl_align_none" />
     <string id="politics_ctl_align_row" text="ctl_align_row" />
     <string id="politics_align_pol" text="align_pol" />
@@ -173,7 +203,7 @@
     <string id="politics_ord_tgt_defend_detail" text="ord" />
     <string id="politics_sta_title" text="sta" />
     <string id="politics_sta_head" text="sta" />
-    <string id="politics_sta_ok" text="sta" />
+    <string id="politics_sta_ok" text="返回派系页" />
     <string id="politics_sta_read_hint" text="sta" />
     <string id="politics_sta_members" text="sta" />
     <string id="politics_sta_member_row" text="sta" />
@@ -186,7 +216,7 @@
     <string id="politics_sta_advice" text="sta" />
     <string id="politics_sta_advice_hint" text="sta" />
     <string id="politics_sta_advice_detail" text="sta" />
-    <string id="politics_sta_advice_none" text="sta" />
+    <string id="politics_sta_advice_none" text="仅领袖可裁决" />
     <string id="politics_sta_advice_none_hint" text="sta" />
     <string id="politics_sta_advice_none_detail" text="sta" />
     <string id="pact_kind_military_hint" text="协防优先、军团影响力 ×0.5" />

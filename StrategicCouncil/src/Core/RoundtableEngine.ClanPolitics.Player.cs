@@ -497,8 +497,9 @@ namespace CalradiaRoundtable.Core
         /// 只对"**非主队、未在编军团、行为空闲**"的家族部队下令（口径同既有军令 `:654/661`）；
         /// 影响力按既有惯例扣（`ChangeClanInfluenceAction` ＋ `-Math.Min(cost, 现有)` ＋ try/catch）。
         /// </summary>
-        public static bool IssueFactionOrder(Kingdom kingdom, KingdomState state, ClanFaction faction, bool attack, Settlement target, bool raid = false)
+        public static bool IssueFactionOrder(Kingdom kingdom, KingdomState state, ClanFaction faction, bool attack, Settlement target, bool raid, out int moved)
         {
+            moved = 0;
             if (kingdom == null || state == null || faction == null || target == null) return false;
             int ordered = 0;
             foreach (var id in faction.MemberClanIds ?? new System.Collections.Generic.List<string>())
@@ -530,8 +531,9 @@ namespace CalradiaRoundtable.Core
                 try { TaleWorlds.CampaignSystem.Actions.ChangeClanInfluenceAction.Apply(me, -Math.Min((float)FactionOrderInfluenceCost, me.Influence)); }
                 catch (System.Exception ex) { RoundtableDiagnostics.LogError($"[派系·命令] 影响力扣除失败：{ex.GetType().Name}"); }
             }
+            moved = ordered;
             RoundtableDiagnostics.LogError(
-                $"[派系·命令] {me?.Name} 下达**{(attack ? "主动出击" : "领土防御")}** → {target.Name}｜调动 {ordered} 支部队｜影响力 -{FactionOrderInfluenceCost}");
+                $"[派系·命令] {me?.Name} 下达**{(raid ? "机动攻击" : attack ? "主动出击" : "领土防御")}** → {target.Name}｜调动 {ordered} 支部队｜影响力 -{FactionOrderInfluenceCost}");
             return true;
         }
 

@@ -136,9 +136,39 @@
     <string id="grace_reason_next_version" text="Not in this version yet" />
     <string id="grace_reason_disabled" text="Grace is disabled (MCM switch)" />
     <string id="grace_reason_ruling" text="Cannot use grace on the ruling clan" />
+    <string id="politics_sta_advice_none_new" text="No pending proposal (members may propose; you decide)" />
+    <string id="politics_sta_attitude_row_s" text="distance {0} | {1} | {2}" />
+    <string id="politics_sta_advice_line" text="[Pending] {0} proposes: {1} -> {2} (day {3})" />
+    <string id="politics_sta_self_leader" text="Leader house: {0}" />
+    <string id="politics_sta_self_row" text="- {0} | discipline {1} (cohesion {2} / adherence {3}) {4}" />
+    <string id="politics_sta_self_head" text="[My faction] stance / discipline / directive:" />
+    <string id="politics_ord_receipt_prop_fail" text="Not submitted: conditions not met" />
+    <string id="politics_ord_receipt_fail" text="Not issued: no clan party available (no influence spent)" />
+    <string id="politics_ord_receipt_prop" text="Proposal submitted: {0} -> {1} | awaiting leader" />
+    <string id="politics_ord_receipt_row" text="Issued: {0} -> {1} | {2} parties moved | influence -{3}" />
+    <string id="politics_ord_receipt_back" text="Back to faction page" />
+    <string id="politics_ord_receipt_head" text="Order executed - verify here (details in the log faction-order lines)" />
+    <string id="politics_ord_receipt_title_prop" text="Proposal receipt" />
+    <string id="politics_ord_receipt_title" text="Order receipt" />
+    <string id="politics_ord_k_raid" text="Raid" />
+    <string id="politics_ord_k_defend" text="Defensive" />
+    <string id="politics_ord_k_attack" text="Offensive" />
+    <string id="politics_align_eco_p1" text="Bid-based: gold can sway contests" />
+    <string id="politics_align_eco_0" text="Moderate: even-handed in contests" />
+    <string id="politics_align_eco_m1" text="Merit-based: refuses bribery in contests" />
+    <string id="politics_align_mil_p1" text="Warlike: defence-relief requests are penalised" />
+    <string id="politics_align_mil_0" text="Moderate: no modifier on relief" />
+    <string id="politics_align_mil_m1" text="Defensive: defence-relief requests are favoured" />
+    <string id="politics_align_pol_p1" text="Splitist: supports house-founding motions" />
+    <string id="politics_align_pol_0" text="Moderate: abstains on house-founding" />
+    <string id="politics_align_pol_m1" text="Centralist: opposes house-founding motions" />
+    <string id="politics_align_note" text="The larger the distance to another faction on the three axes, the more likely it is judged hostile." />
+    <string id="politics_align_cur" text=" (current)" />
+    <string id="politics_align_ok" text="Confirm" />
+    <string id="politics_align_now" text="Now: {0}" />
     <string id="politics_ctl_shrink_head" text="ctl_shrink_head" />
     <string id="politics_ctl_shrink_none" text="ctl_shrink_none" />
-    <string id="politics_ctl_align_head" text="ctl_align_head" />
+    <string id="politics_ctl_align_head" text="Pick a row, then a notch (-1/0/+1) - each notch states its effect" />
     <string id="politics_ctl_align_none" text="ctl_align_none" />
     <string id="politics_ctl_align_row" text="ctl_align_row" />
     <string id="politics_align_pol" text="align_pol" />
@@ -179,7 +209,7 @@
     <string id="politics_ord_tgt_defend_detail" text="ord" />
     <string id="politics_sta_title" text="sta" />
     <string id="politics_sta_head" text="sta" />
-    <string id="politics_sta_ok" text="sta" />
+    <string id="politics_sta_ok" text="Back to faction page" />
     <string id="politics_sta_read_hint" text="sta" />
     <string id="politics_sta_members" text="sta" />
     <string id="politics_sta_member_row" text="sta" />
@@ -192,7 +222,7 @@
     <string id="politics_sta_advice" text="sta" />
     <string id="politics_sta_advice_hint" text="sta" />
     <string id="politics_sta_advice_detail" text="sta" />
-    <string id="politics_sta_advice_none" text="sta" />
+    <string id="politics_sta_advice_none" text="Leader only" />
     <string id="politics_sta_advice_none_hint" text="sta" />
     <string id="politics_sta_advice_none_detail" text="sta" />
     <string id="politics_block_next_version" text="" />
