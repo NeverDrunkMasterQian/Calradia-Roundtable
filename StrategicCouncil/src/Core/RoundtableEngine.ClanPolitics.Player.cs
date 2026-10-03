@@ -488,6 +488,67 @@ namespace CalradiaRoundtable.Core
             }
             return true;
         }
+        /// <summary>派系命令的影响力代价（2026-10-03 拍板值，登记可改）。</summary>
+        public const int FactionOrderInfluenceCost = 50;
+
+        /// <summary>
+        /// **派系命令 · 下达**（2026-10-03 派系指挥案）：领袖（或君主）对派系发出的军令。
+        /// 复用**已验证**链：`SetMoveBesiegeSettlement` / `SetMoveDefendSettlement`（先例 `ClanPolitics.Player.cs:682/688`）；
+        /// 只对"**非主队、未在编军团、行为空闲**"的家族部队下令（口径同既有军令 `:654/661`）；
+        /// 影响力按既有惯例扣（`ChangeClanInfluenceAction` ＋ `-Math.Min(cost, 现有)` ＋ try/catch）。
+        /// </summary>
+        public static bool IssueFactionOrder(Kingdom kingdom, KingdomState state, ClanFaction faction, bool attack, Settlement target)
+        {
+            if (kingdom == null || state == null || faction == null || target == null) return false;
+            int ordered = 0;
+            foreach (var id in faction.MemberClanIds ?? new System.Collections.Generic.List<string>())
+            {
+                var c = Clan.All.FirstOrDefault(x => x != null && x.StringId == id);
+                var party = c?.Leader?.PartyBelongedTo;
+                if (party == null || party == MobileParty.MainParty || party.Army != null) continue;
+                if (party.DefaultBehavior != AiBehavior.None && party.DefaultBehavior != AiBehavior.Hold) continue;
+                try
+                {
+                    if (attack) party.SetMoveBesiegeSettlement(target, MobileParty.NavigationType.Default);
+                    else party.SetMoveDefendSettlement(target, false, MobileParty.NavigationType.Default);
+                    ordered++;
+                }
+                catch (System.Exception ex)
+                {
+                    RoundtableDiagnostics.LogError($"[派系·命令] {c?.Name} 下令失败：{ex.GetType().Name}: {ex.Message}");
+                }
+            }
+            if (ordered <= 0)
+            {
+                RoundtableDiagnostics.Log($"[派系·命令] 无可下令的家族部队（目标 {target.Name}）⇒ 本次不消耗影响力");
+                return false;
+            }
+            var me = Clan.PlayerClan;
+            if (me != null && me.Influence > 0f)
+            {
+                try { TaleWorlds.CampaignSystem.Actions.ChangeClanInfluenceAction.Apply(me, -Math.Min((float)FactionOrderInfluenceCost, me.Influence)); }
+                catch (System.Exception ex) { RoundtableDiagnostics.LogError($"[派系·命令] 影响力扣除失败：{ex.GetType().Name}"); }
+            }
+            RoundtableDiagnostics.LogError(
+                $"[派系·命令] {me?.Name} 下达**{(attack ? "主动出击" : "领土防御")}** → {target.Name}｜调动 {ordered} 支部队｜影响力 -{FactionOrderInfluenceCost}");
+            return true;
+        }
+
+        /// <summary>
+        /// **派系命令 · 建议**（成员）：复用同一套选择链，但**只写待裁决位（含目标）**，不执行。
+        /// </summary>
+        public static bool ProposeFactionOrder(Kingdom kingdom, KingdomState state, ClanFaction faction, bool attack, Settlement target)
+        {
+            if (faction == null || target == null) return false;
+            if (PlayerAdviceActionBlockReason(kingdom, state) != null) return false;
+            faction.PendingAdviceFromClanId = Clan.PlayerClan?.StringId;
+            faction.PendingAdviceKind = attack ? 1 : 2;                 // 自有编码：1＝主动出击／2＝领土防御
+            faction.PendingAdviceTargetId = target.StringId;
+            faction.PendingAdviceDay = CurrentDay;
+            RoundtableDiagnostics.LogError(
+                $"[派系·命令·建议] {Clan.PlayerClan?.Name} 建议**{(attack ? "主动出击" : "领土防御")}** → {target.Name}｜待领袖裁决");
+            return true;
+        }
 
         /// <summary>君主向某派系下达训示；返回是否被接受（首领婉拒时为 false）。</summary>
         public static bool PlayerIssueDirective(Kingdom kingdom, KingdomState state,

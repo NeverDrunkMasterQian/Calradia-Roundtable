@@ -49,6 +49,9 @@ namespace CalradiaRoundtable.Models
         /// <summary>提出日（供过期清理/留痕）。</summary>
         [SaveableProperty(14)] public int PendingAdviceDay { get; set; }
 
+        /// <summary>待裁决建议的**目标定居点 Id**（派系命令类建议用；空＝该建议无目标）。</summary>
+        [SaveableProperty(15)] public string PendingAdviceTargetId { get; set; }
+
         /// <summary>
         /// **凝聚力 0~100**（纪律分级的唯一输入）：成员"投票与派系立场一致率"的平滑值。
         /// ≥70 该派可**强制纪律**、40~69 **半强制**、&lt;40 **自由**（见设计 §八）。
