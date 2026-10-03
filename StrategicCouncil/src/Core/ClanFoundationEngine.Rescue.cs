@@ -133,7 +133,7 @@ namespace CalradiaRoundtable.Core
             }
 
             var taken = TakenHealthyLeaders();
-            int dupFixed = 0, filled = 0, stuck = 0;
+            int dupFixed = 0, filled = 0, stuck = 0, failed = 0;
 
             // ── ① 唯一化：一人最多领一家 ──
             foreach (var kv in leadBy)
@@ -167,17 +167,31 @@ namespace CalradiaRoundtable.Core
                     }
                 }
 
-                ChangeClanLeaderAction.ApplyWithSelectedNewLeader(c, pick);
-                taken.Add(pick);
-                filled++;
-                RoundtableDiagnostics.LogError(
-                    $"[族·唯一化] 「{c.Name}」族长异常（{DescribeBadLeader(l)}）⇒ 改立 **{pick.Name}**"
-                    + $"（本族{(pick.IsChild ? "未成年" : "成年")}｜等级 {pick.Level}｜成员 {c.Heroes?.Count ?? 0}）");
+                try
+                {
+                    ChangeClanLeaderAction.ApplyWithSelectedNewLeader(c, pick);
+                    taken.Add(pick);
+                    filled++;
+                    RoundtableDiagnostics.LogError(
+                        $"[族·唯一化] 「{c.Name}」族长异常（{DescribeBadLeader(l)}）⇒ 改立 **{pick.Name}**"
+                        + $"（本族{(pick.IsChild ? "未成年" : "成年")}｜等级 {pick.Level}｜成员 {c.Heroes?.Count ?? 0}）");
+                }
+                catch (Exception ex)
+                {
+                    // ★ **一家失败不许拖垮整趟**（**2026-10-04 读日志揪出**）：原版改立内部会抛 NRE ——
+                    //   实证：`[族·自愈] 异常（已吞）：NullReferenceException` 与"本日不动"**一一配对**（每小时数量完全相同），
+                    //   且 `[族·唯一化] 本日小结` 在该窗口**一次都没出现** ⇒ **整趟被异常打断**，排在后面的家族整天没被处理 ✗。
+                    //   这里**按家兜住**：记名留痕（谁、选了谁、原族长什么状态）＋ 继续下一家；下一轮日志即可直接点名。
+                    failed++;
+                    RoundtableDiagnostics.LogError(
+                        $"[族·唯一化] 「{c.Name}」改立 **{pick.Name}** 失败（已吞）：{ex.GetType().Name}: {ex.Message}"
+                        + $"｜成员 {c.Heroes?.Count ?? 0}｜原族长 {DescribeBadLeader(l)}｜已跳过本家，继续下一家");
+                }
             }
 
             if (dupFixed > 0 || filled > 0 || stuck > 0)
                 RoundtableDiagnostics.LogError(
-                    $"[族·唯一化] 本日小结：**双族长**拆 {dupFixed} 处｜改立族长 {filled} 家｜无活人可立 {stuck} 家"
+                    $"[族·唯一化] 本日小结：**双族长**拆 {dupFixed} 处｜改立族长 {filled} 家｜无活人可立 {stuck} 家｜改立失败 {failed} 家"
                     + "（口径：**一个英雄只能是一家的族长**；已故者哪家都不留，**绝不复活**）");
         }
 
