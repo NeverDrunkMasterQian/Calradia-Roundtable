@@ -361,7 +361,10 @@ namespace CalradiaRoundtable.Core
             Hero bride = (a != null && a.IsFemale) ? a : b;
             if (groom == null || bride == null) return false;
 
-            NotePlanned(a, b);   // 2026-10-03：登记"本府作媒" ⇒ 成婚钩子可区分"作媒成婚 / 被抢先"
+            // ★ **先记住新郎婚前的家族**（＝接收方；原生会把外人并进统治家族，故必须用婚前的值校正）
+            var groomClanBefore = groom.Clan;
+
+            NotePlanned(a, b);   // 登记"本府作媒" ⇒ 成婚钩子可区分"作媒成婚 / 被抢先"
             try { MarriageAction.Apply(groom, bride, true); }
             catch (System.Exception ex)
             {
@@ -371,7 +374,7 @@ namespace CalradiaRoundtable.Core
             // **事后复核（2026-10-03 · 用户实测"没成功"逼出来的）**：原生 `Apply` 在 `IsCoupleSuitableForMarriage` 为假时
             // **只 Debug.Print 一句就 return（不抛异常）** ⇒ 我的钩子会**假报"完婚"**、调用方照样记关系与君恩 ✗。
             // 从今往后，**成功判据只有一个：配偶是否真的互指**（`Spouse`）。复核不过 ⇒ 不搬家族、不记账、由调用方如实返回失败。
-            bool suitable = false;
+            bool suitable = false;   // ⚠️ 在 `Apply` **之前**取值：婚后他们会成为配偶，`CanMarry` 立刻转假（旧代码在婚后查 ⇒ 每次都显示 False，误导排查）
             try { suitable = Campaign.Current?.Models?.MarriageModel?.IsCoupleSuitableForMarriage(groom, bride) ?? false; }
             catch { }
             bool married = bride.Spouse == groom && groom.Spouse == bride;
@@ -379,31 +382,42 @@ namespace CalradiaRoundtable.Core
                 $"[赐婚·复核] 原生判定={suitable}｜配偶互指={married}｜{bride.Name}（{bride.Clan?.Name}） × {groom.Name}（{groom.Clan?.Name}）"
                 + (married ? "" : "（详情再查原生 IsCoupleSuitableForMarriage 的 5 项：Clan 是否可婚配／血缘／他族求爱／CanMarry）"));
             if (!married) return false;
-            // ⚠️ **换家族要我们自己补搬**（**2026-10-03 用户实测**："嫁女成功，但出嫁的皇室女还留在本家族，没有加入对方家族"）。
-            // 事实（反编译原生 `TaleWorlds.CampaignSystem.dll` 得到）：`MarriageAction.Apply` 内部确实会调
-            // `MarriageModel.GetClanAfterMarriage` ＋ `MarriageAction.HandleClanChangeAfterMarriageForHero`，但对
-            // **统治家族（皇室）出身的成员会保留在原家族** ⇒ 与案一"**皇室女加入对方家**"的口径不符（日志证据见 CHANGELOG）。
-            // 这里补一次**显式迁移**：入口与原生同款 —— `Hero.Clan` 的 setter 是 **public**，`HandleClanChangeAfterMarriageForHero` 内部用的就是它。
-            if (bride.Clan != null && groom.Clan != null && bride.Clan != groom.Clan)
+            // ⚠️ **换家族：以"新郎婚前的家族"为接收方，婚后校正两人**（**2026-10-03 两轮实测逼出的最终口径**）——
+            // 事实（反编译原生 + 实测日志双重证据）：原生 `MarriageAction.Apply` 的换家族规则是
+            // **"统治家族不丢人、外人并入"** ⇒ 皇室嫁女时它把**新郎**拉进皇室（与案一"**皇室女加入对方家**"正好相反），
+            // 且此时 `bride.Clan == groom.Clan` ⇒ 我早先"只要两家不同才动"的判断**条件不成立、整段跳过** ✗。
+            // 从此以 `groomClanBefore`（婚前的新郎家＝第二步选的那家）为**唯一接收方**：新娘迁进去、新郎放回去。
+            if (groomClanBefore != null)
             {
-                if (bride.Clan.Leader == bride)
-                {
-                    RoundtableDiagnostics.LogError($"[赐婚] {bride.Name} 是 {bride.Clan.Name} 的族长 ⇒ 不能迁出（原生限制，婚事仍成立）");
-                }
-                else
+                if (bride.Clan != groomClanBefore && bride.Clan?.Leader != bride)
                 {
                     var from = bride.Clan;
                     try
                     {
-                        bride.Clan = groom.Clan;
-                        RoundtableDiagnostics.LogError($"[赐婚] 迁家族：{bride.Name} {from.Name} ⇒ {groom.Clan.Name}（原生对统治家族不搬，本府补齐）");
+                        bride.Clan = groomClanBefore;
+                        RoundtableDiagnostics.LogError($"[赐婚] 迁家族：{bride.Name} {from?.Name} ⇒ {groomClanBefore.Name}");
                     }
                     catch (System.Exception ex)
                     {
                         RoundtableDiagnostics.LogError($"[赐婚] 迁家族失败：{bride.Name}：{ex.GetType().Name}: {ex.Message}");
                     }
                 }
+
+                if (groom.Clan != groomClanBefore && groom.Clan?.Leader != groom)
+                {
+                    var from2 = groom.Clan;
+                    try
+                    {
+                        groom.Clan = groomClanBefore;
+                        RoundtableDiagnostics.LogError($"[赐婚] 回迁新郎：{groom.Name} {from2?.Name} ⇒ {groomClanBefore.Name}（原生把它并入了皇室，本府放回）");
+                    }
+                    catch (System.Exception ex)
+                    {
+                        RoundtableDiagnostics.LogError($"[赐婚] 回迁新郎失败：{groom.Name}：{ex.GetType().Name}: {ex.Message}");
+                    }
+                }
             }
+
             return true;
         }
 
