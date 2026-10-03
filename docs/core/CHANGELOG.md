@@ -3254,3 +3254,16 @@ eturn true ＋ 说明注释。
 - 验证：编译 0/0；门禁 **7/7 PASS**（dead-key=0）；已部署 **741,376 B**；标记验真：`改走钱轨重新裁决`／`MotionFailRetryLimit`／`原生不认可此对`／`StuckReportDay` 全 True。
 
 ---
+
+## [Unreleased] - 2026-10-03（七十八）（文档回填：**崩溃排查记录** ＋ **蓝图第三部·介绍片脚本**）
+
+- **崩溃排查（原版 DLC 问题，非本 MOD）**：用户提供 `Modules/ExceptionSentry/Log/Crash_Report_20261003_230448.html`（`NullReferenceException`，23:04:48）。
+  · **栈**（全是 `[CORE]`）：`PatrolPartyComponent.CreatePatrolParty` ← `NavalPatrolPartiesCampaignBehavior.SpawnPatrolParty(Settlement)` ← `DailyTickSettlement` ← `PeriodicDailyTick`；
+  · **本地反编译实证**（反射读 IL）：`SpawnPatrolParty` 的模板来自 `SettlementPatrolModel.GetPartyTemplateForPatrolParty(settlement)`，而 `CreatePatrolParty` 第一件事就是读 **`模板.ShipHulls.Count`** ⇒ **模板为空即 NRE**（原版缺判空）；
+  · **与我们的边界**：栈里**无** `CalradiaRoundtable.*` 帧；崩前 13 秒（23:04:35→23:04:48）本 MOD **一条日志都没有** ⇒ 排除在场；
+  · 报告旁证：`Attribution Confidence: 低`、`疑似问题 Mod：TaleWorlds.CampaignSystem（游戏核心）`、反编译段因缺 `ICSharpCode.Decompiler` 加载失败；
+  · 附带可疑数字：报告记 `活动部队=1775`（异常多）⇒ 疑似同类巡逻队反复生成不回收（**未完全坐实**）。
+- **蓝图更新**：`docs/core/蓝图.md` 增 **第三部 · 介绍片脚本（核心说明文本）**（分镜式、可直接朗读，含"桌上摆制度／桌下做人情／幕后技术底座／现状与边界"五节与演示路径）；§三 模块总览补 **2026-10-03 落地四项**；头部加更新说明。
+- 说明：本轮回填覆盖本日全部交付（派系指挥三批、吸收、纪律、现状整句、日志三修、崩溃排查）。
+
+---
