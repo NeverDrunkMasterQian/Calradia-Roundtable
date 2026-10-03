@@ -3172,3 +3172,26 @@ eturn true ＋ 说明注释。
 - 验证：编译 0/0；门禁 **7/7 PASS**（dead-key=0）；部署 **DLL 731,136 B ＋ `M2Text.xml` ＋ `M2Roundtable.xml`（画刷）**，三件逐位一致 ✓。
 
 ---
+
+## [Unreleased] - 2026-10-03（七十四）（**现状正文改整句 ＋ 扩大派系=吸收新家族专用页** · 用户五改）
+
+- **① 派系现状正文改成"一句话说清"**（用户："为什么要分出来一段一段的，用一句话进行描述不行？本派系目前政治立场为集权……
+  最后说明领袖家族是哪个，家族领袖是谁"）：
+  · 新增整句键 `politics_sta_line_stance`（政治「集权」、军事「主战」、经济「功绩」；纪律「各凭本心」（凝聚力 x／从属 y））、
+    `politics_sta_line_leader`（**领袖家族是「X」，家族领袖是「Y」**）、`politics_sta_line_directive`（**有训示才占行**）、`politics_sta_no_others`（本国暂无其他派系）；
+  · 挡位名**复用定位调整页的 `AxisName`**（同一份口径，不再另写）；
+  · **成员行：领袖家族不写"与我关系"**（自己跟自己无意义）—— 新增 `politics_sta_member_row_leader`（"影响力 {0}（领袖）"），
+    `politics_sta_member_row` 改为两参（"影响力 {0}｜与我关系 {1}"）；
+  · 旧键清 4 个（`politics_sta_self_head`／`_self_row`／`_self_leader`／`politics_row_faction_directive`）。
+- **② "扩大派系"改走吸收专用页**（用户："为什么我扩大派系的界面点进去以后复用的是结成派系的页面？这里不是应该是一个吸收新家族加入派系的页面吗？"）：
+  · 根因：旧路径把"扩大"接到 **`PlayerForgeFaction` 的"与谁结派"页**，而那一页的闸门把"**我已入派**"整体判为禁行
+    （"你已在某个派系之中，先退出再说"）⇒ 点"扩大"只会看到**一屏全灰**（用户截图即此）；且它的语义（结新派／我入伙）与"把无派家族拉进我派"**正相反**；
+  · **引擎新增**：`AbsorbBlockReason`（我是本派领袖/君主；目标**不在任何派系**；在本王国、有家主、非统治家族；关系 ≥ `PlayerFactionRelation`；派未满 `MaxFactionSize`）
+    ＋ `AbsorbIntoFaction`（成员 +1、领袖仍按影响力最高者 `RefreshFactionLeader`、关系 +`FactionAbsorbRelationGain`(10)、双向留痕 + 左下角通知）；
+  · **UI 新增 `PickAbsorbTarget`**：只列**无派**贵族家族（已在派中的不列 —— 那是"结派/入伙"的事），逐家给"可吸收／不可吸收（具名理由）"，**选定即吸收**，结果走左下角通知；
+  · 新增键 12 个（`politics_absorb_*`／`politics_block_absorb_*`／`notify_faction_absorb` 等）。
+- **踩坑两则**：① 英文文案里误用 `"` ⇒ 同时破坏 C# 字面量与 XML 属性（改用 `'`）；
+  ② EN XML 里有一处**历史裸 `&`**（`crt_set_royal_favor`，该文件此前从未做过 XML 解析校验）⇒ 一并转义 `&amp;` 并**加了 XML 解析校验**（两端都过）。
+- 验证：编译 0/0；门禁 **7/7 PASS**（dead-key=0）；已部署 **736,256 B**（标记：`AbsorbIntoFaction`／`PickAbsorbTarget`／`politics_sta_line_stance`／`politics_absorb_title` 全 True）。
+
+---

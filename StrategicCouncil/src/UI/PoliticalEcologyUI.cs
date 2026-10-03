@@ -367,7 +367,7 @@ namespace CalradiaRoundtable.UI
             };
             ShowPicker(Localizer.Get("politics_ctl_title"), Localizer.Get("politics_ctl_head"), items, Localizer.Get("politics_ctl_ok"), id =>
             {
-                if (id == "ctl:grow") { PickFactionTarget(kingdom); return true; }
+                if (id == "ctl:grow") { PickAbsorbTarget(kingdom); return true; }   // **吸收页**（不是"与谁结派"：那页在"我已入派"时全灰 ✗）
                 if (id == "ctl:shrink") { PickShrinkTarget(kingdom); return true; }
                 if (id == "ctl:align") { PickAlignTags(kingdom); return true; }
                 return false;
@@ -561,62 +561,85 @@ namespace CalradiaRoundtable.UI
                 });
         }
 
-        /// <summary>派系现状的**逐行文本**（本派系 · 成员 · 他派态度）——现状菜单与满铺全表共用同一份口径。</summary>
+        /// <summary>
+        /// 派系现状的**逐行文本**（**整句陈述**：立场/纪律/训示 → 领袖家族与家主 → 成员 → 他派态度）。
+        ///
+        /// **2026-10-03 夜 二改（用户）**："为什么要分出来一段一段的，用一句话进行描述不行？本派系目前政治立场为集权……
+        /// 最后说明领袖家族是哪个，家族领袖是谁" ⇒ 原先的标题式短行（`【本派系】立场 · 纪律 · 训示：` 等）全部改成**整句**；
+        /// 成员里**领袖家族不写"与我关系"**（自己跟自己无意义，只写影响力＋（领袖））。
+        /// </summary>
         private static List<string> FactionStatusLines(Kingdom kingdom)
         {
             var state = RoundtableEngine.GetOrCreateState(kingdom);
             var me = Clan.PlayerClan;
             var mine = RoundtableEngine.FactionOf(state, me);
             var lines = new List<string>();
+            if (mine == null) return lines;
 
-            if (mine != null)
+            var selfLead = Clan.All.FirstOrDefault(x => x != null && x.StringId == mine.LeaderClanId);
+
+            // ① 一句话说清本派系：三个立场轴（复用定位调整页的挡位名）＋ 纪律 ＋ 凝聚力/从属度
+            lines.Add(string.Format(Localizer.Get("politics_sta_line_stance"),
+                AxisName(0, mine.StancePol), AxisName(1, mine.StanceMil), AxisName(2, mine.StanceEco),
+                RoundtableEngine.DisciplineName(mine.Cohesion), mine.Cohesion, mine.Adherence));
+
+            // ② 有训示才说（没有就不占行）
+            var activeDirective = RoundtableEngine.ActiveDirective(mine);
+            if (activeDirective != FactionDirective.None)
+                lines.Add(string.Format(Localizer.Get("politics_sta_line_directive"),
+                    RoundtableEngine.DirectiveName(activeDirective), RoundtableEngine.DirectiveRemainingDays(mine)));
+
+            // ③ 领袖家族与**家族领袖**（用户点名要这一句）
+            lines.Add(string.Format(Localizer.Get("politics_sta_line_leader"),
+                selfLead?.Name?.ToString() ?? "", selfLead?.Leader?.Name?.ToString() ?? ""));
+
+            // ④ 待裁决建议（有才说）
+            if (!string.IsNullOrEmpty(mine.PendingAdviceFromClanId))
             {
-                var selfLead = Clan.All.FirstOrDefault(x => x != null && x.StringId == mine.LeaderClanId);
-                var activeDirective = RoundtableEngine.ActiveDirective(mine);
-                lines.Add(Localizer.Get("politics_sta_self_head"));
-                lines.Add(string.Format(Localizer.Get("politics_sta_self_row"),
-                    RoundtableEngine.FactionStanceLabel(mine),
-                    RoundtableEngine.DisciplineName(mine.Cohesion), mine.Cohesion, mine.Adherence,
-                    activeDirective == FactionDirective.None ? ""
-                        : string.Format(Localizer.Get("politics_row_faction_directive"),
-                            RoundtableEngine.DirectiveName(activeDirective), RoundtableEngine.DirectiveRemainingDays(mine))));
-                lines.Add(string.Format(Localizer.Get("politics_sta_self_leader"), selfLead?.Name?.ToString() ?? ""));
-                if (!string.IsNullOrEmpty(mine.PendingAdviceFromClanId))
-                {
-                    var fromAdv = Clan.All.FirstOrDefault(x => x != null && x.StringId == mine.PendingAdviceFromClanId);
-                    var tgtAdv = Settlement.All.FirstOrDefault(x => x != null && x.StringId == mine.PendingAdviceTargetId);
-                    lines.Add(string.Format(Localizer.Get("politics_sta_advice_line"),
-                        fromAdv?.Name?.ToString() ?? "", Localizer.Get(FactionOrderKindKey(mine.PendingAdviceKind)),
-                        tgtAdv?.Name?.ToString() ?? "", mine.PendingAdviceDay));
-                }
-                lines.Add("");
+                var fromAdv = Clan.All.FirstOrDefault(x => x != null && x.StringId == mine.PendingAdviceFromClanId);
+                var tgtAdv = Settlement.All.FirstOrDefault(x => x != null && x.StringId == mine.PendingAdviceTargetId);
+                lines.Add(string.Format(Localizer.Get("politics_sta_advice_line"),
+                    fromAdv?.Name?.ToString() ?? "", Localizer.Get(FactionOrderKindKey(mine.PendingAdviceKind)),
+                    tgtAdv?.Name?.ToString() ?? "", mine.PendingAdviceDay));
             }
 
+            lines.Add("");
             lines.Add(Localizer.Get("politics_sta_members"));
-            if (mine != null && mine.MemberClanIds != null)
+            if (mine.MemberClanIds != null)
             {
                 foreach (var id in mine.MemberClanIds)
                 {
                     var c = Clan.All.FirstOrDefault(x => x != null && x.StringId == id);
                     if (c == null) continue;
-                    lines.Add(c.Name + " · " + string.Format(Localizer.Get("politics_sta_member_row"), c.Influence,
-                        mine.LeaderClanId == id ? Localizer.Get("politics_sta_leader") : "",
-                        me != null ? c.GetRelationWithClan(me) : 0));
+                    bool isLeader = mine.LeaderClanId == id;
+                    lines.Add("· " + c.Name + " · " + (isLeader
+                        ? string.Format(Localizer.Get("politics_sta_member_row_leader"), c.Influence)
+                        : string.Format(Localizer.Get("politics_sta_member_row"), c.Influence,
+                            me != null ? c.GetRelationWithClan(me) : 0)));
                 }
             }
+
             lines.Add("");
-            lines.Add(Localizer.Get("politics_sta_attitudes"));
-            foreach (var f in state.Factions)
+            var others = (state.Factions ?? new List<ClanFaction>())
+                .Where(f => f != null && f != mine).ToList();
+            if (others.Count == 0)
             {
-                if (f == null || f == mine) continue;
-                var lead = Clan.All.FirstOrDefault(x => x != null && x.StringId == f.LeaderClanId);
-                if (lead == null) continue;
-                lines.Add(lead.Name + " · " + string.Format(Localizer.Get("politics_sta_attitude_row_s"),
-                    FactionRelations.Distance(mine, f),
-                    FactionRelations.AreHostile(mine, f) ? Localizer.Get("politics_sta_hostile")
-                    : FactionRelations.AreClose(mine, f) ? Localizer.Get("politics_sta_close")
-                    : Localizer.Get("politics_sta_neutral"),
-                    RoundtableEngine.FactionStanceLabel(f)));
+                lines.Add(Localizer.Get("politics_sta_no_others"));
+            }
+            else
+            {
+                lines.Add(Localizer.Get("politics_sta_attitudes"));
+                foreach (var f in others)
+                {
+                    var lead = Clan.All.FirstOrDefault(x => x != null && x.StringId == f.LeaderClanId);
+                    if (lead == null) continue;
+                    lines.Add("· " + lead.Name + " · " + string.Format(Localizer.Get("politics_sta_attitude_row_s"),
+                        FactionRelations.Distance(mine, f),
+                        FactionRelations.AreHostile(mine, f) ? Localizer.Get("politics_sta_hostile")
+                        : FactionRelations.AreClose(mine, f) ? Localizer.Get("politics_sta_close")
+                        : Localizer.Get("politics_sta_neutral"),
+                        RoundtableEngine.FactionStanceLabel(f)));
+                }
             }
             return lines;
         }
@@ -864,6 +887,53 @@ namespace CalradiaRoundtable.UI
                 items,
                 Localizer.Get("politics_confirm_faction"),
                 clan => RoundtableEngine.PlayerForgeFaction(kingdom, clan));
+        }
+
+        /// <summary>
+        /// 派系控制 · **① 扩大 ⇒ 吸收新家族**（**2026-10-03 夜 二改 · 用户**："为什么我扩大派系的界面点进去以后复用的是结成派系的页面？
+        /// 这里不是应该是一个吸收新家族加入派系的页面吗？"）。
+        ///
+        /// **为什么不复用"与谁结派"**：那一页的语义是"**双方都在局外** ⇒ 结为新派 / 对方在派中 ⇒ **我入伙**"，
+        /// 而且它把"我已入派"整体判为禁行（"你已在某个派系之中，先退出再说"）—— 吸收恰恰**要在这时**进行，
+        /// 于是旧路径点进"扩大"只会看到一屏全灰 ✗（截图即此）。
+        ///
+        /// 本页只列**未在任何派系**的本国贵族家族（已在派中的不在此列 —— 那是"结派/入伙"的事），逐家给"可吸收 / 不可吸收（具名理由）"；
+        /// 选定即吸收（引擎 `AbsorbIntoFaction`），结果走**左下角通知**（与命令反馈同口径，不另开页面）。
+        /// </summary>
+        private static void PickAbsorbTarget(Kingdom kingdom)
+        {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            var mine = RoundtableEngine.FactionOf(state, Clan.PlayerClan);
+            if (mine == null) { Reset(); return; }
+
+            var items = new List<M2ChoiceItem>();
+            foreach (var c in kingdom.Clans)
+            {
+                if (c == null || c == Clan.PlayerClan) continue;
+                if (RoundtableEngine.HasFaction(state, c)) continue;   // 已在派中 ⇒ 不进本页
+                string block = RoundtableEngine.AbsorbBlockReason(kingdom, state, mine, c);
+                items.Add(new M2ChoiceItem("ab:" + c.StringId,
+                    c.Name.ToString(),
+                    block ?? Localizer.Get("politics_absorb_row_ok"),
+                    block == null, block,
+                    Localizer.Get("politics_absorb_row_detail")));
+            }
+
+            if (items.Count == 0)
+            {
+                RoundtableDiagnostics.LogError("[政治生态] 扩大：本国已无「无派」贵族家族可吸收");
+                RoundtableDiagnostics.Notify(Localizer.Get("politics_absorb_none"));
+                Reset();
+                return;
+            }
+
+            ShowPicker(Localizer.Get("politics_absorb_title"), Localizer.Get("politics_absorb_head"), items,
+                Localizer.Get("politics_absorb_ok"), id =>
+                {
+                    var clan = Clan.All.FirstOrDefault(c => c != null && c.StringId == id.Substring(3));
+                    if (clan != null) RoundtableEngine.AbsorbIntoFaction(kingdom, state, mine, clan);
+                    return false;   // 吸收即收工：本层正常收尾，结果看左下角通知
+                });
         }
 
         /// <summary>二级 · 解除盟约：只列**你自己**名下的盟约——解别人之间的盟无从谈起。</summary>

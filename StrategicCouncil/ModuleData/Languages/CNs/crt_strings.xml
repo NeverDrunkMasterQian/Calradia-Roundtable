@@ -129,6 +129,21 @@
     <string id="grace_reason_next_version" text="本版暂未开放（下一版）" />
     <string id="grace_reason_disabled" text="恩典未启用（MCM 开关）" />
     <string id="grace_reason_ruling" text="不可对统治家族自己施恩" />
+    <string id="politics_sta_member_row_leader" text="影响力 {0}（领袖）" />
+    <string id="politics_sta_no_others" text="本国暂无其他派系。" />
+    <string id="politics_sta_line_directive" text="当前训示：「{0}」，还剩 {1} 天。" />
+    <string id="politics_sta_line_leader" text="领袖家族是「{0}」，家族领袖是「{1}」。" />
+    <string id="politics_sta_line_stance" text="本派系立场：政治「{0}」、军事「{1}」、经济「{2}」；纪律「{3}」（凝聚力 {4}／从属 {5}）。" />
+    <string id="politics_absorb_none" text="[派系] 本国已无「无派」贵族家族可吸收" />
+    <string id="politics_absorb_row_detail" text="吸收后本派系 +1 家；领袖仍按影响力最高者。" />
+    <string id="politics_absorb_row_ok" text="可吸收" />
+    <string id="politics_absorb_ok" text="吸收" />
+    <string id="politics_absorb_head" text="从本国「无派」贵族家族里挑一家拉进本派系（已在派中的家族不在此列）" />
+    <string id="politics_absorb_title" text="派系控制 · 吸收家族" />
+    <string id="notify_faction_absorb" text="[派系] {0} 已加入以 {1} 为首的派系" />
+    <string id="politics_block_absorb_in_faction" text="{0} 已在以 {1} 为首的派系之中" />
+    <string id="politics_block_absorb_not_leader" text="只有本派系领袖（或君主）能主持吸收" />
+    <string id="politics_block_absorb_no_faction" text="你不在任何派系里" />
     <string id="m2text_close" text="关闭" />
     <string id="m2text_foot" text="按「关闭」或 ESC 返回" />
     <string id="politics_ord_notify_prop_fail" text="[派系建议] 未提交：当前不满足条件" />
@@ -142,9 +157,6 @@
     <string id="politics_sta_advice_none_new" text="暂无待裁决建议（成员提建议后由你拍板）" />
     <string id="politics_sta_attitude_row_s" text="距离 {0}｜{1}｜{2}" />
     <string id="politics_sta_advice_line" text="【待裁决】{0} 的建议：{1} → {2}（第 {3} 天）" />
-    <string id="politics_sta_self_leader" text="领袖家族：{0}" />
-    <string id="politics_sta_self_row" text="· {0}｜纪律 {1}（凝聚 {2}／从属 {3}）{4}" />
-    <string id="politics_sta_self_head" text="【本派系】立场 · 纪律 · 训示：" />
     <string id="politics_ord_k_raid" text="机动攻击" />
     <string id="politics_ord_k_defend" text="领土防御" />
     <string id="politics_ord_k_attack" text="主动出击" />
@@ -208,7 +220,7 @@
     <string id="politics_sta_ok" text="确认" />
     <string id="politics_sta_read_hint" text="点进去看全表（本派系 · 成员 · 他派态度）" />
     <string id="politics_sta_members" text="sta" />
-    <string id="politics_sta_member_row" text="影响力 {0}{1}｜与我关系 {2}" />
+    <string id="politics_sta_member_row" text="影响力 {0}｜与我关系 {1}" />
     <string id="politics_sta_leader" text="sta" />
     <string id="politics_sta_attitudes" text="sta" />
     <string id="politics_sta_attitude_row" text="距离 {0}｜{1}" />

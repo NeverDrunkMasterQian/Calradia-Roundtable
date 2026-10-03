@@ -564,6 +564,89 @@ namespace CalradiaRoundtable.Core
         /// <summary>缩小：把某家族踢出本派系（2026-10-03 拍板：关系 −25 ＋ 双向留痕；**不记背盟污点**）。</summary>
         public const int FactionExpelRelationPenalty = 25;
 
+        /// <summary>**吸收**的关系收益（与"踢出"的惩罚对称：拉进来是好事）。</summary>
+        public const int FactionAbsorbRelationGain = 10;
+
+        /// <summary>
+        /// **派系控制 · 扩大 ⇒ 吸收新家族**（2026-10-03 夜 · 用户四改："扩大派系……这里不是应该是一个吸收新家族加入派系的页面吗？"）。
+        ///
+        /// 与"结派"（`PlayerForgeFaction`）的语义差别（**这正是用户指出的**）：
+        ///   · 结派＝**双方都在局外** ⇒ 生新派；或对方在派中 ⇒ **我入伙**；
+        ///   · 吸收＝**我已在本派当家** ⇒ 把一个**无派**家族**拉进我的派**，**领袖不变**（仍按影响力最高者，见 `RefreshFactionLeader`）。
+        /// 故结派页（"与谁结派"）**不能**拿来当吸收页用：它把"我已入派"判为禁行（"先退出再说"），吸收恰恰要在这时进行。
+        ///
+        /// 判据（**复用既有常量与闸门口径**，不新立一套）：我是本派系领袖（或君主）；目标家**不在任何派系**；
+        /// 在本王国、有家主、非统治家族；与**我**关系 ≥ `PlayerFactionRelation`；本派系未满（`MaxFactionSize`）。
+        /// 返回 null ＝可吸收；否则返回**具名禁行理由**（可直接用作行内置灰原因）。
+        /// </summary>
+        public static string AbsorbBlockReason(Kingdom kingdom, KingdomState state, ClanFaction faction, Clan other)
+        {
+            var me = Clan.PlayerClan;
+            if (state == null || faction == null) return Localizer.Get("politics_block_absorb_no_faction");
+            if (me == null || (faction.LeaderClanId != me.StringId && me != kingdom?.RulingClan))
+                return Localizer.Get("politics_block_absorb_not_leader");
+            if (other == null || other == me) return Localizer.Get("politics_block_faction_self");
+            if (other.Leader == null) return Localizer.Get("politics_block_faction_no_leader", other.Name);
+            if (other.Kingdom != kingdom) return Localizer.Get("politics_block_not_in_realm", other.Name);
+            if (other == kingdom.RulingClan) return Localizer.Get("politics_block_faction_ruling", other.Name);
+
+            // ⚠ 已在派中的家族**不属本页**：吸收只管"无派 ⇒ 入我派"，对方有派要走结派/入伙（否则会把人从别派硬拽走）
+            var hisFaction = state.Factions?.FirstOrDefault(f => f?.MemberClanIds != null
+                && f.MemberClanIds.Contains(other.StringId));
+            if (hisFaction != null)
+                return Localizer.Get("politics_block_absorb_in_faction", other.Name, ClanNameOf(hisFaction.LeaderClanId));
+
+            if (faction.MemberClanIds != null && faction.MemberClanIds.Count >= MaxFactionSize)
+                return Localizer.Get("politics_block_faction_full", ClanNameOf(faction.LeaderClanId), MaxFactionSize);
+
+            int rel = me.GetRelationWithClan(other);
+            if (rel < PlayerFactionRelation)
+                return Localizer.Get("politics_block_faction_relation", other.Name, rel, PlayerFactionRelation);
+
+            return null;
+        }
+
+        /// <summary>
+        /// **吸收执行**：判据走 <see cref="AbsorbBlockReason"/>；关系 ＋<see cref="FactionAbsorbRelationGain"/>；
+        /// 双向留痕 ＋ 左下角通知（用户口径：动作反馈走通知，不另开回执页）。
+        /// </summary>
+        public static bool AbsorbIntoFaction(Kingdom kingdom, KingdomState state, ClanFaction faction, Clan other)
+        {
+            string block = AbsorbBlockReason(kingdom, state, faction, other);
+            if (block != null)
+            {
+                RoundtableDiagnostics.LogError($"[派系·扩大] 吸收被拒：{block}");
+                RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_block", block));
+                return false;
+            }
+
+            var me = Clan.PlayerClan;
+            string leaderBefore = ClanNameOf(faction.LeaderClanId);
+            if (faction.MemberClanIds == null) faction.MemberClanIds = new System.Collections.Generic.List<string>();
+            faction.MemberClanIds.Add(other.StringId);
+            RefreshFactionLeader(faction);
+            bool leaderChanged = faction.LeaderClanId != leaderBefore;
+
+            if (me?.Leader != null && other.Leader != null)
+            {
+                try
+                {
+                    TaleWorlds.CampaignSystem.Actions.ChangeRelationAction.ApplyRelationChangeBetweenHeroes(
+                        me.Leader, other.Leader, FactionAbsorbRelationGain);
+                }
+                catch (System.Exception ex)
+                {
+                    RoundtableDiagnostics.LogError($"[派系·扩大] 关系变更失败：{ex.GetType().Name}");
+                }
+            }
+
+            RoundtableDiagnostics.LogError(
+                $"[派系·扩大] {me?.Name} 吸收 {other.Name} 入派｜现在 {faction.MemberClanIds.Count} 家｜关系 +{FactionAbsorbRelationGain}"
+                + (leaderChanged ? $"｜⚠ 领袖改由 {ClanNameOf(faction.LeaderClanId)} 担任（影响力更高）" : ""));
+            RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_absorb", other.Name, ClanNameOf(faction.LeaderClanId)));
+            return true;
+        }
+
         public static bool ExpelFromFaction(Kingdom kingdom, KingdomState state, ClanFaction faction, Clan target)
         {
             var me = Clan.PlayerClan;

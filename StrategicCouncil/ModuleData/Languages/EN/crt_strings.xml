@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <base xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'
       xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/BUTR/Bannerlord.XmlSchemas/master/ModuleLanguage.xsd" >
   <tags>
@@ -136,6 +136,21 @@
     <string id="grace_reason_next_version" text="Not in this version yet" />
     <string id="grace_reason_disabled" text="Grace is disabled (MCM switch)" />
     <string id="grace_reason_ruling" text="Cannot use grace on the ruling clan" />
+    <string id="politics_sta_member_row_leader" text="influence {0} (leader)" />
+    <string id="politics_sta_no_others" text="No other faction in this realm." />
+    <string id="politics_sta_line_directive" text="Current directive: '{0}', {1} day(s) left." />
+    <string id="politics_sta_line_leader" text="Leader house is '{0}', its clan leader is '{1}'." />
+    <string id="politics_sta_line_stance" text="Stance: politics '{0}', military '{1}', economy '{2}'; discipline '{3}' (cohesion {4} / adherence {5})." />
+    <string id="politics_absorb_none" text="[Faction] no unaffiliated noble house left to absorb" />
+    <string id="politics_absorb_row_detail" text="Absorbing adds one house; the leader is still the most influential clan." />
+    <string id="politics_absorb_row_ok" text="Can absorb" />
+    <string id="politics_absorb_ok" text="Absorb" />
+    <string id="politics_absorb_head" text="Pick an unaffiliated noble house of this realm to bring into your faction (houses already in a faction are not listed)" />
+    <string id="politics_absorb_title" text="Faction control - absorb a house" />
+    <string id="notify_faction_absorb" text="[Faction] {0} joined the faction led by {1}" />
+    <string id="politics_block_absorb_in_faction" text="{0} is already in the faction led by {1}" />
+    <string id="politics_block_absorb_not_leader" text="Only the faction leader (or the monarch) can absorb" />
+    <string id="politics_block_absorb_no_faction" text="You are in no faction" />
     <string id="m2text_close" text="Close" />
     <string id="m2text_foot" text="Press Close or ESC to return" />
     <string id="politics_ord_notify_prop_fail" text="[Faction proposal] not submitted: conditions not met" />
@@ -149,9 +164,6 @@
     <string id="politics_sta_advice_none_new" text="No pending proposal (members may propose; you decide)" />
     <string id="politics_sta_attitude_row_s" text="distance {0} | {1} | {2}" />
     <string id="politics_sta_advice_line" text="[Pending] {0} proposes: {1} -> {2} (day {3})" />
-    <string id="politics_sta_self_leader" text="Leader house: {0}" />
-    <string id="politics_sta_self_row" text="- {0} | discipline {1} (cohesion {2} / adherence {3}) {4}" />
-    <string id="politics_sta_self_head" text="[My faction] stance / discipline / directive:" />
     <string id="politics_ord_k_raid" text="Raid" />
     <string id="politics_ord_k_defend" text="Defensive" />
     <string id="politics_ord_k_attack" text="Offensive" />
@@ -214,7 +226,7 @@
     <string id="politics_sta_ok" text="Confirm" />
     <string id="politics_sta_read_hint" text="Open the full sheet (my faction / members / others)" />
     <string id="politics_sta_members" text="sta" />
-    <string id="politics_sta_member_row" text="sta" />
+    <string id="politics_sta_member_row" text="influence {0} | relation with me {1}" />
     <string id="politics_sta_leader" text="sta" />
     <string id="politics_sta_attitudes" text="sta" />
     <string id="politics_sta_attitude_row" text="sta" />
@@ -248,7 +260,7 @@
     <string id="grace_reason_no_leader" text="No clan leader" />
     <string id="grace_reason_influence" text="Not enough influence (need {0}, have {1})" />
     <string id="grace_reason_gold" text="Not enough gold (need {0}, have {1})" />
-    <string id="crt_set_royal_favor" text="Royal Favour & Marriage (experimental)" />
+    <string id="crt_set_royal_favor" text="Royal Favour &amp; Marriage (experimental)" />
     <string id="crt_hint_royal_favor" text="When on: the ruler may pardon/reward/seize (three kinds x three carriers), royal favour feeds support and faction stances, and royal marriage has two entries (incl. AI asking the player). Off = legacy." />
     <string id="clan_agenda_faction_detail" text="Factions bind houses together: leaders direct, members advise." />
     <string id="clan_agenda_faction_hint" text="Review factions; direct or advise" />
