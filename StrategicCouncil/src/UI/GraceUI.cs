@@ -145,10 +145,14 @@ namespace CalradiaRoundtable.UI
 
                 // ③ 物品：库存选件（点进去是"选件清单"—— 数据列表，不是又一层选项）
                 var stock = GraceEngine.RulerItems(kingdom, 1);
-                bool okItem = stock.Count > 0 && GraceEngine.CanRewardItem(kingdom, clan, stock[0], out var whyItem) == false;
-                string itemWhy = okItem ? null : (stock.Count == 0
-                    ? Localizer.Pick("君主库存不可用（需随行队伍与存货）", "Ruler inventory unavailable")
-                    : null);
+                // ⚠️ 2026-10-03 自捉：这里我原先写成了 `… == false` ⇒ **判据反了**（允许时反而置灰）。
+                string whyItem = null;   // ⚠️ 先声明：短路时不进 `out` ⇒ 直接用 `var … out` 会 CS0165
+                bool okItem = stock.Count > 0 && GraceEngine.CanRewardItem(kingdom, clan, stock[0], out whyItem);
+                string itemWhy = okItem
+                    ? null
+                    : (string.IsNullOrEmpty(whyItem)
+                        ? Localizer.Pick("君主库存不可用（需随行队伍与存货）", "Ruler inventory unavailable")
+                        : whyItem);
                 items.Add(new M2ChoiceItem("item",
                     Localizer.Pick("物品（库存选 1 件）", "Item (one from the ruler's stock)"),
                     stock.Count > 0
