@@ -482,6 +482,11 @@ namespace CalradiaRoundtable.Core
                     + $"｜私盟与派系深化={(RoundtableSettings.Instance?.PactFactionDepthEnabled == true ? "开" : "关")}"
                     + $"｜详细日志={(RoundtableSettings.Instance?.VerboseLogging == true ? "开" : "关")}"
                     + $"｜MOD={(RoundtableSettings.Instance?.ModEnabled == false ? "关" : "开")}");
+
+                // **2026-10-03 补**：把**案一开关**与**两张新表**也写进自检（新增内容单列一行 ⇒ 上面那条"人情/背盟/君恩"的文案与判据不受影响）。
+                RoundtableDiagnostics.LogError(
+                    $"[自检] 案一新表：恩典流水 {(state.Graces?.Count ?? 0)} 条 / AI 动作频控 {(state.AiActions?.Count ?? 0)} 条"
+                    + $"｜王恩与皇室赐婚={(RoundtableSettings.Instance?.RoyalFavorEnabled == true ? "开" : "关")}");
                 n++;
             }
             RoundtableDiagnostics.LogError($"[存档] 已恢复 {n} 个王国的政治生态（政体/私盟/派系）");

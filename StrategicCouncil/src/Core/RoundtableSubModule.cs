@@ -27,6 +27,18 @@ namespace CalradiaRoundtable.Core
             try
             {
                 Log("== OnSubModuleLoad 开始 ==");
+
+                // **启动自报（2026-10-03 立）**：一行写明"**跑的是哪一份 DLL ＋ 构建时间**"——
+                // 存在理由：曾出现"用户以为没部署、其实是被打开了旧构建的界面"的排查弯路；有这一行一眼可见。
+                try
+                {
+                    string selfPath = "?";
+                    try { selfPath = System.Reflection.Assembly.GetExecutingAssembly().Location; } catch { }
+                    string builtAt = "?";
+                    try { builtAt = System.IO.File.GetLastWriteTime(selfPath).ToString("yyyy-MM-dd HH:mm:ss"); } catch { }
+                    Log($"[圆桌] 载入 DLL：{selfPath}｜构建时间 {builtAt}｜进程 {System.Diagnostics.Process.GetCurrentProcess().Id}");
+                }
+                catch (Exception exSelf) { Log($"[圆桌] 启动自报失败（不影响运行）：{exSelf.GetType().Name}: {exSelf.Message}"); }
                 _harmony = new Harmony("CalradiaRoundtable");
                 Log("Harmony 实例创建成功（0Harmony 已加载）");
                 // Phase 3：AI 注入层。Patch 目标经反射探针确认（见 docs/项目报告 §4.3 修订）：
