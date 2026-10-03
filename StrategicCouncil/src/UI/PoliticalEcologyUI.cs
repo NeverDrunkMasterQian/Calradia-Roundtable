@@ -317,7 +317,7 @@ namespace CalradiaRoundtable.UI
         {
             switch (action)
             {
-                case "act_pact": PickPactTarget(kingdom); return;
+                case "act_pact": PickPactKind(kingdom); return;
                 case "act_faction": PickFactionTarget(kingdom); return;
                 case "act_break": PickBreakPact(kingdom); return;
                 case "act_directive": PickDirectiveFaction(kingdom); return;
@@ -437,7 +437,30 @@ namespace CalradiaRoundtable.UI
         }
 
         /// <summary>二级 · 缔结私盟：列出本国各家族，能结的亮、不能结的置灰并写明原因。</summary>
-        private static void PickPactTarget(Kingdom kingdom)
+        /// <summary>
+        /// **三类私盟 · ① 选类别**（2026-10-03 用户口径：军事／经济／政治**分开、不混为一谈**；恒三选项）。
+        /// 选定后写入 `RoundtableEngine.PendingPactKind` ⇒ 缔结时按该类别记账（每家限 1 份）。
+        /// </summary>
+        private static void PickPactKind(Kingdom kingdom)
+        {
+            var items = new List<M2ChoiceItem>
+            {
+                new M2ChoiceItem("kind:" + PactKinds.Military,  Localizer.Get("pact_kind_military"),  Localizer.Get("pact_kind_military_hint"),  true, null, null),
+                new M2ChoiceItem("kind:" + PactKinds.Economic,  Localizer.Get("pact_kind_economic"),  Localizer.Get("pact_kind_economic_hint"),  true, null, null),
+                new M2ChoiceItem("kind:" + PactKinds.Political, Localizer.Get("pact_kind_political"), Localizer.Get("pact_kind_political_hint"), true, null, null),
+            };
+            ShowPicker(Localizer.Get("politics_act_pact"), Localizer.Get("pact_pick_kind_head"), items, Localizer.Get("pact_pick_kind_ok"), id =>
+            {
+                int kind = PactKinds.Military;
+                if (id == "kind:" + PactKinds.Economic) kind = PactKinds.Economic;
+                else if (id == "kind:" + PactKinds.Political) kind = PactKinds.Political;
+                RoundtableEngine.PendingPactKind = kind;
+                PickPactTargetOfKind(kingdom, kind);
+                return true;
+            });
+        }
+
+        private static void PickPactTargetOfKind(Kingdom kingdom, int kind)
         {
             var state = RoundtableEngine.GetOrCreateState(kingdom);
             var playerClan = Clan.PlayerClan;

@@ -136,6 +136,11 @@
     <string id="grace_reason_next_version" text="Not in this version yet" />
     <string id="grace_reason_disabled" text="Grace is disabled (MCM switch)" />
     <string id="grace_reason_ruling" text="Cannot use grace on the ruling clan" />
+    <string id="pact_pick_kind_ok" text="Next" />
+    <string id="pact_pick_kind_head" text="Step 1: pick the kind (one pact per house)" />
+    <string id="pact_kind_political_hint" text="Support bonus in council votes" />
+    <string id="pact_kind_economic_hint" text="Free withdrawal on the auction table" />
+    <string id="pact_kind_military_hint" text="Defence priority, army influence x0.5" />
     <string id="pact_kind_military" text="Military pact" />
     <string id="pact_kind_economic" text="Economic pact" />
     <string id="pact_kind_political" text="Political pact" />
