@@ -375,20 +375,83 @@ namespace CalradiaRoundtable.UI
             });
         }
         /// <summary>
-        /// 派系页 · **① 派系控制**（2026-10-03 派系指挥案：扩大 / 缩小 / 定位调整三标签）。
+        /// 派系页 · **① 派系控制**（2026-10-03 派系指挥案）：**扩大 / 缩小 / 定位调整三标签**。
+        /// 扩大＝吸收新家族（走既有结派链）；缩小＝踢出成员（`ExpelFromFaction`）；定位＝改派系三标签（`ReAlignFaction`）。
         /// </summary>
         private static void PickFactionControl(Kingdom kingdom)
         {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            var mine = RoundtableEngine.FactionOf(state, Clan.PlayerClan);
+            bool canShrink = mine != null && mine.MemberClanIds != null
+                && mine.MemberClanIds.Count(x => x != null && x != mine.LeaderClanId) > 0;
             var items = new List<M2ChoiceItem>
             {
                 new M2ChoiceItem("ctl:grow", Localizer.Get("politics_ctl_grow"), Localizer.Get("politics_ctl_grow_hint"), true, null, Localizer.Get("politics_ctl_grow_detail")),
-                new M2ChoiceItem("ctl:shrink", Localizer.Get("politics_ctl_shrink"), Localizer.Get("politics_ctl_shrink_hint"), false, Localizer.Get("politics_block_next_version"), Localizer.Get("politics_ctl_shrink_detail")),
-                new M2ChoiceItem("ctl:align", Localizer.Get("politics_ctl_align"), Localizer.Get("politics_ctl_align_hint"), false, Localizer.Get("politics_block_next_version"), Localizer.Get("politics_ctl_align_detail")),
+                new M2ChoiceItem("ctl:shrink", Localizer.Get("politics_ctl_shrink"), Localizer.Get("politics_ctl_shrink_hint"),
+                    canShrink, canShrink ? null : Localizer.Get("politics_ctl_shrink_none"), Localizer.Get("politics_ctl_shrink_detail")),
+                new M2ChoiceItem("ctl:align", Localizer.Get("politics_ctl_align"), Localizer.Get("politics_ctl_align_hint"),
+                    mine != null, mine != null ? null : Localizer.Get("politics_ctl_align_none"), Localizer.Get("politics_ctl_align_detail")),
             };
             ShowPicker(Localizer.Get("politics_ctl_title"), Localizer.Get("politics_ctl_head"), items, Localizer.Get("politics_ctl_ok"), id =>
             {
                 if (id == "ctl:grow") { PickFactionTarget(kingdom); return true; }
+                if (id == "ctl:shrink") { PickShrinkTarget(kingdom); return true; }
+                if (id == "ctl:align") { PickAlignTags(kingdom); return true; }
                 return false;
+            });
+        }
+
+        /// <summary>缩小：选一个本派系成员家族（排除领袖）⇒ 确认即踢出（关系 −25 ＋ 双向留痕；不记背盟污点）。</summary>
+        private static void PickShrinkTarget(Kingdom kingdom)
+        {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            var me = Clan.PlayerClan;
+            var mine = RoundtableEngine.FactionOf(state, me);
+            if (mine == null || mine.MemberClanIds == null) { Reset(); return; }
+            var items = new List<M2ChoiceItem>();
+            foreach (var id in mine.MemberClanIds)
+            {
+                if (id == null || id == mine.LeaderClanId) continue;
+                var c = Clan.All.FirstOrDefault(x => x != null && x.StringId == id);
+                if (c == null) continue;
+                items.Add(new M2ChoiceItem("out:" + id,
+                    c.Name.ToString(),
+                    string.Format(Localizer.Get("politics_sta_member_row"), c.Influence, "", me != null ? c.GetRelationWithClan(me) : 0),
+                    true, null, Localizer.Get("politics_ctl_shrink_detail")));
+            }
+            if (items.Count == 0) { Reset(); return; }
+            ShowPicker(Localizer.Get("politics_ctl_shrink"), Localizer.Get("politics_ctl_shrink_head"), items, Localizer.Get("politics_ctl_ok"), id =>
+            {
+                var c = Clan.All.FirstOrDefault(x => x != null && x.StringId == id.Substring(4));
+                if (c != null) RoundtableEngine.ExpelFromFaction(kingdom, state, mine, c);
+                return true;
+            });
+        }
+
+        /// <summary>定位调整：三标签各一行，点一下沿 −1／0／+1 循环；点完即生效并重开本页（立刻看到新值）。</summary>
+        private static void PickAlignTags(Kingdom kingdom)
+        {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            var mine = RoundtableEngine.FactionOf(state, Clan.PlayerClan);
+            if (mine == null) { Reset(); return; }
+            int[] cur = { mine.StancePol, mine.StanceMil, mine.StanceEco };
+            string[] names = { Localizer.Get("politics_align_pol"), Localizer.Get("politics_align_mil"), Localizer.Get("politics_align_eco") };
+            var items = new List<M2ChoiceItem>();
+            for (int i = 0; i < 3; i++)
+            {
+                int next = cur[i] >= 1 ? -1 : cur[i] + 1;
+                items.Add(new M2ChoiceItem("al:" + i, names[i],
+                    string.Format(Localizer.Get("politics_ctl_align_row"), cur[i], next),
+                    true, null, Localizer.Get("politics_ctl_align_detail")));
+            }
+            ShowPicker(Localizer.Get("politics_ctl_align"), Localizer.Get("politics_ctl_align_head"), items, Localizer.Get("politics_ctl_ok"), id =>
+            {
+                int idx = id[3] - '0';
+                int[] v = { mine.StancePol, mine.StanceMil, mine.StanceEco };
+                if (idx >= 0 && idx < 3) v[idx] = v[idx] >= 1 ? -1 : v[idx] + 1;
+                RoundtableEngine.ReAlignFaction(kingdom, state, mine, v[0], v[1], v[2]);
+                PickAlignTags(kingdom);   // 重开本页 ⇒ 立刻看到新值
+                return true;
             });
         }
 

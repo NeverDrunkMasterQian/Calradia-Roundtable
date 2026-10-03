@@ -129,6 +129,14 @@
     <string id="grace_reason_next_version" text="本版暂未开放（下一版）" />
     <string id="grace_reason_disabled" text="恩典未启用（MCM 开关）" />
     <string id="grace_reason_ruling" text="不可对统治家族自己施恩" />
+    <string id="politics_ctl_shrink_head" text="ctl_shrink_head" />
+    <string id="politics_ctl_shrink_none" text="ctl_shrink_none" />
+    <string id="politics_ctl_align_head" text="ctl_align_head" />
+    <string id="politics_ctl_align_none" text="ctl_align_none" />
+    <string id="politics_ctl_align_row" text="ctl_align_row" />
+    <string id="politics_align_pol" text="align_pol" />
+    <string id="politics_align_mil" text="align_mil" />
+    <string id="politics_align_eco" text="align_eco" />
     <string id="politics_block_next_version" text="本版暂未开放（下一版）" />
     <string id="politics_ctl_title" text="ctl" />
     <string id="politics_ctl_head" text="ctl" />

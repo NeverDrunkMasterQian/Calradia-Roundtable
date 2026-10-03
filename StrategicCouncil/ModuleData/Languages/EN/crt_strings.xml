@@ -136,6 +136,14 @@
     <string id="grace_reason_next_version" text="Not in this version yet" />
     <string id="grace_reason_disabled" text="Grace is disabled (MCM switch)" />
     <string id="grace_reason_ruling" text="Cannot use grace on the ruling clan" />
+    <string id="politics_ctl_shrink_head" text="ctl_shrink_head" />
+    <string id="politics_ctl_shrink_none" text="ctl_shrink_none" />
+    <string id="politics_ctl_align_head" text="ctl_align_head" />
+    <string id="politics_ctl_align_none" text="ctl_align_none" />
+    <string id="politics_ctl_align_row" text="ctl_align_row" />
+    <string id="politics_align_pol" text="align_pol" />
+    <string id="politics_align_mil" text="align_mil" />
+    <string id="politics_align_eco" text="align_eco" />
     <string id="politics_ctl_title" text="ctl" />
     <string id="politics_ctl_head" text="ctl" />
     <string id="politics_ctl_detail" text="ctl" />
