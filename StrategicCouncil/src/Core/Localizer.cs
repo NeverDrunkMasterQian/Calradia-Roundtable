@@ -60,7 +60,6 @@ namespace CalradiaRoundtable.Core
             ["privy_agenda_fief_vassal"] = "申领领地",
             ["privy_agenda_defense"] = "议协防（主动调拨守备）",
             ["privy_agenda_expedite"] = "催办分封（推进领地归属）",
-            ["privy_agenda_government"] = "议政体（改革国家制度）",
             // 自绘议事单（2026-09-12 UI 重建）新增两键：会议头说明行 + 详情带默认提示
             ["privy_agenda_hint_line"] = "议题按身份给出：君主议全部事项，封臣只可提案与申领。",
             ["privy_agenda_footnote"] = "点击任意一行选中议题，再按右下按钮开议；「取消」或 ESC 离开。",
@@ -315,7 +314,6 @@ namespace CalradiaRoundtable.Core
             ["gov_pay_line"] = "扣 {0} 影响力 / {1} 第纳尔",
             ["gov_pay_short"] = "付不起",
             ["gov_gate"] = "{0}（通过门槛 {1:F0}）",
-            ["privy_agenda_gov_hint"] = "现为{0}",
             ["privy_agenda_gov_detail"] = "本国现行政体：{0}。{1}\n改为其他政体需 {2} 影响力与 {3} 第纳尔，并会引发一轮不忠震荡。",
             ["gov_reform_done"] = "[政体] 本国政体已改为「{0}」——下一场圆桌会议起按新制度议事。",
             // —— 协防请求界面（2026-09-13 批次 2b）：玩家可见文案统一走词表 ——
@@ -365,14 +363,10 @@ namespace CalradiaRoundtable.Core
             ["unit_denars"] = "第纳尔",
             // —— 御前会议 · 议事单剩余文案（2026-09-13 批次 2b） ——
             ["privy_agenda_desc_full"] = "本次御前会议要议何事？　点选一项，再按右下按钮开议。",
-            ["privy_agenda_strategy_hint"] = "六档可选",
             ["privy_agenda_strategy_detail"] = "重开圆桌会议，重新裁定本国战略（建设 / 防御 / 骚扰 / 袭击 / 远征 / 大远征）。六档同屏横向对比，供你挑选。",
-            ["privy_agenda_fief_ruler_hint"] = "留 / 拍 / 赏",
             ["privy_agenda_fief_ruler_detail"] = "处置王室名下的城池：维持持有、挂出去拍卖，或论功行赏分给某位封臣。",
             ["privy_agenda_fief_vassal_detail"] = "向统治者家族申领一座尚未分配的城，须付 {0} 影响力。",
-            ["privy_agenda_defense_hint"] = "调动守备",
             ["privy_agenda_defense_detail"] = "主动为一座城调拨守备，不等敌军压境；自出兵家族名下城池抽调民兵（拆东墙补西墙，不扣繁荣度），请求方按 1 民兵 = 10 第纳尔计价付给出兵各家；城若属封臣领有则同时向其索取影响力。",
-            ["privy_agenda_expedite_hint"] = "推进归属",
             ["privy_agenda_expedite_detail"] = "把某座城的归属立刻推进：尚未定夺的现在定夺、竞标中的提前落槌、王室持有的立刻受理申领。",
             // —— 圆桌会议界面与引擎层显示文案（2026-09-13 批次 2b） ——
             ["unit_influence"] = "影响力",
@@ -752,7 +746,6 @@ namespace CalradiaRoundtable.Core
             // 君主在此批准（并**指定封地**）或否决。⚠️ 本批批准后只转"已批准待执行"，
             // 真正建族是 P3b 的 `Found()`——文案里明说"待执行"，免得被当成"批了没反应"。
             ["privy_agenda_motion"] = "待批动议（{0}）",
-            ["privy_agenda_motion_hint"] = "族中送来的立族动议，等你裁决",
             ["privy_agenda_motion_detail"] = "现有 {0} 条待批立族动议。族内已定要分家，这里定的是国事那一半：准不准、准不准拆家主那块地，以及（若不拆）给新族哪一块封地。",
             ["motion_none"] = "眼下没有待批的动议。",
             ["motion_unknown_clan"] = "（已不存在）",

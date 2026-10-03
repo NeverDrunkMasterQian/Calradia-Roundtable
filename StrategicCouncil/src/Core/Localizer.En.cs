@@ -52,7 +52,6 @@ namespace CalradiaRoundtable.Core
             ["privy_agenda_fief_vassal"] = "Claim a holding",
             ["privy_agenda_defense"] = "Discuss defense (dispatch garrison)",
             ["privy_agenda_expedite"] = "Expedite a grant (settle ownership)",
-            ["privy_agenda_government"] = "Discuss government (reform the state)",
             // Self-drawn agenda (2026-09-12 UI rebuild): header note + default detail hint
             ["privy_agenda_hint_line"] = "Topics depend on your station: a ruler may raise all, a vassal may only propose and claim.",
             ["privy_agenda_footnote"] = "Click a row to select the topic, then press the button at bottom right; press \"Not now\" or ESC to leave.",
@@ -297,7 +296,6 @@ namespace CalradiaRoundtable.Core
             ["gov_pay_line"] = "Pay {0} influence / {1} denars",
             ["gov_pay_short"] = "Cannot afford",
             ["gov_gate"] = "{0} (Pass Threshold {1:F0})",
-            ["privy_agenda_gov_hint"] = "Currently {0}",
             ["privy_agenda_gov_detail"] = "Current government: {0}. {1}\nReforming to another form costs {2} influence and {3} denars, and triggers a wave of disloyalty.",
             ["gov_reform_done"] = "[Government] The realm's government is now {0} - the next roundtable will deliberate under the new form.",
             // —— Defense request UI (2026-09-13, batch 2b) ——
@@ -347,14 +345,10 @@ namespace CalradiaRoundtable.Core
             ["unit_denars"] = "denars",
             // —— Privy Council agenda, remaining strings (2026-09-13, batch 2b) ——
             ["privy_agenda_desc_full"] = "What shall this council deliberate? Click a topic, then press the button at bottom right to begin.",
-            ["privy_agenda_strategy_hint"] = "Six tiers to choose",
             ["privy_agenda_strategy_detail"] = "Reopen the roundtable and settle the realm's strategy anew (Build / Defend / Harass / Raid / Expedition / Great Expedition). All six tiers are shown at once for side-by-side comparison.",
-            ["privy_agenda_fief_ruler_hint"] = "Keep / Auction / Grant",
             ["privy_agenda_fief_ruler_detail"] = "Dispose of holdings in the crown's name: keep them, put them up for auction, or grant one to a vassal for merit.",
             ["privy_agenda_fief_vassal_detail"] = "Claim an unassigned holding from the ruling clan; costs {0} influence.",
-            ["privy_agenda_defense_hint"] = "Dispatch garrison",
             ["privy_agenda_defense_detail"] = "Dispatch a garrison to a town before the enemy arrives; militia is drawn from the sending clan's own towns and castles (no prosperity cost), and the requester pays 1 militia = 10 denars; if the town belongs to a vassal, influence is also demanded of them.",
-            ["privy_agenda_expedite_hint"] = "Advance ownership",
             ["privy_agenda_expedite_detail"] = "Advance a holding's ownership at once: settle what is undecided, bring a bidding war to the hammer early, or accept claims on a crown-held holding immediately.",
             // —— Roundtable UI & engine-displayed strings (2026-09-13, batch 2b) ——
             ["unit_influence"] = "influence",
@@ -723,7 +717,6 @@ namespace CalradiaRoundtable.Core
             // The ruler approves (and assigns a fief) or rejects. NOTE: approval here only
             // moves the motion to "approved, pending execution" - the actual founding is P3b.
             ["privy_agenda_motion"] = "Pending Motions ({0})",
-            ["privy_agenda_motion_hint"] = "Motions sent up from the clan; awaiting your ruling",
             ["privy_agenda_motion_detail"] = "There are {0} pending motion(s) to found a clan. The household has settled on splitting; what remains here is the realm's half: whether to allow it, whether to allow the main house's land to be split off, and (if not) which fief the new clan receives.",
             ["motion_none"] = "There are no pending motions right now.",
             ["motion_unknown_clan"] = "(no longer exists)",
