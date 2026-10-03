@@ -551,6 +551,39 @@ namespace CalradiaRoundtable.Core
             return true;
         }
 
+        /// <summary>缩小：把某家族踢出本派系（2026-10-03 拍板：关系 −25 ＋ 双向留痕；**不记背盟污点**）。</summary>
+        public const int FactionExpelRelationPenalty = 25;
+
+        public static bool ExpelFromFaction(Kingdom kingdom, KingdomState state, ClanFaction faction, Clan target)
+        {
+            var me = Clan.PlayerClan;
+            if (faction == null || target == null || me == null || state == null) return false;
+            if (faction.LeaderClanId != me.StringId && me != kingdom?.RulingClan) return false;
+            if (faction.MemberClanIds == null || !faction.MemberClanIds.Contains(target.StringId)) return false;
+            if (target.StringId == faction.LeaderClanId) return false;
+            faction.MemberClanIds.Remove(target.StringId);
+            if (me.Leader != null && target.Leader != null)
+            {
+                try { TaleWorlds.CampaignSystem.Actions.ChangeRelationAction.ApplyRelationChangeBetweenHeroes(me.Leader, target.Leader, -FactionExpelRelationPenalty, true); }
+                catch (System.Exception ex) { RoundtableDiagnostics.LogError($"[派系·缩小] 关系变更失败：{ex.GetType().Name}"); }
+            }
+            RoundtableDiagnostics.LogError($"[派系·缩小] {me.Name} 把 {target.Name} 踢出派系｜关系 -{FactionExpelRelationPenalty}｜双向留痕（不记背盟污点）");
+            return true;
+        }
+
+        /// <summary>定位调整：改本派系三标签（政治／军事／经济，各一档）。</summary>
+        public static bool ReAlignFaction(Kingdom kingdom, KingdomState state, ClanFaction faction, int pol, int mil, int eco)
+        {
+            var me = Clan.PlayerClan;
+            if (faction == null || me == null || state == null) return false;
+            if (faction.LeaderClanId != me.StringId && me != kingdom?.RulingClan) return false;
+            faction.StancePol = Math.Max(-1, Math.Min(1, pol));
+            faction.StanceMil = Math.Max(-1, Math.Min(1, mil));
+            faction.StanceEco = Math.Max(-1, Math.Min(1, eco));
+            RoundtableDiagnostics.LogError($"[派系·定位] {me.Name} 调整三标签 ⇒ 政治 {faction.StancePol}／军事 {faction.StanceMil}／经济 {faction.StanceEco}");
+            return true;
+        }
+
         /// <summary>君主向某派系下达训示；返回是否被接受（首领婉拒时为 false）。</summary>
         public static bool PlayerIssueDirective(Kingdom kingdom, KingdomState state,
             ClanFaction faction, FactionDirective directive)
