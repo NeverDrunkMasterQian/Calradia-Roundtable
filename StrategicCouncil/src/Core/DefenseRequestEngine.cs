@@ -665,7 +665,7 @@ namespace CalradiaRoundtable.Core
                     AdjustDisloyalty(state, clan, denyPenalty * RelationToDisloyaltyRatio, settlement);
 
                 RoundtableDiagnostics.Log(
-                    $"[协防] {kingdom.Name}：{pName} 驳回 {cName} 对「{sName}」的协防请求"
+                    $"[协防·否决] {kingdom.Name}：{pName} 驳回 {cName} 对「{sName}」的协防请求"
                     + (hostileExempt
                         ? "（敌对派系：道义账全免 —— 公开立场不是背信）"
                         : $"（关系 -{denyPenalty}"
