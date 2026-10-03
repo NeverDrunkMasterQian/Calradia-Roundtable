@@ -416,18 +416,19 @@ namespace CalradiaRoundtable.UI
                 new M2ChoiceItem("ord:defend", Localizer.Get("politics_ord_defend"), Localizer.Get("politics_ord_defend_hint"),
                     true, memberOnly, Localizer.Get("politics_ord_defend_detail")),
                 new M2ChoiceItem("ord:raid", Localizer.Get("politics_ord_raid"), Localizer.Get("politics_ord_raid_hint"),
-                    false, Localizer.Get("politics_block_next_version"), Localizer.Get("politics_ord_raid_detail")),
+                    enemy > 0, enemy > 0 ? memberOnly : Localizer.Get("politics_ord_no_enemy"), Localizer.Get("politics_ord_raid_detail")),
             };
             ShowPicker(Localizer.Get("politics_ord_title"), Localizer.Get("politics_ord_head"), items, Localizer.Get("politics_ord_ok"), id =>
             {
                 if (id == "ord:attack") { PickOrderTarget(kingdom, true); return true; }
                 if (id == "ord:defend") { PickOrderTarget(kingdom, false); return true; }
+                if (id == "ord:raid") { PickOrderTarget(kingdom, true, true); return true; }
                 return false;
             });
         }
 
         /// <summary>选目标：`attack=true` ⇒ 交战国的城市/城堡；`false` ⇒ 我方城市/城堡。选定即当场下达（或写建议）。</summary>
-        private static void PickOrderTarget(Kingdom kingdom, bool attack)
+        private static void PickOrderTarget(Kingdom kingdom, bool attack, bool raid = false)
         {
             var state = RoundtableEngine.GetOrCreateState(kingdom);
             var me = Clan.PlayerClan;
@@ -458,8 +459,8 @@ namespace CalradiaRoundtable.UI
                 {
                     var settlement = Settlement.All.FirstOrDefault(x => x != null && x.StringId == id.Substring(4));
                     if (settlement == null) return false;
-                    if (leader) RoundtableEngine.IssueFactionOrder(kingdom, state, f, attack, settlement);
-                    else RoundtableEngine.ProposeFactionOrder(kingdom, state, f, attack, settlement);
+                    if (leader) RoundtableEngine.IssueFactionOrder(kingdom, state, f, attack, settlement, raid);
+                    else RoundtableEngine.ProposeFactionOrder(kingdom, state, f, attack, settlement, raid);
                     return true;
                 });
         }

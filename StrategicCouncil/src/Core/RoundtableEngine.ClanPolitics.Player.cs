@@ -497,7 +497,7 @@ namespace CalradiaRoundtable.Core
         /// 只对"**非主队、未在编军团、行为空闲**"的家族部队下令（口径同既有军令 `:654/661`）；
         /// 影响力按既有惯例扣（`ChangeClanInfluenceAction` ＋ `-Math.Min(cost, 现有)` ＋ try/catch）。
         /// </summary>
-        public static bool IssueFactionOrder(Kingdom kingdom, KingdomState state, ClanFaction faction, bool attack, Settlement target)
+        public static bool IssueFactionOrder(Kingdom kingdom, KingdomState state, ClanFaction faction, bool attack, Settlement target, bool raid = false)
         {
             if (kingdom == null || state == null || faction == null || target == null) return false;
             int ordered = 0;
@@ -509,7 +509,8 @@ namespace CalradiaRoundtable.Core
                 if (party.DefaultBehavior != AiBehavior.None && party.DefaultBehavior != AiBehavior.Hold) continue;
                 try
                 {
-                    if (attack) party.SetMoveBesiegeSettlement(target, MobileParty.NavigationType.Default);
+                    if (raid) { foreach (var v in target.BoundVillages) { var vs = v?.Settlement; if (vs != null) party.SetMoveRaidSettlement(vs, MobileParty.NavigationType.Default, false); } }
+                    else if (attack) party.SetMoveBesiegeSettlement(target, MobileParty.NavigationType.Default);
                     else party.SetMoveDefendSettlement(target, false, MobileParty.NavigationType.Default);
                     ordered++;
                 }
@@ -537,12 +538,12 @@ namespace CalradiaRoundtable.Core
         /// <summary>
         /// **派系命令 · 建议**（成员）：复用同一套选择链，但**只写待裁决位（含目标）**，不执行。
         /// </summary>
-        public static bool ProposeFactionOrder(Kingdom kingdom, KingdomState state, ClanFaction faction, bool attack, Settlement target)
+        public static bool ProposeFactionOrder(Kingdom kingdom, KingdomState state, ClanFaction faction, bool attack, Settlement target, bool raid = false)
         {
             if (faction == null || target == null) return false;
             if (PlayerAdviceActionBlockReason(kingdom, state) != null) return false;
             faction.PendingAdviceFromClanId = Clan.PlayerClan?.StringId;
-            faction.PendingAdviceKind = attack ? 1 : 2;                 // 自有编码：1＝主动出击／2＝领土防御
+            faction.PendingAdviceKind = raid ? 3 : (attack ? 1 : 2);                 // 自有编码：1＝主动出击／2＝领土防御
             faction.PendingAdviceTargetId = target.StringId;
             faction.PendingAdviceDay = CurrentDay;
             RoundtableDiagnostics.LogError(
