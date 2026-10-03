@@ -166,6 +166,19 @@ namespace CalradiaRoundtable.Core
             }
 
             // 费用与门槛同源（案二 §六：污点对手 ⇒ ×1.5；开关关闭 ⇒ 倍率 1.0）
+            // ★ **否决权（2026-10-04 · 批次二）**：对方家族**有权说不** —— 私盟是**两家的约定**，不是单方宣布。
+            if (!ConsentEngine.Ask(ConsentEngine.RequestKind.Pact, state, playerClan, other, out string pterms))
+            {
+                ConsentEngine.LogRefusal(ConsentEngine.RequestKind.Pact, playerClan, other, pterms);
+                if (playerClan.Leader != null && other.Leader != null)
+                {
+                    try { TaleWorlds.CampaignSystem.Actions.ChangeRelationAction.ApplyRelationChangeBetweenHeroes(playerClan.Leader, other.Leader, -PactRefusedRelationPenalty); }
+                    catch (System.Exception ex) { RoundtableDiagnostics.LogError($"[否决·私盟] 关系变更失败：{ex.GetType().Name}"); }
+                }
+                RoundtableDiagnostics.Notify(Localizer.Get("veto_pact_refused", other.Name, PactRefusedRelationPenalty));
+                return false;
+            }
+
             bool depthOnPay = RoundtableSettings.Instance?.PactFactionDepthEnabled == true;
             int payInf = (int)(PlayerPactInfluenceCost * PactTaint.CostMultiplierFor(depthOnPay ? TaintOf(state, other) : 0));
             int payGold = (int)(PlayerPactGoldCost * PactTaint.CostMultiplierFor(depthOnPay ? TaintOf(state, other) : 0));
@@ -595,6 +608,7 @@ namespace CalradiaRoundtable.Core
         public const int AbsorbRefusedRelationPenalty = 10;
         public const int MobilizeRefusedRelationPenalty = 5;
         public const int ForgeRefusedRelationPenalty = 5;
+        public const int PactRefusedRelationPenalty = 3;
 
         /// <summary>**吸收**的关系收益（与"踢出"的惩罚对称：拉进来是好事）。</summary>
         public const int FactionAbsorbRelationGain = 10;

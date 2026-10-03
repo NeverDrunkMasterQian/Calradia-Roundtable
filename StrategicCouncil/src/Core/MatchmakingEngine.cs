@@ -107,6 +107,7 @@ namespace CalradiaRoundtable.Core
                 ChangeRelationSafe(kingdom.RulingClan.Leader, target.Leader, -MatchWillingness.RefusalRelationPenalty);
                 RoundtableDiagnostics.LogError(
                     $"[赐婚] {target.Name} 婉拒了皇室嫁女（意愿 {will} < 0）｜关系 -{MatchWillingness.RefusalRelationPenalty}");
+                RoundtableDiagnostics.Notify(Localizer.Get("veto_marriage_refused", target.Name, MatchWillingness.RefusalRelationPenalty));   // **2026-10-04 否决权**：被婉拒要说一声（玩家是发起方时尤其）
                 return false;
             }
 
@@ -164,6 +165,7 @@ namespace CalradiaRoundtable.Core
                 ChangeRelationSafe(kingdom.RulingClan.Leader, refuser.Leader, -MatchWillingness.RefusalRelationPenalty);
                 RoundtableDiagnostics.LogError(
                     $"[赐婚] {refuser.Name} 婉拒了君主的撮合（意愿 {Math.Min(willA, willB)} < 0）｜关系 -{MatchWillingness.RefusalRelationPenalty}");
+                RoundtableDiagnostics.Notify(Localizer.Get("veto_marriage_refused", refuser.Name, MatchWillingness.RefusalRelationPenalty));   // 同上
                 return false;
             }
 

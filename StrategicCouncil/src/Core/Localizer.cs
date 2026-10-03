@@ -618,6 +618,8 @@ namespace CalradiaRoundtable.Core
             ["grace_reason_next_version"] = "本版暂未开放（下一版）",
             ["grace_reason_disabled"] = "恩典未启用（MCM 开关）",
             ["grace_reason_ruling"] = "不可对统治家族自己施恩",
+            ["veto_marriage_refused"] = "[否决] {0} 婉拒了赐婚（关系 −{1}）",
+            ["veto_pact_refused"] = "[否决] {0} 婉拒与您缔结私盟（关系 −{1}）",
             ["veto_absorb_refused"] = "[否决] {0} 婉拒加入本派系（关系 −{1}）",
             ["veto_forge_refused"] = "[否决] {0} 婉拒与您结派（关系 −{1}）",
             ["politics_disc_notify"] = "[派系] 派系纪律定为「{0}」（凝聚力下限 {1}）",
