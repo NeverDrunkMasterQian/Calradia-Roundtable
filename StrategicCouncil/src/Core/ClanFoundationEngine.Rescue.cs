@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;                   // Dictionary / HashSet（族长唯一化用）
 using System.Linq;
 using TaleWorlds.CampaignSystem;
@@ -9,6 +9,13 @@ namespace CalradiaRoundtable.Core
 {
     public static partial class ClanFoundationEngine
     {
+
+        /// <summary>
+        /// **例行报告的"每天每族只写一次"闸**（**2026-10-03 治日志噪音**）：`[族·唯一化] … 本日不动` 这类内容恒定、
+        /// 只说明"今天没得动"的行，实测三天 **5844 行**（单小时最高 **1788 行**）⇒ 真问题会被淹掉。
+        /// 计数只在内存（不落档）：读档后当天各再写一次，无碍。
+        /// </summary>
+        private static readonly Dictionary<string, int> StuckReportDay = new Dictionary<string, int>();
         // ══════════════════════════════════════════════════════════════════
         //  **族长唯一化**（**2026-09-28 · 用户口径订正**）
         //
@@ -148,10 +155,16 @@ namespace CalradiaRoundtable.Core
                 if (pick == null)
                 {
                     stuck++;
-                    RoundtableDiagnostics.LogError(
-                        $"[族·唯一化] 「{c.Name}」族长异常（{DescribeBadLeader(l)}），但**族内无活人可立**"
-                        + $"（成员 {c.Heroes?.Count ?? 0}）⇒ 本日不动（**不复活任何人**）");
-                    continue;
+                    // ★ **每天每族只写一次**（**2026-10-03 治日志噪音**）：这条内容恒定（"族长异常但族内无活人可立 ⇒ 本日不动"），
+                    //   实测三天写了 **5844 行**（单小时最高 **1788 行**）⇒ 真问题会被淹掉。改成**普通日志**（详略由"详细日志"开关定）
+                    //   ＋ 同一天同一族只写一次；`stuck` 计数与"本日小结"照旧（小结每天一行，不会丢信息）。
+                    if (!StuckReportDay.TryGetValue(c.StringId, out int lastStuckDay) || lastStuckDay != RoundtableEngine.CurrentDay)
+                    {
+                        StuckReportDay[c.StringId] = RoundtableEngine.CurrentDay;
+                        RoundtableDiagnostics.Log(
+                            $"[族·唯一化] 「{c.Name}」族长异常（{DescribeBadLeader(l)}），但**族内无活人可立**"
+                            + $"（成员 {c.Heroes?.Count ?? 0}）⇒ 本日不动（**不复活任何人**）");
+                    }
                 }
 
                 ChangeClanLeaderAction.ApplyWithSelectedNewLeader(c, pick);

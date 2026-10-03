@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;                                    // 取名要走反射（Campaign.NameGenerator 是 internal）
@@ -229,6 +229,51 @@ namespace CalradiaRoundtable.Core
                 bool payInGold = string.IsNullOrEmpty(m.OfferedSettlementId);
                 string fiefId = payInGold ? PickRulerFief(kingdom) : m.OfferedSettlementId;
 
+                // ★ **地轨失效 ⇒ 本轮"重新裁决"，不再退回待批反复重试**（**2026-10-03 读日志揪出**）
+                //   实证（`council_debug.log` 10-02 15:09 ~ 23:01）：同一条动议 `clan_khuzait_1_91217_5`
+                //   被"自批 → 中止（地轨拟拆的 阿格尔特堡 已不在主家手里）→ 退回待批"**滚了 8 轮**
+                //   （末段已到 20 秒一轮），每轮还附赠 `[派系表态]` 若干行 ⇒ **空转 + 刷屏**。
+                //   口径依据：`Found` 中止处本就写着"**如需改走钱轨，须由审批方重新裁决**"——而这里**就是**审批方
+                //   （AI 君主）⇒ 正确做法是**当场重新裁决**：钱轨可行就改走钱轨，不可行就**当场作废**，
+                //   而不是退回待批、下一轮拿同一条失效轨再撞一次。
+                //   同源先例：本文件 ③ 处注释记的"僵尸动议"死循环（2026-09-27 订正）。
+                if (!payInGold)
+                {
+                    var offeredFief = Settlement.All.FirstOrDefault(s => s != null && s.StringId == m.OfferedSettlementId);
+                    if (offeredFief == null || offeredFief.OwnerClan != source)
+                    {
+                        string goldFief = PickRulerFief(kingdom);
+                        bool goldOk = source != null && source.Gold >= SourceSupportGold
+                                      && !string.IsNullOrEmpty(goldFief);
+                        if (goldOk)
+                        {
+                            RoundtableDiagnostics.LogError(
+                                $"[立族·审批] {kingdom.Name} 的动议 {m.Id} **地轨已失效**"
+                                + $"（{m.OfferedSettlementId} 现属 {offeredFief?.OwnerClan?.Name}）"
+                                + $" ⇒ **改走钱轨重新裁决**：主家 {source.Name} 出 {SourceSupportGold} 金"
+                                + $"｜授封地 {goldFief}｜执行建族");
+                            m.OfferedSettlementId = "";   // 落定：代价轨已改为钱轨（`payInGold` 的判据与之同源）
+                            payInGold = true;
+                            fiefId = goldFief;
+                        }
+                        else
+                        {
+                            ClanMotionRegistry.Decide(m, false, null, day);
+                            RoundtableDiagnostics.LogError(
+                                $"[立族·审批] {kingdom.Name} 的动议 {m.Id} **否决并作废**：地轨已失效"
+                                + $"（{m.OfferedSettlementId} 现属 {offeredFief?.OwnerClan?.Name}）且钱轨不可行"
+                                + $"（主家金 {source?.Gold:F0} / 需 {SourceSupportGold}；君主可划地「{goldFief}」）"
+                                + " —— **不再退回待批反复重试**"
+                                + (m.IsFromPlayerClan ? "｜**玩家家族所提**" : ""));
+                            if (m.IsFromPlayerClan)
+                                RoundtableDiagnostics.Notify(Localizer.Get("motion_ruler_rejected",
+                                    kingdom.Name, Localizer.Get("motion_reason_invalidated")));
+                            acted++;
+                            continue;
+                        }
+                    }
+                }
+
                 if (string.IsNullOrEmpty(fiefId))
                 {
                     ClanMotionRegistry.Decide(m, false, null, day);
@@ -297,6 +342,10 @@ namespace CalradiaRoundtable.Core
                     $"[立族·审批] {kingdom.Name} 本轮另清掉 {expired} 条超期动议（时效 {MotionExpiryDays} 天）");
         }
 
+        /// <summary>同一动议**连续执行失败**的计数上限（内存态，不落档）：到线即**当场作废**，不再退回待批（2026-10-03 防空转）。</summary>
+        private static readonly Dictionary<string, int> MotionFailCounts = new Dictionary<string, int>();
+        private const int MotionFailRetryLimit = 2;
+
         /// <summary>
         /// **AI 裁决后的执行**——`Found()` 的**第二个调用点**（第一个是玩家审批界面
         /// `ClanMotionUI.DecideApprove`）。
@@ -345,6 +394,24 @@ namespace CalradiaRoundtable.Core
                     + $"（下次会议重试；超过时效 {MotionExpiryDays} 天则作废）");
             }
 
+            // ★ **失败别无限重试**（2026-10-03 读日志揪出）：同一动议连续失败到线 ⇒ **当场作废**
+            //   （旧的"退回待批"会每轮拿同一条失效轨重撞一遍：实测 8 轮、每轮还附赠 `[派系表态]` 若干行）；
+            //   成功即清计数，避免误伤"偶尔失败一次"的动议。
+            if (ok)
+            {
+                MotionFailCounts.Remove(motion.Id);
+            }
+            else
+            {
+                int fails = MotionFailCounts.TryGetValue(motion.Id, out var fc) ? fc + 1 : 1;
+                MotionFailCounts[motion.Id] = fails;
+                if (fails >= MotionFailRetryLimit)
+                {
+                    MotionFailCounts.Remove(motion.Id);
+                    ClanMotionRegistry.Decide(motion, false, null, RoundtableEngine.CurrentDay);
+                    RoundtableDiagnostics.LogError($"[立族·成立] 动议 {motion.Id} 连续执行失败 {fails} 次 ⇒ **当场作废**（不再退回待批；2026-10-03 防空转）");
+                }
+            }
             // AI 家族的成立不必逐个打扰玩家（会议播报会带出）；只有**玩家自己提的**才必须回报。
             if (!motion.IsFromPlayerClan) return;
 
@@ -354,6 +421,7 @@ namespace CalradiaRoundtable.Core
                     ? Localizer.Get("motion_ruler_approved_gold", kingdom.Name, fiefName, SourceSupportGold)
                     : Localizer.Get("motion_ruler_approved_fief", kingdom.Name, fiefName))
                 : Localizer.Get("motion_exec_failed"));
+
         }
 
         /// <summary>

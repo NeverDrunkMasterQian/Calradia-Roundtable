@@ -94,7 +94,7 @@ namespace CalradiaRoundtable.Core
             if (!CanDowry(kingdom, target, out _)) return false;
             if (!StillEligible(bride) || !StillEligible(groom))
             {
-                RoundtableDiagnostics.LogError($"[赐婚] 嫁女复核未过（所选人物生死/婚配状态已变）⇒ 不执行：{kingdom.RulingClan?.Name} → {target?.Name}");
+                RoundtableDiagnostics.Log($"[赐婚] 嫁女复核未过（所选人物生死/婚配状态已变）⇒ 不执行：{kingdom.RulingClan?.Name} → {target?.Name}");
                 return false;
             }
 
@@ -130,7 +130,7 @@ namespace CalradiaRoundtable.Core
             var pb = pa == null ? null : FindEligible(b, !pa.IsFemale);
             if (!StillEligible(pa) || !StillEligible(pb))
             {
-                RoundtableDiagnostics.LogError($"[赐婚] 撮合复核未过（生死/婚配状态已变）⇒ 不执行：{a.Name} × {b.Name}");
+                RoundtableDiagnostics.Log($"[赐婚] 撮合复核未过（生死/婚配状态已变）⇒ 不执行：{a.Name} × {b.Name}");
                 return false;
             }
 
@@ -150,7 +150,7 @@ namespace CalradiaRoundtable.Core
             if (!CanBroker(kingdom, a, b, out _)) return false;
             if (!StillEligible(pa) || !StillEligible(pb))
             {
-                RoundtableDiagnostics.LogError($"[赐婚] 撮合复核未过（所选人物生死/婚配状态已变）⇒ 不执行：{a.Name} × {b.Name}");
+                RoundtableDiagnostics.Log($"[赐婚] 撮合复核未过（所选人物生死/婚配状态已变）⇒ 不执行：{a.Name} × {b.Name}");
                 return false;
             }
 
@@ -461,6 +461,17 @@ namespace CalradiaRoundtable.Core
 
             catch { }
 
+            // ★ **原生不认可的对 ⇒ 当场跳过**（**2026-10-03 读日志揪出**）
+            //   实证：`[赐婚·复核] 原生判定=False｜配偶互指=False` **1131 次 / 仅 183 个不同对**（最多一对试 31 次）
+            //   —— 这些对在原生眼里根本不该婚配（血缘／一方已婚／CanMarry 为假…），而我们**每次都照样调一次原生 Apply**
+            //   （它会静默早退），连带把成婚钩子点着、报出一句**假"完婚"**。
+            //   ⇒ 判定即**预筛**：不认可就不调用、不留假日志（`Apply` 只在 suitable 时才会被调用）。
+            if (!suitable)
+            {
+                RoundtableDiagnostics.Log($"[赐婚] 跳过（原生不认可此对）：{bride.Name} × {groom.Name}");
+                return false;
+            }
+
 
 
             NotePlanned(a, b);
@@ -504,24 +515,42 @@ namespace CalradiaRoundtable.Core
             return true;
 
         }
-        /// <summary>
-        /// **皇室赐婚 · 指定人物**（**2026-10-03 封臣实测**）：**皇室那位（男/女）加入目标家**（封臣家），与其成员成婚。
-        /// 与 `DowryWithHeroes` 的唯一区别：不要求"皇室必须是女性"—— 性别只要求**异性配对**，方向一律"皇室入对方家"。
-        /// </summary>
-        public static bool RoyalJoinClan(Kingdom kingdom, KingdomState state, Clan target, Hero royal, Hero spouse)
-        {
-            if (!Enabled || kingdom?.RulingClan == null || target == null || royal == null || spouse == null) return false;
-            if (target == kingdom.RulingClan) return false;
-            if (royal.IsFemale == spouse.IsFemale) { RoundtableDiagnostics.LogError("[赐婚] 求配配对不合法（需异性）⇒ 不办"); return false; }
-            if (!StillEligible(royal) || !StillEligible(spouse)) return false;
-
-            if (!Marry(royal, spouse, target)) return false;   // **接收方＝对方家**（皇室那位入族）
-
-            ChangeRelationSafe(kingdom.RulingClan.Leader, target.Leader, DowryRelationGain);
-            FavorLedger.RecordRoyalFavor(state.RoyalFavors, target.StringId, (int)DowryRoyalFavor, RoundtableEngine.CurrentDay);
-            RoundtableDiagnostics.LogError(
-                $"[赐婚] 皇室赐婚：{royal.Name} 入 {target.Name}，与 {spouse.Name} 成婚｜关系 +{DowryRelationGain}｜君恩 +{DowryRoyalFavor:F0}");
-            return true;
+        /// <summary>
+
+        /// **皇室赐婚 · 指定人物**（**2026-10-03 封臣实测**）：**皇室那位（男/女）加入目标家**（封臣家），与其成员成婚。
+
+        /// 与 `DowryWithHeroes` 的唯一区别：不要求"皇室必须是女性"—— 性别只要求**异性配对**，方向一律"皇室入对方家"。
+
+        /// </summary>
+
+        public static bool RoyalJoinClan(Kingdom kingdom, KingdomState state, Clan target, Hero royal, Hero spouse)
+
+        {
+
+            if (!Enabled || kingdom?.RulingClan == null || target == null || royal == null || spouse == null) return false;
+
+            if (target == kingdom.RulingClan) return false;
+
+            if (royal.IsFemale == spouse.IsFemale) { RoundtableDiagnostics.LogError("[赐婚] 求配配对不合法（需异性）⇒ 不办"); return false; }
+
+            if (!StillEligible(royal) || !StillEligible(spouse)) return false;
+
+
+
+            if (!Marry(royal, spouse, target)) return false;   // **接收方＝对方家**（皇室那位入族）
+
+
+
+            ChangeRelationSafe(kingdom.RulingClan.Leader, target.Leader, DowryRelationGain);
+
+            FavorLedger.RecordRoyalFavor(state.RoyalFavors, target.StringId, (int)DowryRoyalFavor, RoundtableEngine.CurrentDay);
+
+            RoundtableDiagnostics.LogError(
+
+                $"[赐婚] 皇室赐婚：{royal.Name} 入 {target.Name}，与 {spouse.Name} 成婚｜关系 +{DowryRelationGain}｜君恩 +{DowryRoyalFavor:F0}");
+
+            return true;
+
         }
 
         // ══ **AI 君主对称做媒**（2026-10-03 用户口径 · 草稿 §六"AI 君主（对称）"）══════════════
