@@ -621,11 +621,11 @@ namespace CalradiaRoundtable.Core
             }
 
             var me = Clan.PlayerClan;
-            string leaderBefore = ClanNameOf(faction.LeaderClanId);
+            string leaderIdBefore = faction.LeaderClanId;   // ⚠ 记 **ID**（原来记的是"名字"却拿去和 ID 比 ⇒ `leaderChanged` 恒真、每次都假报"领袖改任"，2026-10-03 夜 读日志揪出）
             if (faction.MemberClanIds == null) faction.MemberClanIds = new System.Collections.Generic.List<string>();
             faction.MemberClanIds.Add(other.StringId);
             RefreshFactionLeader(faction);
-            bool leaderChanged = faction.LeaderClanId != leaderBefore;
+            bool leaderChanged = faction.LeaderClanId != leaderIdBefore;
 
             if (me?.Leader != null && other.Leader != null)
             {
