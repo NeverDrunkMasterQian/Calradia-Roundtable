@@ -40,6 +40,15 @@ namespace CalradiaRoundtable.Models
         /// <summary>经济立场：**−1 功绩 / 0 中庸 / +1 出价**（"地该怎么分"的偏好；本 mod 无税制，不新造）。</summary>
         [SaveableProperty(8)] public int StanceEco { get; set; }
 
+        /// <summary>**待裁决建议**（2026-10-03 成员建议流）：提出者家族 Id（空＝无）。</summary>
+        [SaveableProperty(12)] public string PendingAdviceFromClanId { get; set; }
+
+        /// <summary>建议内容（`FactionDirective` 的整数值）。</summary>
+        [SaveableProperty(13)] public int PendingAdviceKind { get; set; }
+
+        /// <summary>提出日（供过期清理/留痕）。</summary>
+        [SaveableProperty(14)] public int PendingAdviceDay { get; set; }
+
         /// <summary>
         /// **凝聚力 0~100**（纪律分级的唯一输入）：成员"投票与派系立场一致率"的平滑值。
         /// ≥70 该派可**强制纪律**、40~69 **半强制**、&lt;40 **自由**（见设计 §八）。

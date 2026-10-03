@@ -3048,3 +3048,13 @@ eturn true ＋ 说明注释。
   **规矩**：多行新代码一律**先写 .txt 再按行区间插入**，或**整方法重写**，不再在脚本里拼多行字面量。
 
 ---
+## [Unreleased] - 2026-10-03（六十四）（成员建议流：成员提建议 → 领袖裁决）
+
+- 用户口径：领袖可直接训示；**一员提建议，由派系领袖决定是否通过**（优先级：君主 > 领袖 > 成员建议）。
+- 存档：ClanFaction 增 PendingAdviceFromClanId/Kind/Day（**SaveableProperty 12/13/14**；与既有 9/10 撞号已改，save 门禁 PASS）。
+- 引擎：PlayerAdviceActionBlockReason / PlayerProposeAdvice（写待裁决位，不直接改立场）/ PlayerAdviceResolveBlockReason / PlayerResolveAdvice（通过⇒复用 PlayerIssueDirective 正式生效；驳回⇒清位留痕）。
+- UI（派系页）：新增两行动作「提建议（成员）」「裁决建议（领袖，通过-驳回）」；提建议复用训示同一条三级选择链（_adviceMode 决定落点）。
+- 本地化：中英字典各 18 键。
+- 验证：编译 0/0；测试 133（129 过/4 跳/0 挂）；门禁 7/7 PASS；已部署。
+
+---

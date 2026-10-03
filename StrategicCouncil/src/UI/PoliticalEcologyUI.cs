@@ -72,6 +72,7 @@ namespace CalradiaRoundtable.UI
         // `M2ChoiceScreen.ProcessPending`，所以二级其实没被丢弃——但日志会骗人，状态机也会乱）。
         /// <summary>本页入口：0＝私盟页 / 1＝派系页（2026-10-03 三入口拆分）。</summary>
         private static int _page = 0;
+    private static bool _adviceMode = false;   // true＝本次三级选择链的落点写成"建议"（成员建议流，2026-10-03）
 
         public static void Request(Kingdom kingdom, int page = 0) { _pending = kingdom; _page = page; _showingSinceMs = Environment.TickCount; }
 
@@ -230,10 +231,16 @@ namespace CalradiaRoundtable.UI
                 directiveGate == null, directiveGate,
                 string.Format(Localizer.Get("politics_act_directive_detail"),
                     RoundtableEngine.DirectiveObeyRelation, RoundtableEngine.DirectiveDurationDays)));
+
+            // **成员建议流（2026-10-03）**：成员提建议（走训示同一条三级选择链，落点改为"建议"）；领袖/君主裁决
+            string adviceGate = RoundtableEngine.PlayerAdviceActionBlockReason(kingdom, state);
+            items.Add(new M2ChoiceItem("act_advice", Localizer.Get("politics_act_advice"), Localizer.Get("politics_act_advice_hint"), adviceGate == null, adviceGate, Localizer.Get("politics_act_advice_detail")));
+            string resolveGate = RoundtableEngine.PlayerAdviceResolveBlockReason(kingdom, state);
+            items.Add(new M2ChoiceItem("act_resolve", Localizer.Get("politics_act_resolve"), Localizer.Get("politics_act_resolve_hint"), resolveGate == null, resolveGate, Localizer.Get("politics_act_resolve_detail")));
         // 三入口拆分（2026-10-03）：私盟页只留私盟动作、派系页只留派系动作（现状/只读行两页都看得到）
         items = items.Where(i => i != null && (i.Id == null || !i.Id.StartsWith("act_")
                     || (_page == 0 ? (i.Id == "act_pact" || i.Id == "act_break")
-                                   : (i.Id == "act_faction" || i.Id == "act_directive")))).ToList();
+                                   : (i.Id == "act_faction" || i.Id == "act_directive" || i.Id == "act_advice" || i.Id == "act_resolve")))).ToList();
 
             // —— 现状行（只读：置灰但可点，点开看成员，不提交）——
             string readOnlyReason = Localizer.Get("politics_readonly_reason");
@@ -328,6 +335,8 @@ namespace CalradiaRoundtable.UI
                 case "act_faction": PickFactionTarget(kingdom); return;
                 case "act_break": PickBreakPact(kingdom); return;
                 case "act_directive": PickDirectiveFaction(kingdom); return;
+        case "act_advice": _adviceMode = true; PickDirectiveFaction(kingdom); return;
+        case "act_resolve": PickAdviceDecision(kingdom); return;
                 default:
                     // 只读行被提交（理论上置灰后不可选中，这里是第二道闸）
                     Reset();
@@ -341,6 +350,21 @@ namespace CalradiaRoundtable.UI
         /// 二级 · 训示哪一派（君主专属）。
         /// 这里列的是**派系**而非家族——君主过问的对象是"一派"，不是某一家。
         /// </summary>
+        /// <summary>四级 · **裁决建议**（通过 ⇒ 成为正式方针；驳回 ⇒ 清位留痕）。2026-10-03 成员建议流。</summary>
+        private static void PickAdviceDecision(Kingdom kingdom)
+        {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            var items = new List<M2ChoiceItem>
+            {
+                new M2ChoiceItem("adv:1", Localizer.Get("politics_advice_accept"), Localizer.Get("politics_advice_accept_hint"), true, null, null),
+                new M2ChoiceItem("adv:0", Localizer.Get("politics_advice_reject"), Localizer.Get("politics_advice_reject_hint"), true, null, null),
+            };
+            ShowPicker(Localizer.Get("politics_advice_title"), Localizer.Get("politics_advice_head"), items, Localizer.Get("politics_advice_ok"), id =>
+            {
+                RoundtableEngine.PlayerResolveAdvice(kingdom, state, id == "adv:1");
+                return true;
+            });
+        }
         private static void PickDirectiveFaction(Kingdom kingdom)
         {
             var state = RoundtableEngine.GetOrCreateState(kingdom);
@@ -437,7 +461,8 @@ namespace CalradiaRoundtable.UI
                     }
                     if (int.TryParse(id, out int kind))
                     {
-                        RoundtableEngine.PlayerIssueDirective(kingdom, state, faction, (FactionDirective)kind);
+                        if (_adviceMode) { _adviceMode = false; RoundtableEngine.PlayerProposeAdvice(kingdom, state, faction, (FactionDirective)kind); }
+            else RoundtableEngine.PlayerIssueDirective(kingdom, state, faction, (FactionDirective)kind);
                     }
                     return false;
                 });

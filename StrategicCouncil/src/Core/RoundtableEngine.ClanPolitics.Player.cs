@@ -428,6 +428,66 @@ namespace CalradiaRoundtable.Core
                 return Localizer.Get("politics_block_directive_no_faction");
             return null;
         }
+        /// <summary>
+        /// **成员提建议**（2026-10-03 用户口径：领袖可直接训示；**成员只能提建议，由派系领袖裁决是否通过**）。
+        /// 能提的条件：我是某派系成员（非领袖）且该派系当前没有待裁决建议。
+        /// </summary>
+        public static string PlayerAdviceActionBlockReason(Kingdom kingdom, KingdomState state)
+        {
+            var playerClan = Clan.PlayerClan;
+            if (kingdom == null || state == null || playerClan?.Leader == null)
+                return Localizer.Get("politics_block_no_data");
+            var f = FactionOf(state, playerClan);
+            if (f == null) return Localizer.Get("politics_block_advice_not_member");
+            if (f.LeaderClanId == playerClan.StringId) return Localizer.Get("politics_block_advice_is_leader");
+            if (!string.IsNullOrEmpty(f.PendingAdviceFromClanId)) return Localizer.Get("politics_block_advice_pending");
+            return null;
+        }
+
+        /// <summary>提出建议：写入派系**待裁决位**（不直接改派系立场）。</summary>
+        public static bool PlayerProposeAdvice(Kingdom kingdom, KingdomState state, ClanFaction faction, FactionDirective advice)
+        {
+            if (faction == null || PlayerAdviceActionBlockReason(kingdom, state) != null) return false;
+            faction.PendingAdviceFromClanId = Clan.PlayerClan?.StringId;
+            faction.PendingAdviceKind = (int)advice;
+            faction.PendingAdviceDay = CurrentDay;
+            RoundtableDiagnostics.LogError($"[派系·建议] {Clan.PlayerClan?.Name} 向派系提出建议（{advice}）⇒ 待领袖裁决");
+            return true;
+        }
+
+        /// <summary>**领袖裁决**能否进行：我是该派系领袖（或本国君主）且确有在待裁决的建议。</summary>
+        public static string PlayerAdviceResolveBlockReason(Kingdom kingdom, KingdomState state)
+        {
+            var playerClan = Clan.PlayerClan;
+            if (kingdom == null || state == null || playerClan == null) return Localizer.Get("politics_block_no_data");
+            var f = FactionOf(state, playerClan);
+            if (f == null || string.IsNullOrEmpty(f.PendingAdviceFromClanId)) return Localizer.Get("politics_block_advice_none");
+            bool canJudge = playerClan == kingdom.RulingClan || f.LeaderClanId == playerClan.StringId;
+            return canJudge ? null : Localizer.Get("politics_block_advice_not_leader");
+        }
+
+        /// <summary>裁决：**通过 ⇒ 按正式训示执行**（复用 `PlayerIssueDirective`）；**驳回 ⇒ 清位并留痕**。</summary>
+        public static bool PlayerResolveAdvice(Kingdom kingdom, KingdomState state, bool accept)
+        {
+            if (PlayerAdviceResolveBlockReason(kingdom, state) != null) return false;
+            var f = FactionOf(state, Clan.PlayerClan);
+            if (f == null) return false;
+            var kind = (FactionDirective)f.PendingAdviceKind;
+            string from = f.PendingAdviceFromClanId;
+            f.PendingAdviceFromClanId = null;
+            f.PendingAdviceKind = 0;
+            f.PendingAdviceDay = 0;
+            if (accept)
+            {
+                PlayerIssueDirective(kingdom, state, f, kind);
+                RoundtableDiagnostics.LogError($"[派系·裁决] **通过**：{from} 的建议成为派系正式方针");
+            }
+            else
+            {
+                RoundtableDiagnostics.LogError($"[派系·裁决] **驳回**：{from} 的建议未获通过");
+            }
+            return true;
+        }
 
         /// <summary>君主向某派系下达训示；返回是否被接受（首领婉拒时为 false）。</summary>
         public static bool PlayerIssueDirective(Kingdom kingdom, KingdomState state,
