@@ -388,36 +388,8 @@ namespace CalradiaRoundtable.Core
             // **"统治家族不丢人、外人并入"** ⇒ 皇室嫁女时它把**新郎**拉进皇室（与案一"**皇室女加入对方家**"正好相反），
             // 且此时 `bride.Clan == groom.Clan` ⇒ 我早先"只要两家不同才动"的判断**条件不成立、整段跳过** ✗。
             // 从此以 `groomClanBefore`（婚前的新郎家＝第二步选的那家）为**唯一接收方**：新娘迁进去、新郎放回去。
-            if (groomClanBefore != null)
-            {
-                if (bride.Clan != groomClanBefore && bride.Clan?.Leader != bride)
-                {
-                    var from = bride.Clan;
-                    try
-                    {
-                        bride.Clan = groomClanBefore;
-                        RoundtableDiagnostics.LogError($"[赐婚] 迁家族：{bride.Name} {from?.Name} ⇒ {groomClanBefore.Name}");
-                    }
-                    catch (System.Exception ex)
-                    {
-                        RoundtableDiagnostics.LogError($"[赐婚] 迁家族失败：{bride.Name}：{ex.GetType().Name}: {ex.Message}");
-                    }
-                }
-
-                if (groom.Clan != groomClanBefore && groom.Clan?.Leader != groom)
-                {
-                    var from2 = groom.Clan;
-                    try
-                    {
-                        groom.Clan = groomClanBefore;
-                        RoundtableDiagnostics.LogError($"[赐婚] 回迁新郎：{groom.Name} {from2?.Name} ⇒ {groomClanBefore.Name}（原生把它并入了皇室，本府放回）");
-                    }
-                    catch (System.Exception ex)
-                    {
-                        RoundtableDiagnostics.LogError($"[赐婚] 回迁新郎失败：{groom.Name}：{ex.GetType().Name}: {ex.Message}");
-                    }
-                }
-            }
+            // ⚠️ **顺序要紧：先转职业、后迁家族**（**2026-10-03 第二轮实测**：`Hero.set_Clan` 对「流浪者」很可能**直接早返回** ⇒
+            //   先迁再转 = 白改（日志写成功、`Clan` 没变，正是 15:16 那次的现象：终态仍是 巴努·西尔桑）。
 
             // **流浪者要一并转职业**（**2026-10-03 用户指出："我出嫁的皇室女是流浪者"**）——
             // `Hero.IsWanderer`（＝`Occupation == Wanderer`）的人在**家族/家谱界面里不算成员**：只改 `Clan` 看不出来。
@@ -432,6 +404,37 @@ namespace CalradiaRoundtable.Core
                 catch (System.Exception ex)
                 {
                     RoundtableDiagnostics.LogError($"[赐婚] 转职业失败：{bride.Name}：{ex.GetType().Name}: {ex.Message}");
+                }
+            }
+
+            if (groomClanBefore != null)
+            {
+                if (bride.Clan != groomClanBefore && bride.Clan?.Leader != bride)
+                {
+                    var from = bride.Clan;
+                    try
+                    {
+                        bride.Clan = groomClanBefore;
+                        RoundtableDiagnostics.LogError($"[赐婚] 迁家族：{bride.Name} {from?.Name} ⇒ {groomClanBefore.Name}（读回：{bride.Clan?.Name}）");
+                    }
+                    catch (System.Exception ex)
+                    {
+                        RoundtableDiagnostics.LogError($"[赐婚] 迁家族失败：{bride.Name}：{ex.GetType().Name}: {ex.Message}");
+                    }
+                }
+
+                if (groom.Clan != groomClanBefore && groom.Clan?.Leader != groom)
+                {
+                    var from2 = groom.Clan;
+                    try
+                    {
+                        groom.Clan = groomClanBefore;
+                        RoundtableDiagnostics.LogError($"[赐婚] 回迁新郎：{groom.Name} {from2?.Name} ⇒ {groomClanBefore.Name}（读回：{groom.Clan?.Name}）");
+                    }
+                    catch (System.Exception ex)
+                    {
+                        RoundtableDiagnostics.LogError($"[赐婚] 回迁新郎失败：{groom.Name}：{ex.GetType().Name}: {ex.Message}");
+                    }
                 }
             }
 
