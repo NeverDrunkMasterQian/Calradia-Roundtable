@@ -348,6 +348,108 @@ namespace CalradiaRoundtable.Core
                 && ((p.ClanAId == a.StringId && p.ClanBId == b.StringId)
                  || (p.ClanAId == b.StringId && p.ClanBId == a.StringId)));
         }
+        /// <summary>**按类查询**（三类私盟）；kind 取 `PactKinds`。</summary>
+        public static bool HasPactOfKind(KingdomState state, Clan a, Clan b, int kind)
+        {
+            if (state?.Pacts == null || a == null || b == null || a == b) return false;
+            int today = CurrentDay;
+            return state.Pacts.Any(p => p != null && p.Kind == kind
+                && today - p.StartDay < p.DurationDays
+                && ((p.ClanAId == a.StringId && p.ClanBId == b.StringId)
+                 || (p.ClanAId == b.StringId && p.ClanBId == a.StringId)));
+        }
+
+        /// <summary>该家**唯一那份**私盟（每家限 1 份；无则 null）。</summary>
+        public static ClanPactRecord PactOfClan(KingdomState state, Clan clan)
+        {
+            if (state?.Pacts == null || clan == null) return null;
+            int today = CurrentDay;
+            return state.Pacts.FirstOrDefault(p => p != null && today - p.StartDay < p.DurationDays
+                && (p.ClanAId == clan.StringId || p.ClanBId == clan.StringId));
+        }
+
+        /// <summary>解除冷却（天）：以最近一次**背信**起算（复用污点表 ⇒ 零新存储）。</summary>
+        public const int PactBreakCooldownDays = 90;
+
+        /// <summary>解除的关系代价（本版拍 −25，登记可改）。</summary>
+        public const int PactBreakRelationPenalty = 25;
+
+        /// <summary>UI 选定的待签类别（三类私盟）；默认军事。</summary>
+        public static int PendingPactKind = PactKinds.Military;
+
+        /// <summary>双方"背信冷却解除日"的**较晚者**。</summary>
+        public static int PactBreakReadyDay(KingdomState state, Clan a, Clan b)
+        {
+            if (state?.PactBetrayals == null) return 0;
+            int latest = 0;
+            foreach (var r in state.PactBetrayals)
+                if (r != null && (r.ClanId == a?.StringId || r.ClanId == b?.StringId) && r.Day > latest) latest = r.Day;
+            return latest <= 0 ? 0 : latest + PactBreakCooldownDays;
+        }
+
+        /// <summary>**能否缔结**（唯一校验入口；UI 灰行直接用它）：开关／同族／任一方已满 1 份／同对已有／背信未冷。</summary>
+        public static bool CanSignPact(KingdomState state, Clan a, Clan b, int kind, out string reason)
+        {
+            reason = null;
+            if (Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled != true) { reason = Localizer.Get("pact_reason_disabled"); return false; }
+            if (state == null || a == null || b == null || a == b) { reason = Localizer.Get("pact_reason_badpair"); return false; }
+            int today = CurrentDay;
+            if (HasPact(state, a, b)) { reason = Localizer.Get("pact_reason_exists"); return false; }
+            if (PactOfClan(state, a) != null) { reason = Localizer.Get("pact_reason_full", a.Name.ToString()); return false; }
+            if (PactOfClan(state, b) != null) { reason = Localizer.Get("pact_reason_full", b.Name.ToString()); return false; }
+            int ready = PactBreakReadyDay(state, a, b);
+            if (ready > today) { reason = Localizer.Get("pact_reason_cool", ready - today); return false; }
+            return true;
+        }
+
+        /// <summary>类别名（本地化）。</summary>
+        public static string PactKindName(int kind)
+            => Localizer.Get(kind == PactKinds.Military ? "pact_kind_military"
+                          : kind == PactKinds.Economic ? "pact_kind_economic" : "pact_kind_political");
+
+        /// <summary>缔结（唯一入口）：过校验 ⇒ 落表 + 留痕。</summary>
+        public static bool SignPact(Kingdom kingdom, KingdomState state, Clan a, Clan b, int kind)
+        {
+            if (!CanSignPact(state, a, b, kind, out var why)) { RoundtableDiagnostics.Log($"[私盟] 缔结被拒：{a?.Name} × {b?.Name}｜{why}"); return false; }
+            state.Pacts.Add(new ClanPactRecord { ClanAId = a.StringId, ClanBId = b.StringId, StartDay = CurrentDay, DurationDays = 60, Kind = kind });
+            RoundtableDiagnostics.LogError($"[私盟] {PactKindName(kind)}：{a.Name} × {b.Name}（每家限 1 份）");
+            return true;
+        }
+
+        /// <summary>解除（唯一入口）：解表 + 关系 −25 + 污点记档（冷却由污点日推导）＋AI 侧对称惩罚沿用污点口径。</summary>
+        public static bool BreakPact(Kingdom kingdom, KingdomState state, Clan a, Clan b, string reason)
+        {
+            if (state?.Pacts == null || a == null || b == null) return false;
+            int removed = state.Pacts.RemoveAll(p => p != null
+                && ((p.ClanAId == a.StringId && p.ClanBId == b.StringId) || (p.ClanAId == b.StringId && p.ClanBId == a.StringId)));
+            if (removed <= 0) return false;
+            FavorLedger.RecordBetrayal(state.PactBetrayals, a.StringId, CurrentDay);
+            FavorLedger.RecordBetrayal(state.PactBetrayals, b.StringId, CurrentDay);
+            if (a.Leader != null && b.Leader != null) TaleWorlds.CampaignSystem.Actions.ChangeRelationAction.ApplyRelationChangeBetweenHeroes(a.Leader, b.Leader, -PactBreakRelationPenalty, true);
+            RoundtableDiagnostics.LogError($"[私盟·解除] {a.Name} × {b.Name}｜关系 -{PactBreakRelationPenalty}｜污点记档（{PactBreakCooldownDays} 天冷却）｜{reason}");
+            return true;
+        }
+
+        /// <summary>老档迁移：每家**只留最早一份**私盟并视为**军事协定**，其余自动解除且**不留污点**。</summary>
+        public static void NormalizePacts(KingdomState state)
+        {
+            if (state?.Pacts == null || state.Pacts.Count == 0) return;
+            var kept = new System.Collections.Generic.List<ClanPactRecord>();
+            int dropped = 0;
+            foreach (var pc in state.Pacts.OrderBy(x => x.StartDay))
+            {
+                if (pc == null) continue;
+                bool conflict = kept.Any(k => k.ClanAId == pc.ClanAId || k.ClanAId == pc.ClanBId || k.ClanBId == pc.ClanAId || k.ClanBId == pc.ClanBId);
+                if (conflict) { dropped++; continue; }
+                pc.Kind = PactKinds.Military;
+                kept.Add(pc);
+            }
+            if (dropped > 0)
+            {
+                state.Pacts = kept;
+                RoundtableDiagnostics.LogError($"[私盟·迁移] 上限收紧为 1 份 ⇒ 自动解除 {dropped} 份旧盟约（迁移期不留污点），保留的按军事协定计");
+            }
+        }
 
         /// <summary>本国**仍在有效期内**的私盟（界面展示用；过期条目一律不列，免得玩家看着一堆已失效的旧盟）。</summary>
         public static List<ClanPactRecord> ActivePacts(KingdomState state)
@@ -383,7 +485,7 @@ namespace CalradiaRoundtable.Core
         ///    它们只是**不能再结新的**，等旧盟到期自然回落到 ≤ 上限。
         ///    理由：读档即改数据是最容易被当成"存档坏了"的一类改动（同本项目既有的"自愈不动真人"口径）。
         /// </summary>
-        public const int MaxPactsPerClan = 2;
+        public const int MaxPactsPerClan = 1;   // 2026-10-03 用户拍板：每家同时只能保有 1 份私盟（原为 2）
 
         /// <summary>
         /// 该家族**当前仍在有效期内**的盟约份数（过期条目不计数——判据与 <see cref="HasPact"/> /

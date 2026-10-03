@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Settlements;
@@ -427,7 +427,7 @@ namespace CalradiaRoundtable.Core
                     else if (RoundtableEngine.TryDraftStanceBonus(state, clan, level, out float stanceMul))
                         value *= stanceMul;
                     else if (RoundtableEngine.SameFaction(state, clan, proposer)) value *= gov.FactionBonus;
-                    else if (RoundtableEngine.HasPact(state, clan, proposer)) value *= gov.PactBonus;
+                    else if (RoundtableEngine.HasPactOfKind(state, clan, proposer, PactKinds.Political)) value *= gov.PactBonus;
                     // 联邦专属：既非盟友也非同派的"孤家寡人"说服力减半——联邦里人脉就是权力
                     else if (gov.UnalignedHalved) value *= UnalignedSupportPenalty;
                 }

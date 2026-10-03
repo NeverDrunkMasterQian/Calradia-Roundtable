@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using TaleWorlds.SaveSystem;
 
 namespace CalradiaRoundtable.Models
@@ -75,8 +75,21 @@ namespace CalradiaRoundtable.Models
     /// 家族之间的私盟记录（2026-09-09 新增）：谁与谁结盟、何时到期。
     /// 由私人行为的 PrivatePact 产生，供投票背书与角逐让位使用。
     /// </summary>
+    /// <summary>
+    /// **三类私盟**（2026-10-03 用户拍板）：军事/经济/政治**分开、不混为一谈**；**每家同时只能保有 1 份**；可解除但留污点。
+    /// </summary>
+    public static class PactKinds
+    {
+        public const int Military  = 0;   // 军事协定：协防优先 + 军团影响力 ×0.5
+        public const int Economic  = 1;   // 经济协定：角逐桌下让位（免费）
+        public const int Political = 2;   // 政治协定：提案支持度加成
+    }
+
+
     public class ClanPactRecord
     {
+        /// <summary>私盟类别（2026-10-03 三类私盟）：0＝军事／1＝经济／2＝政治；旧档无此字段 ⇒ 默认 0＝军事。</summary>
+        public int Kind = PactKinds.Military;
         [SaveableProperty(1)] public string ClanAId { get; set; }
         [SaveableProperty(2)] public string ClanBId { get; set; }
 

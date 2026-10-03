@@ -416,7 +416,7 @@ namespace CalradiaRoundtable.Core
             if (provider?.Kingdom == null || requester == null || provider == requester) return 1f;
 
             var state = RoundtableEngine.GetOrCreateState(provider.Kingdom);
-            bool pact = RoundtableEngine.HasPact(state, provider, requester);
+            bool pact = RoundtableEngine.HasPactOfKind(state, provider, requester, PactKinds.Military);
             bool same = RoundtableEngine.SameFaction(state, provider, requester);
             bool hostile = !pact && !same && FactionRelations.AreHostile(
                 RoundtableEngine.FactionOf(state, provider), RoundtableEngine.FactionOf(state, requester));
@@ -612,7 +612,7 @@ namespace CalradiaRoundtable.Core
                 // 方向口径：**驰援方记功** ⇒ creditor=出兵方（provider）、debtor=请求方（clan）。
                 // 只记"有盟约的驰援"（无盟者帮忙是既有行为，不新开账目线）。
                 if (sent > 0 && RoundtableSettings.Instance?.PactFactionDepthEnabled == true
-                    && provider != clan && RoundtableEngine.HasPact(state, provider, clan))
+                    && provider != clan && RoundtableEngine.HasPactOfKind(state, provider, clan, PactKinds.Military))
                 {
                     if (FavorLedger.RecordFavor(state.PactFavors, provider.StringId, clan.StringId, 1, RoundtableEngine.CurrentDay))
                         RoundtableDiagnostics.Log($"[人情账] {provider.Name} 驰援 {clan.Name}「{sName}」记 +1（盟约履约）");
@@ -644,7 +644,7 @@ namespace CalradiaRoundtable.Core
                 bool hostileExempt = false;
                 if (RoundtableSettings.Instance?.PactFactionDepthEnabled == true && provider != clan)
                 {
-                    bool pact = RoundtableEngine.HasPact(state, provider, clan);
+                    bool pact = RoundtableEngine.HasPactOfKind(state, provider, clan, PactKinds.Military);
                     bool same = RoundtableEngine.SameFaction(state, provider, clan);
                     bool hostile = !pact && !same && FactionRelations.AreHostile(
                         RoundtableEngine.FactionOf(state, provider), RoundtableEngine.FactionOf(state, clan));
@@ -900,7 +900,7 @@ namespace CalradiaRoundtable.Core
             }
             // **案二 §四（2026-10-03 补齐）**：**盟友候选置顶** —— 私盟 > 同派 > 其余，组内仍按可出兵数降序
             var st = RoundtableEngine.GetOrCreateState(kingdom);
-            return list.OrderByDescending(c => RoundtableEngine.HasPact(st, c, requester) ? 2
+            return list.OrderByDescending(c => RoundtableEngine.HasPactOfKind(st, c, requester, PactKinds.Military) ? 2
                                              : RoundtableEngine.SameFaction(st, c, requester) ? 1 : 0)
                        .ThenByDescending(c => ClanMilitiaAvailable(c, target)).ToList();
         }

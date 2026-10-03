@@ -70,12 +70,12 @@ namespace CalradiaRoundtable.UI
             int owed = FavorLedger.FavorBetween(state.PactFavors, me.StringId, clan.StringId, RoundtableEngine.CurrentDay);
             int fiefValue = EstimateFiefValue(auction);
             bool free = RoundtableEngine.SameFaction(state, me, clan)
-                        || RoundtableEngine.HasPact(state, me, clan)
+                        || RoundtableEngine.HasPactOfKind(state, me, clan, PactKinds.Economic)
                         || owed > 0
                         || (rel >= FreeYieldRelation && fiefValue <= CheapFiefValue);
             price = YieldPrice(ownBid, fiefValue);
             why = owed > 0 ? $"他欠你人情 {owed}"
-                : RoundtableEngine.HasPact(state, me, clan) ? "有私盟"
+                : RoundtableEngine.HasPactOfKind(state, me, clan, PactKinds.Economic) ? "有私盟"
                 : RoundtableEngine.SameFaction(state, me, clan) ? "同派"
                 : free ? $"关系 {rel} ＋ 穷地（估值 {fiefValue}）"
                 : $"估值 {fiefValue}（好地须谈钱）";

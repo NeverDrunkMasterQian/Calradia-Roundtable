@@ -129,6 +129,14 @@
     <string id="grace_reason_next_version" text="本版暂未开放（下一版）" />
     <string id="grace_reason_disabled" text="恩典未启用（MCM 开关）" />
     <string id="grace_reason_ruling" text="不可对统治家族自己施恩" />
+    <string id="pact_kind_military" text="军事协定" />
+    <string id="pact_kind_economic" text="经济协定" />
+    <string id="pact_kind_political" text="政治协定" />
+    <string id="pact_reason_disabled" text="私盟深化未启用（MCM 开关）" />
+    <string id="pact_reason_badpair" text="对象不合法" />
+    <string id="pact_reason_exists" text="两家已有私盟（排他）" />
+    <string id="pact_reason_full" text="{0} 的私盟份额已满（1/1）" />
+    <string id="pact_reason_cool" text="背信未冷：还需 {0} 天" />
     <string id="match_reason_no_bride" text="皇室无可婚女性" />
     <string id="match_reason_no_groom" text="该家无可婚成员" />
     <string id="match_reason_relation" text="关系 {0} 低于门槛（需 ≥{1}）" />

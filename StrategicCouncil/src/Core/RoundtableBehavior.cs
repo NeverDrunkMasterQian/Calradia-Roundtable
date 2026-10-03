@@ -465,6 +465,7 @@ namespace CalradiaRoundtable.Core
                     ? (GovernmentType)snap.Government
                     : (GovernmentType?)null;
                 state.Pacts = snap.Pacts ?? new List<ClanPactRecord>();
+            RoundtableEngine.NormalizePacts(state);   // 三类私盟迁移：每家只留最早一份＝军事协定
                 state.Factions = snap.Factions ?? new List<ClanFaction>();
                 // 人情经济账本（2026-10-02 第 0 批）
                 state.PactFavors = snap.PactFavors ?? new List<PactFavorRecord>();

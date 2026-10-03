@@ -181,6 +181,7 @@ namespace CalradiaRoundtable.Core
                 StartDay = CurrentDay,
                 DurationDays = ProactivePactDurationDays,
             });
+            if (state.Pacts.Count > 0) state.Pacts[state.Pacts.Count - 1].Kind = PendingPactKind;   // 三类私盟：按 UI 选定类别
 
             // 玩家亲自出手是**低频、且事后最需要核对**的事件，故用 LogError（不受「详细日志」
             // 开关控制）——否则开关一关，"玩家到底做过什么"就零留痕（2026-09-13 曾因此误判）。

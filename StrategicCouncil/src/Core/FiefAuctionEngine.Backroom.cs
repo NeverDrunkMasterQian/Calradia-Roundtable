@@ -182,7 +182,7 @@ namespace CalradiaRoundtable.Core
                     Localizer.Get("fief_withdraw_same_faction", buyerClan.Name), $"与 {buyerClan.Name} 同属一派");
 
             // ② 私盟：一纸盟约换一次让位（§4.4 新增，修病灶 4 的私盟部分）
-            if (RoundtableEngine.HasPact(state, sellerClan, buyerClan))
+            if (RoundtableEngine.HasPactOfKind(state, sellerClan, buyerClan, PactKinds.Economic))
                 return WithdrawV2(auction, seller, sellerClan,
                     Localizer.Get("fief_withdraw_pact", buyerClan.Name), $"与 {buyerClan.Name} 有私盟");
 

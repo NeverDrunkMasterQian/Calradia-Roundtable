@@ -4,6 +4,7 @@ using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.GameComponents;
 using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Core.Settings;
+using CalradiaRoundtable.Models;
 
 namespace CalradiaRoundtable.HarmonyPatches
 {
@@ -52,7 +53,7 @@ namespace CalradiaRoundtable.HarmonyPatches
                 if (kingdom == null || kingdom != b.Kingdom) return;
 
                 var state = RoundtableEngine.GetOrCreateState(kingdom);
-                if (state == null || !RoundtableEngine.HasPact(state, a, b)) return;
+                if (state == null || !RoundtableEngine.HasPactOfKind(state, a, b, PactKinds.Military)) return;
 
                 int reduced = (int)(__result * PactCostFactor);
                 if (reduced < 1) reduced = 1;
