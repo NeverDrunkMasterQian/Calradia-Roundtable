@@ -129,6 +129,57 @@
     <string id="grace_reason_next_version" text="本版暂未开放（下一版）" />
     <string id="grace_reason_disabled" text="恩典未启用（MCM 开关）" />
     <string id="grace_reason_ruling" text="不可对统治家族自己施恩" />
+    <string id="politics_ctl_title" text="ctl" />
+    <string id="politics_ctl_head" text="ctl" />
+    <string id="politics_ctl_detail" text="ctl" />
+    <string id="politics_ctl_ok" text="ctl" />
+    <string id="politics_ctl_grow" text="ctl" />
+    <string id="politics_ctl_grow_hint" text="ctl" />
+    <string id="politics_ctl_grow_detail" text="ctl" />
+    <string id="politics_ctl_shrink" text="ctl" />
+    <string id="politics_ctl_shrink_hint" text="ctl" />
+    <string id="politics_ctl_shrink_detail" text="ctl" />
+    <string id="politics_ctl_align" text="ctl" />
+    <string id="politics_ctl_align_hint" text="ctl" />
+    <string id="politics_ctl_align_detail" text="ctl" />
+    <string id="politics_ord_title" text="ord" />
+    <string id="politics_ord_head" text="ord" />
+    <string id="politics_ord_head_member" text="ord" />
+    <string id="politics_ord_ok" text="ord" />
+    <string id="politics_ord_member_hint" text="ord" />
+    <string id="politics_ord_no_enemy" text="ord" />
+    <string id="politics_ord_attack" text="ord" />
+    <string id="politics_ord_attack_hint" text="ord" />
+    <string id="politics_ord_attack_detail" text="ord" />
+    <string id="politics_ord_defend" text="ord" />
+    <string id="politics_ord_defend_hint" text="ord" />
+    <string id="politics_ord_defend_detail" text="ord" />
+    <string id="politics_ord_raid" text="ord" />
+    <string id="politics_ord_raid_hint" text="ord" />
+    <string id="politics_ord_raid_detail" text="ord" />
+    <string id="politics_ord_tgt_hint" text="ord" />
+    <string id="politics_ord_tgt_attack_title" text="ord" />
+    <string id="politics_ord_tgt_defend_title" text="ord" />
+    <string id="politics_ord_tgt_attack_detail" text="ord" />
+    <string id="politics_ord_tgt_defend_detail" text="ord" />
+    <string id="politics_sta_title" text="sta" />
+    <string id="politics_sta_head" text="sta" />
+    <string id="politics_sta_ok" text="sta" />
+    <string id="politics_sta_read_hint" text="sta" />
+    <string id="politics_sta_members" text="sta" />
+    <string id="politics_sta_member_row" text="sta" />
+    <string id="politics_sta_leader" text="sta" />
+    <string id="politics_sta_attitudes" text="sta" />
+    <string id="politics_sta_attitude_row" text="sta" />
+    <string id="politics_sta_hostile" text="sta" />
+    <string id="politics_sta_close" text="sta" />
+    <string id="politics_sta_neutral" text="sta" />
+    <string id="politics_sta_advice" text="sta" />
+    <string id="politics_sta_advice_hint" text="sta" />
+    <string id="politics_sta_advice_detail" text="sta" />
+    <string id="politics_sta_advice_none" text="sta" />
+    <string id="politics_sta_advice_none_hint" text="sta" />
+    <string id="politics_sta_advice_none_detail" text="sta" />
     <string id="pact_kind_military_hint" text="协防优先、军团影响力 ×0.5" />
     <string id="pact_kind_economic_hint" text="角逐桌上对方免费让位" />
     <string id="pact_kind_political_hint" text="提案在议会的支持度加成" />

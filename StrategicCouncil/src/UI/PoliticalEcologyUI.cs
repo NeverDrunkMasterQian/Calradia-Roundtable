@@ -8,6 +8,7 @@ using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
 using CalradiaRoundtable.UI.Gauntlet;
 using CalradiaRoundtable.Core.Settings;
+using TaleWorlds.CampaignSystem.Settlements;
 
 namespace CalradiaRoundtable.UI
 {
@@ -237,10 +238,15 @@ namespace CalradiaRoundtable.UI
             items.Add(new M2ChoiceItem("act_advice", Localizer.Get("politics_act_advice"), Localizer.Get("politics_act_advice_hint"), adviceGate == null, adviceGate, Localizer.Get("politics_act_advice_detail")));
             string resolveGate = RoundtableEngine.PlayerAdviceResolveBlockReason(kingdom, state);
             items.Add(new M2ChoiceItem("act_resolve", Localizer.Get("politics_act_resolve"), Localizer.Get("politics_act_resolve_hint"), resolveGate == null, resolveGate, Localizer.Get("politics_act_resolve_detail")));
-        // 三入口拆分（2026-10-03）：私盟页只留私盟动作、派系页只留派系动作（现状/只读行两页都看得到）
+            // **三入口收窄（2026-10-03 派系指挥案）**：有派系 ⇒ 只露这三项
+            items.Add(new M2ChoiceItem("act_control", Localizer.Get("politics_ctl_title"), Localizer.Get("politics_ctl_head"), true, null, Localizer.Get("politics_ctl_detail")));
+            items.Add(new M2ChoiceItem("act_order", Localizer.Get("politics_ord_title"), Localizer.Get("politics_ord_head"), true, null, Localizer.Get("politics_ord_head")));
+            items.Add(new M2ChoiceItem("act_status", Localizer.Get("politics_sta_title"), Localizer.Get("politics_sta_head"), true, null, Localizer.Get("politics_sta_head")));
+        var myFactionNow = RoundtableEngine.FactionOf(state, playerClan);
+        // 三入口拆分（2026-10-03）：私盟页只留私盟动作；派系页＝有派系只露三入口、无派系只露组建派系
         items = items.Where(i => i != null && (i.Id == null || !i.Id.StartsWith("act_")
                     || (_page == 0 ? (i.Id == "act_pact" || i.Id == "act_break")
-                                   : (i.Id == "act_faction" || i.Id == "act_directive" || i.Id == "act_advice" || i.Id == "act_resolve")))).ToList();
+                                   : (myFactionNow == null ? i.Id == "act_faction" : (i.Id == "act_control" || i.Id == "act_order" || i.Id == "act_status"))))).ToList();
 
             // —— 现状行（只读：置灰但可点，点开看成员，不提交）——
             string readOnlyReason = Localizer.Get("politics_readonly_reason");
@@ -336,6 +342,9 @@ namespace CalradiaRoundtable.UI
                 case "act_break": PickBreakPact(kingdom); return;
                 case "act_directive": PickDirectiveFaction(kingdom); return;
         case "act_advice": _adviceMode = true; PickDirectiveFaction(kingdom); return;
+        case "act_control": PickFactionControl(kingdom); return;
+        case "act_order": PickFactionOrder(kingdom); return;
+        case "act_status": ShowFactionStatus(kingdom); return;
         case "act_resolve": PickAdviceDecision(kingdom); return;
                 default:
                     // 只读行被提交（理论上置灰后不可选中，这里是第二道闸）
@@ -365,6 +374,158 @@ namespace CalradiaRoundtable.UI
                 return true;
             });
         }
+        /// <summary>
+        /// 派系页 · **① 派系控制**（2026-10-03 派系指挥案：扩大 / 缩小 / 定位调整三标签）。
+        /// </summary>
+        private static void PickFactionControl(Kingdom kingdom)
+        {
+            var items = new List<M2ChoiceItem>
+            {
+                new M2ChoiceItem("ctl:grow", Localizer.Get("politics_ctl_grow"), Localizer.Get("politics_ctl_grow_hint"), true, null, Localizer.Get("politics_ctl_grow_detail")),
+                new M2ChoiceItem("ctl:shrink", Localizer.Get("politics_ctl_shrink"), Localizer.Get("politics_ctl_shrink_hint"), false, Localizer.Get("politics_block_next_version"), Localizer.Get("politics_ctl_shrink_detail")),
+                new M2ChoiceItem("ctl:align", Localizer.Get("politics_ctl_align"), Localizer.Get("politics_ctl_align_hint"), false, Localizer.Get("politics_block_next_version"), Localizer.Get("politics_ctl_align_detail")),
+            };
+            ShowPicker(Localizer.Get("politics_ctl_title"), Localizer.Get("politics_ctl_head"), items, Localizer.Get("politics_ctl_ok"), id =>
+            {
+                if (id == "ctl:grow") { PickFactionTarget(kingdom); return true; }
+                return false;
+            });
+        }
+
+        /// <summary>
+        /// 派系页 · **② 派系命令**（领袖＝下达；成员＝同一条链、落点为**建议**）。
+        /// 主动出击 / 领土防御走既有军令链（`RoundtableEngine.PlayerIssueFactionOrder`）；机动攻击待劫掠接口求证。
+        /// </summary>
+        private static void PickFactionOrder(Kingdom kingdom)
+        {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            var me = Clan.PlayerClan;
+            var f = RoundtableEngine.FactionOf(state, me);
+            if (f == null) { Reset(); return; }
+            bool leader = me == kingdom.RulingClan || f.LeaderClanId == me?.StringId;
+            string memberOnly = leader ? null : Localizer.Get("politics_ord_member_hint");
+            int enemy = 0;
+            foreach (var k in Kingdom.All) if (k != null && k != kingdom && kingdom.IsAtWarWith(k)) enemy++;
+
+            var items = new List<M2ChoiceItem>
+            {
+                new M2ChoiceItem("ord:attack", Localizer.Get("politics_ord_attack"),
+                    string.Format(Localizer.Get("politics_ord_attack_hint"), enemy),
+                    enemy > 0, enemy > 0 ? memberOnly : Localizer.Get("politics_ord_no_enemy"),
+                    Localizer.Get("politics_ord_attack_detail")),
+                new M2ChoiceItem("ord:defend", Localizer.Get("politics_ord_defend"), Localizer.Get("politics_ord_defend_hint"),
+                    true, memberOnly, Localizer.Get("politics_ord_defend_detail")),
+                new M2ChoiceItem("ord:raid", Localizer.Get("politics_ord_raid"), Localizer.Get("politics_ord_raid_hint"),
+                    false, Localizer.Get("politics_block_next_version"), Localizer.Get("politics_ord_raid_detail")),
+            };
+            ShowPicker(Localizer.Get("politics_ord_title"), Localizer.Get("politics_ord_head"), items, Localizer.Get("politics_ord_ok"), id =>
+            {
+                if (id == "ord:attack") { PickOrderTarget(kingdom, true); return true; }
+                if (id == "ord:defend") { PickOrderTarget(kingdom, false); return true; }
+                return false;
+            });
+        }
+
+        /// <summary>选目标：`attack=true` ⇒ 交战国的城市/城堡；`false` ⇒ 我方城市/城堡。选定即当场下达（或写建议）。</summary>
+        private static void PickOrderTarget(Kingdom kingdom, bool attack)
+        {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            var me = Clan.PlayerClan;
+            var f = RoundtableEngine.FactionOf(state, me);
+            if (f == null) { Reset(); return; }
+            bool leader = me == kingdom.RulingClan || f.LeaderClanId == me?.StringId;
+
+            var list = new List<Settlement>();
+            foreach (var s in Settlement.All)
+            {
+                if (s == null || !(s.IsTown || s.IsCastle) || s.OwnerClan?.Kingdom == null) continue;
+                bool hostile = kingdom.IsAtWarWith(s.OwnerClan.Kingdom);
+                if (attack ? (hostile && s.OwnerClan.Kingdom != kingdom) : (!hostile && s.OwnerClan.Kingdom == kingdom))
+                    list.Add(s);
+            }
+            var items = new List<M2ChoiceItem>();
+            foreach (var s in list)
+                items.Add(new M2ChoiceItem("tgt:" + s.StringId,
+                    s.Name?.ToString() ?? "",
+                    string.Format(Localizer.Get("politics_ord_tgt_hint"), s.OwnerClan?.Name?.ToString() ?? ""),
+                    true, null,
+                    Localizer.Get(attack ? "politics_ord_tgt_attack_detail" : "politics_ord_tgt_defend_detail")));
+            if (items.Count == 0) return;
+
+            ShowPicker(Localizer.Get(attack ? "politics_ord_tgt_attack_title" : "politics_ord_tgt_defend_title"),
+                Localizer.Get(leader ? "politics_ord_head" : "politics_ord_head_member"),
+                items, Localizer.Get("politics_ord_ok"), id =>
+                {
+                    var settlement = Settlement.All.FirstOrDefault(x => x != null && x.StringId == id.Substring(4));
+                    if (settlement == null) return false;
+                    if (leader) RoundtableEngine.IssueFactionOrder(kingdom, state, f, attack, settlement);
+                    else RoundtableEngine.ProposeFactionOrder(kingdom, state, f, attack, settlement);
+                    return true;
+                });
+        }
+
+        /// <summary>
+        /// 派系页 · **③ 派系现状**：成员（派系内家族状态）／他派态度（本国各派系对本派系）／待裁决※仅领袖。
+        /// </summary>
+        private static void ShowFactionStatus(Kingdom kingdom)
+        {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            int today = RoundtableEngine.CurrentDay;
+            var me = Clan.PlayerClan;
+            var mine = RoundtableEngine.FactionOf(state, me);
+
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine(Localizer.Get("politics_sta_members"));
+            if (mine != null && mine.MemberClanIds != null)
+            {
+                foreach (var id in mine.MemberClanIds)
+                {
+                    var c = Clan.All.FirstOrDefault(x => x != null && x.StringId == id);
+                    if (c == null) continue;
+                    sb.AppendLine("· " + c.Name + "　" +
+                        string.Format(Localizer.Get("politics_sta_member_row"), c.Influence,
+                            mine.LeaderClanId == id ? Localizer.Get("politics_sta_leader") : "",
+                            me != null ? c.GetRelationWithClan(me) : 0));
+                }
+            }
+            sb.AppendLine();
+            sb.AppendLine(Localizer.Get("politics_sta_attitudes"));
+            foreach (var f in state.Factions)
+            {
+                if (f == null || f == mine) continue;
+                var lead = Clan.All.FirstOrDefault(x => x != null && x.StringId == f.LeaderClanId);
+                if (lead == null) continue;
+                int dist = FactionRelations.Distance(mine, f);
+                sb.AppendLine("· " + lead.Name + "　" +
+                    string.Format(Localizer.Get("politics_sta_attitude_row"), dist,
+                        FactionRelations.AreHostile(mine, f) ? Localizer.Get("politics_sta_hostile")
+                        : FactionRelations.AreClose(mine, f) ? Localizer.Get("politics_sta_close")
+                        : Localizer.Get("politics_sta_neutral")));
+            }
+            bool leader = me == kingdom.RulingClan || (mine != null && mine.LeaderClanId == me?.StringId);
+            var items = new List<M2ChoiceItem>
+            {
+                new M2ChoiceItem("sta:read", Localizer.Get("politics_sta_title"), Localizer.Get("politics_sta_read_hint"), true, null, sb.ToString()),
+            };
+            if (leader && mine != null && !string.IsNullOrEmpty(mine.PendingAdviceFromClanId))
+            {
+                var from = Clan.All.FirstOrDefault(x => x != null && x.StringId == mine.PendingAdviceFromClanId);
+                items.Add(new M2ChoiceItem("sta:advice", Localizer.Get("politics_sta_advice"),
+                    string.Format(Localizer.Get("politics_sta_advice_hint"), from?.Name?.ToString() ?? ""),
+                    true, null, Localizer.Get("politics_sta_advice_detail")));
+            }
+            else
+            {
+                items.Add(new M2ChoiceItem("sta:none", Localizer.Get("politics_sta_advice"), Localizer.Get("politics_sta_advice_none_hint"),
+                    false, Localizer.Get("politics_sta_advice_none"), Localizer.Get("politics_sta_advice_none_detail")));
+            }
+            ShowPicker(Localizer.Get("politics_sta_title"), Localizer.Get("politics_sta_head"), items, Localizer.Get("politics_sta_ok"), id =>
+            {
+                if (id == "sta:advice") { PickAdviceDecision(kingdom); return true; }
+                return false;
+            });
+        }
+
         private static void PickDirectiveFaction(Kingdom kingdom)
         {
             var state = RoundtableEngine.GetOrCreateState(kingdom);
