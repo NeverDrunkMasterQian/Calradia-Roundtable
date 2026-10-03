@@ -32,7 +32,195 @@ namespace CalradiaRoundtable.UI
 
         // ══ 三个入口（御前会议一级四项之三）═════════════════════════════════
         public static void ShowPardon(Kingdom kingdom) => ShowTargets(kingdom, KindPardon);
-        public static void ShowReward(Kingdom kingdom) => ShowTargets(kingdom, KindReward);
+        /// <summary>
+        /// **恩典 ＝ 皇家私恩**（**2026-10-03 用户口径**："结婚相关的应该放在恩典 —— 这是皇家私人行为，又不是要开会过的事情"）。
+        ///
+        /// L2 **恒三行**：**① 赏赐（资金／封地／物品）② 嫁女（皇室女入其家）③ 撮合（两家联姻）**；
+        /// 各自进 **L3 ＝ 选对象（或选"配对"）**，**选中即执行**
+        /// （赏赐的资金额度用数字键盘、物品用库存清单 —— 那是"数据/输入子步"，不是又一层选项）。
+        /// </summary>
+        public static void ShowReward(Kingdom kingdom)
+        {
+            if (kingdom == null || !GraceEngine.Enabled) return;
+
+            var bride = MatchmakingEngine.RoyalBridesByAge(kingdom.RulingClan).FirstOrDefault();
+            bool hasMatch = MatchmakingEngine.Enabled;
+            var fiefs = GraceEngine.RulerFiefs(kingdom);
+            bool canGive = (kingdom.RulingClan?.Leader != null && kingdom.RulingClan.Leader.Gold >= GraceEngine.RewardGoldMin)
+                           || fiefs.Count >= GraceEngine.RewardFiefOwnMin
+                           || GraceEngine.RulerItems(kingdom, 1).Count > 0;
+
+            var items = new List<M2ChoiceItem>
+            {
+                new M2ChoiceItem("give",
+                    Localizer.Pick("赏赐（资金／封地／物品）", "Give (gold / fief / item)"),
+                    Localizer.Pick($"三样可给：资金 {GraceEngine.RewardGoldMin}~{GraceEngine.RewardGoldMax}／封地一座／库存一件",
+                                   $"Gold {GraceEngine.RewardGoldMin}-{GraceEngine.RewardGoldMax} / a fief / an item"),
+                    canGive, canGive ? null : Localizer.Pick("君库不足、无可授封地、库存也空 ⇒ 暂时赏不出东西",
+                                                             "No gold, no fief and no stock to give"),
+                    Localizer.Pick("选中 ⇒ 选对象 ⇒ 选方式（选中即执行）。", "Pick, then choose a house, then the way.")),
+
+                new M2ChoiceItem("dowry",
+                    Localizer.Pick("嫁女（皇室女入其家）", "Dowry (a royal bride)"),
+                    bride != null
+                        ? Localizer.Pick($"将嫁 {bride.Name}（{bride.Age:F0} 岁）｜关系 +{MatchmakingEngine.DowryRelationGain}、君恩 +{MatchmakingEngine.DowryRoyalFavor:F0}",
+                                         $"Bride {bride.Name} ({bride.Age:F0}) | relation +{MatchmakingEngine.DowryRelationGain}, favour +{MatchmakingEngine.DowryRoyalFavor:F0}")
+                        : Localizer.Pick("皇室眼下没有适龄未婚的女性", "No eligible royal bride right now"),
+                    hasMatch && bride != null,
+                    hasMatch ? (bride != null ? null : Localizer.Pick("无适龄未婚的皇室女性", "No eligible royal bride")) : Localizer.Pick("赐婚功能关着", "Marriage feature is off"),
+                    Localizer.Pick("**先老后小**：永远先嫁最年长的可婚皇室女（与 AI 同口径）。",
+                                   "Eldest first: the eldest eligible royal bride always goes first.")),
+
+                new M2ChoiceItem("broker",
+                    Localizer.Pick("撮合（两家联姻）", "Broker (two houses)"),
+                    Localizer.Pick($"君主做媒：两家 +{MatchmakingEngine.BrokerRelationGain}，君主与两家各 +{MatchmakingEngine.BrokerRulerRelationGain}、各记君恩 +{MatchmakingEngine.BrokerRoyalFavor:F0}",
+                                   $"Both +{MatchmakingEngine.BrokerRelationGain}; ruler +{MatchmakingEngine.BrokerRulerRelationGain} and favour +{MatchmakingEngine.BrokerRoyalFavor:F0} each"),
+                    hasMatch, hasMatch ? null : Localizer.Pick("赐婚功能关着", "Marriage feature is off"),
+                    Localizer.Pick("选中 ⇒ 选一配对（只列两情相愿的）⇒ 选中即办。",
+                                   "Pick, then choose a willing pair, then it applies.")),
+            };
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Pick("恩典 · 皇家私恩", "Royal Grace - private favour"),
+                HeadLine = Localizer.Pick("赐（钱／地／物）与婚（嫁女／撮合）—— **都是君主的私事，不必过会**。",
+                                          "Gifts and marriage belong to the ruler alone - no council needed."),
+                FootNote = Localizer.Pick("三项各走三步（选对象／配对 ⇒ 选中即执行）；ESC ＝ 不办。",
+                                          "Three rows, three steps each; ESC = do nothing."),
+                Items = items,
+                PrimaryLabel = Localizer.Pick("进入", "Continue"),
+                LogTag = "[恩典]",
+                OnConfirm = ids =>
+                {
+                    if (ids == null || ids.Count == 0) return;
+                    if (ids[0] == "give") ShowTargets(kingdom, KindReward);
+                    else if (ids[0] == "dowry") ShowDowryTargets(kingdom);
+                    else ShowBrokerPairs(kingdom);
+                },
+                OnCancel = () => { },
+            });
+        }
+
+        /// <summary>
+        /// **嫁女 L3：选对象**（皇室女 → 该家）。**先老后小**（与 AI 同口径）；意愿不过的家**置灰**并写明（会婉拒、关系 −2）。
+        /// </summary>
+        private static void ShowDowryTargets(Kingdom kingdom)
+        {
+            var bride = MatchmakingEngine.RoyalBridesByAge(kingdom.RulingClan).FirstOrDefault();
+            if (bride == null) return;
+
+            var items = new List<M2ChoiceItem>();
+            foreach (var clan in kingdom.Clans.Where(c => c != null && c != kingdom.RulingClan && c.Leader != null))
+            {
+                bool ok = MatchmakingEngine.CanDowry(kingdom, clan, out var why);
+                var groom = MatchmakingEngine.FindEligible(clan, false);
+                string detail = null;
+
+                if (ok && groom != null)
+                {
+                    int will = MatchWillingness.Score(kingdom.RulingClan.Leader.GetRelation(clan.Leader),
+                        bride.Age, groom.Age, kingdom.RulingClan.Tier, clan.Tier, 0);
+                    detail = Localizer.Pick($"意愿 {will}（≥0 才答应）", $"Willingness {will} (needs >= 0)");
+                    if (!MatchWillingness.IsWilling(will))
+                    {
+                        ok = false;
+                        why = Localizer.Pick($"意愿 {will} < 0 ⇒ 他会**婉拒**（关系 −{MatchWillingness.RefusalRelationPenalty}）—— 不白费这家的人情",
+                                             $"Willingness {will} < 0 - he would decline");
+                    }
+                }
+
+                items.Add(new M2ChoiceItem("dowry:" + clan.StringId,
+                    Localizer.Pick($"嫁女入 {clan.Name}", $"Dowry to {clan.Name}"),
+                    Localizer.Pick($"将嫁 {bride.Name}（{bride.Age:F0} 岁）{(groom != null ? $"→ {groom.Name}" : "（他家无可婚男丁）")}｜关系 +{MatchmakingEngine.DowryRelationGain}、君恩 +{MatchmakingEngine.DowryRoyalFavor:F0}",
+                                   $"Bride {bride.Name} ({bride.Age:F0}) | relation +{MatchmakingEngine.DowryRelationGain}, favour +{MatchmakingEngine.DowryRoyalFavor:F0}"),
+                    ok, why, detail));
+            }
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Pick("恩典 · 嫁女 · 选对象", "Dowry - pick a house"),
+                HeadLine = Localizer.Pick($"当嫁：{bride.Name}（{bride.Age:F0} 岁）—— 先老后小。", $"Marrying off {bride.Name} ({bride.Age:F0}) - eldest first."),
+                FootNote = Localizer.Pick("灰行写明原因（门槛／意愿）；选中即执行。", "Greyed rows explain why; picking applies it."),
+                Items = items,
+                PrimaryLabel = Localizer.Pick("嫁女", "Dowry"),
+                LogTag = "[赐婚]",
+                OnConfirm = ids =>
+                {
+                    if (ids == null || ids.Count == 0 || !ids[0].StartsWith("dowry:")) return;
+                    var clan = kingdom.Clans.FirstOrDefault(c => c != null && c.StringId == ids[0].Substring(6));
+                    if (clan != null && MatchmakingEngine.Dowry(kingdom, RoundtableEngine.GetOrCreateState(kingdom), clan))
+                        GraceEngine.Announce(Localizer.Pick($"[赐婚] {kingdom.RulingClan.Name} 的 {bride.Name} 嫁入 {clan.Name}（关系 +{MatchmakingEngine.DowryRelationGain}、君恩 +{MatchmakingEngine.DowryRoyalFavor:F0}）",
+                                                            $"[Marriage] {bride.Name} married into {clan.Name}"));
+                },
+                OnCancel = () => { },
+            });
+        }
+
+        /// <summary>
+        /// **撮合 L3：选"配对"**（一行一对）。只列**两情相愿**的（两家意愿都 ≥0），按"两家意愿之和"降序 ⇒ 最该办的排第一页。
+        /// </summary>
+        private static void ShowBrokerPairs(Kingdom kingdom)
+        {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            var clans = kingdom.Clans.Where(c => c != null && c != kingdom.RulingClan && c.Leader != null).ToList();
+            var scored = new List<M2ChoiceItem>();
+            var scoreOf = new Dictionary<string, int>();
+
+            for (int i = 0; i < clans.Count; i++)
+            {
+                for (int j = i + 1; j < clans.Count; j++)
+                {
+                    var a = clans[i];
+                    var b = clans[j];
+                    if (!MatchmakingEngine.CanBroker(kingdom, a, b, out _)) continue;
+
+                    var pa = MatchmakingEngine.FindEligible(a, null);
+                    var pb = MatchmakingEngine.FindEligible(b, null);
+                    if (pa == null || pb == null) continue;
+
+                    int rel = a.GetRelationWithClan(b);
+                    int willA = MatchWillingness.Score(rel, pa.Age, pb.Age, a.Tier, b.Tier, kingdom.RulingClan.Leader.GetRelation(a.Leader));
+                    int willB = MatchWillingness.Score(rel, pa.Age, pb.Age, a.Tier, b.Tier, kingdom.RulingClan.Leader.GetRelation(b.Leader));
+                    if (!MatchWillingness.IsWilling(willA) || !MatchWillingness.IsWilling(willB)) continue;
+
+                    var pairItem = new M2ChoiceItem("broker:" + a.StringId + "|" + b.StringId,
+                        Localizer.Pick($"撮合 {a.Name} × {b.Name}", $"Broker {a.Name} x {b.Name}"),
+                        Localizer.Pick($"{pa.Name} × {pb.Name}｜两家关系 {rel}｜意愿 {willA}／{willB}",
+                                       $"{pa.Name} x {pb.Name} | relation {rel} | willingness {willA}/{willB}"),
+                        true, null,
+                        Localizer.Pick("选中即办：两家 +15，君主与两家各 +5、各记君恩 +1。",
+                                       "Applies at once: both +15, ruler +5 and favour +1 each."));
+                    scored.Add(pairItem);
+                    scoreOf[pairItem.Id] = willA + willB;
+                }
+            }
+
+            var items = scored.OrderByDescending(x => scoreOf[x.Id]).Take(14).ToList();
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Pick("恩典 · 撮合 · 选配对", "Broker - pick a pair"),
+                HeadLine = Localizer.Pick($"只列两情相愿的配对（共 {items.Count} 对，按意愿降序）。",
+                                          $"Only willing pairs ({items.Count}), best first."),
+                FootNote = Localizer.Pick("两家若分属敌对派系，成婚还会促成派系回摆（距离 −2）。",
+                                          "If the two houses sit in hostile factions, the match also eases them."),
+                Items = items,
+                PrimaryLabel = Localizer.Pick("撮合", "Broker"),
+                LogTag = "[赐婚]",
+                OnConfirm = ids =>
+                {
+                    if (ids == null || ids.Count == 0 || !ids[0].StartsWith("broker:")) return;
+                    var parts = ids[0].Substring(7).Split('|');
+                    if (parts.Length != 2) return;
+                    var a = kingdom.Clans.FirstOrDefault(c => c != null && c.StringId == parts[0]);
+                    var b = kingdom.Clans.FirstOrDefault(c => c != null && c.StringId == parts[1]);
+                    if (a != null && b != null && MatchmakingEngine.Broker(kingdom, state, a, b))
+                        GraceEngine.Announce(Localizer.Pick($"[赐婚] 君主撮合 {a.Name} × {b.Name}（两家 +{MatchmakingEngine.BrokerRelationGain}，各记君恩 +{MatchmakingEngine.BrokerRoyalFavor:F0}）",
+                                                            $"[Marriage] brokered {a.Name} x {b.Name}"));
+                },
+                OnCancel = () => { },
+            });
+        }
         public static void ShowSeize(Kingdom kingdom) => ShowTargets(kingdom, KindSeize);
 
         // ══ L2：选对象（三档共用）═════════════════════════════════════════

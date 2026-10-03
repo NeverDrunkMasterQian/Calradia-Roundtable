@@ -90,11 +90,11 @@ namespace CalradiaRoundtable.UI
 
                 new M2ChoiceItem("grace",
                     Localizer.Pick("恩典", "Royal Grace"),
-                    Localizer.Pick("赏：资金（自定额度）／封地（一座）／物品（库存一件）",
-                                   "Reward: gold / fief / item"),
+                    Localizer.Pick("皇家私恩：赏赐（资金／封地／物品）／嫁女／撮合",
+                                   "Private favour: give / dowry / broker"),
                     true, null,
-                    Localizer.Pick("以恩结好（赏）：钱账两清、封地最重、物品表心意 —— 每屏三行，选中即执行。",
-                                   "Reward: gold is a clean deal, a fief is heaviest, an item shows regard.")),
+                    Localizer.Pick("赐（钱／地／物）与婚（嫁女／撮合）都是君主私事、不必过会；三行各走三步，选中即执行。",
+                                   "Gifts and marriage belong to the ruler alone; three rows, three steps each.")),
 
                 new M2ChoiceItem("seize",
                     Localizer.Pick("褫夺", "Seize"),
@@ -211,16 +211,6 @@ namespace CalradiaRoundtable.UI
                         GovernmentUI.ReformGoldCost)));
 
 
-                // **赐婚（2026-10-03 第 4 批 ·《王恩与皇室赐婚》§六）**：嫁女＝重恩、撮合＝做媒。
-                if (MatchmakingEngine.Enabled)
-                {
-                    items.Add(new M2ChoiceItem("marriage",
-                        Localizer.Pick("赐婚", "Royal Marriage"),
-                        Localizer.Pick("嫁女 / 撮合", "Dowry / brokering"),
-                        true, null,
-                        Localizer.Pick("皇室嫁女（关系 +20、君恩 +2）与撮合两家族（两家 +15；君主与两家各 +5、各记君恩 +1）。",
-                                       "Dowry a royal bride (relation +20, favour +2) or broker a match (both houses +15; ruler +5 and favour +1 each).")));
-                }
             }
 
             // 政治生态（2026-09-13）：**不限君主**——封臣同样身在朝中、同样要经营人脉；
@@ -282,9 +272,6 @@ namespace CalradiaRoundtable.UI
                     DefenseCouncilUI.Request(kingdom);   // 君主主动调拨守备
                     return;
 
-                 case "marriage":
-                     RoyalMarriageUI.Show(kingdom);   // 赐婚：嫁女 / 撮合（三跳）
-                     return;
 
                  // **三项恩典（2026-10-03 用户口径）**：一级四项里的赦/恩/夺，各自 L1-L2-L3。
                  case "pardon":
