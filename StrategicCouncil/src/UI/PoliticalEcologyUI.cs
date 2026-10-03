@@ -70,7 +70,10 @@ namespace CalradiaRoundtable.UI
         // 玩家在一级停留超过 `ShownGraceMs` 后再进二级，就会**每次**误判"本次请求没成屏"、
         // 把本类状态机静默复位并打一条**误导性** `LogError`（帧序上本类 ProcessPending 早于
         // `M2ChoiceScreen.ProcessPending`，所以二级其实没被丢弃——但日志会骗人，状态机也会乱）。
-        public static void Request(Kingdom kingdom) { _pending = kingdom; _showingSinceMs = Environment.TickCount; }
+        /// <summary>本页入口：0＝私盟页 / 1＝派系页（2026-10-03 三入口拆分）。</summary>
+        private static int _page = 0;
+
+        public static void Request(Kingdom kingdom, int page = 0) { _pending = kingdom; _page = page; _showingSinceMs = Environment.TickCount; }
 
         /// <summary>由 RoundtableSubModule.OnApplicationTick 每帧驱动。</summary>
         public static void ProcessPending()
@@ -227,6 +230,10 @@ namespace CalradiaRoundtable.UI
                 directiveGate == null, directiveGate,
                 string.Format(Localizer.Get("politics_act_directive_detail"),
                     RoundtableEngine.DirectiveObeyRelation, RoundtableEngine.DirectiveDurationDays)));
+        // 三入口拆分（2026-10-03）：私盟页只留私盟动作、派系页只留派系动作（现状/只读行两页都看得到）
+        items = items.Where(i => i != null && (i.Id == null || !i.Id.StartsWith("act_")
+                    || (_page == 0 ? (i.Id == "act_pact" || i.Id == "act_break")
+                                   : (i.Id == "act_faction" || i.Id == "act_directive")))).ToList();
 
             // —— 现状行（只读：置灰但可点，点开看成员，不提交）——
             string readOnlyReason = Localizer.Get("politics_readonly_reason");

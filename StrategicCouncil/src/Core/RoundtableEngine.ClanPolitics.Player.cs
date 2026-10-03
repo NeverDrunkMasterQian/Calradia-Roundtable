@@ -417,8 +417,13 @@ namespace CalradiaRoundtable.Core
             var playerClan = Clan.PlayerClan;
             if (kingdom == null || state == null || playerClan?.Leader == null)
                 return Localizer.Get("politics_block_no_data");
+            // 2026-10-03 封臣口径：君主可训示；非君主时**若我正是某派系的领袖**也可直接训示（优先级：君主 > 领袖 > 成员建议）
             if (playerClan != kingdom.RulingClan)
-                return Localizer.Get("politics_block_directive_not_ruler");
+            {
+                var myFaction = RoundtableEngine.FactionOf(state, playerClan);
+                if (myFaction == null || myFaction.LeaderClanId != playerClan.StringId)
+                    return Localizer.Get("politics_block_directive_not_ruler");
+            }
             if ((state.Factions?.Count ?? 0) == 0)
                 return Localizer.Get("politics_block_directive_no_faction");
             return null;

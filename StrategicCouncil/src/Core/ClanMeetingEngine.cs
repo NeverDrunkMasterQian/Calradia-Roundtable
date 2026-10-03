@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -34,6 +34,8 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>立族动议（**家事**；P3a 接动议链与御前审批，本批只到"议程可见 ＋ 族长决断"）。</summary>
         public const string AgendaFound = "found";
+        public const string AgendaPact = "pact";   // 2026-10-03 三入口拆分：私盟独立成项
+
 
         // ———— 表态标签（UI 与日志共用，避免两处各写字面量）————
 

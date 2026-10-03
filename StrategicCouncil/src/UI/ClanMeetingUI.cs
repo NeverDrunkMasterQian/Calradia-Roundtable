@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
@@ -163,15 +163,23 @@ namespace CalradiaRoundtable.UI
         {
             var items = new List<M2ChoiceItem>();
 
-            // ① 私盟与派系（家事）——只换入口，PoliticalEcologyUI 本身一字不改
-            items.Add(new M2ChoiceItem(
-                ClanMeetingEngine.AgendaPolitics,
-                Localizer.Get("clan_agenda_politics"),
-                Localizer.Get("clan_agenda_politics_hint"),
-                true, null,
-                Localizer.Get("clan_agenda_politics_detail") + "\n"
-                    + ClanMeetingEngine.DescribeStances(clan, ClanMeetingEngine.AgendaPolitics)));
+        // ① 私盟（家事，2026-10-03 由"私盟与派系"拆出）——只看与办私盟，动作行不再与派系混在一起
+        items.Add(new M2ChoiceItem(
+            ClanMeetingEngine.AgendaPact,
+            Localizer.Get("clan_agenda_pact"),
+            Localizer.Get("clan_agenda_pact_hint"),
+            true, null,
+            Localizer.Get("clan_agenda_pact_detail") + "\n"
+            + ClanMeetingEngine.DescribeStances(clan, ClanMeetingEngine.AgendaPolitics)));
 
+        // ② 派系（家事）——看派系全貌；训示或建议
+        items.Add(new M2ChoiceItem(
+            ClanMeetingEngine.AgendaPolitics,
+            Localizer.Get("clan_agenda_faction"),
+            Localizer.Get("clan_agenda_faction_hint"),
+            true, null,
+            Localizer.Get("clan_agenda_faction_detail") + "\n"
+            + ClanMeetingEngine.DescribeStances(clan, ClanMeetingEngine.AgendaPolitics)));
             // ② 立族动议（家事）——P3a 接"选人 ＋ 御前审批"，本批只到"可见 ＋ 族长决断"
             items.Add(new M2ChoiceItem(
                 ClanMeetingEngine.AgendaFound,
@@ -189,10 +197,17 @@ namespace CalradiaRoundtable.UI
         {
             switch (agenda)
             {
+case ClanMeetingEngine.AgendaPact:
+                // 私盟页（2026-10-03 三入口拆分：私盟 / 派系 / 立族各自独立）
+                ClanMeetingEngine.LogMeeting(Clan.PlayerClan, agenda);
+                PoliticalEcologyUI.Request(kingdom, 0);
+                return;
+
+                
                 case ClanMeetingEngine.AgendaPolitics:
                     // 私盟 / 派系 / 人脉：**复用既有界面，只换入口**（该方法与类一字未动）
                     ClanMeetingEngine.LogMeeting(Clan.PlayerClan, agenda);
-                    PoliticalEcologyUI.Request(kingdom);
+                    PoliticalEcologyUI.Request(kingdom, 1);   // 派系页
                     return;
 
                 case ClanMeetingEngine.AgendaFound:
