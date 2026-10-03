@@ -367,6 +367,32 @@ namespace CalradiaRoundtable.Core
             {
                 RoundtableDiagnostics.LogError($"[赐婚] MarriageAction.Apply 失败（原生拒绝或状态已变）：{ex.GetType().Name}: {ex.Message}");
             }
+
+            // ⚠️ **换家族要我们自己补搬**（**2026-10-03 用户实测**："嫁女成功，但出嫁的皇室女还留在本家族，没有加入对方家族"）。
+            // 事实（反编译原生 `TaleWorlds.CampaignSystem.dll` 得到）：`MarriageAction.Apply` 内部确实会调
+            // `MarriageModel.GetClanAfterMarriage` ＋ `MarriageAction.HandleClanChangeAfterMarriageForHero`，但对
+            // **统治家族（皇室）出身的成员会保留在原家族** ⇒ 与案一"**皇室女加入对方家**"的口径不符（日志证据见 CHANGELOG）。
+            // 这里补一次**显式迁移**：入口与原生同款 —— `Hero.Clan` 的 setter 是 **public**，`HandleClanChangeAfterMarriageForHero` 内部用的就是它。
+            if (bride.Clan != null && groom.Clan != null && bride.Clan != groom.Clan)
+            {
+                if (bride.Clan.Leader == bride)
+                {
+                    RoundtableDiagnostics.LogError($"[赐婚] {bride.Name} 是 {bride.Clan.Name} 的族长 ⇒ 不能迁出（原生限制，婚事仍成立）");
+                }
+                else
+                {
+                    var from = bride.Clan;
+                    try
+                    {
+                        bride.Clan = groom.Clan;
+                        RoundtableDiagnostics.LogError($"[赐婚] 迁家族：{bride.Name} {from.Name} ⇒ {groom.Clan.Name}（原生对统治家族不搬，本府补齐）");
+                    }
+                    catch (System.Exception ex)
+                    {
+                        RoundtableDiagnostics.LogError($"[赐婚] 迁家族失败：{bride.Name}：{ex.GetType().Name}: {ex.Message}");
+                    }
+                }
+            }
         }
 
         // ══ **AI 君主对称做媒**（2026-10-03 用户口径 · 草稿 §六"AI 君主（对称）"）══════════════

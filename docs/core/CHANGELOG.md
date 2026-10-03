@@ -2937,3 +2937,17 @@ eturn true ＋ 说明注释。
   **规矩：凡 `A && B(out var x)` 的写法，`x` 必须先声明**。
 
 ---
+## [Unreleased] - 2026-10-03（五十三）（**实测纠错：嫁女成功后皇室女没迁出** ⇒ `Marry` 补"显式迁家族"）
+
+- **用户实测（附日志）**："嫁女成功，但是出嫁的皇室女还留在本家族，没有加入对方家族。"
+  **日志证据**（`council_debug.log` L25748-25749）：`[赐婚·成婚] 乌赛伊尔 × "捷影"豁鲁真 完婚（本府作媒）` ＋ `[赐婚] 皇室嫁女：… 嫁入 巴努·吉勒德（乌赛伊尔）`
+  ⇒ **婚姻本身成立**（成婚钩子触发、无 `Apply 失败` 行），问题**只在"没换家族"**（三步入导 ①②③ 也都跑通了）。
+- **根因（反编译 `TaleWorlds.CampaignSystem.dll` 得到，非猜测）**：`MarriageAction.Apply(Hero firstHero, Hero secondHero, bool showNotification)` → `ApplyInternal`，
+  内部确实有换家族链路：`MarriageModel.GetClanAfterMarriage` ＋ `MarriageAction.HandleClanChangeAfterMarriageForHero`
+  —— 但对**统治家族（皇室）出身的成员会保留在原家族** ⇒ 与案一"**皇室女加入对方家**"的口径不符。
+- **修法**：`Marry` 在 `Apply` 之后**补一次显式迁移**（入口与原生同款：`Hero.Clan` 的 setter 是 **public**，`HandleClanChangeAfterMarriageForHero` 内部用的就是它）：
+  迁完留痕 `[赐婚] 迁家族：X A ⇒ B（原生对统治家族不搬，本府补齐）`；**族长不能迁出**（原生限制）⇒ 只留痕、婚事仍成立；全程 try/catch，迁移失败不影响婚姻。
+  因 `Marry` 是**嫁女与撮合共用的唯一出口** ⇒ 两条线一起修正。
+- **留痕（这次不是坑，是方法）**：**"界面报成功"不等于"生效"** —— 判定要用**日志里的原生钩子行**（`[赐婚·成婚]`）＋**现场事实**（她在哪个家族）；再用**反编译**（反射读 IL 的 `ResolveMember`）把原生行为查清，而不是靠猜参数名。
+
+---
