@@ -74,21 +74,31 @@ namespace CalradiaRoundtable.Core
             return true;
         }
 
-        /// <summary>**皇室嫁女**：皇室女性成员 × 目标家未婚成员。</summary>
+        /// <summary>**皇室嫁女**（**2026-10-03**：改为"替调用方挑人后委派" —— 指定人物的实现在 `DowryWithHeroes`，两处共用同一份口径）。</summary>
         public static bool Dowry(Kingdom kingdom, KingdomState state, Clan target)
         {
             if (!CanDowry(kingdom, target, out _)) return false;
 
-            var bride = FindEligible(kingdom.RulingClan, true);
-            var groom = FindEligible(target, null);
+            var bride = RoyalBridesByAge(kingdom.RulingClan).FirstOrDefault();   // **先老后小**（用户口径）
+            var groom = FindEligible(target, false);                             // 男丁
+            return DowryWithHeroes(kingdom, state, target, bride, groom);
+        }
+
+        /// <summary>
+        /// **指定人物的皇室嫁女**（用户 2026-10-03："嫁女的逻辑也复用撮合的逻辑，先选 A，后选 B"——
+        /// A ＝ 皇室女、B ＝ 对方家与其男丁 ⇒ **选定人物即嫁**）。
+        /// 意愿门与旧实现逐字同源；**方向由 `Marry` 按性别归位**（**皇室女加入对方家**，不会反向）。
+        /// </summary>
+        public static bool DowryWithHeroes(Kingdom kingdom, KingdomState state, Clan target, Hero bride, Hero groom)
+        {
+            if (!CanDowry(kingdom, target, out _)) return false;
             if (!StillEligible(bride) || !StillEligible(groom))
             {
-                RoundtableDiagnostics.LogError($"[赐婚] 嫁女复核未过（生死/婚配状态已变）⇒ 不执行：{kingdom.RulingClan.Name} → {target.Name}");
+                RoundtableDiagnostics.LogError($"[赐婚] 嫁女复核未过（所选人物生死/婚配状态已变）⇒ 不执行：{kingdom.RulingClan?.Name} → {target?.Name}");
                 return false;
             }
 
-            // **案一 §六（2026-10-03 补齐）**：**意愿评估** ⇒ 不过就**被拒**（关系 −2 面子、留痕、婚事不办、不占账）。
-            // 公式见 `MatchWillingness`；嫁女档：f ＝ 两家关系（君主家 ↔ 目标家），k ＝ 0（不重复计一次关系）。
+            // **案一 §六**：**意愿评估** ⇒ 不过就**被拒**（关系 −2 面子、留痕、婚事不办、不占账）。
             int will = MatchWillingness.Score(
                 kingdom.RulingClan.Leader.GetRelation(target.Leader), bride.Age, groom.Age,
                 kingdom.RulingClan.Tier, target.Tier, 0);
@@ -96,10 +106,11 @@ namespace CalradiaRoundtable.Core
             {
                 ChangeRelationSafe(kingdom.RulingClan.Leader, target.Leader, -MatchWillingness.RefusalRelationPenalty);
                 RoundtableDiagnostics.LogError(
-                    $"[赐婚] {target.Name} **婉拒**了皇室嫁女（意愿 {will} < 0）｜关系 -{MatchWillingness.RefusalRelationPenalty}");
+                    $"[赐婚] {target.Name} 婉拒了皇室嫁女（意愿 {will} < 0）｜关系 -{MatchWillingness.RefusalRelationPenalty}");
                 return false;
             }
-            Marry(bride, groom);
+
+            Marry(bride, groom);   // 方向在 Marry 内按性别归位（皇室女 ⇒ 对方家）
             ChangeRelationSafe(kingdom.RulingClan.Leader, target.Leader, DowryRelationGain);
             FavorLedger.RecordRoyalFavor(state.RoyalFavors, target.StringId, (int)DowryRoyalFavor, RoundtableEngine.CurrentDay);
 
@@ -343,8 +354,15 @@ namespace CalradiaRoundtable.Core
 
         private static void Marry(Hero a, Hero b)
         {
+            // ⚠️ **方向必须归位**（**2026-10-03 用户实测纠错**："嫁女是皇室的人加入对方家族，不是对方家族加入皇室家族"）：
+            // 原生 `MarriageAction.Apply(first, second, …)` 是**第二参加入第一参**的家族 ⇒ 第一参必须是"接收方"。
+            // 原先把皇室女放在第一参 ⇒ 结果是**对方男丁加入了皇室**（方向反了）；这里**按性别归位**，调用方怎么传都不会再反。
+            Hero groom = (a != null && a.IsFemale) ? b : a;
+            Hero bride = (a != null && a.IsFemale) ? a : b;
+            if (groom == null || bride == null) return;
+
             NotePlanned(a, b);   // 2026-10-03：登记"本府作媒" ⇒ 成婚钩子可区分"作媒成婚 / 被抢先"
-            try { MarriageAction.Apply(a, b, true); }
+            try { MarriageAction.Apply(groom, bride, true); }
             catch (System.Exception ex)
             {
                 RoundtableDiagnostics.LogError($"[赐婚] MarriageAction.Apply 失败（原生拒绝或状态已变）：{ex.GetType().Name}: {ex.Message}");

@@ -81,7 +81,7 @@ namespace CalradiaRoundtable.UI
                 {
                     if (ids == null || ids.Count == 0) return;
                     if (ids[0] == "give") ShowTargets(kingdom, KindReward);
-                    else if (ids[0] == "dowry") ShowDowryTargets(kingdom);
+                    else if (ids[0] == "dowry") ShowDowryBride(kingdom);
                     else ShowBrokerClanA(kingdom);
                 },
                 OnCancel = () => { },
@@ -355,53 +355,103 @@ namespace CalradiaRoundtable.UI
             }
         }
 
-        // ══ 嫁女（L3：选对象；先老后小）════════════════════════════════════
-        private static void ShowDowryTargets(Kingdom kingdom)
+        // ══ 嫁女：三步向导（① 选皇室女 → ② 选 B 家 → ③ 选 B 家男丁 ⇒ **选定即嫁**）══════════
+        // **2026-10-03 用户口径**："嫁女的逻辑也复用撮合的逻辑，先选 A，后选 B"；
+        // 并且**方向是皇室女加入对方家**（方向由 `MatchmakingEngine.Marry` 按性别归位 ⇒ 不依赖调用方传参顺序）。
+
+        /// <summary>**嫁女 ①：选 A —— 皇室女**（按年龄降序 ⇒ 先老后小）。</summary>
+        private static void ShowDowryBride(Kingdom kingdom)
         {
-            var bride = MatchmakingEngine.RoyalBridesByAge(kingdom.RulingClan).FirstOrDefault();
+            var items = new List<M2ChoiceItem>();
+            foreach (var h in MatchmakingEngine.RoyalBridesByAge(kingdom.RulingClan))
+                items.Add(new M2ChoiceItem("ab:" + h.StringId,
+                    Localizer.Pick($"{h.Name}（{h.Age:F0} 岁）", $"{h.Name} ({h.Age:F0})"),
+                    Localizer.Pick("皇室女", "royal bride"),
+                    true, null,
+                    Localizer.Pick("先老后小：最年长的排在最前。", "Eldest first.")));
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Pick("恩典 · 嫁女 · ① 选皇室女", "Dowry - step 1: the bride"),
+                HeadLine = Localizer.Pick("第一步：选一位皇室女（A）。", "Step 1: pick a royal bride (A)."),
+                Items = items,
+                PrimaryLabel = Localizer.Pick("下一步", "Next"),
+                LogTag = "[赐婚]",
+                OnConfirm = ids => { if (ids != null && ids.Count > 0 && ids[0].Length > 3) ShowDowryClan(kingdom, ids[0].Substring(3)); },
+                OnCancel = () => { },
+            });
+        }
+
+        /// <summary>**嫁女 ②：选 B 家**（排除统治家族；右列＝两家关系与可婚男丁数）。</summary>
+        private static void ShowDowryClan(Kingdom kingdom, string brideId)
+        {
+            var bride = kingdom.RulingClan?.Heroes?.FirstOrDefault(h => h != null && h.StringId == brideId);
             if (bride == null) return;
 
             var items = new List<M2ChoiceItem>();
             foreach (var clan in kingdom.Clans.Where(c => c != null && c != kingdom.RulingClan && c.Leader != null))
             {
-                bool ok = MatchmakingEngine.CanDowry(kingdom, clan, out var why);
-                var groom = MatchmakingEngine.FindEligible(clan, false);
-                string detail = null;
-
-                if (ok && groom != null)
-                {
-                    int will = MatchWillingness.Score(kingdom.RulingClan.Leader.GetRelation(clan.Leader),
-                        bride.Age, groom.Age, kingdom.RulingClan.Tier, clan.Tier, 0);
-                    detail = Localizer.Pick($"意愿 {will}", $"Willingness {will}");
-                    if (!MatchWillingness.IsWilling(will))
-                    {
-                        ok = false;
-                        why = Localizer.Pick($"意愿 {will} < 0 ⇒ 会婉拒（关系 -{MatchWillingness.RefusalRelationPenalty}）",
-                                             $"Willingness {will} < 0 - would decline");
-                    }
-                }
-
-                items.Add(new M2ChoiceItem("dowry:" + clan.StringId,
+                int n = clan.Heroes == null ? 0
+                    : clan.Heroes.Count(h => h != null && !h.IsFemale && MatchmakingEngine.StillEligible(h));
+                string why = null;   // ⚠️ 先声明：短路时不进 out（用 `out var` 会 CS0165）
+                bool ok = n > 0 && MatchmakingEngine.CanDowry(kingdom, clan, out why);
+                items.Add(new M2ChoiceItem("b:" + clan.StringId,
                     Localizer.Pick(clan.Name.ToString(), clan.Name.ToString()),
-                    Localizer.Pick($"{(groom != null ? groom.Name.ToString() : "无可婚男丁")}｜关系 +{MatchmakingEngine.DowryRelationGain}、君恩 +{MatchmakingEngine.DowryRoyalFavor:F0}",
-                                   $"{(groom != null ? groom.Name.ToString() : "no eligible groom")} | relation +{MatchmakingEngine.DowryRelationGain}, favour +{MatchmakingEngine.DowryRoyalFavor:F0}"),
-                    ok, why, detail));
+                    Localizer.Pick($"两家关系 {kingdom.RulingClan.GetRelationWithClan(clan)}｜可婚 {n} 人",
+                                   $"Relation {kingdom.RulingClan.GetRelationWithClan(clan)} | {n} eligible"),
+                    ok, ok ? null : why,
+                    Localizer.Pick($"当嫁：{bride.Name}（{bride.Age:F0} 岁）", $"Marrying off {bride.Name} ({bride.Age:F0})")));
             }
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick("恩典 · 嫁女 · 选对象", "Dowry - pick a house"),
-                HeadLine = Localizer.Pick($"当嫁：{bride.Name}（{bride.Age:F0} 岁）—— 先老后小。", $"Marrying off {bride.Name} ({bride.Age:F0}) - eldest first."),
-                FootNote = Localizer.Pick("灰行写明原因（门槛／意愿）；选中即执行。", "Greyed rows explain why; picking applies it."),
+                Title = Localizer.Pick("恩典 · 嫁女 · ② 选 B 家", "Dowry - step 2: house B"),
+                HeadLine = Localizer.Pick($"第二步：给 {bride.Name} 选亲家（B 家）。", $"Step 2: pick house B for {bride.Name}."),
+                Items = items,
+                PrimaryLabel = Localizer.Pick("下一步", "Next"),
+                LogTag = "[赐婚]",
+                OnConfirm = ids => { if (ids != null && ids.Count > 0 && ids[0].Length > 2) ShowDowryGroom(kingdom, brideId, ids[0].Substring(2)); },
+                OnCancel = () => { },
+            });
+        }
+
+        /// <summary>**嫁女 ③：选 B 家男丁 ⇒ 选定即嫁**（意愿不过的行置灰并写明"会婉拒、关系 −2"）。</summary>
+        private static void ShowDowryGroom(Kingdom kingdom, string brideId, string clanId)
+        {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            var bride = kingdom.RulingClan?.Heroes?.FirstOrDefault(h => h != null && h.StringId == brideId);
+            var clan = FindClan(kingdom, clanId);
+            if (bride == null || clan == null || clan.Heroes == null) return;
+
+            var items = new List<M2ChoiceItem>();
+            foreach (var groom in clan.Heroes.Where(h => h != null && !h.IsFemale && MatchmakingEngine.StillEligible(h)))
+            {
+                int will = MatchWillingness.Score(kingdom.RulingClan.Leader.GetRelation(clan.Leader),
+                    bride.Age, groom.Age, kingdom.RulingClan.Tier, clan.Tier, 0);
+                bool ok = MatchWillingness.IsWilling(will);
+                items.Add(new M2ChoiceItem("bg:" + groom.StringId,
+                    Localizer.Pick($"{groom.Name}（{groom.Age:F0} 岁）", $"{groom.Name} ({groom.Age:F0})"),
+                    Localizer.Pick($"意愿 {will}", $"Willingness {will}"),
+                    ok,
+                    ok ? null : Localizer.Pick($"意愿 {will} < 0 ⇒ 会婉拒（关系 -{MatchWillingness.RefusalRelationPenalty}）",
+                                               $"Willingness {will} < 0 - would decline"),
+                    Localizer.Pick($"{bride.Name} 嫁入 {clan.Name}｜选定即嫁", $"{bride.Name} into {clan.Name} | picking applies it")));
+            }
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Pick($"恩典 · 嫁女 · ③ {clan.Name} 的人", $"Dowry - step 3: a person of {clan.Name}"),
+                HeadLine = Localizer.Pick($"第三步：给 {bride.Name} 选配偶，选定即嫁。", $"Step 3: pick the partner for {bride.Name}."),
                 Items = items,
                 PrimaryLabel = Localizer.Pick("嫁女", "Dowry"),
                 LogTag = "[赐婚]",
                 OnConfirm = ids =>
                 {
-                    if (ids == null || ids.Count == 0 || !ids[0].StartsWith("dowry:")) return;
-                    var clan = FindClan(kingdom, ids[0].Substring(6));
-                    if (clan != null && MatchmakingEngine.Dowry(kingdom, RoundtableEngine.GetOrCreateState(kingdom), clan))
-                        GraceEngine.Announce(Localizer.Pick($"[赐婚] {kingdom.RulingClan.Name} 的 {bride.Name} 嫁入 {clan.Name}",
+                    if (ids == null || ids.Count == 0 || !ids[0].StartsWith("bg:")) return;
+                    var groom = clan.Heroes.FirstOrDefault(h => h != null && h.StringId == ids[0].Substring(3));
+                    if (groom == null) return;
+                    if (MatchmakingEngine.DowryWithHeroes(kingdom, state, clan, bride, groom))
+                        GraceEngine.Announce(Localizer.Pick($"[赐婚] {kingdom.RulingClan.Name} 的 {bride.Name} 嫁入 {clan.Name}（关系 +{MatchmakingEngine.DowryRelationGain}、君恩 +{MatchmakingEngine.DowryRoyalFavor:F0}）",
                                                             $"[Marriage] {bride.Name} married into {clan.Name}"));
                 },
                 OnCancel = () => { },

@@ -136,6 +136,9 @@
     <string id="grace_reason_next_version" text="Not in this version yet" />
     <string id="grace_reason_disabled" text="Grace is disabled (MCM switch)" />
     <string id="grace_reason_ruling" text="Cannot use grace on the ruling clan" />
+    <string id="match_reason_no_bride" text="No eligible royal bride" />
+    <string id="match_reason_no_groom" text="No eligible member in that house" />
+    <string id="match_reason_relation" text="relation {0} (needs >= {1})" />
     <string id="grace_reason_clean" text="Nothing to pardon" />
     <string id="grace_reason_no_leader" text="No clan leader" />
     <string id="grace_reason_influence" text="Not enough influence (need {0}, have {1})" />

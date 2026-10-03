@@ -129,6 +129,9 @@
     <string id="grace_reason_next_version" text="本版暂未开放（下一版）" />
     <string id="grace_reason_disabled" text="恩典未启用（MCM 开关）" />
     <string id="grace_reason_ruling" text="不可对统治家族自己施恩" />
+    <string id="match_reason_no_bride" text="皇室无可婚女性" />
+    <string id="match_reason_no_groom" text="该家无可婚成员" />
+    <string id="match_reason_relation" text="关系 {0} 低于门槛（需 ≥{1}）" />
     <string id="grace_reason_clean" text="该家清白，无忠可赦" />
     <string id="grace_reason_no_leader" text="该家无族长" />
     <string id="grace_reason_influence" text="影响力不足（需 {0}，现有 {1}）" />
