@@ -151,5 +151,11 @@
     <string id="grace_reason_gold" text="第纳尔不足（需 {0}，现有 {1}）" />
     <string id="crt_set_royal_favor" text="王恩与皇室赐婚（实验）" />
     <string id="crt_hint_royal_favor" text="开启后：君主可赦／赏／夺（三档 × 三载体）、君恩账影响支持度与派系表态、皇室赐婚两入口（含 AI 向玩家求配弹框）。关闭＝既有行为。" />
+    <string id="clan_agenda_faction_detail" text="派系让几家抱成集团：领袖可训示，成员可提建议。" />
+    <string id="clan_agenda_faction_hint" text="看派系全貌；训示或建议" />
+    <string id="clan_agenda_faction" text="派系" />
+    <string id="clan_agenda_pact_detail" text="私盟是两家的私下约定（军事／经济／政治三选一，每家最多两份）。" />
+    <string id="clan_agenda_pact_hint" text="只看与办私盟：缔结 / 解除" />
+    <string id="clan_agenda_pact" text="私盟" />
   </strings>
 </base>
