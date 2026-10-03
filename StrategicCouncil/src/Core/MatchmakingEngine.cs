@@ -122,8 +122,26 @@ namespace CalradiaRoundtable.Core
                 return false;
             }
 
-            // **案一 §六（2026-10-03 补齐）**：**两家各自的意愿**都要过 —— 任一方婉拒 ⇒ 亲事不成（关系 −2 面子）。
-            // 撮合档：f ＝ 两家关系，k ＝ 君主与该家的关系（各算各的）。
+            // **2026-10-03**：指定人物之后的共用实现搬进 `BrokerWithHeroes` ——
+            // 起因：UI 改成"选 A 家 → 选 A 人 → 选 B 家 → 选 B 人 ⇒ 选定人物即撮合"的四步向导。
+            // 口径：本方法只负责"替调用方挑人"；意愿／成婚／关系／君恩／和解／日志**只有一份实现**，全在下面那个方法里。
+            return BrokerWithHeroes(kingdom, state, a, pa, b, pb);
+        }
+
+        /// <summary>
+        /// **指定两位人物的撮合**（**2026-10-03 用户口径**：先选 A 家族 → 选 A 家人物 → 选 B 家族 → 选 B 家人物，
+        /// **选定人物确定就直接撮合**）。意愿仍按**两家各自**判（不过 ⇒ 婉拒：关系 −2、留痕）；
+        /// 成婚走 `Marry`（登记"本府作媒" ＋ 原生 `MarriageAction`）。
+        /// </summary>
+        public static bool BrokerWithHeroes(Kingdom kingdom, KingdomState state, Clan a, Hero pa, Clan b, Hero pb)
+        {
+            if (!CanBroker(kingdom, a, b, out _)) return false;
+            if (!StillEligible(pa) || !StillEligible(pb))
+            {
+                RoundtableDiagnostics.LogError($"[赐婚] 撮合复核未过（所选人物生死/婚配状态已变）⇒ 不执行：{a.Name} × {b.Name}");
+                return false;
+            }
+
             int willA = MatchWillingness.Score(a.GetRelationWithClan(b), pa.Age, pb.Age, a.Tier, b.Tier,
                 kingdom.RulingClan.Leader.GetRelation(a.Leader));
             int willB = MatchWillingness.Score(a.GetRelationWithClan(b), pa.Age, pb.Age, a.Tier, b.Tier,
@@ -133,9 +151,10 @@ namespace CalradiaRoundtable.Core
                 var refuser = willA <= willB ? a : b;
                 ChangeRelationSafe(kingdom.RulingClan.Leader, refuser.Leader, -MatchWillingness.RefusalRelationPenalty);
                 RoundtableDiagnostics.LogError(
-                    $"[赐婚] {refuser.Name} **婉拒**了君主的撮合（意愿 {Math.Min(willA, willB)} < 0）｜关系 -{MatchWillingness.RefusalRelationPenalty}");
+                    $"[赐婚] {refuser.Name} 婉拒了君主的撮合（意愿 {Math.Min(willA, willB)} < 0）｜关系 -{MatchWillingness.RefusalRelationPenalty}");
                 return false;
             }
+
             Marry(pa, pb);
             ChangeRelationSafe(a.Leader, b.Leader, BrokerRelationGain);
             ChangeRelationSafe(kingdom.RulingClan.Leader, a.Leader, BrokerRulerRelationGain);
@@ -143,9 +162,9 @@ namespace CalradiaRoundtable.Core
             FavorLedger.RecordRoyalFavor(state.RoyalFavors, a.StringId, (int)BrokerRoyalFavor, RoundtableEngine.CurrentDay);
             FavorLedger.RecordRoyalFavor(state.RoyalFavors, b.StringId, (int)BrokerRoyalFavor, RoundtableEngine.CurrentDay);
 
-            // **案一 §六 ＋ 案二 §十（2026-10-03 补齐）**：两家若分属**敌对派系** ⇒ 做媒促成**派系敌对缓解**
-            // （机制七已落地：三轴曼哈顿距离；把差距最大的一轴各挪一步 ⇒ 距离 −2，并留痕）。
+            // **案一 §六 ＋ 案二 §十**：两家若分属**敌对派系** ⇒ 做媒促成**派系敌对缓解**（距离 −2）。
             RoundtableEngine.EaseHostileFactions(state, a, b);
+
             RoundtableDiagnostics.LogError(
                 $"[赐婚] 君主撮合：{a.Name} 的 {pa.Name} × {b.Name} 的 {pb.Name}"
                 + $"｜两家关系 +{BrokerRelationGain}｜君主与两家各 +{BrokerRulerRelationGain}、各记君恩 +{BrokerRoyalFavor:F0}");

@@ -82,31 +82,28 @@ namespace CalradiaRoundtable.UI
             {
                 new M2ChoiceItem("pardon",
                     Localizer.Pick("赦免", "Pardon"),
-                    Localizer.Pick($"平：不忠清零、关系 +{GraceEngine.PardonRelationGain}、君恩 +1",
-                                   $"Balance: clear disloyalty, relation +{GraceEngine.PardonRelationGain}, favour +1"),
+                    Localizer.Pick("宽赦封臣", "Pardon a vassal"),
                     true, null,
                     Localizer.Pick("以威赦罪（平）：先选对象，再定案 —— 影响力 150 ＋ 2000×不忠值。",
                                    "Pardon: pick a house, then confirm.")),
 
                 new M2ChoiceItem("grace",
                     Localizer.Pick("恩典", "Royal Grace"),
-                    Localizer.Pick("皇家私恩：赏赐（资金／封地／物品）／嫁女／撮合",
-                                   "Private favour: give / dowry / broker"),
+                    Localizer.Pick("赏赐封臣", "Reward a vassal"),
                     true, null,
                     Localizer.Pick("赐（钱／地／物）与婚（嫁女／撮合）都是君主私事、不必过会；三行各走三步，选中即执行。",
                                    "Gifts and marriage belong to the ruler alone; three rows, three steps each.")),
 
                 new M2ChoiceItem("seize",
                     Localizer.Pick("褫夺", "Seize"),
-                    Localizer.Pick("罚：罚金（金库 25%）／封地（最值钱一座）／装备（最贵一件）",
-                                   "Punish: fine 25% / fief / gear"),
+                    Localizer.Pick("惩处封臣", "Punish a vassal"),
                     true, null,
                     Localizer.Pick("罚（夺）：罚要立得住、罚必留痕，被夺者会记恨 —— 不忠不够者置灰并写明原因。",
                                    "Seize: punishment must be justified; greyed rows explain why.")),
 
                 new M2ChoiceItem("agenda",
                     Localizer.Pick("议程", "Agenda"),
-                    Localizer.Pick("战略决议／分配领地／协防／催办分封／议政体／立族动议／赐婚／政治生态",
+                    Localizer.Pick("其余国是",
                                    "Strategy / fiefs / defence / expedite / government / motions / marriage / politics"),
                     true, null,
                     Localizer.Pick("既有全部议程项（原来的一级列表）整体下移到这里，一字未改。",
@@ -171,16 +168,15 @@ namespace CalradiaRoundtable.UI
             bool playerRuler = RoundtableEngine.IsPlayerRuler(kingdom);
             var items = new List<M2ChoiceItem>
             {
-                new M2ChoiceItem("strategy", Localizer.Get("privy_agenda_strategy"),
-                    Localizer.Get("privy_agenda_strategy_hint"), true, null,
+                new M2ChoiceItem("strategy", Localizer.Pick("重议国是", "Strategy"),
+                    "", true, null,
                     Localizer.Get("privy_agenda_strategy_detail")),
 
                 // 城池分配：君主是"处置「，封臣是」申领"——同一个议题，两种身份两种说法
                 new M2ChoiceItem("fief",
-                    playerRuler ? Localizer.Get("privy_agenda_fief_ruler")
-                                : Localizer.Get("privy_agenda_fief_vassal"),
-                    playerRuler ? Localizer.Get("privy_agenda_fief_ruler_hint")
-                                : Localizer.Get("fief_council_claim_hint", FiefCouncilUI.ClaimInfluenceCost),
+                    playerRuler ? Localizer.Pick("分配领地", "Assign fiefs")
+                                : Localizer.Pick("申领领地", "Claim a fief"),
+                    "",
                     true, null,
                     playerRuler
                         ? Localizer.Get("privy_agenda_fief_ruler_detail")
@@ -190,19 +186,19 @@ namespace CalradiaRoundtable.UI
             // 以下三项只有统治者家族（君主）可议——都要动用国力，封臣无权发起
             if (playerRuler)
             {
-                items.Add(new M2ChoiceItem("defense", Localizer.Get("privy_agenda_defense"),
-                    Localizer.Get("privy_agenda_defense_hint"), true, null,
+                items.Add(new M2ChoiceItem("defense", Localizer.Pick("议协防", "Defence"),
+                    "", true, null,
                     Localizer.Get("privy_agenda_defense_detail")));
 
-                items.Add(new M2ChoiceItem("expedite", Localizer.Get("privy_agenda_expedite"),
-                    Localizer.Get("privy_agenda_expedite_hint"), true, null,
+                items.Add(new M2ChoiceItem("expedite", Localizer.Pick("催办分封", "Expedite"),
+                    "", true, null,
                     Localizer.Get("privy_agenda_expedite_detail")));
 
                 // 政体改革（2026-09-11 政体更新）：只有君主能改制度——
                 // 封臣的提案权本就是制度给的，谈不上改制度。
                 var gov = RoundtableEngine.GetGovernment(kingdom);
-                items.Add(new M2ChoiceItem("government", Localizer.Get("privy_agenda_government"),
-                    string.Format(Localizer.Get("privy_agenda_gov_hint"), Localizer.Pick(gov.Name, gov.NameEn)),
+                items.Add(new M2ChoiceItem("government", Localizer.Pick("议政体", "Government"),
+                    "",
                     true, null,
                     string.Format(Localizer.Get("privy_agenda_gov_detail"),
                         Localizer.Pick(gov.Name, gov.NameEn),
@@ -233,7 +229,7 @@ namespace CalradiaRoundtable.UI
                 {
                     items.Add(new M2ChoiceItem("motion",
                         Localizer.Get("privy_agenda_motion"),
-                        Localizer.Get("privy_agenda_motion_hint", pending.Count),
+                        "",
                         true, null,
                         Localizer.Get("privy_agenda_motion_detail", pending.Count)));
                 }

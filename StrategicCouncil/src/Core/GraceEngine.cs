@@ -411,6 +411,17 @@ namespace CalradiaRoundtable.Core
 
         // ── 褫夺-装备 ───────────────────────────────────────────────────────
         /// <summary>遍历战斗套装槽位（0..`NumEquipmentSetSlots`−1；**禁用 Enum.GetValues** —— 会混入 None/哨兵值）。</summary>
+        /// <summary>该家族长**身上装备的件数**（战斗套装槽位里非空者）—— 褫夺·选对象页要读的三个数之一。</summary>
+        public static int WornGearCount(Clan clan)
+        {
+            var eq = clan?.Leader?.BattleEquipment;
+            if (eq == null) return 0;
+            int n = 0;
+            for (int i = 0; i < (int)EquipmentIndex.NumEquipmentSetSlots; i++)
+                if (eq[i].Item != null) n++;
+            return n;
+        }
+
         public static ItemObject MostExpensiveWorn(Clan clan)
         {
             var eq = clan?.Leader?.BattleEquipment;
