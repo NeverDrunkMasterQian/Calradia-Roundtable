@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/BUTR/Bannerlord.XmlSchemas/master/ModuleLanguage.xsd">
   <tags>
     <tag language="简体中文"/>
@@ -208,10 +208,10 @@
     <string id="politics_sta_ok" text="确认" />
     <string id="politics_sta_read_hint" text="点进去看全表（本派系 · 成员 · 他派态度）" />
     <string id="politics_sta_members" text="sta" />
-    <string id="politics_sta_member_row" text="sta" />
+    <string id="politics_sta_member_row" text="影响力 {0}{1}｜与我关系 {2}" />
     <string id="politics_sta_leader" text="sta" />
     <string id="politics_sta_attitudes" text="sta" />
-    <string id="politics_sta_attitude_row" text="sta" />
+    <string id="politics_sta_attitude_row" text="距离 {0}｜{1}" />
     <string id="politics_sta_hostile" text="sta" />
     <string id="politics_sta_close" text="sta" />
     <string id="politics_sta_neutral" text="sta" />

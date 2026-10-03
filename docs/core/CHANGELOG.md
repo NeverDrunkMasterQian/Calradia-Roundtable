@@ -3153,3 +3153,22 @@ eturn true ＋ 说明注释。
   ② `Split-Path -Extension` **无此参数** ⇒ 判后缀请用 `$f.EndsWith('.xml')`。
 
 ---
+
+## [Unreleased] - 2026-10-03（七十三）（**M2Text 视觉三修：字号 26 档 ＋ 正文左对齐 ＋ □ 根因＝全角空格** · 用户实测）
+
+- 用户实测反馈："页面可用了，但要调整字体大小和内容排列……为什么内容里会有框？看一下是什么东西没有读取成功"。三件事各有明确根因：
+- **① 字号偏小** ⇒ **不就地写 `FontSize`**（本项目口径：零处显式 FontSize，字号由画刷决定）——
+  按纪律**回画刷文件加"第二套"**：`GUI/Brushes/M2Roundtable.xml` 新增 **`M2.Roundtable.BodyText.Text`**
+  （`Font="Galahad" FontSize="26" TextHorizontalAlignment="Left"`，无描边/光晕，颜色＝次要色 `#644644`），
+  `M2Text` 正文改用它（20 → **26**，介于 24 按钮档与 28 标题档之间；语义＝**长文正文档**）。
+- **② 内容居中、排列不对** ⇒ 根因是漏了 **`Brush.TextHorizontalAlignment="Left"`**（Gauntlet 的文字对齐写在**画刷属性**上，
+  页头 `M2HeadLine` / 详情 `M2Detail` 都有，唯独新正文块漏写 ⇒ 默认居中）。同时补 `WidthSizePolicy/HeightSizePolicy="Fixed"`，
+  让正文块是**定尺寸**、自顶部起排（原先不定尺寸会撑开并垂直居中）。
+- **③ 内容里的"框"不是"没读取成功"** —— 是 **全角空格 U+3000 在画刷字体里没有字形**（渲染成 □）。
+  清理 **5 处**：`politics_sta_member_row`（`影响力 {0}　{1}　与我关系 {2}` → `影响力 {0}{1}｜与我关系 {2}`，领袖标记自带括号）、
+  `politics_sta_attitude_row`（→ `距离 {0}｜{1}`）、`privy_agenda_desc_full`（→ 去空格直接连句）、
+  以及 `PoliticalEcologyUI` 里两处 `名字 + "　" + …`（→ `名字 + " · " + …`）；中英字典与 CN XML 同步，全仓复扫**只剩 1 处且位于代码注释**。
+  **新规矩**：**自绘界面文案禁用全角空格**，分隔一律 ` · ` / `｜`（这两个字形在案）。
+- 验证：编译 0/0；门禁 **7/7 PASS**（dead-key=0）；部署 **DLL 731,136 B ＋ `M2Text.xml` ＋ `M2Roundtable.xml`（画刷）**，三件逐位一致 ✓。
+
+---

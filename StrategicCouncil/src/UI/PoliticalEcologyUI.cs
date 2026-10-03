@@ -599,7 +599,7 @@ namespace CalradiaRoundtable.UI
                 {
                     var c = Clan.All.FirstOrDefault(x => x != null && x.StringId == id);
                     if (c == null) continue;
-                    lines.Add(c.Name + "　" + string.Format(Localizer.Get("politics_sta_member_row"), c.Influence,
+                    lines.Add(c.Name + " · " + string.Format(Localizer.Get("politics_sta_member_row"), c.Influence,
                         mine.LeaderClanId == id ? Localizer.Get("politics_sta_leader") : "",
                         me != null ? c.GetRelationWithClan(me) : 0));
                 }
@@ -611,7 +611,7 @@ namespace CalradiaRoundtable.UI
                 if (f == null || f == mine) continue;
                 var lead = Clan.All.FirstOrDefault(x => x != null && x.StringId == f.LeaderClanId);
                 if (lead == null) continue;
-                lines.Add(lead.Name + "　" + string.Format(Localizer.Get("politics_sta_attitude_row_s"),
+                lines.Add(lead.Name + " · " + string.Format(Localizer.Get("politics_sta_attitude_row_s"),
                     FactionRelations.Distance(mine, f),
                     FactionRelations.AreHostile(mine, f) ? Localizer.Get("politics_sta_hostile")
                     : FactionRelations.AreClose(mine, f) ? Localizer.Get("politics_sta_close")

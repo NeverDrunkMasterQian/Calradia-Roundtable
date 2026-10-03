@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using CalradiaRoundtable.Core.Settings;
 using TaleWorlds.Localization;
@@ -379,7 +379,7 @@ namespace CalradiaRoundtable.Core
             ["fief_auction_no_bid"] = "尚无出价",
             ["unit_denars"] = "第纳尔",
             // —— 御前会议 · 议事单剩余文案（2026-09-13 批次 2b） ——
-            ["privy_agenda_desc_full"] = "本次御前会议要议何事？　点选一项，再按右下按钮开议。",
+            ["privy_agenda_desc_full"] = "本次御前会议要议何事？点选一项，再按右下按钮开议。",
             ["privy_agenda_strategy_detail"] = "重开圆桌会议，重新裁定本国战略（建设 / 防御 / 骚扰 / 袭击 / 远征 / 大远征）。六档同屏横向对比，供你挑选。",
             ["privy_agenda_fief_ruler_detail"] = "处置王室名下的城池：维持持有、挂出去拍卖，或论功行赏分给某位封臣。",
             ["privy_agenda_fief_vassal_detail"] = "向统治者家族申领一座尚未分配的城，须付 {0} 影响力。",
@@ -698,10 +698,10 @@ namespace CalradiaRoundtable.Core
             ["politics_sta_ok"] = "确认",
             ["politics_sta_read_hint"] = "点进去看全表（本派系 · 成员 · 他派态度）",
             ["politics_sta_members"] = "【成员】派系内家族状态：",
-            ["politics_sta_member_row"] = "影响力 {0}　{1}　与我关系 {2}",
+            ["politics_sta_member_row"] = "影响力 {0}{1}｜与我关系 {2}",
             ["politics_sta_leader"] = "（领袖）",
             ["politics_sta_attitudes"] = "【立场】本国各派系对本派系：",
-            ["politics_sta_attitude_row"] = "距离 {0}　{1}",
+            ["politics_sta_attitude_row"] = "距离 {0}｜{1}",
             ["politics_sta_hostile"] = "敌对",
             ["politics_sta_close"] = "亲近",
             ["politics_sta_neutral"] = "一般",

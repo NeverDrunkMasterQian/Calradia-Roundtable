@@ -163,7 +163,9 @@
                  事件铁律照旧：非交互容器 DoNotAcceptEvents="true"（头部 ④）。 -->
             <TextWidget Id="M2Body"
                         Text="@Body"
-                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                        Brush="M2.Roundtable.BodyText.Text" Brush.FontColor="#644644FF"
+                        Brush.TextHorizontalAlignment="Left"
+                        WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="1280" SuggestedHeight="400"
                         HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="196"
                         DoNotAcceptEvents="true" />

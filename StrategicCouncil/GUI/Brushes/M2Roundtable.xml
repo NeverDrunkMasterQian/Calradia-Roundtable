@@ -14,4 +14,16 @@
              TextShadowOffset="0" TextShadowAngle="0" />
     </Styles>
   </Brush>
+  <!-- **长文正文档（2026-10-03 加）**：纯文本页 `M2Text` 的正文。
+       理由：原 20 档（Kingdom.DecisionParagraph.Text）在满屏长文里偏小（用户实测"字体太小"），
+       本档取 **26**（介于 24 按钮档与 28 标题档之间），**左对齐**、无描边/光晕（与标题档同源，只改字号与对齐），
+       颜色走**次要色 #644644** —— 一切信息只用这一色（M2Choice.xml 头部 ②）。 -->
+  <Brush Name="M2.Roundtable.BodyText.Text" Font="Galahad" FontSize="26" TextHorizontalAlignment="Left">
+    <Styles>
+      <Style Name="Default" FontColor="#644644FF"
+             TextOutlineAmount="0" TextOutlineColor="#00000000"
+             TextGlowRadius="0" TextBlur="0"
+             TextShadowOffset="0" TextShadowAngle="0" />
+    </Styles>
+  </Brush>
 </Brushes>

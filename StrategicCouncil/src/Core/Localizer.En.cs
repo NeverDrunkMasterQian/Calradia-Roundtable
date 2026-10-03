@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using CalradiaRoundtable.Core.Settings;
 using TaleWorlds.Localization;
@@ -673,10 +673,10 @@ namespace CalradiaRoundtable.Core
             ["politics_sta_ok"] = "Confirm",
             ["politics_sta_read_hint"] = "Open the full sheet (my faction / members / others)",
             ["politics_sta_members"] = "[Members] house status:",
-            ["politics_sta_member_row"] = "influence {0}  {1}  relation {2}",
+            ["politics_sta_member_row"] = "influence {0}{1} | relation {2}",
             ["politics_sta_leader"] = "(leader)",
             ["politics_sta_attitudes"] = "[Stance] kingdom factions toward us:",
-            ["politics_sta_attitude_row"] = "distance {0}  {1}",
+            ["politics_sta_attitude_row"] = "distance {0} | {1}",
             ["politics_sta_hostile"] = "hostile",
             ["politics_sta_close"] = "close",
             ["politics_sta_neutral"] = "neutral",
