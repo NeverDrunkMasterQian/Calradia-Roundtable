@@ -3120,3 +3120,16 @@ eturn true ＋ 说明注释。
 - 验证：编译 0/0；测试 133；门禁 **7/7 PASS**（dead-key=0／dead-private=0）；已部署 **727,040 B**（标记验真：通知行／全表标题／`ShowFactionReport` 全 True，且**回执行已不在 DLL 里** ✓）。
 
 ---
+
+## [Unreleased] - 2026-10-03（七十一）（**现状页改纯文本弹窗 ＋ 按钮文案纠正** · 用户三改）
+
+- **① "全是选项" ⇒ 改独立文本**（用户："你这个现状页面写的一坨，怎么全是选项？改独立文本，不要搞选项"）：
+  `ShowFactionReport` 由"逐行做成列表项"改走原生 **`InformationManager.ShowInquiry(InquiryData)`**
+  —— **真正的文本弹窗**：正文满铺、只有一个按钮，**无选项、无分页、无选中框**（`pauseGameActiveState: true`，读的时候世界暂停）；
+  `sta:read` 的路由改 **`return false`**（选择器正常收尾 ⇒ 弹窗顶上来，不留悬挂状态）。
+- **② 按钮文案与实际功能不符**（用户："这里框出来的文本内容写错了，这里不是应该是确认么？实际功能也是确认"）：
+  `politics_sta_ok` 原写"返回派系页"⇒ **改"确认"**（它本就是确认键）；顺带 `politics_rep_ok` ⇒ "关闭"（文本弹窗的按钮）。
+- 键：**更新 2**（`politics_sta_ok`／`politics_rep_ok`）、**删 2**（`politics_rep_back`／`politics_rep_head` —— 选项式页面专用，随载体更换作废）。
+- 验证：编译 0/0；门禁 **7/7 PASS**（dead-key=0）；已部署 **726,528 B**（标记验真：`ShowInquiry`／`InquiryData`／关闭键／全表标题 全 True）。
+
+---

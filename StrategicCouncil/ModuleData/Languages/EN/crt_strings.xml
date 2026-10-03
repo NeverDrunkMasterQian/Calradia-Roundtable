@@ -141,9 +141,7 @@
     <string id="politics_ord_notify_row" text="[Faction order] {0} -> {1} | obeyed: {2} | held: {3}" />
     <string id="politics_word_none" text="none" />
     <string id="politics_list_sep" text=", " />
-    <string id="politics_rep_ok" text="Confirm" />
-    <string id="politics_rep_back" text="<- Back to faction status" />
-    <string id="politics_rep_head" text="Read line by line; the last row returns" />
+    <string id="politics_rep_ok" text="Close" />
     <string id="politics_rep_hint" text="Open the full sheet: my faction / members / other factions" />
     <string id="politics_rep_title" text="Faction status (full sheet)" />
     <string id="politics_sta_advice_none_new" text="No pending proposal (members may propose; you decide)" />
@@ -211,7 +209,7 @@
     <string id="politics_ord_tgt_defend_detail" text="ord" />
     <string id="politics_sta_title" text="sta" />
     <string id="politics_sta_head" text="sta" />
-    <string id="politics_sta_ok" text="Back to faction page" />
+    <string id="politics_sta_ok" text="Confirm" />
     <string id="politics_sta_read_hint" text="Open the full sheet (my faction / members / others)" />
     <string id="politics_sta_members" text="sta" />
     <string id="politics_sta_member_row" text="sta" />

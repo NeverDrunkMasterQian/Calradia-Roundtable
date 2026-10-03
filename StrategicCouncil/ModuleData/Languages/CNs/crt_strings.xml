@@ -134,9 +134,7 @@
     <string id="politics_ord_notify_row" text="[派系命令] {0} → {1}｜遵从：{2}｜未动：{3}" />
     <string id="politics_word_none" text="无" />
     <string id="politics_list_sep" text="、" />
-    <string id="politics_rep_ok" text="确认" />
-    <string id="politics_rep_back" text="← 返回派系现状" />
-    <string id="politics_rep_head" text="逐行读；末行「← 返回」回上一页" />
+    <string id="politics_rep_ok" text="关闭" />
     <string id="politics_rep_hint" text="点进去看全表：本派系 · 成员 · 他派态度" />
     <string id="politics_rep_title" text="派系现状（全表）" />
     <string id="politics_sta_advice_none_new" text="暂无待裁决建议（成员提建议后由你拍板）" />
@@ -205,7 +203,7 @@
     <string id="politics_ord_tgt_defend_detail" text="ord" />
     <string id="politics_sta_title" text="sta" />
     <string id="politics_sta_head" text="sta" />
-    <string id="politics_sta_ok" text="返回派系页" />
+    <string id="politics_sta_ok" text="确认" />
     <string id="politics_sta_read_hint" text="点进去看全表（本派系 · 成员 · 他派态度）" />
     <string id="politics_sta_members" text="sta" />
     <string id="politics_sta_member_row" text="sta" />

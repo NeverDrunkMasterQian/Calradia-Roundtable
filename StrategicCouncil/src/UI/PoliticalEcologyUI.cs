@@ -655,32 +655,23 @@ namespace CalradiaRoundtable.UI
             }
             ShowPicker(Localizer.Get("politics_sta_title"), Localizer.Get("politics_sta_head"), items, Localizer.Get("politics_sta_ok"), id =>
             {
-                if (id == "sta:read") { ShowFactionReport(kingdom); return true; }
+                if (id == "sta:read") { ShowFactionReport(kingdom); return false; }   // 正文走**原生文本弹窗**（非选项）⇒ 本层正常收尾，弹窗顶上来了
                 if (id == "sta:advice") { PickAdviceDecision(kingdom); return true; }
                 return false;
             });
         }
 
         /// <summary>
-        /// **派系现状 · 满铺全表**（2026-10-03 夜）：逐行文本**当成列表项**铺满整屏（本 UI 体系没有自由文本控件，
-        /// 正文只能用列表承载；左下角 detail 栏太小，用户已指出）⇒ 末行"← 返回派系现状"回菜单。
+        /// **派系现状 · 纯文本页**（2026-10-03 夜 三改）：用户要"**独立文本，不要搞选项**" ⇒ 不再用选择器承载正文，
+        /// 改走原生 **`InformationManager.ShowInquiry`**（真正的文本弹窗：正文满铺 ＋ 一个"关闭"按钮，**无选项、无分页、无选中框**）。
         /// </summary>
         private static void ShowFactionReport(Kingdom kingdom)
         {
-            var lines = FactionStatusLines(kingdom);
-            var items = new List<M2ChoiceItem>();
-            int n = 0;
-            foreach (var ln in lines)
-            {
-                items.Add(new M2ChoiceItem("rep:" + (n++), string.IsNullOrEmpty(ln) ? " " : ln, "", true, null, ""));
-            }
-            items.Add(new M2ChoiceItem("rep:back", Localizer.Get("politics_rep_back"), "", true, null, ""));
-            ShowPicker(Localizer.Get("politics_rep_title"), Localizer.Get("politics_rep_head"), items, Localizer.Get("politics_rep_ok"), id =>
-            {
-                if (id == "rep:back") { ShowFactionStatus(kingdom); return true; }
-                ShowFactionReport(kingdom);   // 普通行：原地刷新（点击不会关界面）
-                return true;
-            });
+            string body = string.Join("\n", FactionStatusLines(kingdom).ToArray());
+            InformationManager.ShowInquiry(
+                new InquiryData(Localizer.Get("politics_rep_title"), body, true, false,
+                    Localizer.Get("politics_rep_ok"), "", null, null, null, 0f, null, null, null),
+                true, false);
         }
 
         /// <summary>命令种类键（1＝主动出击／2＝领土防御／3＝机动攻击；引擎侧编码）。</summary>
