@@ -419,6 +419,25 @@ namespace CalradiaRoundtable.Core
                 }
             }
 
+            // **流浪者要一并转职业**（**2026-10-03 用户指出："我出嫁的皇室女是流浪者"**）——
+            // `Hero.IsWanderer`（＝`Occupation == Wanderer`）的人在**家族/家谱界面里不算成员**：只改 `Clan` 看不出来。
+            // 原生在"流浪者入族"场景会一并改职业 ⇒ 这里照做，并写一行**终态复核**（谁在哪个家族、什么职业），下次一句日志就能判定。
+            if (bride.IsWanderer)
+            {
+                try
+                {
+                    bride.SetNewOccupation(Occupation.Lord);
+                    RoundtableDiagnostics.LogError($"[赐婚] 新娘 {bride.Name} 由**流浪者**转为家族成员（Occupation=Lord）");
+                }
+                catch (System.Exception ex)
+                {
+                    RoundtableDiagnostics.LogError($"[赐婚] 转职业失败：{bride.Name}：{ex.GetType().Name}: {ex.Message}");
+                }
+            }
+
+            RoundtableDiagnostics.LogError($"[赐婚·终态] 新娘 {bride.Name}（{bride.Clan?.Name} / {bride.Occupation}）｜新郎 {groom.Name}（{groom.Clan?.Name} / {groom.Occupation}）");
+
+
             return true;
         }
 

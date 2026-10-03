@@ -368,7 +368,7 @@ namespace CalradiaRoundtable.UI
                     Localizer.Pick($"{h.Name}（{h.Age:F0} 岁）", $"{h.Name} ({h.Age:F0})"),
                     Localizer.Pick("皇室女", "royal bride"),
                     true, null,
-                    Localizer.Pick("先老后小：最年长的排在最前。", "Eldest first.")));
+                    Localizer.Pick((h.IsWanderer ? "（流浪者：入户后会转为家族成员）" : "") + "先老后小：最年长的排在最前。", (h.IsWanderer ? "(wanderer: becomes a clan member after the wedding) " : "") + "Eldest first.")));
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
