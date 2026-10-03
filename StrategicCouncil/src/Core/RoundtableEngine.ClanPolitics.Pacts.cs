@@ -100,27 +100,18 @@ namespace CalradiaRoundtable.Core
                         }
                     }
 
-                    state.Pacts.Add(new ClanPactRecord
-                    {
-                        ClanAId = a.StringId,
-                        ClanBId = b.StringId,
-                        StartDay = CurrentDay,
-                        DurationDays = ProactivePactDurationDays,
-                    });
-                    RoundtableDiagnostics.Log($"[私盟] {a.Name} 与 {b.Name} 缔结盟约（关系 {rel}）");
-
+                    // ★ **否决权（2026-10-04 · 批次四）**：私盟是**两家的约定** —— 涉及玩家家族时**先问玩家**
+                    //   （自绘确认页：同意／婉拒，各写明后果）；婉拒走**与 AI 同一条路径**（同表同留痕）。
+                    //   玩家不应答 ⇒ 本日不结；冷却期内不再追问（防每日刷屏）。
                     if (a == Clan.PlayerClan || b == Clan.PlayerClan)
                     {
-                        RoundtableDiagnostics.Notify(Localizer.Get("notify_pact_formed_player",
-                            a == Clan.PlayerClan ? b.Name : a.Name));
+                        var askFrom = a == Clan.PlayerClan ? b : a;
+                        UI.ConsentAsk.AskPact(kingdom, state, askFrom, Clan.PlayerClan,
+                                              () => ApplyPlayerPact(kingdom, state, a, b, rel));
+                        continue;
                     }
-                    else if (kingdom == Clan.PlayerClan?.Kingdom)
-                    {
-                        // 2026-09-13（用户反馈"NPC 拉了私盟也看不出来"）：朝中结盟不该只有日志知道。
-                        // 盟约到期后可再结，故同一对家族约每 90 天再提示一次——这个频率是可接受的，
-                        // 换来的是玩家对本国人脉变化的持续感知（否则只能靠翻详细日志）。
-                        RoundtableDiagnostics.Notify(Localizer.Get("notify_pact_formed_realm", a.Name, b.Name));
-                    }
+
+                    FormPactRow(kingdom, state, a, b, rel);
                 }
             }
 
@@ -129,6 +120,49 @@ namespace CalradiaRoundtable.Core
                 RoundtableDiagnostics.Log(
                     $"[私盟] {kingdom.Name}：{skippedByCap} 组家族因**盟约已达上限（{MaxPactsPerClan} 家）**"
                     + "本日未结盟（私盟排他，2026-09-26）");
+        }
+
+        /// <summary>
+        /// 私盟落表 ＋ 留痕 ＋ 播报（**唯一落点**：AI-AI 即时结 与 "玩家应允"回调**共用** ⇒ 数值不会两套）。
+        /// </summary>
+        private static void FormPactRow(Kingdom kingdom, KingdomState state, Clan a, Clan b, int rel)
+        {
+            state.Pacts.Add(new ClanPactRecord
+            {
+                ClanAId = a.StringId,
+                ClanBId = b.StringId,
+                StartDay = CurrentDay,
+                DurationDays = ProactivePactDurationDays,
+            });
+            RoundtableDiagnostics.Log($"[私盟] {a.Name} 与 {b.Name} 缔结盟约（关系 {rel}）");
+
+            if (a == Clan.PlayerClan || b == Clan.PlayerClan)
+            {
+                RoundtableDiagnostics.Notify(Localizer.Get("notify_pact_formed_player",
+                    a == Clan.PlayerClan ? b.Name : a.Name));
+            }
+            else if (kingdom == Clan.PlayerClan?.Kingdom)
+            {
+                // 2026-09-13（用户反馈"NPC 拉了私盟也看不出来"）：朝中结盟不该只有日志知道。
+                // 盟约到期后可再结，故同一对家族约每 90 天再提示一次——这个频率是可接受的，
+                // 换来的是玩家对本国人脉变化的持续感知（否则只能靠翻详细日志）。
+                RoundtableDiagnostics.Notify(Localizer.Get("notify_pact_formed_realm", a.Name, b.Name));
+            }
+        }
+
+        /// <summary>
+        /// 玩家**应允**之后落账：先复核"现在还结得成吗"（等答复期间局面会变），再走**同一落点**。
+        /// </summary>
+        private static void ApplyPlayerPact(Kingdom kingdom, KingdomState state, Clan a, Clan b, int rel)
+        {
+            if (a == null || b == null || state == null) return;
+            if (HasPact(state, a, b) || !CanClanFormNewPact(state, a) || !CanClanFormNewPact(state, b))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[否决·私盟] 你应允了，但局面已变（已有盟约／盟约已满）⇒ 本次不落账：{a.Name} × {b.Name}");
+                return;
+            }
+            FormPactRow(kingdom, state, a, b, rel);
         }
 
         /// <summary>
@@ -256,28 +290,18 @@ namespace CalradiaRoundtable.Core
                     return true;
                 });
 
+                // ★ **否决权（2026-10-04 · 批次四）**：把**玩家家族**拉进派系 ＝ 改变玩家处境 ⇒ 先问玩家。
+                if (faction != null && clan == Clan.PlayerClan)
+                {
+                    var fLeaderAsk = Clan.All.FirstOrDefault(c => c.StringId == faction.LeaderClanId);
+                    UI.ConsentAsk.AskFactionJoin(kingdom, state, fLeaderAsk, clan,
+                                                 () => ApplyPlayerJoin(kingdom, state, faction, clan));
+                    continue;
+                }
+
                 if (faction != null)
                 {
-                    // 先记下旧首领：RefreshFactionLeader 会把影响力最高者选为首领，
-                    // 若加入者本人当选，旧写法就会打出「X 加入以 X 为首的派系」这种自指怪话。
-                    string leaderBefore = ClanNameOf(faction.LeaderClanId);
-                    // 红线 4（**2026-09-27 补**）：**入派也要写理由**（设计 §九："进/出/立/散都写明理由"）。
-                    // ⚠️ 必须在 `Add` **之前**算：加入者若影响力最高会被选为新首领，那时再算就成了"与自己比关系"（恒 0）。
-                    var leaderBeforeClan = Clan.All.FirstOrDefault(c => c.StringId == faction.LeaderClanId);
-                    int joinRel = leaderBeforeClan != null ? clan.GetRelationWithClan(leaderBeforeClan) : 0;
-                    faction.MemberClanIds.Add(clan.StringId);
-                    RefreshFactionLeader(faction);
-                    bool becameLeader = faction.LeaderClanId == clan.StringId;
-                    // 2026-09-29 转正：入派理由**一律**带上立场距离（原"关态只写关系"的分支已删）
-                    string joinWhy = $"（与首领关系 {joinRel} ≥ {FactionJoinRelation}"
-                                     + $"｜立场距离 {StanceDistanceToFaction(faction, clan)} ≤ 1）";
-                    RoundtableDiagnostics.Log(becameLeader
-                        ? $"[派系] {clan.Name} 加入以 {leaderBefore} 为首的派系，并凭影响力成为新首领{joinWhy}"
-                        : $"[派系] {clan.Name} 加入以 {leaderBefore} 为首的派系{joinWhy}");
-                    if (kingdom == Clan.PlayerClan?.Kingdom)
-                        RoundtableDiagnostics.Notify(Localizer.Get(becameLeader
-                            ? "notify_faction_join_new_leader"
-                            : "notify_faction_join", clan.Name, leaderBefore));
+                    JoinFactionNow(kingdom, state, faction, clan);
                     continue;
                 }
 
@@ -293,27 +317,93 @@ namespace CalradiaRoundtable.Core
 
                 if (partner == null) continue;
 
-                var leader = clan.Influence >= partner.Influence ? clan : partner;
-                var other = leader == clan ? partner : clan;
-                state.Factions.Add(new ClanFaction
+                // ★ **否决权（批次四）**：**与玩家家族合立新派** 同样改变玩家处境 ⇒ 先问玩家。
+                if (clan == Clan.PlayerClan || partner == Clan.PlayerClan)
                 {
-                    LeaderClanId = leader.StringId,
-                    MemberClanIds = new List<string> { leader.StringId, other.StringId },
-                    StartDay = CurrentDay,
-                });
-                // 红线 4（**2026-09-27 补**）：**立派也要写理由**（设计 §九"进/出/立/散都写明理由"）。
-                int pairRel = leader.GetRelationWithClan(other);
-                RoundtableDiagnostics.Log(
-                    $"[派系] {leader.Name} 与 {other.Name} 结为新派系"
-                    + $"（关系 {pairRel} ≥ {FactionPairRelation}｜立场距离 0，同心）");
-                if (kingdom == Clan.PlayerClan?.Kingdom)
-                    RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_realm_new",
-                        leader.Name, other.Name));
+                    var aiSide = clan == Clan.PlayerClan ? partner : clan;
+                    UI.ConsentAsk.AskFactionForm(kingdom, state, aiSide, Clan.PlayerClan,
+                                                 () => FormFactionPair(kingdom, state, clan, partner));
+                    continue;
+                }
+
+                FormFactionPair(kingdom, state, clan, partner);
             }
 
             // **立场刷新**（**2026-09-27 派系立场体系**）：成员变动之后重算各派三轴立场。
             // ⚠️ 开关关着时该函数**第一行就返回**（不推导、不写日志）⇒ 关态零新增。
             RefreshFactionStances(kingdom, state);
+        }
+
+        /// <summary>
+        /// **入派**落账（**唯一落点**：AI-AI 即时加入 与 "玩家应允"回调**共用**）。
+        /// </summary>
+        private static void JoinFactionNow(Kingdom kingdom, KingdomState state, ClanFaction faction, Clan clan)
+        {
+            // 先记下旧首领：RefreshFactionLeader 会把影响力最高者选为首领，
+            // 若加入者本人当选，旧写法就会打出「X 加入以 X 为首的派系」这种自指怪话。
+            string leaderBefore = ClanNameOf(faction.LeaderClanId);
+            // 红线 4（**2026-09-27 补**）：**入派也要写理由**（设计 §九："进/出/立/散都写明理由"）。
+            // ⚠️ 必须在 `Add` **之前**算：加入者若影响力最高会被选为新首领，那时再算就成了"与自己比关系"（恒 0）。
+            var leaderBeforeClan = Clan.All.FirstOrDefault(c => c.StringId == faction.LeaderClanId);
+            int joinRel = leaderBeforeClan != null ? clan.GetRelationWithClan(leaderBeforeClan) : 0;
+            faction.MemberClanIds.Add(clan.StringId);
+            RefreshFactionLeader(faction);
+            bool becameLeader = faction.LeaderClanId == clan.StringId;
+            // 2026-09-29 转正：入派理由**一律**带上立场距离（原"关态只写关系"的分支已删）
+            string joinWhy = $"（与首领关系 {joinRel} ≥ {FactionJoinRelation}"
+                             + $"｜立场距离 {StanceDistanceToFaction(faction, clan)} ≤ 1）";
+            RoundtableDiagnostics.Log(becameLeader
+                ? $"[派系] {clan.Name} 加入以 {leaderBefore} 为首的派系，并凭影响力成为新首领{joinWhy}"
+                : $"[派系] {clan.Name} 加入以 {leaderBefore} 为首的派系{joinWhy}");
+            if (kingdom == Clan.PlayerClan?.Kingdom)
+                RoundtableDiagnostics.Notify(Localizer.Get(becameLeader
+                    ? "notify_faction_join_new_leader"
+                    : "notify_faction_join", clan.Name, leaderBefore));
+        }
+
+        /// <summary>玩家**应允入伙**之后落账：先复核（派系还在？你家还没入派？），再走**同一落点**。</summary>
+        private static void ApplyPlayerJoin(Kingdom kingdom, KingdomState state, ClanFaction faction, Clan clan)
+        {
+            if (faction == null || clan == null || state == null) return;
+            if (state.Factions == null || !state.Factions.Contains(faction) || HasFaction(state, clan))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[否决·结派] 你应允了，但局面已变（派系已散／你家已入派）⇒ 本次不落账：{clan.Name}");
+                return;
+            }
+            JoinFactionNow(kingdom, state, faction, clan);
+        }
+
+        /// <summary>
+        /// **合立新派**落账（**唯一落点**：AI-AI 即时立 与 "玩家应允"回调共用 ⇒ 领袖判定与留痕不会两套）。
+        /// 领袖＝两家影响力更高者（实力即话语权）。
+        /// </summary>
+        private static void FormFactionPair(Kingdom kingdom, KingdomState state, Clan clan, Clan partner)
+        {
+            if (clan == null || partner == null || state == null) return;
+            if (HasFaction(state, clan) || HasFaction(state, partner))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[否决·结派] 合立核查未过（一方已入派）⇒ 不落账：{clan.Name} × {partner.Name}");
+                return;
+            }
+
+            var leader = clan.Influence >= partner.Influence ? clan : partner;
+            var other = leader == clan ? partner : clan;
+            state.Factions.Add(new ClanFaction
+            {
+                LeaderClanId = leader.StringId,
+                MemberClanIds = new List<string> { leader.StringId, other.StringId },
+                StartDay = CurrentDay,
+            });
+            // 红线 4（**2026-09-27 补**）：**立派也要写理由**（设计 §九"进/出/立/散都写明理由"）。
+            int pairRel = leader.GetRelationWithClan(other);
+            RoundtableDiagnostics.Log(
+                $"[派系] {leader.Name} 与 {other.Name} 结为新派系"
+                + $"（关系 {pairRel} ≥ {FactionPairRelation}｜立场距离 0，同心）");
+            if (kingdom == Clan.PlayerClan?.Kingdom)
+                RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_realm_new",
+                    leader.Name, other.Name));
         }
 
         /// <summary>派系领袖取派内影响力最高者——实力即话语权。</summary>

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using TaleWorlds.Engine.GauntletUI;
 using TaleWorlds.Library;
 using TaleWorlds.ScreenSystem;
@@ -281,6 +281,13 @@ namespace CalradiaRoundtable.UI.Gauntlet
         /// （见 `ClanMeetingUI`：那里选"挂起、等玩家出城"而非代退），故**不**在此一并放行——
         /// "**能挂**"与"**该不该自动开**"是两件事，分开决定。
         /// </summary>
+        /// <summary>
+        /// **当下**是否可挂（**2026-10-04 · 否决权批次四**）：供"待表态"队列在交出请求**之前**探路 ——
+        /// 宿主不可挂时（战斗／对话／攻城结算／菜单）**原地等**，不消耗请求、不刷日志；回到地图屏／家族屏再弹。
+        /// 判据与 `Open` 内部**完全同源**（<see cref="IsAllowedHost"/>），不新增第二把尺。
+        /// </summary>
+        public static bool IsHostAllowedNow() => IsAllowedHost(ScreenManager.TopScreen);
+
         private static bool IsAllowedHost(ScreenBase screen)
             => IsMapScreen(screen) || IsClanScreen(screen);
 

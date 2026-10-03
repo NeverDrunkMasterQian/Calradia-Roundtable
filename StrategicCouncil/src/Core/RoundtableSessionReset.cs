@@ -51,8 +51,11 @@ namespace CalradiaRoundtable.Core
             try { UI.Gauntlet.M2TextScreen.ResetSessionStatics(); done++; }
             catch (Exception ex) { Report("纯文本页", ex); }
 
+            try { UI.ConsentAsk.ResetSessionStatics(); done++; }
+            catch (Exception ex) { Report("待表态队列", ex); }
+
             RoundtableDiagnostics.LogError(
-                $"[会话] 换局/读档：已清理跨战局静态残留（{done}/7 项）——旧局的对象引用、界面挂起与诊断签名不再带入本局");
+                $"[会话] 换局/读档：已清理跨战局静态残留（{done}/8 项）——旧局的对象引用、界面挂起与诊断签名不再带入本局");
         }
 
         private static void Report(string what, Exception ex)

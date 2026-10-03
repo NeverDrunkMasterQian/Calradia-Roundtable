@@ -285,6 +285,10 @@ namespace CalradiaRoundtable.Core
             CalradiaRoundtable.UI.Gauntlet.M2TextScreen.ProcessPendingHandoff();
             CalradiaRoundtable.UI.Gauntlet.M2ChoiceScreen.ProcessPendingHandoff();
 
+            // 否决权 · 玩家侧"待表态"队列（**2026-10-04 批次四**）：一次只放一条自绘确认页（同意／婉拒，
+            // 各写明后果）；宿主屏不可挂（战斗／对话／攻城结算／菜单）时**原地等**，不消耗请求；防同帧互踩。
+            CalradiaRoundtable.UI.ConsentAsk.Tick();
+
             // 设置变更即时落盘（覆盖 MCM 自动持久化未生效的情况）
             SettingsPersistence.Tick();
             }

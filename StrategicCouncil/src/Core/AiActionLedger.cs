@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using CalradiaRoundtable.Models;
 
@@ -18,6 +18,10 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>动作键：**AI 做媒**（90 天 ≤1 次；"向玩家家族求配"与它共用 ⇒ 合计仍是一国 90 天 ≤1 次）。</summary>
         public const string Matchmake = "matchmake";
+        /// <summary>否决权 · 私盟"问玩家"（2026-10-04 批次四；冷却 `ConsentAsk.AskCooldownDays`）。</summary>
+        public const string PactAsk = "pactask";
+        /// <summary>否决权 · 结派"问玩家"（入伙／合立共用一个冷却）。</summary>
+        public const string FactionAsk = "factionask";
 
         /// <summary>取最后一次执行日；**无记录 ⇒ −1**（只用于日志/显示，判定请用 <see cref="IsDue"/>）。</summary>
         public static int LastDay(List<AiActionRecord> rows, string kingdomId, string action)

@@ -3366,3 +3366,35 @@ eturn true ＋ 说明注释。
 - 验证：无代码改动（无需重编／重部署）；工作区仅文档变更。
 
 ---
+
+## [Unreleased] - 2026-10-04（八十五）（**否决权 · 批次四：玩家侧"待表态"确认页 ＋ 队列**）
+
+- **用户原话**（立本变更案的动机）："现在所有机制，都是玩家发起后 AI 只能被动接受，没有说不的权利，包括玩家也一样……玩家直接弹确认框。"
+  批次一~三补的是 **AI 有权说不**；本批补的是**玩家有权说不**（AI 主动改变玩家处境时）。
+- **新增统一闸口 `src/UI/ConsentAsk.cs`**（否决权 · 玩家侧）：
+  · **队列**（一次性防互踩）：`M2ChoiceScreen.Request` 在"屏已开／已有挂起请求"时**静默拒收**，而每日政治 tick
+    可能同帧抛出多条请求（私盟＋结派＋求配）⇒ 本类**一次只放一条**，闭环后再放下一条；
+  · **两种"不消耗"的等待**：① 选择界面被别的入口占用；② **宿主屏不可挂**（战斗／对话／攻城结算／菜单）
+    —— 新增 `M2LayerHost.IsHostAllowedNow()`（判据与 `Open` **完全同源**）⇒ 战斗中收到的请求**原地等**，回到地图屏再弹；
+  · **三种答复分开落账**：**同意** ⇒ 走调用方交来的 `OnAccept`（照原路）；**婉拒** ⇒ 与 AI **同一条路径**
+    （同表 `ConsentEngine.RefusalRelationOf` ＋ 同留痕 `[否决·…]` ＋ `ApplyRefusalRelation`）；
+    **ESC／关闭 ＝ 未表态** ⇒ 事不成、**不扣关系**（与"婉拒"区分），本次作废并进冷却。
+  · **冷却**：`AiActionLedger.PactAsk` / `FactionAsk`，同国同事由 **30 天**内不追问（防每日刷屏：拒绝后关系掉一档，往往仍够门槛）。
+- **接线（三条 AI 主动路径；已核查"玩家被施加"的现存路径只有这三条）**：
+  · `TryFormPacts`（**私盟**）：任一方是玩家家 ⇒ 先问玩家 ⇒ 应允才结（`ApplyPlayerPact` 复核后落账）；
+  · `UpdateFactions`（**结派**）：**拉玩家入伙**与**与玩家合立新派**两条分支 ⇒ 先问玩家；
+  · `RoyalMarriageAsk`（**赐婚·求配**）：改走统一队列 —— 顺带修掉一个真 bug：原先直接 `M2ChoiceScreen.Request`，
+    屏被占用时**被静默拒收** ⇒ 求配白丢（弹都弹不出来）。
+  · 诚实备注：**吸收（#1）与征调（#2）没有 AI→玩家的路径**（这两条只有"玩家发起"方向）⇒ 本批无需接线，
+    待将来出现 AI 主动方向时，直接调 `ConsentAsk` 即可（闸口已通用）。
+- **两个"唯一落点"抽出来（防数值漂移）**：私盟 `FormPactRow`／派系 `JoinFactionNow` / `FormFactionPair`
+  —— **AI-AI 即时落账**与**"玩家应允"回调**共用同一段（含留痕与播报原文）；另配复核入口
+  （`ApplyPlayerPact`／`ApplyPlayerJoin`：等答复期间局面会变 ⇒ 先复核再落，未过则如实留痕不落账）。
+- **婉拒后果表进引擎**（单一数据源）：`ConsentEngine.RefusalRelationOf(kind)`（吸收 10／征调 5／结派 5／私盟 3／赐婚 2／协防 10）
+  ＋ `ApplyRefusalRelation`（两族长关系 −N，失败只留痕）。既有调用点的内联写法**保留原样**（不回归）。
+- **注册**：`RoundtableSubModule` tick 增 `ConsentAsk.Tick()`（在选择屏 handoff 之后，避免同帧抢屏）；换局复位 7 → **8** 项。
+- 验证：编译 **0/0**；测试 **133**（129 过／4 跳过／0 挂）；门禁 **7/7 PASS**（dead-key=0／dead-private=0）；
+  已部署 **756,224 B**（标记验真 8 项全 True：`ConsentAsk`／`AskPact`／`AskFactionJoin`／`AskFactionForm`／
+  `IsHostAllowedNow`／`RefusalRelationOf`／`ApplyPlayerPact`／`FormFactionPair`）。
+
+---

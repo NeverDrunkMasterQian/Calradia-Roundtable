@@ -212,6 +212,43 @@ namespace CalradiaRoundtable.Core
                 $"[否决·{KindName(kind)}] {to?.Name} 对 {from?.Name} 的{KindName(kind)}请求**婉拒**｜账：{terms}");
         }
 
+        /// <summary>
+        /// **婉拒的后果表**（变更案 §四）：各事由婉拒时"**婉拒方 × 施加方**族长之间"的关系扣减（正值）。
+        /// 单一数据源：既有 AI 侧（玩家施加 ⇒ AI 婉拒）与新增玩家侧（AI 施加 ⇒ 玩家婉拒）**读同一张表**；
+        /// 赐婚沿用 `MatchWillingness` 自有的 −2（批次二已复核：数值不动）。
+        /// </summary>
+        public static int RefusalRelationOf(RequestKind kind)
+        {
+            switch (kind)
+            {
+                case RequestKind.Absorb: return RoundtableEngine.AbsorbRefusedRelationPenalty;
+                case RequestKind.Mobilize: return RoundtableEngine.MobilizeRefusedRelationPenalty;
+                case RequestKind.ForgeFaction: return RoundtableEngine.ForgeRefusedRelationPenalty;
+                case RequestKind.Pact: return RoundtableEngine.PactRefusedRelationPenalty;
+                case RequestKind.Marriage: return MatchWillingness.RefusalRelationPenalty;
+                case RequestKind.HelpDefense: return ReliefRelationLayer.AllyRefusalRelationPenalty;
+                default: return 0;
+            }
+        }
+
+        /// <summary>
+        /// 婉拒落账：两个族长之间**关系 −penalty**（变更失败只留痕、不抛）。
+        /// 与各调用点既有的内联写法**同口径**（那里保留原样；此处供玩家侧与后续新入口共用）。
+        /// </summary>
+        public static void ApplyRefusalRelation(Clan from, Clan to, int penalty)
+        {
+            if (penalty <= 0 || from?.Leader == null || to?.Leader == null) return;
+            try
+            {
+                TaleWorlds.CampaignSystem.Actions.ChangeRelationAction.ApplyRelationChangeBetweenHeroes(
+                    from.Leader, to.Leader, -penalty);
+            }
+            catch (System.Exception ex)
+            {
+                RoundtableDiagnostics.LogError($"[否决·关系] {from.Name}×{to.Name} 关系变更失败：{ex.GetType().Name}");
+            }
+        }
+
         private static bool HasActivePact(KingdomState state, Clan a, Clan b)
         {
             if (state == null || a == null || b == null) return false;
