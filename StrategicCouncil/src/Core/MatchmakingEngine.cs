@@ -110,7 +110,7 @@ namespace CalradiaRoundtable.Core
                 return false;
             }
 
-            Marry(bride, groom);   // 方向在 Marry 内按性别归位（皇室女 ⇒ 对方家）
+            if (!Marry(bride, groom)) return false;   // 方向在 Marry 内按性别归位；**配偶未互指 ⇒ 视为未成婚，不记关系/君恩**
             ChangeRelationSafe(kingdom.RulingClan.Leader, target.Leader, DowryRelationGain);
             FavorLedger.RecordRoyalFavor(state.RoyalFavors, target.StringId, (int)DowryRoyalFavor, RoundtableEngine.CurrentDay);
 
@@ -166,7 +166,7 @@ namespace CalradiaRoundtable.Core
                 return false;
             }
 
-            Marry(pa, pb);
+            if (!Marry(pa, pb)) return false;   // 同上：以"配偶互指"为成功判据
             ChangeRelationSafe(a.Leader, b.Leader, BrokerRelationGain);
             ChangeRelationSafe(kingdom.RulingClan.Leader, a.Leader, BrokerRulerRelationGain);
             ChangeRelationSafe(kingdom.RulingClan.Leader, b.Leader, BrokerRulerRelationGain);
@@ -352,14 +352,14 @@ namespace CalradiaRoundtable.Core
             UI.RoyalMarriageAsk.Ask(kingdom, state, playerClan);
         }
 
-        private static void Marry(Hero a, Hero b)
+        private static bool Marry(Hero a, Hero b)
         {
             // ⚠️ **方向必须归位**（**2026-10-03 用户实测纠错**："嫁女是皇室的人加入对方家族，不是对方家族加入皇室家族"）：
             // 原生 `MarriageAction.Apply(first, second, …)` 是**第二参加入第一参**的家族 ⇒ 第一参必须是"接收方"。
             // 原先把皇室女放在第一参 ⇒ 结果是**对方男丁加入了皇室**（方向反了）；这里**按性别归位**，调用方怎么传都不会再反。
             Hero groom = (a != null && a.IsFemale) ? b : a;
             Hero bride = (a != null && a.IsFemale) ? a : b;
-            if (groom == null || bride == null) return;
+            if (groom == null || bride == null) return false;
 
             NotePlanned(a, b);   // 2026-10-03：登记"本府作媒" ⇒ 成婚钩子可区分"作媒成婚 / 被抢先"
             try { MarriageAction.Apply(groom, bride, true); }
@@ -368,6 +368,17 @@ namespace CalradiaRoundtable.Core
                 RoundtableDiagnostics.LogError($"[赐婚] MarriageAction.Apply 失败（原生拒绝或状态已变）：{ex.GetType().Name}: {ex.Message}");
             }
 
+            // **事后复核（2026-10-03 · 用户实测"没成功"逼出来的）**：原生 `Apply` 在 `IsCoupleSuitableForMarriage` 为假时
+            // **只 Debug.Print 一句就 return（不抛异常）** ⇒ 我的钩子会**假报"完婚"**、调用方照样记关系与君恩 ✗。
+            // 从今往后，**成功判据只有一个：配偶是否真的互指**（`Spouse`）。复核不过 ⇒ 不搬家族、不记账、由调用方如实返回失败。
+            bool suitable = false;
+            try { suitable = Campaign.Current?.Models?.MarriageModel?.IsCoupleSuitableForMarriage(groom, bride) ?? false; }
+            catch { }
+            bool married = bride.Spouse == groom && groom.Spouse == bride;
+            RoundtableDiagnostics.LogError(
+                $"[赐婚·复核] 原生判定={suitable}｜配偶互指={married}｜{bride.Name}（{bride.Clan?.Name}） × {groom.Name}（{groom.Clan?.Name}）"
+                + (married ? "" : "（详情再查原生 IsCoupleSuitableForMarriage 的 5 项：Clan 是否可婚配／血缘／他族求爱／CanMarry）"));
+            if (!married) return false;
             // ⚠️ **换家族要我们自己补搬**（**2026-10-03 用户实测**："嫁女成功，但出嫁的皇室女还留在本家族，没有加入对方家族"）。
             // 事实（反编译原生 `TaleWorlds.CampaignSystem.dll` 得到）：`MarriageAction.Apply` 内部确实会调
             // `MarriageModel.GetClanAfterMarriage` ＋ `MarriageAction.HandleClanChangeAfterMarriageForHero`，但对
@@ -393,6 +404,7 @@ namespace CalradiaRoundtable.Core
                     }
                 }
             }
+            return true;
         }
 
         // ══ **AI 君主对称做媒**（2026-10-03 用户口径 · 草稿 §六"AI 君主（对称）"）══════════════
