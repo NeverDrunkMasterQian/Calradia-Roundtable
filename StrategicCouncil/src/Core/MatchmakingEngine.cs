@@ -388,6 +388,23 @@ namespace CalradiaRoundtable.Core
             // **"统治家族不丢人、外人并入"** ⇒ 皇室嫁女时它把**新郎**拉进皇室（与案一"**皇室女加入对方家**"正好相反），
             // 且此时 `bride.Clan == groom.Clan` ⇒ 我早先"只要两家不同才动"的判断**条件不成立、整段跳过** ✗。
             // 从此以 `groomClanBefore`（婚前的新郎家＝第二步选的那家）为**唯一接收方**：新娘迁进去、新郎放回去。
+            // ⚠️⚠️ **真凶：伴侣槽（companion）**（**2026-10-03 反编译定案**）——
+            //   `Hero.Clan` 的 getter 是 **`CompanionOf?.Clan ?? _clan`**：只要她还挂在某人的伴侣槽里，
+            //   **读出来的永远是雇主的家族**（`set_Clan` 其实生效了，getter 与界面都不可能给你看新家族 ✗）。
+            //   所以入族前**必须先卸下伴侣身份**（`CompanionOf = null`），否则后面全是白改。
+            if (bride.CompanionOf != null)
+            {
+                var boss = bride.CompanionOf;
+                try { bride.CompanionOf = null; RoundtableDiagnostics.LogError($"[赐婚] 卸下伴侣身份：{bride.Name}（原雇主 {boss?.Name}）⇒ 之后 Clan 读数才可信"); }
+                catch (System.Exception ex) { RoundtableDiagnostics.LogError($"[赐婚] 卸伴侣失败：{bride.Name}：{ex.GetType().Name}"); }
+            }
+            if (groom.CompanionOf != null)
+            {
+                try { groom.CompanionOf = null; RoundtableDiagnostics.LogError($"[赐婚] 卸下伴侣身份：{groom.Name}（新郎，防同一坑）"); }
+                catch { }
+            }
+
+
             // ⚠️ **顺序要紧：先转职业、后迁家族**（**2026-10-03 第二轮实测**：`Hero.set_Clan` 对「流浪者」很可能**直接早返回** ⇒
             //   先迁再转 = 白改（日志写成功、`Clan` 没变，正是 15:16 那次的现象：终态仍是 巴努·西尔桑）。
 
