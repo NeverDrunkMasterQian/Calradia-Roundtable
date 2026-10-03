@@ -362,6 +362,10 @@ namespace CalradiaRoundtable.Core
             if (groom == null || bride == null) return false;
 
             // ★ **先记住新郎婚前的家族**（＝接收方；原生会把外人并进统治家族，故必须用婚前的值校正）
+            bool suitable = false;   // ⚠️ 在 `Apply` **之前**取值：婚后他们会成为配偶，`CanMarry` 立刻转假（旧代码在婚后查 ⇒ 每次都显示 False，误导排查）
+            try { suitable = Campaign.Current?.Models?.MarriageModel?.IsCoupleSuitableForMarriage(groom, bride) ?? false; }
+            catch { }
+
             var groomClanBefore = groom.Clan;
 
             NotePlanned(a, b);   // 登记"本府作媒" ⇒ 成婚钩子可区分"作媒成婚 / 被抢先"
@@ -374,9 +378,6 @@ namespace CalradiaRoundtable.Core
             // **事后复核（2026-10-03 · 用户实测"没成功"逼出来的）**：原生 `Apply` 在 `IsCoupleSuitableForMarriage` 为假时
             // **只 Debug.Print 一句就 return（不抛异常）** ⇒ 我的钩子会**假报"完婚"**、调用方照样记关系与君恩 ✗。
             // 从今往后，**成功判据只有一个：配偶是否真的互指**（`Spouse`）。复核不过 ⇒ 不搬家族、不记账、由调用方如实返回失败。
-            bool suitable = false;   // ⚠️ 在 `Apply` **之前**取值：婚后他们会成为配偶，`CanMarry` 立刻转假（旧代码在婚后查 ⇒ 每次都显示 False，误导排查）
-            try { suitable = Campaign.Current?.Models?.MarriageModel?.IsCoupleSuitableForMarriage(groom, bride) ?? false; }
-            catch { }
             bool married = bride.Spouse == groom && groom.Spouse == bride;
             RoundtableDiagnostics.LogError(
                 $"[赐婚·复核] 原生判定={suitable}｜配偶互指={married}｜{bride.Name}（{bride.Clan?.Name}） × {groom.Name}（{groom.Clan?.Name}）"
