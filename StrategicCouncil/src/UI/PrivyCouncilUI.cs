@@ -16,7 +16,7 @@ namespace CalradiaRoundtable.UI
     /// 由玩家挑"本次要议什么事"，再进入对应功能。
     ///
     /// 为什么不在对话菜单里分列多个对话项：
-    ///   1. 御前会议是"开会"，议题是"议什么"，二者不该混为一谈；
+    ///   1. 御前会议是"开会「，议题是」议什么"，二者不该混为一谈；
     ///   2. MOD 能影响的事项都该可议，若每加一项功能就多一条对话项，
     ///      对话菜单会越长越乱，且玩家要猜该用哪一条。
     /// 故对话只负责"开会"（见 RoundtableSubModule.RegisterConversationLines），
@@ -24,7 +24,7 @@ namespace CalradiaRoundtable.UI
     ///
     /// ⚠ 本轮（UI 重建）改了什么：展示层由原生 `MultiSelectionInquiryData` 换成
     /// <see cref="M2ChoiceScreen"/>（通用选择界面）。**议题数据、路由逻辑一字未改**，
-    /// 只是"装进 InquiryElement"变成"装进 M2ChoiceItem"——这正是自绘化的正确姿势：
+    /// 只是「装进 InquiryElement」变成"装进 M2ChoiceItem"——这正是自绘化的正确姿势：
     /// 动的是展示层，不动业务。
     /// 原生路径**保留**作兜底（MCM「新版自绘界面」关掉即回退），与 `UiPort` 双实现口径一致。
     /// </summary>
@@ -64,16 +64,84 @@ namespace CalradiaRoundtable.UI
             _pending = null;
         }
 
+        /// <summary>
+        /// **一级界面（2026-10-03 用户口径）**：君主身份下**恒为四项** —— **赦免 ／ 恩典 ／ 褫夺 ／ 议程**。
+        /// 前三项各自走 **L1-L2-L3**（选中它 ＝ L1 ⇒ L2 选对象 ⇒ L3 选方式 ⇒ 执行）；
+        /// **既有全部议程项收进「议程」**（二级，见 <see cref="ShowAgendaList"/>）。
+        /// 非君主（封臣）没有赦/赏/夺之权（案一 §四"君主之惠"）⇒ 直接进议事单，**与旧版逐字一致**（零回归）。
+        /// </summary>
         private static void ShowAgenda(Kingdom kingdom)
         {
-            var items = BuildAgenda(kingdom);
+            if (!RoundtableEngine.IsPlayerRuler(kingdom) || !GraceEngine.Enabled)
+            {
+                ShowAgendaList(kingdom);
+                return;
+            }
 
-            // —— 自绘路径（默认）——
-            // 回调时机：M2ChoiceScreen 把"确认/取消"挂到**摘层后的下一帧**再执行，
-            // 故这里可以放心直接 Route（不会与自绘层同帧互踩）。
+            var items = new List<M2ChoiceItem>
+            {
+                new M2ChoiceItem("pardon",
+                    Localizer.Pick("赦免", "Pardon"),
+                    Localizer.Pick($"平：不忠清零、关系 +{GraceEngine.PardonRelationGain}、君恩 +1",
+                                   $"Balance: clear disloyalty, relation +{GraceEngine.PardonRelationGain}, favour +1"),
+                    true, null,
+                    Localizer.Pick("以威赦罪（平）：先选对象，再定案 —— 影响力 150 ＋ 2000×不忠值。",
+                                   "Pardon: pick a house, then confirm.")),
+
+                new M2ChoiceItem("grace",
+                    Localizer.Pick("恩典", "Royal Grace"),
+                    Localizer.Pick("赏：资金（自定额度）／封地（一座）／物品（库存一件）",
+                                   "Reward: gold / fief / item"),
+                    true, null,
+                    Localizer.Pick("以恩结好（赏）：钱账两清、封地最重、物品表心意 —— 每屏三行，选中即执行。",
+                                   "Reward: gold is a clean deal, a fief is heaviest, an item shows regard.")),
+
+                new M2ChoiceItem("seize",
+                    Localizer.Pick("褫夺", "Seize"),
+                    Localizer.Pick("罚：罚金（金库 25%）／封地（最值钱一座）／装备（最贵一件）",
+                                   "Punish: fine 25% / fief / gear"),
+                    true, null,
+                    Localizer.Pick("罚（夺）：罚要立得住、罚必留痕，被夺者会记恨 —— 不忠不够者置灰并写明原因。",
+                                   "Seize: punishment must be justified; greyed rows explain why.")),
+
+                new M2ChoiceItem("agenda",
+                    Localizer.Pick("议程", "Agenda"),
+                    Localizer.Pick("战略决议／分配领地／协防／催办分封／议政体／立族动议／赐婚／政治生态",
+                                   "Strategy / fiefs / defence / expedite / government / motions / marriage / politics"),
+                    true, null,
+                    Localizer.Pick("既有全部议程项（原来的一级列表）整体下移到这里，一字未改。",
+                                   "All previous agenda items, moved here unchanged.")),
+            };
+
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
                 Title = Localizer.Get("privy_agenda_title"),
+                HeadLine = Localizer.Pick("君主之权：赦／赏／夺，其余入「议程」。",
+                                          "Ruler's own: pardon / reward / seize; everything else sits under Agenda."),
+                SubLine = Localizer.Get("privy_agenda_hint_line"),
+                FootNote = Localizer.Pick("三项各走三步（选对象 → 选方式 ⇒ 执行）；ESC ＝ 不办。",
+                                          "Each takes three steps (house -> way -> applies); ESC = do nothing."),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Get("privy_agenda_confirm"),
+                CancelLabel = Localizer.Get("privy_agenda_cancel"),
+                LogTag = "[御前会议]",
+                OnConfirm = ids =>
+                {
+                    Reset();
+                    if (ids != null && ids.Count > 0) Route(kingdom, ids[0]);
+                },
+                OnCancel = Reset,
+            });
+        }
+
+        /// <summary>**二级「议程」＝既有全部议程项**（原一级列表整体下移；条目文案与 <see cref="Route"/> 分支一字未改）。</summary>
+        private static void ShowAgendaList(Kingdom kingdom)
+        {
+            var items = BuildAgenda(kingdom);
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Pick("议程", "Agenda"),
                 HeadLine = Localizer.Get("privy_agenda_desc_full"),
                 SubLine = Localizer.Get("privy_agenda_hint_line"),
                 FootNote = Localizer.Get("privy_agenda_footnote"),
@@ -89,9 +157,7 @@ namespace CalradiaRoundtable.UI
                 },
                 OnCancel = Reset,
             });
-            return;
         }
-
         /// <summary>
         /// 议事单：MOD 能影响、且适合由玩家在御前会议上提出的事项都列在这里。
         /// 现有五项——战略决议、城池分配（按身份分档）、协防、催办分封、议政体（后三项仅君主）；
@@ -109,7 +175,7 @@ namespace CalradiaRoundtable.UI
                     Localizer.Get("privy_agenda_strategy_hint"), true, null,
                     Localizer.Get("privy_agenda_strategy_detail")),
 
-                // 城池分配：君主是"处置"，封臣是"申领"——同一个议题，两种身份两种说法
+                // 城池分配：君主是"处置「，封臣是」申领"——同一个议题，两种身份两种说法
                 new M2ChoiceItem("fief",
                     playerRuler ? Localizer.Get("privy_agenda_fief_ruler")
                                 : Localizer.Get("privy_agenda_fief_vassal"),
@@ -144,16 +210,6 @@ namespace CalradiaRoundtable.UI
                         GovernmentUI.ReformInfluenceCost,
                         GovernmentUI.ReformGoldCost)));
 
-                // **恩典（2026-10-03 第 3 批 ·《王恩与皇室赐婚》§四）**：君主侧"有威无恩"的补位。
-                // 显示条件照本文件既有口径：**开态 ＋ 仅君主**（关态零新增）。
-                if (GraceEngine.Enabled)
-                {
-                    items.Add(new M2ChoiceItem("grace",
-                        Localizer.Get("grace_agenda"),
-                        Localizer.Get("grace_agenda_hint"),
-                        true, null,
-                        Localizer.Get("grace_agenda_detail")));
-                }
 
                 // **赐婚（2026-10-03 第 4 批 ·《王恩与皇室赐婚》§六）**：嫁女＝重恩、撮合＝做媒。
                 if (MatchmakingEngine.Enabled)
@@ -169,7 +225,7 @@ namespace CalradiaRoundtable.UI
 
             // 政治生态（2026-09-13）：**不限君主**——封臣同样身在朝中、同样要经营人脉；
             // 而此前的私盟与派系对玩家完全不可见（只在详细日志里留痕），却实实在在影响投票背书与角逐让位。
-            // "看"与"做"都收在这一项里（看：全貌列表；做：结盟 / 结派 / 解盟）。
+            // "看「与」做"都收在这一项里（看：全貌列表；做：结盟 / 结派 / 解盟）。
             //
             // ⚠️ 2026-09-28 **转正（统一）**：私盟 / 派系是**桌下的事**、属**家事** ⇒ 整项**只留在家族会议**
             //   （入口只换，`PoliticalEcologyUI` 一字不改）。此前这里还留着一条"关态旧路"
@@ -230,8 +286,21 @@ namespace CalradiaRoundtable.UI
                      RoyalMarriageUI.Show(kingdom);   // 赐婚：嫁女 / 撮合（三跳）
                      return;
 
+                 // **三项恩典（2026-10-03 用户口径）**：一级四项里的赦/恩/夺，各自 L1-L2-L3。
+                 case "pardon":
+                     GraceUI.ShowPardon(kingdom);
+                     return;
+
                  case "grace":
-                     GraceUI.Show(kingdom);   // 恩典：赦 / 赏（三跳：议事单 → 恩典屏 → 确认）
+                     GraceUI.ShowReward(kingdom);
+                     return;
+
+                 case "seize":
+                     GraceUI.ShowSeize(kingdom);
+                     return;
+
+                 case "agenda":
+                     ShowAgendaList(kingdom);
                      return;
 
 
