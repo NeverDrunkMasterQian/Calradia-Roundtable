@@ -497,29 +497,38 @@ namespace CalradiaRoundtable.Core
         /// 只对"**非主队、未在编军团、行为空闲**"的家族部队下令（口径同既有军令 `:654/661`）；
         /// 影响力按既有惯例扣（`ChangeClanInfluenceAction` ＋ `-Math.Min(cost, 现有)` ＋ try/catch）。
         /// </summary>
-        public static bool IssueFactionOrder(Kingdom kingdom, KingdomState state, ClanFaction faction, bool attack, Settlement target, bool raid, out int moved)
+        public static bool IssueFactionOrder(Kingdom kingdom, KingdomState state, ClanFaction faction, bool attack, Settlement target, bool raid, out int moved, out string obeyed, out string refused)
         {
             moved = 0;
+            obeyed = ""; refused = "";
+            var ob = new System.Collections.Generic.List<string>();
+            var rf = new System.Collections.Generic.List<string>();
             if (kingdom == null || state == null || faction == null || target == null) return false;
             int ordered = 0;
             foreach (var id in faction.MemberClanIds ?? new System.Collections.Generic.List<string>())
             {
                 var c = Clan.All.FirstOrDefault(x => x != null && x.StringId == id);
                 var party = c?.Leader?.PartyBelongedTo;
-                if (party == null || party == MobileParty.MainParty || party.Army != null) continue;
-                if (party.DefaultBehavior != AiBehavior.None && party.DefaultBehavior != AiBehavior.Hold) continue;
+                string cname = c?.Name?.ToString() ?? id;
+                if (party == null || party == MobileParty.MainParty || party.Army != null) { rf.Add(cname); RoundtableDiagnostics.Log($"[派系·命令] {cname} 未动：无可用部队（无部伍／在主队／在军团）"); continue; }
+                if (party.DefaultBehavior != AiBehavior.None && party.DefaultBehavior != AiBehavior.Hold) { rf.Add(cname); RoundtableDiagnostics.Log($"[派系·命令] {cname} 未动：部队正忙（{party.DefaultBehavior}）"); continue; }
                 try
                 {
                     if (raid) { foreach (var v in target.BoundVillages) { var vs = v?.Settlement; if (vs != null) party.SetMoveRaidSettlement(vs, MobileParty.NavigationType.Default, false); } }
                     else if (attack) party.SetMoveBesiegeSettlement(target, MobileParty.NavigationType.Default);
                     else party.SetMoveDefendSettlement(target, false, MobileParty.NavigationType.Default);
+                    ob.Add(cname);
                     ordered++;
                 }
                 catch (System.Exception ex)
                 {
                     RoundtableDiagnostics.LogError($"[派系·命令] {c?.Name} 下令失败：{ex.GetType().Name}: {ex.Message}");
+                    rf.Add(cname);
                 }
             }
+            moved = ordered;
+            obeyed = string.Join(Localizer.Get("politics_list_sep"), ob);
+            refused = string.Join(Localizer.Get("politics_list_sep"), rf);
             if (ordered <= 0)
             {
                 RoundtableDiagnostics.Log($"[派系·命令] 无可下令的家族部队（目标 {target.Name}）⇒ 本次不消耗影响力");
@@ -531,7 +540,6 @@ namespace CalradiaRoundtable.Core
                 try { TaleWorlds.CampaignSystem.Actions.ChangeClanInfluenceAction.Apply(me, -Math.Min((float)FactionOrderInfluenceCost, me.Influence)); }
                 catch (System.Exception ex) { RoundtableDiagnostics.LogError($"[派系·命令] 影响力扣除失败：{ex.GetType().Name}"); }
             }
-            moved = ordered;
             RoundtableDiagnostics.LogError(
                 $"[派系·命令] {me?.Name} 下达**{(raid ? "机动攻击" : attack ? "主动出击" : "领土防御")}** → {target.Name}｜调动 {ordered} 支部队｜影响力 -{FactionOrderInfluenceCost}");
             return true;

@@ -470,28 +470,6 @@ namespace CalradiaRoundtable.UI
             });
         }
 
-        /// <summary>
-        /// **命令回执**（2026-10-03 夜 补：用户"派系命令下达以后没有反馈"）：
-        /// 领袖 ⇒ 已下达（含调动支部数与影响力）；成员 ⇒ 建议已提交待裁决；无可调动部队／不满足条件 ⇒ 如实说明。
-        /// </summary>
-        private static void ShowOrderReceipt(Kingdom kingdom, bool leader, bool ok, bool raid, bool attack,
-            Settlement target, int moved)
-        {
-            string kind = Localizer.Get(raid ? "politics_ord_k_raid" : attack ? "politics_ord_k_attack" : "politics_ord_k_defend");
-            string tgt = target?.Name?.ToString() ?? "";
-            string body = !ok
-                ? Localizer.Get(leader ? "politics_ord_receipt_fail" : "politics_ord_receipt_prop_fail")
-                : leader
-                    ? string.Format(Localizer.Get("politics_ord_receipt_row"), kind, tgt, moved, RoundtableEngine.FactionOrderInfluenceCost)
-                    : string.Format(Localizer.Get("politics_ord_receipt_prop"), kind, tgt);
-            var items = new List<M2ChoiceItem>
-            {
-                new M2ChoiceItem("rc:ok", Localizer.Get(leader ? "politics_ord_receipt_title" : "politics_ord_receipt_title_prop"),
-                    body, true, null, body),
-            };
-            ShowPicker(Localizer.Get("politics_ord_receipt_title"), Localizer.Get("politics_ord_receipt_head"), items,
-                Localizer.Get("politics_ord_receipt_back"), id => { ShowOverview(kingdom); return true; });
-        }
 
         /// <summary>
         /// 派系页 · **② 派系命令**（领袖＝下达；成员＝同一条链、落点为**建议**）。
@@ -562,24 +540,91 @@ namespace CalradiaRoundtable.UI
                     if (settlement == null) return false;
                      if (leader)
                      {
-                         int moved = 0;
-                         bool ok = RoundtableEngine.IssueFactionOrder(kingdom, state, f, attack, settlement, raid, out moved);
-                         ShowOrderReceipt(kingdom, true, ok, raid, attack, settlement, moved);   // **2026-10-03 夜：下达即回执**
+                         bool ok = RoundtableEngine.IssueFactionOrder(kingdom, state, f, attack, settlement, raid, out int moved, out string obeyed, out string refused);
+                         string kind = Localizer.Get(raid ? "politics_ord_k_raid" : attack ? "politics_ord_k_attack" : "politics_ord_k_defend");
+                         // **2026-10-03 夜**：不再单开回执页 —— 就地发**左下角通知**（用户口径："告诉我是哪个家族遵从、哪个没遵从"）
+                         RoundtableDiagnostics.Notify(ok
+                             ? Localizer.Get("politics_ord_notify_row", kind, settlement.Name?.ToString() ?? "",
+                                 obeyed.Length == 0 ? Localizer.Get("politics_word_none") : obeyed,
+                                 refused.Length == 0 ? Localizer.Get("politics_word_none") : refused)
+                             : Localizer.Get("politics_ord_notify_row", kind, settlement.Name?.ToString() ?? "", Localizer.Get("politics_word_none"), refused));
                      }
                      else
                      {
                          bool ok = RoundtableEngine.ProposeFactionOrder(kingdom, state, f, attack, settlement, raid);
-                         ShowOrderReceipt(kingdom, false, ok, raid, attack, settlement, 0);
+                         string kind2 = Localizer.Get(raid ? "politics_ord_k_raid" : attack ? "politics_ord_k_attack" : "politics_ord_k_defend");
+                         RoundtableDiagnostics.Notify(ok
+                             ? Localizer.Get("politics_ord_notify_prop", kind2, settlement.Name?.ToString() ?? "")
+                             : Localizer.Get("politics_ord_notify_prop_fail"));
                      }
-                    return true;
+                     return false;   // 关掉本层 ⇒ 玩家在左下角看通知
                 });
         }
 
+        /// <summary>派系现状的**逐行文本**（本派系 · 成员 · 他派态度）——现状菜单与满铺全表共用同一份口径。</summary>
+        private static List<string> FactionStatusLines(Kingdom kingdom)
+        {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            var me = Clan.PlayerClan;
+            var mine = RoundtableEngine.FactionOf(state, me);
+            var lines = new List<string>();
+
+            if (mine != null)
+            {
+                var selfLead = Clan.All.FirstOrDefault(x => x != null && x.StringId == mine.LeaderClanId);
+                var activeDirective = RoundtableEngine.ActiveDirective(mine);
+                lines.Add(Localizer.Get("politics_sta_self_head"));
+                lines.Add(string.Format(Localizer.Get("politics_sta_self_row"),
+                    RoundtableEngine.FactionStanceLabel(mine),
+                    RoundtableEngine.DisciplineName(mine.Cohesion), mine.Cohesion, mine.Adherence,
+                    activeDirective == FactionDirective.None ? ""
+                        : string.Format(Localizer.Get("politics_row_faction_directive"),
+                            RoundtableEngine.DirectiveName(activeDirective), RoundtableEngine.DirectiveRemainingDays(mine))));
+                lines.Add(string.Format(Localizer.Get("politics_sta_self_leader"), selfLead?.Name?.ToString() ?? ""));
+                if (!string.IsNullOrEmpty(mine.PendingAdviceFromClanId))
+                {
+                    var fromAdv = Clan.All.FirstOrDefault(x => x != null && x.StringId == mine.PendingAdviceFromClanId);
+                    var tgtAdv = Settlement.All.FirstOrDefault(x => x != null && x.StringId == mine.PendingAdviceTargetId);
+                    lines.Add(string.Format(Localizer.Get("politics_sta_advice_line"),
+                        fromAdv?.Name?.ToString() ?? "", Localizer.Get(FactionOrderKindKey(mine.PendingAdviceKind)),
+                        tgtAdv?.Name?.ToString() ?? "", mine.PendingAdviceDay));
+                }
+                lines.Add("");
+            }
+
+            lines.Add(Localizer.Get("politics_sta_members"));
+            if (mine != null && mine.MemberClanIds != null)
+            {
+                foreach (var id in mine.MemberClanIds)
+                {
+                    var c = Clan.All.FirstOrDefault(x => x != null && x.StringId == id);
+                    if (c == null) continue;
+                    lines.Add(c.Name + "　" + string.Format(Localizer.Get("politics_sta_member_row"), c.Influence,
+                        mine.LeaderClanId == id ? Localizer.Get("politics_sta_leader") : "",
+                        me != null ? c.GetRelationWithClan(me) : 0));
+                }
+            }
+            lines.Add("");
+            lines.Add(Localizer.Get("politics_sta_attitudes"));
+            foreach (var f in state.Factions)
+            {
+                if (f == null || f == mine) continue;
+                var lead = Clan.All.FirstOrDefault(x => x != null && x.StringId == f.LeaderClanId);
+                if (lead == null) continue;
+                lines.Add(lead.Name + "　" + string.Format(Localizer.Get("politics_sta_attitude_row_s"),
+                    FactionRelations.Distance(mine, f),
+                    FactionRelations.AreHostile(mine, f) ? Localizer.Get("politics_sta_hostile")
+                    : FactionRelations.AreClose(mine, f) ? Localizer.Get("politics_sta_close")
+                    : Localizer.Get("politics_sta_neutral"),
+                    RoundtableEngine.FactionStanceLabel(f)));
+            }
+            return lines;
+        }
+
         /// <summary>
-        /// 派系页 · **③ 派系现状**（2026-10-03 夜 改版）：
-        /// 本派系（立场·纪律·训示·待裁决）／成员／他派态度（含立场标签）——**只读页**，右下按钮＝**返回派系页**。
-        /// 待裁决：**我是领袖且真有待裁决** ⇒ 可点进裁决屏；我是领袖但无人提建议 ⇒ 灰行写明"暂无"；
-        /// **我不是领袖 ⇒ 整行不显示**（原先给所有人看"仅领袖可见"的灰行 ⇒ 玩家以为"点不进去"，用户指出）。
+        /// 派系页 · **③ 派系现状**（2026-10-03 夜 二改）：菜单只留"**进全表**"与"**待裁决**"两行；
+        /// 正文**不再塞进左下角小框**（用户："就放在左下角这一小块能不能看清楚嘛"）⇒ 点进去是**满铺报告页**。
+        /// 待裁决：领袖且真有待裁决＝可点；领袖但无人提＝灰行写明"暂无"；非领袖＝整行不显示。
         /// </summary>
         private static void ShowFactionStatus(Kingdom kingdom)
         {
@@ -588,64 +633,9 @@ namespace CalradiaRoundtable.UI
             var mine = RoundtableEngine.FactionOf(state, me);
             bool leader = me == kingdom.RulingClan || (mine != null && mine.LeaderClanId == me?.StringId);
 
-            var sb = new System.Text.StringBuilder();
-
-            // 【本派系】立场 · 纪律 · 训示 · 待裁决（原先挂在派系页只读行 ⇒ 2026-10-03 夜移到这里）
-            if (mine != null)
-            {
-                var selfLead = Clan.All.FirstOrDefault(x => x != null && x.StringId == mine.LeaderClanId);
-                var activeDirective = RoundtableEngine.ActiveDirective(mine);
-                sb.AppendLine(Localizer.Get("politics_sta_self_head"));
-                sb.AppendLine("· " + string.Format(Localizer.Get("politics_sta_self_row"),
-                    RoundtableEngine.FactionStanceLabel(mine),
-                    RoundtableEngine.DisciplineName(mine.Cohesion), mine.Cohesion, mine.Adherence,
-                    activeDirective == FactionDirective.None ? ""
-                        : string.Format(Localizer.Get("politics_row_faction_directive"),
-                            RoundtableEngine.DirectiveName(activeDirective), RoundtableEngine.DirectiveRemainingDays(mine))));
-                sb.AppendLine("· " + string.Format(Localizer.Get("politics_sta_self_leader"), selfLead?.Name?.ToString() ?? ""));
-                if (!string.IsNullOrEmpty(mine.PendingAdviceFromClanId))
-                {
-                    var fromAdv = Clan.All.FirstOrDefault(x => x != null && x.StringId == mine.PendingAdviceFromClanId);
-                    var tgtAdv = Settlement.All.FirstOrDefault(x => x != null && x.StringId == mine.PendingAdviceTargetId);
-                    sb.AppendLine("· " + string.Format(Localizer.Get("politics_sta_advice_line"),
-                        fromAdv?.Name?.ToString() ?? "", Localizer.Get(FactionOrderKindKey(mine.PendingAdviceKind)),
-                        tgtAdv?.Name?.ToString() ?? "", mine.PendingAdviceDay));
-                }
-                sb.AppendLine();
-            }
-
-            sb.AppendLine(Localizer.Get("politics_sta_members"));
-            if (mine != null && mine.MemberClanIds != null)
-            {
-                foreach (var id in mine.MemberClanIds)
-                {
-                    var c = Clan.All.FirstOrDefault(x => x != null && x.StringId == id);
-                    if (c == null) continue;
-                    sb.AppendLine("· " + c.Name + "　" +
-                        string.Format(Localizer.Get("politics_sta_member_row"), c.Influence,
-                            mine.LeaderClanId == id ? Localizer.Get("politics_sta_leader") : "",
-                            me != null ? c.GetRelationWithClan(me) : 0));
-                }
-            }
-            sb.AppendLine();
-            sb.AppendLine(Localizer.Get("politics_sta_attitudes"));
-            foreach (var f in state.Factions)
-            {
-                if (f == null || f == mine) continue;
-                var lead = Clan.All.FirstOrDefault(x => x != null && x.StringId == f.LeaderClanId);
-                if (lead == null) continue;
-                int dist = FactionRelations.Distance(mine, f);
-                sb.AppendLine("· " + lead.Name + "　" +
-                    string.Format(Localizer.Get("politics_sta_attitude_row_s"), dist,
-                        FactionRelations.AreHostile(mine, f) ? Localizer.Get("politics_sta_hostile")
-                        : FactionRelations.AreClose(mine, f) ? Localizer.Get("politics_sta_close")
-                        : Localizer.Get("politics_sta_neutral"),
-                        RoundtableEngine.FactionStanceLabel(f)));
-            }
-
             var items = new List<M2ChoiceItem>
             {
-                new M2ChoiceItem("sta:read", Localizer.Get("politics_sta_title"), Localizer.Get("politics_sta_read_hint"), true, null, sb.ToString()),
+                new M2ChoiceItem("sta:read", Localizer.Get("politics_rep_title"), Localizer.Get("politics_sta_read_hint"), true, null, Localizer.Get("politics_rep_hint")),
             };
             if (leader && mine != null)
             {
@@ -665,9 +655,31 @@ namespace CalradiaRoundtable.UI
             }
             ShowPicker(Localizer.Get("politics_sta_title"), Localizer.Get("politics_sta_head"), items, Localizer.Get("politics_sta_ok"), id =>
             {
+                if (id == "sta:read") { ShowFactionReport(kingdom); return true; }
                 if (id == "sta:advice") { PickAdviceDecision(kingdom); return true; }
-                if (id == "sta:read") { ShowOverview(kingdom); return true; }   // 返回派系页（原先直接关掉整个界面 ⇒ "点不进去"的错觉）
                 return false;
+            });
+        }
+
+        /// <summary>
+        /// **派系现状 · 满铺全表**（2026-10-03 夜）：逐行文本**当成列表项**铺满整屏（本 UI 体系没有自由文本控件，
+        /// 正文只能用列表承载；左下角 detail 栏太小，用户已指出）⇒ 末行"← 返回派系现状"回菜单。
+        /// </summary>
+        private static void ShowFactionReport(Kingdom kingdom)
+        {
+            var lines = FactionStatusLines(kingdom);
+            var items = new List<M2ChoiceItem>();
+            int n = 0;
+            foreach (var ln in lines)
+            {
+                items.Add(new M2ChoiceItem("rep:" + (n++), string.IsNullOrEmpty(ln) ? " " : ln, "", true, null, ""));
+            }
+            items.Add(new M2ChoiceItem("rep:back", Localizer.Get("politics_rep_back"), "", true, null, ""));
+            ShowPicker(Localizer.Get("politics_rep_title"), Localizer.Get("politics_rep_head"), items, Localizer.Get("politics_rep_ok"), id =>
+            {
+                if (id == "rep:back") { ShowFactionStatus(kingdom); return true; }
+                ShowFactionReport(kingdom);   // 普通行：原地刷新（点击不会关界面）
+                return true;
             });
         }
 
