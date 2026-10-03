@@ -246,7 +246,7 @@ namespace CalradiaRoundtable.UI
         // 三入口拆分（2026-10-03）：私盟页只留私盟动作；派系页＝有派系只露三入口、无派系只露组建派系
         items = items.Where(i => i != null && (i.Id == null || !i.Id.StartsWith("act_")
                     || (_page == 0 ? (i.Id == "act_pact" || i.Id == "act_break")
-                                   : (myFactionNow == null ? i.Id == "act_faction" : (i.Id == "act_control" || i.Id == "act_order" || i.Id == "act_status"))))).ToList();
+                                   : (myFactionNow == null ? (i.Id == "act_faction" || i.Id == "act_directive") : (i.Id == "act_control" || i.Id == "act_order" || i.Id == "act_status"))))).ToList();
 
             // —— 现状行（只读：置灰但可点，点开看成员，不提交）——
             string readOnlyReason = Localizer.Get("politics_readonly_reason");

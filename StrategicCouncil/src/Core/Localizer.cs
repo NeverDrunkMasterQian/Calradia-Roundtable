@@ -620,6 +620,7 @@ namespace CalradiaRoundtable.Core
             ["grace_reason_next_version"] = "本版暂未开放（下一版）",
             ["grace_reason_disabled"] = "恩典未启用（MCM 开关）",
             ["grace_reason_ruling"] = "不可对统治家族自己施恩",
+            ["politics_block_next_version"] = "本版暂未开放（下一版）",
             ["politics_ctl_title"] = "派系控制",
             ["politics_ctl_head"] = "扩大 / 缩小 / 定位调整（改本派系三标签）",
             ["politics_ctl_detail"] = "派系控制：吸收或踢出家族、调整派系定位。",
