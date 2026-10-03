@@ -3133,3 +3133,23 @@ eturn true ＋ 说明注释。
 - 验证：编译 0/0；门禁 **7/7 PASS**（dead-key=0）；已部署 **726,528 B**（标记验真：`ShowInquiry`／`InquiryData`／关闭键／全表标题 全 True）。
 
 ---
+
+## [Unreleased] - 2026-10-03（七十二）（**纯文本页回归自绘：新增 M2Text 通用文本页** · 用户四改）
+
+- **用户点名**："你怎么直接用原生界面了，自绘没办法做？……纯文本界面是最简单的界面，干嘛非得用原生界面？" ⇒ **回自绘**（上一轮图快走原生 `ShowInquiry`，被否）。
+- **新增自绘纯文本页（三件套）**：
+  · `GUI/Prefabs/M2Text.xml` —— 由 `M2Choice.xml` **派生**（外壳/包边/会议头/牌匾/按钮**同一套 token**，不引入新色新样式），
+    把原「7 行列表 ＋ 键盘输入区」共 432 行**整段换成**一个 `TextWidget Id="M2Body"`（1280×400，`Kingdom.DecisionParagraph.Text` ＝ 20 正文档）；
+  · `src/UI/Gauntlet/M2TextViewModel.cs` —— 12 个绑定（Title/HeadLine/SubLine/SubRight/**Body**/Detail/PrimaryLabel ＋ 次按钮与分页**恒隐藏**）＋ `CloseRequested` 事件；
+  · `src/UI/Gauntlet/M2TextScreen.cs` —— **三段式生命周期与选择屏逐条同源**（`Request` 登记 → `ProcessPending` 落地 → `ProcessPendingHandoff` 轮询 ESC/宿主脱落），
+    **独立单例 ＋ 独立挂层名 `M2TextLayer`**（不与选择屏共用状态）。
+- **注册**：`RoundtableSubModule` tick 增三行（`BeginFrame`／`ProcessPending`／`ProcessPendingHandoff`）；`RoundtableSessionReset` 增复位（计数 6→7）。
+- **接线**：`PoliticalEcologyUI.ShowFactionReport` 由原生弹窗**改回自绘** `M2TextScreen.Request(…)`。
+- 键 **+2**：`m2text_close`（关闭）／`m2text_foot`（按「关闭」或 ESC 返回）。
+- 验证：编译 0/0；门禁 **7/7 PASS**（dead-key=0／dead-private=0）；部署 **DLL 731,136 B ＋ prefab 37,392 B**（逐位一致）；
+  标记验真：`M2TextScreen`／`M2TextViewModel`／`m2text_close` 全 True（**prefab 进游戏目录是硬要求** —— 影片按文件名加载）。
+- **踩坑两则**（同一类：**命令报成功 ≠ 真做成**）：
+  ① `$r` **覆盖** `$R` —— PowerShell **变量名不区分大小写** ⇒ 列表被整型覆盖（报"Int32 不含 Contains"）；与上一轮 `h`/`H` 被 `Get-History` 别名抢同源；
+  ② `Split-Path -Extension` **无此参数** ⇒ 判后缀请用 `$f.EndsWith('.xml')`。
+
+---

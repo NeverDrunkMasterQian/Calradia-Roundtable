@@ -224,6 +224,7 @@ namespace CalradiaRoundtable.Core
             //   M2ChoiceScreen 的"同帧登记 → 下一帧挂层"判定依赖它；若排在后面，
             //   本帧的登记会被判成"已到下一帧"，时序修复失效。
             CalradiaRoundtable.UI.Gauntlet.M2ChoiceScreen.BeginFrame();
+            CalradiaRoundtable.UI.Gauntlet.M2TextScreen.BeginFrame();
 
             // 圆桌会议第二阶段弹窗（点名具体目标）：本 tick 不受游戏暂停影响，
             // 因此问询暂停游戏时仍能正常触发。
@@ -280,6 +281,8 @@ namespace CalradiaRoundtable.Core
             // 通用选择界面（2026-09-12 全套 UI 重建）：议事单等"列几项让玩家挑"的界面都走它。
             // 开屏与"选中/取消后的交接"都挂到下一帧执行（交接往往会立刻开另一屏，同帧会互踩）。
             CalradiaRoundtable.UI.Gauntlet.M2ChoiceScreen.ProcessPending();
+            CalradiaRoundtable.UI.Gauntlet.M2TextScreen.ProcessPending();
+            CalradiaRoundtable.UI.Gauntlet.M2TextScreen.ProcessPendingHandoff();
             CalradiaRoundtable.UI.Gauntlet.M2ChoiceScreen.ProcessPendingHandoff();
 
             // 设置变更即时落盘（覆盖 MCM 自动持久化未生效的情况）

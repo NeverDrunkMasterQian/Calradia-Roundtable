@@ -595,6 +595,8 @@ namespace CalradiaRoundtable.Core
             ["grace_reason_next_version"] = "Not in this version yet",
             ["grace_reason_disabled"] = "Grace is disabled (MCM switch)",
             ["grace_reason_ruling"] = "Cannot use grace on the ruling clan",
+            ["m2text_close"] = "Close",
+            ["m2text_foot"] = "Press Close or ESC to return",
             ["politics_ord_notify_prop_fail"] = "[Faction proposal] not submitted: conditions not met",
             ["politics_ord_notify_prop"] = "[Faction proposal] submitted: {0} -> {1} (awaiting leader)",
             ["politics_ord_notify_row"] = "[Faction order] {0} -> {1} | obeyed: {2} | held: {3}",

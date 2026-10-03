@@ -668,10 +668,9 @@ namespace CalradiaRoundtable.UI
         private static void ShowFactionReport(Kingdom kingdom)
         {
             string body = string.Join("\n", FactionStatusLines(kingdom).ToArray());
-            InformationManager.ShowInquiry(
-                new InquiryData(Localizer.Get("politics_rep_title"), body, true, false,
-                    Localizer.Get("politics_rep_ok"), "", null, null, null, 0f, null, null, null),
-                true, false);
+            // **2026-10-03 夜 四改**：回**自绘**（用户："纯文本界面是最简单的界面，干嘛非得用原生界面？"）
+            //   ⇒ 正文交 `M2TextScreen`（同壳自绘页：一个正文区 ＋ 一个关闭按钮，无选项、无分页、无选中态）。
+            M2TextScreen.Request(Localizer.Get("politics_rep_title"), body, Localizer.Get("politics_rep_hint"));
         }
 
         /// <summary>命令种类键（1＝主动出击／2＝领土防御／3＝机动攻击；引擎侧编码）。</summary>

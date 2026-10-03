@@ -129,6 +129,8 @@
     <string id="grace_reason_next_version" text="本版暂未开放（下一版）" />
     <string id="grace_reason_disabled" text="恩典未启用（MCM 开关）" />
     <string id="grace_reason_ruling" text="不可对统治家族自己施恩" />
+    <string id="m2text_close" text="关闭" />
+    <string id="m2text_foot" text="按「关闭」或 ESC 返回" />
     <string id="politics_ord_notify_prop_fail" text="[派系建议] 未提交：当前不满足条件" />
     <string id="politics_ord_notify_prop" text="[派系建议] 已提交：{0} → {1}（待领袖裁决）" />
     <string id="politics_ord_notify_row" text="[派系命令] {0} → {1}｜遵从：{2}｜未动：{3}" />

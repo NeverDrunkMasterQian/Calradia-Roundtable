@@ -619,6 +619,8 @@ namespace CalradiaRoundtable.Core
             ["grace_reason_next_version"] = "本版暂未开放（下一版）",
             ["grace_reason_disabled"] = "恩典未启用（MCM 开关）",
             ["grace_reason_ruling"] = "不可对统治家族自己施恩",
+            ["m2text_close"] = "关闭",
+            ["m2text_foot"] = "按「关闭」或 ESC 返回",
             ["politics_ord_notify_prop_fail"] = "[派系建议] 未提交：当前不满足条件",
             ["politics_ord_notify_prop"] = "[派系建议] 已提交：{0} → {1}（待领袖裁决）",
             ["politics_ord_notify_row"] = "[派系命令] {0} → {1}｜遵从：{2}｜未动：{3}",
