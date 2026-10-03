@@ -677,6 +677,32 @@ namespace CalradiaRoundtable.Core
             return true;
         }
 
+        /// <summary>纪律档位（0/1/2）→ 凝聚力下限（0／`CohesionLoose`／`CohesionStrict`）。</summary>
+        public static int DisciplineFloorOf(int tierIndex)
+            => tierIndex == 2 ? CohesionStrict : tierIndex == 1 ? CohesionLoose : 0;
+
+        /// <summary>
+        /// **派系控制 · 定位调整 ⇒ 派系纪律**（**2026-10-03 夜 · 用户六改**："加一个派系纪律的调整项，就是进出派系纪律那个"）。
+        ///
+        /// 玩家定的是**方针（凝聚力下限）**，不是把 `Cohesion` 写死——该值每日平滑（`(旧×3＋从属度)/4`），
+        /// 直接写值次日就被拉回去；托底之后"强制纪律"才维持得住（见 `ClanFaction.DisciplineFloor` 与每日结算处的托底）。
+        /// 档位：0＝各凭本心（不设下限）／1＝半强制（40）／2＝强制（70）。权限：本派系领袖或君主（与 `ReAlignFaction` 同口径）。
+        /// 纪律的可感差异只有一个（`TryDraftStanceBonus`）：**动员加成用谁的立场** —— 强制＝派系立场、半强制＝与个人取平均、自由＝个人立场。
+        /// </summary>
+        public static bool SetFactionDiscipline(Kingdom kingdom, KingdomState state, ClanFaction faction, int tierIndex)
+        {
+            var me = Clan.PlayerClan;
+            if (faction == null || me == null || state == null) return false;
+            if (faction.LeaderClanId != me.StringId && me != kingdom?.RulingClan) return false;
+            int floor = DisciplineFloorOf(Math.Max(0, Math.Min(2, tierIndex)));
+            faction.DisciplineFloor = floor;
+            if (floor > 0 && faction.Cohesion < floor) faction.Cohesion = floor;   // 当场生效；次日结算继续托底
+            string name = DisciplineName(faction.Cohesion);
+            RoundtableDiagnostics.LogError($"[派系·纪律] {me.Name} 把派系纪律定为「{name}」（凝聚力下限 {floor}）｜当前凝聚力 {faction.Cohesion}");
+            RoundtableDiagnostics.Notify(Localizer.Get("politics_disc_notify", name, floor));
+            return true;
+        }
+
         /// <summary>君主向某派系下达训示；返回是否被接受（首领婉拒时为 false）。</summary>
         public static bool PlayerIssueDirective(Kingdom kingdom, KingdomState state,
             ClanFaction faction, FactionDirective directive)

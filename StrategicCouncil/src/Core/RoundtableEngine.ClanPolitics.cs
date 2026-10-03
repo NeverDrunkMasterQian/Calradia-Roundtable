@@ -481,6 +481,9 @@ namespace CalradiaRoundtable.Core
                 int adherence = distN > 0 ? (int)Math.Round(100f * (6 - distSum / distN) / 6f) : 0;
                 f.Adherence = adherence;
                 f.Cohesion = (f.Cohesion * 3 + adherence) / 4;   // 平滑：不让单日波动直接决定纪律档位
+                // **纪律方针托底**（2026-10-03 夜）：领袖定过纪律 ⇒ 凝聚力不低于该下限（只往上托，不阻止自然上升）；
+                // 各凭本心（下限 0）＝不干预，凝聚力照常随派内分歧衰减。
+                if (f.DisciplineFloor > 0 && f.Cohesion < f.DisciplineFloor) f.Cohesion = f.DisciplineFloor;
             }
 
             // 红线 4：读数必须可核对（标签 + 三轴 + 凝聚力 + 纪律档）
@@ -490,7 +493,7 @@ namespace CalradiaRoundtable.Core
                     .Where(f => f?.MemberClanIds != null && f.MemberClanIds.Count > 0)
                     .Select(f => $"{ClanNameOf(f.LeaderClanId)}【{FactionStanceLabel(f)}】"
                                  + $"(政{StanceText(f.StancePol)}/军{StanceText(f.StanceMil)}"
-                                 + $"/经{StanceText(f.StanceEco)} 凝聚{f.Cohesion}"
+                                 + $"/经{StanceText(f.StanceEco)} 凝聚{f.Cohesion}(下限{f.DisciplineFloor})"
                                  + $" {DisciplineName(f.Cohesion)})")));
         }
 

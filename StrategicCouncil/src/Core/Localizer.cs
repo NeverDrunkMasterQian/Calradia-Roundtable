@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using CalradiaRoundtable.Core.Settings;
 using TaleWorlds.Localization;
@@ -618,6 +618,14 @@ namespace CalradiaRoundtable.Core
             ["grace_reason_next_version"] = "本版暂未开放（下一版）",
             ["grace_reason_disabled"] = "恩典未启用（MCM 开关）",
             ["grace_reason_ruling"] = "不可对统治家族自己施恩",
+            ["politics_disc_notify"] = "[派系] 派系纪律定为「{0}」（凝聚力下限 {1}）",
+            ["politics_align_disc_floor_free"] = "选定即取消下限（凝聚力随派内分歧自然衰减）。",
+            ["politics_align_disc_floor"] = "选定即把凝聚力下限设为 {0}。",
+            ["politics_align_disc_eff_free"] = "各凭本心：动员加成按个人立场计（派系只是名分）。",
+            ["politics_align_disc_eff_half"] = "半强制：动员加成按派系与个人立场的平均计。",
+            ["politics_align_disc_eff_strict"] = "强制纪律：动员加成按派系立场计（成员个人立场不计）。",
+            ["politics_align_disc_note"] = "纪律决定动员加成用谁的立场：强制＝派系立场；半强制＝派系与个人取平均；自由＝个人立场。",
+            ["politics_align_disc"] = "派系纪律",
             ["politics_sta_member_row_leader"] = "影响力 {0}（领袖）",
             ["politics_sta_no_others"] = "本国暂无其他派系。",
             ["politics_sta_line_directive"] = "当前训示：「{0}」，还剩 {1} 天。",
@@ -664,7 +672,7 @@ namespace CalradiaRoundtable.Core
             ["politics_align_now"] = "当前：{0}",
             ["politics_ctl_shrink_head"] = "缩小 · 选要踢出的家族（领袖除外）",
             ["politics_ctl_shrink_none"] = "派系里只有领袖家族，无人可踢",
-            ["politics_ctl_align_head"] = "选中一行，再选挡位（−1／0／+1），每挡都写明反应",
+            ["politics_ctl_align_head"] = "选中一行，再选挡位：政治/军事/经济各三挡、派系纪律三档；每挡都写明反应",
             ["politics_ctl_align_none"] = "我不在任何派系里",
             ["politics_ctl_align_row"] = "当前 {0} ⇒ 点后 {1}",
             ["politics_align_pol"] = "政治",
@@ -682,8 +690,8 @@ namespace CalradiaRoundtable.Core
             ["politics_ctl_shrink_hint"] = "把不想要的家族清出派系",
             ["politics_ctl_shrink_detail"] = "踢出会关系下跌（−25）并双向留痕。",
             ["politics_ctl_align"] = "定位调整（三标签）",
-            ["politics_ctl_align_hint"] = "修改本派系的政治/军事/经济三标签",
-            ["politics_ctl_align_detail"] = "三标签决定派系的立场底色与对外态度。",
+            ["politics_ctl_align_hint"] = "三标签 ＋ 纪律",
+            ["politics_ctl_align_detail"] = "改派系立场三标签（政治/军事/经济）与派系纪律（各凭本心／半强制／强制）。",
             ["politics_ord_title"] = "派系命令",
             ["politics_ord_head"] = "选目标 → 当场确认下达（领袖直接生效；成员写建议）",
             ["politics_ord_head_member"] = "选目标 → 提交**建议**（须领袖确认才执行）",

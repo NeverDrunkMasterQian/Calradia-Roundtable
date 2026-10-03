@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using CalradiaRoundtable.Core.Settings;
 using TaleWorlds.Localization;
@@ -594,6 +594,14 @@ namespace CalradiaRoundtable.Core
             ["grace_reason_next_version"] = "Not in this version yet",
             ["grace_reason_disabled"] = "Grace is disabled (MCM switch)",
             ["grace_reason_ruling"] = "Cannot use grace on the ruling clan",
+            ["politics_disc_notify"] = "[Faction] discipline set to {0} (cohesion floor {1})",
+            ["politics_align_disc_floor_free"] = "Removes the floor (cohesion decays with internal divergence).",
+            ["politics_align_disc_floor"] = "Sets the cohesion floor to {0}.",
+            ["politics_align_disc_eff_free"] = "Free: mobilisation bonus uses the member stance (the faction is only a name).",
+            ["politics_align_disc_eff_half"] = "Half: mobilisation bonus uses the average of faction and member stance.",
+            ["politics_align_disc_eff_strict"] = "Strict: mobilisation bonus uses the faction stance (member stances ignored).",
+            ["politics_align_disc_note"] = "Discipline decides whose stance is used for mobilisation bonus: strict = faction stance; half = average of faction and clan; free = clan stance.",
+            ["politics_align_disc"] = "Faction discipline",
             ["politics_sta_member_row_leader"] = "influence {0} (leader)",
             ["politics_sta_no_others"] = "No other faction in this realm.",
             ["politics_sta_line_directive"] = "Current directive: '{0}', {1} day(s) left.",
@@ -640,7 +648,7 @@ namespace CalradiaRoundtable.Core
             ["politics_align_now"] = "Now: {0}",
             ["politics_ctl_shrink_head"] = "Shrink - pick a house to expel (leader excluded)",
             ["politics_ctl_shrink_none"] = "Only the leader house remains - nobody to expel",
-            ["politics_ctl_align_head"] = "Pick a row, then a notch (-1/0/+1) - each notch states its effect",
+            ["politics_ctl_align_head"] = "Pick a row, then a notch: three notches for politics/military/economy, three tiers for discipline; each states its effect",
             ["politics_ctl_align_none"] = "You are in no faction",
             ["politics_ctl_align_row"] = "now {0} => after click {1}",
             ["politics_align_pol"] = "Political",
@@ -657,8 +665,8 @@ namespace CalradiaRoundtable.Core
             ["politics_ctl_shrink_hint"] = "Push an unwanted house out",
             ["politics_ctl_shrink_detail"] = "Expelling costs relation (-25) and is logged both ways.",
             ["politics_ctl_align"] = "Re-align (three tags)",
-            ["politics_ctl_align_hint"] = "Edit this faction political/military/economic tags",
-            ["politics_ctl_align_detail"] = "Tags set the faction stance baseline.",
+            ["politics_ctl_align_hint"] = "Three stances + discipline",
+            ["politics_ctl_align_detail"] = "Change the three stance axes (politics/military/economy) and faction discipline (free / half / strict).",
             ["politics_ord_title"] = "Faction orders",
             ["politics_ord_head"] = "Pick a target, then confirm: leaders execute, members advise",
             ["politics_ord_head_member"] = "Pick a target, then submit an advice (leader must confirm)",

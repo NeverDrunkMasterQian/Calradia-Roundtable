@@ -60,6 +60,14 @@ namespace CalradiaRoundtable.Models
 
         /// <summary>**从属度 0~100**：成员立场与派系立场的一致率（平滑），逐日喂给 <see cref="Cohesion"/>。</summary>
         [SaveableProperty(10)] public int Adherence { get; set; }
+
+        /// <summary>
+        /// **纪律方针 ＝ 凝聚力下限**（**2026-10-03 夜 · 用户六改**：派系控制页要能"进出派系纪律"）。
+        /// 0 ＝ 各凭本心（不设下限）／40 ＝ 半强制（下限 `CohesionLoose`）／70 ＝ 强制（下限 `CohesionStrict`）。
+        /// ⚠️ 玩家定的是**方针**而不是把 `Cohesion` 直接写死：该值是每日平滑量（`(旧×3＋从属度)/4`），
+        ///    直接写值次日就被拉回去 ⇒ 只在下限处**托底**，"强制纪律"才维持得住。
+        /// </summary>
+        [SaveableProperty(11)] public int DisciplineFloor { get; set; }
     }
 
     /// <summary>

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <base xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'
       xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/BUTR/Bannerlord.XmlSchemas/master/ModuleLanguage.xsd" >
   <tags>
@@ -136,6 +136,14 @@
     <string id="grace_reason_next_version" text="Not in this version yet" />
     <string id="grace_reason_disabled" text="Grace is disabled (MCM switch)" />
     <string id="grace_reason_ruling" text="Cannot use grace on the ruling clan" />
+    <string id="politics_disc_notify" text="[Faction] discipline set to {0} (cohesion floor {1})" />
+    <string id="politics_align_disc_floor_free" text="Removes the floor (cohesion decays with internal divergence)." />
+    <string id="politics_align_disc_floor" text="Sets the cohesion floor to {0}." />
+    <string id="politics_align_disc_eff_free" text="Free: mobilisation bonus uses the member stance (the faction is only a name)." />
+    <string id="politics_align_disc_eff_half" text="Half: mobilisation bonus uses the average of faction and member stance." />
+    <string id="politics_align_disc_eff_strict" text="Strict: mobilisation bonus uses the faction stance (member stances ignored)." />
+    <string id="politics_align_disc_note" text="Discipline decides whose stance is used for mobilisation bonus: strict = faction stance; half = average of faction and clan; free = clan stance." />
+    <string id="politics_align_disc" text="Faction discipline" />
     <string id="politics_sta_member_row_leader" text="influence {0} (leader)" />
     <string id="politics_sta_no_others" text="No other faction in this realm." />
     <string id="politics_sta_line_directive" text="Current directive: '{0}', {1} day(s) left." />
@@ -182,7 +190,7 @@
     <string id="politics_align_now" text="Now: {0}" />
     <string id="politics_ctl_shrink_head" text="ctl_shrink_head" />
     <string id="politics_ctl_shrink_none" text="ctl_shrink_none" />
-    <string id="politics_ctl_align_head" text="Pick a row, then a notch (-1/0/+1) - each notch states its effect" />
+    <string id="politics_ctl_align_head" text="Pick a row, then a notch: three notches for politics/military/economy, three tiers for discipline; each states its effect" />
     <string id="politics_ctl_align_none" text="ctl_align_none" />
     <string id="politics_ctl_align_row" text="ctl_align_row" />
     <string id="politics_align_pol" text="align_pol" />
@@ -199,8 +207,8 @@
     <string id="politics_ctl_shrink_hint" text="ctl" />
     <string id="politics_ctl_shrink_detail" text="ctl" />
     <string id="politics_ctl_align" text="ctl" />
-    <string id="politics_ctl_align_hint" text="ctl" />
-    <string id="politics_ctl_align_detail" text="ctl" />
+    <string id="politics_ctl_align_hint" text="Three stances + discipline" />
+    <string id="politics_ctl_align_detail" text="Change the three stance axes (politics/military/economy) and faction discipline (free / half / strict)." />
     <string id="politics_ord_title" text="ord" />
     <string id="politics_ord_head" text="ord" />
     <string id="politics_ord_head_member" text="ord" />

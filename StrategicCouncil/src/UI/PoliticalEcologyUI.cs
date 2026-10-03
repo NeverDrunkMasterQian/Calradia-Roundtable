@@ -418,6 +418,8 @@ namespace CalradiaRoundtable.UI
                     string.Format(Localizer.Get("politics_align_now"), AxisName(1, mine.StanceMil)), true, null, Localizer.Get("politics_align_note")),
                 new M2ChoiceItem("ax:2", Localizer.Get("politics_align_eco"),
                     string.Format(Localizer.Get("politics_align_now"), AxisName(2, mine.StanceEco)), true, null, Localizer.Get("politics_align_note")),
+                new M2ChoiceItem("ax:3", Localizer.Get("politics_align_disc"),
+                    string.Format(Localizer.Get("politics_align_now"), RoundtableEngine.DisciplineName(mine.Cohesion)), true, null, Localizer.Get("politics_align_disc_note")),
             };
             ShowPicker(Localizer.Get("politics_ctl_align"), Localizer.Get("politics_ctl_align_head"), items, Localizer.Get("politics_align_ok"), id =>
             {
@@ -448,6 +450,34 @@ namespace CalradiaRoundtable.UI
             var state = RoundtableEngine.GetOrCreateState(kingdom);
             var mine = RoundtableEngine.FactionOf(state, Clan.PlayerClan);
             if (mine == null) { Reset(); return; }
+            // ★ **派系纪律**（axis == 3）：三档方针 —— 每档写明"动员加成用谁的立场"与"凝聚力下限"。
+            //   语义（`TryDraftStanceBonus`，纪律唯一的可感差异）：强制＝按派系立场；半强制＝派系与个人取平均；自由＝按个人立场。
+            if (axis == 3)
+            {
+                bool curStrict = mine.DisciplineFloor >= RoundtableEngine.CohesionStrict;
+                bool curHalf = mine.DisciplineFloor >= RoundtableEngine.CohesionLoose && !curStrict;
+                bool curFree = mine.DisciplineFloor <= 0;
+                var tiers = new List<M2ChoiceItem>
+                {
+                    new M2ChoiceItem("d:2", Localizer.Get("discipline_strict") + (curStrict ? Localizer.Get("politics_align_cur") : ""),
+                        Localizer.Get("politics_align_disc_eff_strict"), true, null,
+                        Localizer.Get("politics_align_disc_eff_strict") + " " + string.Format(Localizer.Get("politics_align_disc_floor"), RoundtableEngine.CohesionStrict)),
+                    new M2ChoiceItem("d:1", Localizer.Get("discipline_half") + (curHalf ? Localizer.Get("politics_align_cur") : ""),
+                        Localizer.Get("politics_align_disc_eff_half"), true, null,
+                        Localizer.Get("politics_align_disc_eff_half") + " " + string.Format(Localizer.Get("politics_align_disc_floor"), RoundtableEngine.CohesionLoose)),
+                    new M2ChoiceItem("d:0", Localizer.Get("discipline_free") + (curFree ? Localizer.Get("politics_align_cur") : ""),
+                        Localizer.Get("politics_align_disc_eff_free"), true, null,
+                        Localizer.Get("politics_align_disc_eff_free") + " " + Localizer.Get("politics_align_disc_floor_free")),
+                };
+                ShowPicker(Localizer.Get("politics_align_disc"), Localizer.Get("politics_align_disc_note"), tiers,
+                    Localizer.Get("politics_align_ok"), id =>
+                    {
+                        if (id != null && id.StartsWith("d:")) RoundtableEngine.SetFactionDiscipline(kingdom, state, mine, id[2] - '0');
+                        PickAlignTags(kingdom);   // 回三标签页（看新值）
+                        return true;
+                    });
+                return;
+            }
             int cur = axis == 0 ? mine.StancePol : axis == 1 ? mine.StanceMil : mine.StanceEco;
             string tag = axis == 0 ? "politics_align_pol" : axis == 1 ? "politics_align_mil" : "politics_align_eco";
             var items = new List<M2ChoiceItem>();

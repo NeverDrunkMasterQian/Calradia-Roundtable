@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/BUTR/Bannerlord.XmlSchemas/master/ModuleLanguage.xsd">
   <tags>
     <tag language="简体中文"/>
@@ -129,6 +129,14 @@
     <string id="grace_reason_next_version" text="本版暂未开放（下一版）" />
     <string id="grace_reason_disabled" text="恩典未启用（MCM 开关）" />
     <string id="grace_reason_ruling" text="不可对统治家族自己施恩" />
+    <string id="politics_disc_notify" text="[派系] 派系纪律定为「{0}」（凝聚力下限 {1}）" />
+    <string id="politics_align_disc_floor_free" text="选定即取消下限（凝聚力随派内分歧自然衰减）。" />
+    <string id="politics_align_disc_floor" text="选定即把凝聚力下限设为 {0}。" />
+    <string id="politics_align_disc_eff_free" text="各凭本心：动员加成按个人立场计（派系只是名分）。" />
+    <string id="politics_align_disc_eff_half" text="半强制：动员加成按派系与个人立场的平均计。" />
+    <string id="politics_align_disc_eff_strict" text="强制纪律：动员加成按派系立场计（成员个人立场不计）。" />
+    <string id="politics_align_disc_note" text="纪律决定动员加成用谁的立场：强制＝派系立场；半强制＝派系与个人取平均；自由＝个人立场。" />
+    <string id="politics_align_disc" text="派系纪律" />
     <string id="politics_sta_member_row_leader" text="影响力 {0}（领袖）" />
     <string id="politics_sta_no_others" text="本国暂无其他派系。" />
     <string id="politics_sta_line_directive" text="当前训示：「{0}」，还剩 {1} 天。" />
@@ -175,7 +183,7 @@
     <string id="politics_align_now" text="当前：{0}" />
     <string id="politics_ctl_shrink_head" text="ctl_shrink_head" />
     <string id="politics_ctl_shrink_none" text="ctl_shrink_none" />
-    <string id="politics_ctl_align_head" text="选中一行，再选挡位（−1／0／+1），每挡都写明反应" />
+    <string id="politics_ctl_align_head" text="选中一行，再选挡位：政治/军事/经济各三挡、派系纪律三档；每挡都写明反应" />
     <string id="politics_ctl_align_none" text="ctl_align_none" />
     <string id="politics_ctl_align_row" text="ctl_align_row" />
     <string id="politics_align_pol" text="align_pol" />
@@ -193,8 +201,8 @@
     <string id="politics_ctl_shrink_hint" text="ctl" />
     <string id="politics_ctl_shrink_detail" text="ctl" />
     <string id="politics_ctl_align" text="ctl" />
-    <string id="politics_ctl_align_hint" text="ctl" />
-    <string id="politics_ctl_align_detail" text="ctl" />
+    <string id="politics_ctl_align_hint" text="三标签 ＋ 纪律" />
+    <string id="politics_ctl_align_detail" text="改派系立场三标签（政治/军事/经济）与派系纪律（各凭本心／半强制／强制）。" />
     <string id="politics_ord_title" text="ord" />
     <string id="politics_ord_head" text="ord" />
     <string id="politics_ord_head_member" text="ord" />

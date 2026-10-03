@@ -3195,3 +3195,23 @@ eturn true ＋ 说明注释。
 - 验证：编译 0/0；门禁 **7/7 PASS**（dead-key=0）；已部署 **736,256 B**（标记：`AbsorbIntoFaction`／`PickAbsorbTarget`／`politics_sta_line_stance`／`politics_absorb_title` 全 True）。
 
 ---
+
+## [Unreleased] - 2026-10-03（七十五）（**定位调整加第四项：派系纪律** · 用户六改）
+
+- 用户："给派系控制页面加一个派系纪律的调整项，就是进出派系纪律那个" ⇒ 定位调整页由**三标签**扩为 **四行**：政治／军事／经济／**派系纪律**。
+- **语义（先查清再动手）**：纪律只有一个可感差异（`TryDraftStanceBonus`）—— **动员加成用谁的立场**：
+  ≥`CohesionStrict`(70) **强制**＝按派系立场（个人不计）；40~69 **半强制**＝派系与个人取平均；<40 **自由**＝按个人立场。
+  UI 三档**每档都写明这条**，不写空话。
+- **实现要点（为什么不直接把 `Cohesion` 写成某个值）**：`Cohesion` 是**每日平滑量**（`(旧×3＋从属度)/4`，见 `UpdateFactionStances`），
+  直接写值**次日就被拉回去** ⇒ 玩家会认为"不生效"。故玩家定的是**纪律方针 ＝ 凝聚力下限**：
+  · **新存档字段** `ClanFaction.DisciplineFloor`（`[SaveableProperty(11)]`，1–10／12–15 已占用 ⇒ 取 11；老档读出即 0＝各凭本心，存档安全）；
+  · **每日结算托底**：`if (f.DisciplineFloor > 0 && f.Cohesion < f.DisciplineFloor) f.Cohesion = f.DisciplineFloor;`（只往上托，不阻止自然上升）；
+  · **引擎接口** `SetFactionDiscipline(kingdom, state, faction, tierIndex)`：权限＝本派系领袖或君主（与 `ReAlignFaction` 同口径），
+    当场把凝聚力托到下限 ＋ 留痕 `[派系·纪律] … 定为「强制纪律」（凝聚力下限 70）` ＋ 左下角通知；
+  · 每日留痕行（`[派系·立场]`）也带上 `(下限 N)`，便于核对。
+- 键：新增 8（`politics_align_disc`／`_note`／`_eff_strict|half|free`／`_floor`／`_floor_free`／`politics_disc_notify`）、更新 3（定位调整页的标题行/提示/详情改口到"三标签 ＋ 纪律"）。
+- 验证：编译 0/0；门禁 **7/7 PASS**（dead-key=0／**dead-save=0**：新字段确被读取）；已部署 **739,840 B**（标记：`SetFactionDiscipline`／`DisciplineFloor`／`politics_align_disc`／效果键 全 True）。
+- **踩坑（同类第二次，升级为纪律）**：`@($pad + 'a', $pad + 'b', …)` 会被 PowerShell 解析成**字符串拼接** ⇒ 整段代码被压成**一行**；
+  更阴的是那行以 `//` 开头 ⇒ **整段变注释、编译照样 0 错**（静默空操作 ✗）。**规矩：多行代码一律先落 `.txt` 再整段插入**，不再用 `+` 拼数组。
+
+---
