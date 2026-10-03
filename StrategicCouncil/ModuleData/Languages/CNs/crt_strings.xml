@@ -132,15 +132,15 @@
     <string id="pact_kind_military_hint" text="协防优先、军团影响力 ×0.5" />
     <string id="pact_kind_economic_hint" text="角逐桌上对方免费让位" />
     <string id="pact_kind_political_hint" text="提案在议会的支持度加成" />
-    <string id="pact_pick_kind_head" text="第一步：选**缔结哪一类**（每家同时只能有 1 份）" />
+    <string id="pact_pick_kind_head" text="第一步：选**缔结哪一类**" />
     <string id="pact_pick_kind_ok" text="下一步" />
     <string id="pact_kind_military" text="军事协定" />
     <string id="pact_kind_economic" text="经济协定" />
     <string id="pact_kind_political" text="政治协定" />
     <string id="pact_reason_disabled" text="私盟深化未启用（MCM 开关）" />
     <string id="pact_reason_badpair" text="对象不合法" />
-    <string id="pact_reason_exists" text="两家已有私盟（排他）" />
-    <string id="pact_reason_full" text="{0} 的私盟份额已满（1/1）" />
+    <string id="pact_reason_exists" text="两家已有私盟（同一对只留一份）" />
+    <string id="pact_reason_full" text="{0} 的私盟份额已满（2/2）" />
     <string id="pact_reason_cool" text="背信未冷：还需 {0} 天" />
     <string id="match_reason_no_bride" text="皇室无可婚女性" />
     <string id="match_reason_no_groom" text="该家无可婚成员" />

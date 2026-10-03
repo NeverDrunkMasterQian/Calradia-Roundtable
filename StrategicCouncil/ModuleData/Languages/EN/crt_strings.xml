@@ -137,7 +137,7 @@
     <string id="grace_reason_disabled" text="Grace is disabled (MCM switch)" />
     <string id="grace_reason_ruling" text="Cannot use grace on the ruling clan" />
     <string id="pact_pick_kind_ok" text="Next" />
-    <string id="pact_pick_kind_head" text="Step 1: pick the kind (one pact per house)" />
+    <string id="pact_pick_kind_head" text="Step 1: pick the kind" />
     <string id="pact_kind_political_hint" text="Support bonus in council votes" />
     <string id="pact_kind_economic_hint" text="Free withdrawal on the auction table" />
     <string id="pact_kind_military_hint" text="Defence priority, army influence x0.5" />
@@ -146,8 +146,8 @@
     <string id="pact_kind_political" text="Political pact" />
     <string id="pact_reason_disabled" text="Pact depth disabled (MCM)" />
     <string id="pact_reason_badpair" text="Invalid pair" />
-    <string id="pact_reason_exists" text="Already bound (exclusive)" />
-    <string id="pact_reason_full" text="{0} already holds a pact (1/1)" />
+    <string id="pact_reason_exists" text="Already bound (one per pair)" />
+    <string id="pact_reason_full" text="{0} already holds 2 pacts (2/2)" />
     <string id="pact_reason_cool" text="Taint not cold yet: {0} days" />
     <string id="match_reason_no_bride" text="No eligible royal bride" />
     <string id="match_reason_no_groom" text="No eligible member in that house" />
