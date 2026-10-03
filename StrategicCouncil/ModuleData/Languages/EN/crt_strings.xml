@@ -136,6 +136,8 @@
     <string id="grace_reason_next_version" text="Not in this version yet" />
     <string id="grace_reason_disabled" text="Grace is disabled (MCM switch)" />
     <string id="grace_reason_ruling" text="Cannot use grace on the ruling clan" />
+    <string id="veto_absorb_refused" text="[Veto] {0} declined joining your faction (relation -{1})" />
+    <string id="veto_forge_refused" text="[Veto] {0} declined allying with you (relation -{1})" />
     <string id="politics_disc_notify" text="[Faction] discipline set to {0} (cohesion floor {1})" />
     <string id="politics_align_disc_floor_free" text="Removes the floor (cohesion decays with internal divergence)." />
     <string id="politics_align_disc_floor" text="Sets the cohesion floor to {0}." />

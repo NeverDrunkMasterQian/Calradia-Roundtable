@@ -594,6 +594,8 @@ namespace CalradiaRoundtable.Core
             ["grace_reason_next_version"] = "Not in this version yet",
             ["grace_reason_disabled"] = "Grace is disabled (MCM switch)",
             ["grace_reason_ruling"] = "Cannot use grace on the ruling clan",
+            ["veto_absorb_refused"] = "[Veto] {0} declined joining your faction (relation -{1})",
+            ["veto_forge_refused"] = "[Veto] {0} declined allying with you (relation -{1})",
             ["politics_disc_notify"] = "[Faction] discipline set to {0} (cohesion floor {1})",
             ["politics_align_disc_floor_free"] = "Removes the floor (cohesion decays with internal divergence).",
             ["politics_align_disc_floor"] = "Sets the cohesion floor to {0}.",

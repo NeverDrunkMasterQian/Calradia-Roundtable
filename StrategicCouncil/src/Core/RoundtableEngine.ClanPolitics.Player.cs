@@ -292,6 +292,19 @@ namespace CalradiaRoundtable.Core
                 return false;
             }
 
+            // ★ **否决权（2026-10-04）**：对方家族**有权说不**（结派＝两家的约定，不是单方宣布）。
+            if (!ConsentEngine.Ask(ConsentEngine.RequestKind.ForgeFaction, state, playerClan, other, out string fterms))
+            {
+                ConsentEngine.LogRefusal(ConsentEngine.RequestKind.ForgeFaction, playerClan, other, fterms);
+                if (playerClan.Leader != null && other.Leader != null)
+                {
+                    try { TaleWorlds.CampaignSystem.Actions.ChangeRelationAction.ApplyRelationChangeBetweenHeroes(playerClan.Leader, other.Leader, -ForgeRefusedRelationPenalty); }
+                    catch (System.Exception ex) { RoundtableDiagnostics.LogError($"[否决·结派] 关系变更失败：{ex.GetType().Name}"); }
+                }
+                RoundtableDiagnostics.Notify(Localizer.Get("veto_forge_refused", other.Name, ForgeRefusedRelationPenalty));
+                return false;
+            }
+
             state.Factions ??= new List<ClanFaction>();
 
             var target = state.Factions.FirstOrDefault(f => f?.MemberClanIds != null
@@ -504,12 +517,26 @@ namespace CalradiaRoundtable.Core
             var ob = new System.Collections.Generic.List<string>();
             var rf = new System.Collections.Generic.List<string>();
             if (kingdom == null || state == null || faction == null || target == null) return false;
+            var orderAsk      = Clan.All.FirstOrDefault(x => x != null && x.StringId == faction.LeaderClanId);   // 施加方（派系领袖家）
             int ordered = 0;
             foreach (var id in faction.MemberClanIds ?? new System.Collections.Generic.List<string>())
             {
                 var c = Clan.All.FirstOrDefault(x => x != null && x.StringId == id);
                 var party = c?.Leader?.PartyBelongedTo;
                 string cname = c?.Name?.ToString() ?? id;
+
+                // ★ **否决权（2026-10-04）**：被征调的家族**有权说不**（部队不是领袖的私产）。婉拒 ⇒ 归入"未动"名单、关系 −5。
+                if (orderAsk != null && !ConsentEngine.Ask(ConsentEngine.RequestKind.Mobilize, state, orderAsk, c, out string mterms))
+                {
+                    rf.Add(cname);
+                    ConsentEngine.LogRefusal(ConsentEngine.RequestKind.Mobilize, orderAsk, c, mterms);
+                    if (orderAsk.Leader != null && c?.Leader != null)
+                    {
+                        try { TaleWorlds.CampaignSystem.Actions.ChangeRelationAction.ApplyRelationChangeBetweenHeroes(orderAsk.Leader, c.Leader, -MobilizeRefusedRelationPenalty); }
+                        catch { }
+                    }
+                    continue;
+                }
                 if (party == null || party == MobileParty.MainParty || party.Army != null) { rf.Add(cname); RoundtableDiagnostics.Log($"[派系·命令] {cname} 未动：无可用部队（无部伍／在主队／在军团）"); continue; }
                 if (party.DefaultBehavior != AiBehavior.None && party.DefaultBehavior != AiBehavior.Hold) { rf.Add(cname); RoundtableDiagnostics.Log($"[派系·命令] {cname} 未动：部队正忙（{party.DefaultBehavior}）"); continue; }
                 try
@@ -563,6 +590,11 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>缩小：把某家族踢出本派系（2026-10-03 拍板：关系 −25 ＋ 双向留痕；**不记背盟污点**）。</summary>
         public const int FactionExpelRelationPenalty = 25;
+
+        /// <summary>**否决权的婉拒代价**（2026-10-04 · 变更案《否决权》§四）：吸收 −10／征调 −5／结派 −5。</summary>
+        public const int AbsorbRefusedRelationPenalty = 10;
+        public const int MobilizeRefusedRelationPenalty = 5;
+        public const int ForgeRefusedRelationPenalty = 5;
 
         /// <summary>**吸收**的关系收益（与"踢出"的惩罚对称：拉进来是好事）。</summary>
         public const int FactionAbsorbRelationGain = 10;
@@ -621,6 +653,20 @@ namespace CalradiaRoundtable.Core
             }
 
             var me = Clan.PlayerClan;
+            // ★ **否决权（2026-10-04）**：被吸收家族**有权说不**（变更案《否决权》§二.1）。
+            //   AI 走性格函数裁决；玩家侧由界面弹确认页（批次四，走同一条婉拒路径）。
+            if (!ConsentEngine.Ask(ConsentEngine.RequestKind.Absorb, state, me, other, out string cterms))
+            {
+                ConsentEngine.LogRefusal(ConsentEngine.RequestKind.Absorb, me, other, cterms);
+                if (me.Leader != null && other.Leader != null)
+                {
+                    try { TaleWorlds.CampaignSystem.Actions.ChangeRelationAction.ApplyRelationChangeBetweenHeroes(me.Leader, other.Leader, -AbsorbRefusedRelationPenalty); }
+                    catch (System.Exception ex) { RoundtableDiagnostics.LogError($"[否决·吸收] 关系变更失败：{ex.GetType().Name}"); }
+                }
+                RoundtableDiagnostics.Notify(Localizer.Get("veto_absorb_refused", other.Name, AbsorbRefusedRelationPenalty));
+                return false;
+            }
+
             string leaderIdBefore = faction.LeaderClanId;   // ⚠ 记 **ID**（原来记的是"名字"却拿去和 ID 比 ⇒ `leaderChanged` 恒真、每次都假报"领袖改任"，2026-10-03 夜 读日志揪出）
             if (faction.MemberClanIds == null) faction.MemberClanIds = new System.Collections.Generic.List<string>();
             faction.MemberClanIds.Add(other.StringId);

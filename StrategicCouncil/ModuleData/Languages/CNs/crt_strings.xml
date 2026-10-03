@@ -129,6 +129,8 @@
     <string id="grace_reason_next_version" text="本版暂未开放（下一版）" />
     <string id="grace_reason_disabled" text="恩典未启用（MCM 开关）" />
     <string id="grace_reason_ruling" text="不可对统治家族自己施恩" />
+    <string id="veto_absorb_refused" text="[否决] {0} 婉拒加入本派系（关系 −{1}）" />
+    <string id="veto_forge_refused" text="[否决] {0} 婉拒与您结派（关系 −{1}）" />
     <string id="politics_disc_notify" text="[派系] 派系纪律定为「{0}」（凝聚力下限 {1}）" />
     <string id="politics_align_disc_floor_free" text="选定即取消下限（凝聚力随派内分歧自然衰减）。" />
     <string id="politics_align_disc_floor" text="选定即把凝聚力下限设为 {0}。" />
