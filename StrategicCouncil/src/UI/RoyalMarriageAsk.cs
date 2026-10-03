@@ -15,49 +15,43 @@ namespace CalradiaRoundtable.UI
     /// </summary>
     public static class RoyalMarriageAsk
     {
-        public static void Ask(Kingdom kingdom, KingdomState state, Clan playerClan)
-        {
-            if (kingdom?.RulingClan == null || playerClan == null || !MatchmakingEngine.Enabled) return;
-
-            var bride = MatchmakingEngine.FindEligible(kingdom.RulingClan, true);
-            var groom = MatchmakingEngine.FindEligible(playerClan, null);
-            bool feasible = bride != null && groom != null;
-
-            var items = new List<M2ChoiceItem>
-            {
-                new M2ChoiceItem("yes",
-                    Localizer.Pick("应允（结这门亲）", "Accept the match"),
-                    Localizer.Pick($"关系 +{MatchmakingEngine.DowryRelationGain}、君恩 +{MatchmakingEngine.DowryRoyalFavor:F0}",
-                                   $"Relation +{MatchmakingEngine.DowryRelationGain}, favour +{MatchmakingEngine.DowryRoyalFavor:F0}"),
-                    feasible, feasible ? null : Localizer.Pick("对方暂无可婚人选", "No eligible match right now"), null),
-                new M2ChoiceItem("no",
-                    Localizer.Pick("婉拒", "Decline"),
-                    Localizer.Pick($"关系 -{MatchWillingness.RefusalRelationPenalty}（面子）",
-                                   $"Relation -{MatchWillingness.RefusalRelationPenalty}"),
-                    true, null, null),
-            };
-
-            M2ChoiceScreen.Request(new M2ChoiceRequest
-            {
-                Title = Localizer.Pick("求配", "Marriage proposal"),
-                HeadLine = feasible
-                    ? Localizer.Pick($"{kingdom.RulingClan.Name} 愿将 {bride.Name} 嫁入你的家族（{groom.Name}）",
-                                     $"{kingdom.RulingClan.Name} offers {bride.Name} to your house ({groom.Name})")
-                    : Localizer.Pick($"{kingdom.RulingClan.Name} 提出求配，但眼下没有可婚的人",
-                                     $"{kingdom.RulingClan.Name} proposes a match, but nobody is eligible"),
-                FootNote = Localizer.Pick("这是**求配**、不是抢亲：你不点头，婚事不办。",
-                                          "This is a proposal, not a grab: nothing happens unless you accept."),
-                Items = items,
-                PrimaryLabel = Localizer.Pick("决定", "Decide"),
-                LogTag = "[赐婚]",
-                OnConfirm = ids =>
-                {
-                    if (ids == null || ids.Count == 0) return;
-                    if (ids[0] == "yes") MatchmakingEngine.Dowry(kingdom, state, playerClan);
-                    else MatchmakingEngine.NotePlayerRefusal(kingdom, playerClan);
-                },
-                OnCancel = () => { },
-            });
+        public static void Ask(Kingdom kingdom, KingdomState state, Clan playerClan, Hero royal, Hero spouse)
+        {
+            if (kingdom?.RulingClan == null || playerClan == null || !MatchmakingEngine.Enabled) return;
+            if (royal == null || spouse == null || royal.IsFemale == spouse.IsFemale) return;
+
+            var items = new List<M2ChoiceItem>
+            {
+                new M2ChoiceItem("yes",
+                    Localizer.Pick("应允", "Accept"),
+                    Localizer.Pick($"皇室 {royal.Name}（{(royal.IsFemale ? "女" : "男")}）入你家，与 {spouse.Name} 成婚",
+                                   $"Royal {royal.Name} joins your house and marries {spouse.Name}"),
+                    true, null,
+                    Localizer.Pick($"+关系 {MatchmakingEngine.DowryRelationGain}｜君恩 +{MatchmakingEngine.DowryRoyalFavor:F0}（成婚后**加入你的家族**）",
+                                   $"+relation {MatchmakingEngine.DowryRelationGain}, favour +{MatchmakingEngine.DowryRoyalFavor:F0}")),
+                new M2ChoiceItem("no",
+                    Localizer.Pick("婉拒", "Decline"),
+                    Localizer.Pick($"驳皇室的面子：关系 −{MatchWillingness.RefusalRelationPenalty}", $"Face cost: relation -{MatchWillingness.RefusalRelationPenalty}"),
+                    true, null, null),
+            };
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Pick("皇室赐婚 · 求配（须你应允）", "Royal match - your consent"),
+                HeadLine = Localizer.Pick($"{kingdom.Name} 君主想把皇室 {royal.Name}（{(royal.IsFemale ? "女" : "男")}）配给你家的 {spouse.Name}。",
+                                          $"The ruler offers royal {royal.Name} to your {spouse.Name}."),
+                FootNote = Localizer.Pick("求配 ≠ 抢亲：应允才办；婉拒只掉面子，不结仇。", "Consent required; declining only costs face."),
+                Items = items,
+                PrimaryLabel = Localizer.Pick("答复", "Answer"),
+                LogTag = "[赐婚]",
+                OnConfirm = ids =>
+                {
+                    if (ids == null || ids.Count == 0) return;
+                    if (ids[0] == "yes") MatchmakingEngine.RoyalJoinClan(kingdom, state, playerClan, royal, spouse);
+                    else MatchmakingEngine.NotePlayerRefusal(kingdom, playerClan);
+                },
+                OnCancel = () => { },
+            });
         }
     }
 }

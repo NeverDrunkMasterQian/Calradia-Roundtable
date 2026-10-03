@@ -126,7 +126,8 @@ namespace CalradiaRoundtable.Core
             if (!CanBroker(kingdom, a, b, out _)) return false;
 
             var pa = FindEligible(a, null);
-            var pb = FindEligible(b, null);
+            // **必须异性配对**（2026-10-03 封臣实测：原先两边各取"第一个可婚者" ⇒ 出过"男配男"）
+            var pb = pa == null ? null : FindEligible(b, !pa.IsFemale);
             if (!StillEligible(pa) || !StillEligible(pb))
             {
                 RoundtableDiagnostics.LogError($"[赐婚] 撮合复核未过（生死/婚配状态已变）⇒ 不执行：{a.Name} × {b.Name}");
@@ -335,130 +336,192 @@ namespace CalradiaRoundtable.Core
         /// 口径：这一档**不套意愿公式** —— 公式是给 NPC 家的；对玩家，**红线 8 高于公式**（只问人不问数）。
         /// </summary>
         public static void TryAskPlayerClan(Kingdom kingdom, KingdomState state)
+
         {
+
             if (!Enabled || kingdom?.RulingClan == null || state == null) return;
 
+
+
             var playerClan = Clan.PlayerClan;
+
             if (playerClan == null || playerClan.Kingdom != kingdom || playerClan == kingdom.RulingClan) return;
+
             if (playerClan.Leader == null) return;
 
+
+
             int today = RoundtableEngine.CurrentDay;
+
             string key = kingdom.StringId ?? "";
+
             if (!AiActionLedger.IsDue(state?.AiActions, key, AiActionLedger.Matchmake, today, AutoMatchIntervalDays)) return;
-            if (!CanDowry(kingdom, playerClan, out _)) return;
+
+
+
+            // **2026-10-03 封臣实测**：求配不限定"皇室女" —— **以异性为准**（皇室男 ⇒ 配封臣家女性，反之亦然）。
+
+            var royal = FindEligible(kingdom.RulingClan, null);
+
+            if (royal == null) return;
+
+            var spouse = FindEligible(playerClan, !royal.IsFemale);
+
+            if (spouse == null) return;
+
+            if (kingdom.RulingClan.GetRelationWithClan(playerClan) < DowryMinRelation) return;
+
+
 
             AiActionLedger.Note(state?.AiActions, key, AiActionLedger.Matchmake, today);
-            RoundtableDiagnostics.LogError($"[赐婚] {kingdom.Name} 君主向你的家族提出**求配**（求配 ≠ 抢亲：须你应允）");
-            UI.RoyalMarriageAsk.Ask(kingdom, state, playerClan);
+
+            RoundtableDiagnostics.LogError($"[赐婚] {kingdom.Name} 君主向你提出**求配**：皇室 {royal.Name}（{(royal.IsFemale ? "女" : "男")}）配你家的 {spouse.Name} —— 求配 ≠ 抢亲，须你应允");
+
+            UI.RoyalMarriageAsk.Ask(kingdom, state, playerClan, royal, spouse);
+
         }
 
-        private static bool Marry(Hero a, Hero b)
+        private static bool Marry(Hero a, Hero b, Clan receiver = null)
+
         {
-            // ⚠️ **方向必须归位**（**2026-10-03 用户实测纠错**："嫁女是皇室的人加入对方家族，不是对方家族加入皇室家族"）：
-            // 原生 `MarriageAction.Apply(first, second, …)` 是**第二参加入第一参**的家族 ⇒ 第一参必须是"接收方"。
-            // 原先把皇室女放在第一参 ⇒ 结果是**对方男丁加入了皇室**（方向反了）；这里**按性别归位**，调用方怎么传都不会再反。
+
+            // 方向与接收方（2026-10-03 封臣实测定案）：
+
+            // · 原生 `MarriageAction.Apply(first, second, …)` 的第一参是"接收方"，且原生规则是"统治家族不丢人、外人并入"；
+
+            // · 这里按性别归位只为让原生配偶逻辑成立，**谁入谁家一律由 `receiver` 决定**（嫁女/求配＝封臣家，撮合＝传统）。
+
             Hero groom = (a != null && a.IsFemale) ? b : a;
+
             Hero bride = (a != null && a.IsFemale) ? a : b;
+
             if (groom == null || bride == null) return false;
 
-            // ★ **先记住新郎婚前的家族**（＝接收方；原生会把外人并进统治家族，故必须用婚前的值校正）
-            bool suitable = false;   // ⚠️ 在 `Apply` **之前**取值：婚后他们会成为配偶，`CanMarry` 立刻转假（旧代码在婚后查 ⇒ 每次都显示 False，误导排查）
+
+
+            // 只做异性配对（2026-10-03 封臣实测：出过"皇室男赐婚给男性玩家角色"）
+
+            if (groom.IsFemale == bride.IsFemale)
+
+            {
+
+                RoundtableDiagnostics.LogError($"[赐婚] 拒绝同性配对：{bride.Name} × {groom.Name}（皇室赐婚与撮合一律异性）");
+
+                return false;
+
+            }
+
+
+
+            var destClan = receiver ?? groom.Clan;   // 接收方：调用方指定优先，未指定＝传统"新娘入新郎婚前家"
+
+            if (destClan == null) { RoundtableDiagnostics.LogError("[赐婚] 无接收家族 ⇒ 不办"); return false; }
+
+
+
+            // 1) 卸伴侣槽：`Hero.Clan` 的 getter 是 `CompanionOf?.Clan ?? _clan`，挂着伴侣时永远读不到新家族。
+
+            foreach (var h in new[] { bride, groom })
+
+            {
+
+                if (h == null || h.CompanionOf == null) continue;
+
+                var boss = h.CompanionOf;
+
+                try { h.CompanionOf = null; RoundtableDiagnostics.LogError($"[赐婚] 卸下伴侣身份：{h.Name}（原雇主 {boss?.Name}）"); }
+
+                catch (System.Exception ex) { RoundtableDiagnostics.LogError($"[赐婚] 卸伴侣失败：{h.Name}：{ex.GetType().Name}"); }
+
+            }
+
+
+
+            // 2) 流浪者 ⇒ 转职业（家族界面只认贵族职业，流浪者不算成员）
+
+            foreach (var h in new[] { bride, groom })
+
+            {
+
+                if (h == null || !h.IsWanderer) continue;
+
+                try { h.SetNewOccupation(Occupation.Lord); RoundtableDiagnostics.LogError($"[赐婚] {h.Name} 由流浪者转为家族成员（Occupation=Lord）"); }
+
+                catch (System.Exception ex) { RoundtableDiagnostics.LogError($"[赐婚] 转职业失败：{h.Name}：{ex.GetType().Name}"); }
+
+            }
+
+
+
+            // 3) 原生判定**取在 Apply 之前**（婚后 CanMarry 必假，会把排查带偏）
+
+            bool suitable = false;
+
             try { suitable = Campaign.Current?.Models?.MarriageModel?.IsCoupleSuitableForMarriage(groom, bride) ?? false; }
+
             catch { }
 
-            var groomClanBefore = groom.Clan;
 
-            NotePlanned(a, b);   // 登记"本府作媒" ⇒ 成婚钩子可区分"作媒成婚 / 被抢先"
+
+            NotePlanned(a, b);
+
             try { MarriageAction.Apply(groom, bride, true); }
-            catch (System.Exception ex)
-            {
-                RoundtableDiagnostics.LogError($"[赐婚] MarriageAction.Apply 失败（原生拒绝或状态已变）：{ex.GetType().Name}: {ex.Message}");
-            }
 
-            // **事后复核（2026-10-03 · 用户实测"没成功"逼出来的）**：原生 `Apply` 在 `IsCoupleSuitableForMarriage` 为假时
-            // **只 Debug.Print 一句就 return（不抛异常）** ⇒ 我的钩子会**假报"完婚"**、调用方照样记关系与君恩 ✗。
-            // 从今往后，**成功判据只有一个：配偶是否真的互指**（`Spouse`）。复核不过 ⇒ 不搬家族、不记账、由调用方如实返回失败。
+            catch (System.Exception ex) { RoundtableDiagnostics.LogError($"[赐婚] MarriageAction.Apply 失败：{ex.GetType().Name}: {ex.Message}"); }
+
+
+
+            // 4) 成功判据只有一条：**配偶互指**（原生在"不适合婚配"时会静默 return、不抛异常）
+
             bool married = bride.Spouse == groom && groom.Spouse == bride;
-            RoundtableDiagnostics.LogError(
-                $"[赐婚·复核] 原生判定={suitable}｜配偶互指={married}｜{bride.Name}（{bride.Clan?.Name}） × {groom.Name}（{groom.Clan?.Name}）"
-                + (married ? "" : "（详情再查原生 IsCoupleSuitableForMarriage 的 5 项：Clan 是否可婚配／血缘／他族求爱／CanMarry）"));
+
+            RoundtableDiagnostics.LogError($"[赐婚·复核] 原生判定={suitable}｜配偶互指={married}｜{bride.Name}（{bride.Clan?.Name}） × {groom.Name}（{groom.Clan?.Name}）");
+
             if (!married) return false;
-            // ⚠️ **换家族：以"新郎婚前的家族"为接收方，婚后校正两人**（**2026-10-03 两轮实测逼出的最终口径**）——
-            // 事实（反编译原生 + 实测日志双重证据）：原生 `MarriageAction.Apply` 的换家族规则是
-            // **"统治家族不丢人、外人并入"** ⇒ 皇室嫁女时它把**新郎**拉进皇室（与案一"**皇室女加入对方家**"正好相反），
-            // 且此时 `bride.Clan == groom.Clan` ⇒ 我早先"只要两家不同才动"的判断**条件不成立、整段跳过** ✗。
-            // 从此以 `groomClanBefore`（婚前的新郎家＝第二步选的那家）为**唯一接收方**：新娘迁进去、新郎放回去。
-            // ⚠️⚠️ **真凶：伴侣槽（companion）**（**2026-10-03 反编译定案**）——
-            //   `Hero.Clan` 的 getter 是 **`CompanionOf?.Clan ?? _clan`**：只要她还挂在某人的伴侣槽里，
-            //   **读出来的永远是雇主的家族**（`set_Clan` 其实生效了，getter 与界面都不可能给你看新家族 ✗）。
-            //   所以入族前**必须先卸下伴侣身份**（`CompanionOf = null`），否则后面全是白改。
-            if (bride.CompanionOf != null)
+
+
+
+            // 5) 两位都落在接收方（谁入谁家不再按性别猜）
+
+            foreach (var h in new[] { bride, groom })
+
             {
-                var boss = bride.CompanionOf;
-                try { bride.CompanionOf = null; RoundtableDiagnostics.LogError($"[赐婚] 卸下伴侣身份：{bride.Name}（原雇主 {boss?.Name}）⇒ 之后 Clan 读数才可信"); }
-                catch (System.Exception ex) { RoundtableDiagnostics.LogError($"[赐婚] 卸伴侣失败：{bride.Name}：{ex.GetType().Name}"); }
-            }
-            if (groom.CompanionOf != null)
-            {
-                try { groom.CompanionOf = null; RoundtableDiagnostics.LogError($"[赐婚] 卸下伴侣身份：{groom.Name}（新郎，防同一坑）"); }
-                catch { }
+
+                if (h == null || h.Clan == destClan || h.Clan?.Leader == h) continue;
+
+                var from = h.Clan;
+
+                try { h.Clan = destClan; RoundtableDiagnostics.LogError($"[赐婚] 迁家族：{h.Name} {from?.Name} ⇒ {destClan.Name}（读回：{h.Clan?.Name}）"); }
+
+                catch (System.Exception ex) { RoundtableDiagnostics.LogError($"[赐婚] 迁家族失败：{h.Name}：{ex.GetType().Name}: {ex.Message}"); }
+
             }
 
 
-            // ⚠️ **顺序要紧：先转职业、后迁家族**（**2026-10-03 第二轮实测**：`Hero.set_Clan` 对「流浪者」很可能**直接早返回** ⇒
-            //   先迁再转 = 白改（日志写成功、`Clan` 没变，正是 15:16 那次的现象：终态仍是 巴努·西尔桑）。
-
-            // **流浪者要一并转职业**（**2026-10-03 用户指出："我出嫁的皇室女是流浪者"**）——
-            // `Hero.IsWanderer`（＝`Occupation == Wanderer`）的人在**家族/家谱界面里不算成员**：只改 `Clan` 看不出来。
-            // 原生在"流浪者入族"场景会一并改职业 ⇒ 这里照做，并写一行**终态复核**（谁在哪个家族、什么职业），下次一句日志就能判定。
-            if (bride.IsWanderer)
-            {
-                try
-                {
-                    bride.SetNewOccupation(Occupation.Lord);
-                    RoundtableDiagnostics.LogError($"[赐婚] 新娘 {bride.Name} 由**流浪者**转为家族成员（Occupation=Lord）");
-                }
-                catch (System.Exception ex)
-                {
-                    RoundtableDiagnostics.LogError($"[赐婚] 转职业失败：{bride.Name}：{ex.GetType().Name}: {ex.Message}");
-                }
-            }
-
-            if (groomClanBefore != null)
-            {
-                if (bride.Clan != groomClanBefore && bride.Clan?.Leader != bride)
-                {
-                    var from = bride.Clan;
-                    try
-                    {
-                        bride.Clan = groomClanBefore;
-                        RoundtableDiagnostics.LogError($"[赐婚] 迁家族：{bride.Name} {from?.Name} ⇒ {groomClanBefore.Name}（读回：{bride.Clan?.Name}）");
-                    }
-                    catch (System.Exception ex)
-                    {
-                        RoundtableDiagnostics.LogError($"[赐婚] 迁家族失败：{bride.Name}：{ex.GetType().Name}: {ex.Message}");
-                    }
-                }
-
-                if (groom.Clan != groomClanBefore && groom.Clan?.Leader != groom)
-                {
-                    var from2 = groom.Clan;
-                    try
-                    {
-                        groom.Clan = groomClanBefore;
-                        RoundtableDiagnostics.LogError($"[赐婚] 回迁新郎：{groom.Name} {from2?.Name} ⇒ {groomClanBefore.Name}（读回：{groom.Clan?.Name}）");
-                    }
-                    catch (System.Exception ex)
-                    {
-                        RoundtableDiagnostics.LogError($"[赐婚] 回迁新郎失败：{groom.Name}：{ex.GetType().Name}: {ex.Message}");
-                    }
-                }
-            }
 
             RoundtableDiagnostics.LogError($"[赐婚·终态] 新娘 {bride.Name}（{bride.Clan?.Name} / {bride.Occupation}）｜新郎 {groom.Name}（{groom.Clan?.Name} / {groom.Occupation}）");
 
-
             return true;
+
+        }
+        /// <summary>
+        /// **皇室赐婚 · 指定人物**（**2026-10-03 封臣实测**）：**皇室那位（男/女）加入目标家**（封臣家），与其成员成婚。
+        /// 与 `DowryWithHeroes` 的唯一区别：不要求"皇室必须是女性"—— 性别只要求**异性配对**，方向一律"皇室入对方家"。
+        /// </summary>
+        public static bool RoyalJoinClan(Kingdom kingdom, KingdomState state, Clan target, Hero royal, Hero spouse)
+        {
+            if (!Enabled || kingdom?.RulingClan == null || target == null || royal == null || spouse == null) return false;
+            if (target == kingdom.RulingClan) return false;
+            if (royal.IsFemale == spouse.IsFemale) { RoundtableDiagnostics.LogError("[赐婚] 求配配对不合法（需异性）⇒ 不办"); return false; }
+            if (!StillEligible(royal) || !StillEligible(spouse)) return false;
+
+            if (!Marry(royal, spouse, target)) return false;   // **接收方＝对方家**（皇室那位入族）
+
+            ChangeRelationSafe(kingdom.RulingClan.Leader, target.Leader, DowryRelationGain);
+            FavorLedger.RecordRoyalFavor(state.RoyalFavors, target.StringId, (int)DowryRoyalFavor, RoundtableEngine.CurrentDay);
+            RoundtableDiagnostics.LogError(
+                $"[赐婚] 皇室赐婚：{royal.Name} 入 {target.Name}，与 {spouse.Name} 成婚｜关系 +{DowryRelationGain}｜君恩 +{DowryRoyalFavor:F0}");
+            return true;
         }
 
         // ══ **AI 君主对称做媒**（2026-10-03 用户口径 · 草稿 §六"AI 君主（对称）"）══════════════
@@ -520,7 +583,8 @@ namespace CalradiaRoundtable.Core
             if (!AiActionLedger.IsDue(state?.AiActions, key, AiActionLedger.Matchmake, today, AutoMatchIntervalDays)) return;
 
             var vassals = kingdom.Clans
-                .Where(c => c != null && c != kingdom.RulingClan && c.Leader != null)
+                   .Where(c => c != null && c != kingdom.RulingClan && c.Leader != null
+                          && c != Clan.PlayerClan)   // **2026-10-03 封臣实测**：玩家家不被 AI 直接娶，只走 TryAskPlayerClan（有确认框）
                 .ToList();
 
             for (int i = 0; i < vassals.Count; i++)
