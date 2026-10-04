@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using TaleWorlds.CampaignSystem;
+using CalradiaRoundtable.Core;   // 政体分配自愈的留痕（Models → Core 的回引先例见 ClanObedienceRecord）
 
 namespace CalradiaRoundtable.Models
 {
@@ -385,20 +387,31 @@ namespace CalradiaRoundtable.Models
         public static readonly List<GovernmentProfile> All =
             new List<GovernmentProfile> { Autocracy, Oligarchy, Senate, Federation };
 
+        /// <summary>政体分配的自愈留痕：**每个王国每次运行只记一次**（`Of` 调用点很密，不去重会刷屏）。</summary>
+        private static readonly System.Collections.Generic.HashSet<string> GovernmentLookupWarned =
+            new System.Collections.Generic.HashSet<string>();
+
         /// <summary>
         /// 按 **王国 StringId** 固定的初始政体。
         ///
         /// 为什么不用文化（Culture）判定：**帝国三家共用同一文化**，按文化无法区分
         /// 北帝国（共和）/ 南帝国（寡头）/ 西帝国（专制）——只能按王国。
         /// 键与 <c>StrategicCultureFactory</c> 的表保持一致，便于对照维护。
+        ///
+        /// ⚠️ **键必须是原版 Kingdom.StringId**（**2026-10-04 实测订正**）：三个帝国是
+        /// **`empire_west` / `empire_north` / `empire_south`**，**不是** `western_empire` 那一写法。
+        /// 写错的后果是**静默**的：该王国取不到档案 ⇒ 一律回落"无（未启用）"，界面与日志都只显示"无"，
+        /// 玩家只会以为"开关没开"（本轮实测：北/南/西帝国全程显示"无（未启用）"，而 MCM 开关是开着的）。
+        /// 判据：原版家族 id 形如 `clan_empire_south_3`（日志实证）⇒ **去掉 `clan_` 与末段序号即 kingdomId**，
+        /// 与六个王国键（`vlandia`／`aserai`／`sturgia`／`khuzait`／`battania`／`nord`）同一套写法。
         /// </summary>
         private static readonly Dictionary<string, GovernmentProfile> FixedTable =
             new Dictionary<string, GovernmentProfile>
             {
                 // 帝国三家：同一文化、三种政体（本次更新的核心对照）
-                ["western_empire"] = Autocracy,     // 西帝国：大军团压境，君主独断
-                ["northern_empire"] = Senate,       // 北帝国：元老院议事
-                ["southern_empire"] = Oligarchy,    // 南帝国：正统复兴，大族共治
+                ["empire_west"] = Autocracy,     // 西帝国：大军团压境，君主独断
+                ["empire_north"] = Senate,       // 北帝国：元老院议事
+                ["empire_south"] = Oligarchy,    // 南帝国：正统复兴，大族共治
                 // 王权与商业
                 ["vlandia"] = Autocracy,            // 瓦兰迪亚：骑士王权
                 ["sturgia"] = Autocracy,            // 斯特吉亚：雪原王公
@@ -413,9 +426,56 @@ namespace CalradiaRoundtable.Models
         public static GovernmentProfile Of(string kingdomId)
             => !string.IsNullOrEmpty(kingdomId) && FixedTable.TryGetValue(kingdomId, out var p) ? p : Neutral;
 
-        /// <summary>取该王国的政体档案。改革后的政体由 <c>RoundtableEngine.GetGovernment</c> 统一给出。</summary>
+        /// <summary>
+        /// 取该王国的政体档案（**带自愈与留痕**）：
+        /// ① 先按 kingdomId 查表；② 未命中则按**统治家族 id 前缀**再查一次
+        /// （`clan_empire_south_1` ⇒ `empire_south`，与表键同一套写法）；
+        /// ③ 仍未命中 ⇒ 返回"未启用"，但**一定会留痕**（每王国每次运行只记一次）——
+        /// **不许再出现"开关是开的、界面却写未启用"这种查不出来的故障**（红线：不静默）。
+        /// </summary>
         public static GovernmentProfile Of(Kingdom kingdom)
-            => kingdom == null ? Neutral : Of(kingdom.StringId);
+        {
+            if (kingdom == null) return Neutral;
+
+            var byId = Of(kingdom.StringId);
+            if (byId != Neutral) return byId;
+
+            var prefix = ClanKeyOf(kingdom.RulingClan?.StringId);
+            if (!string.IsNullOrEmpty(prefix) && prefix != kingdom.StringId)
+            {
+                var byClan = Of(prefix);
+                if (byClan != Neutral)
+                {
+                    WarnOnce(kingdom,
+                        $"[政体·分配] {kingdom.Name}（id={kingdom.StringId}）不在固定表内 ⇒ 改按**统治家族前缀** {prefix} 命中「{byClan.Name}」"
+                        + "（请把正确键回填 `GovernmentTypes.FixedTable`，否则每局都要靠这条兜底）");
+                    return byClan;
+                }
+            }
+
+            WarnOnce(kingdom,
+                $"[政体·分配] ⚠️ {kingdom.Name}（id={kingdom.StringId}，家族前缀 {prefix ?? "无"}）**不在固定表内**"
+                + " ⇒ 按「未启用」处理（政体的一切修正都取中立值）。请回填 `GovernmentTypes.FixedTable`。");
+            return Neutral;
+        }
+
+        /// <summary>家族 id → 王国键：<c>clan_empire_south_3</c> ⇒ <c>empire_south</c>；不匹配前缀返回 null。</summary>
+        private static string ClanKeyOf(string clanId)
+        {
+            if (string.IsNullOrEmpty(clanId)) return null;
+            const string prefix = "clan_";
+            if (!clanId.StartsWith(prefix, StringComparison.Ordinal)) return null;
+            var rest = clanId.Substring(prefix.Length);
+            int cut = rest.LastIndexOf('_');
+            return cut > 0 ? rest.Substring(0, cut) : rest;
+        }
+
+        /// <summary>同一王国每次运行只留一次痕（<c>Of</c> 是热路径，不去重会刷屏）。</summary>
+        private static void WarnOnce(Kingdom kingdom, string message)
+        {
+            string key = kingdom?.StringId ?? "?";
+            if (GovernmentLookupWarned.Add(key)) RoundtableDiagnostics.LogError(message);
+        }
 
         /// <summary>按枚举取档案（改革界面用）。</summary>
         public static GovernmentProfile ByType(GovernmentType type)

@@ -96,25 +96,29 @@ namespace CalradiaRoundtable.Core
                 MaxWarDurationDays = 0, PeakFightingDays = 0, DisloyaltyAccumulationRate = 0.8f,
             },
             // 南帝国：正统复兴——盯着重镇，绝不轻言罢手
-            ["southern_empire"] = new StrategicCulture
+            // ⚠️ **键必须是原版 Kingdom.StringId**（2026-10-04 实测订正）：三个帝国是
+            //   `empire_south` / `empire_north` / `empire_west`，**不是** `southern_empire` 那一写法。
+            //   写错 ⇒ `Get(kingdom)` 取不到 ⇒ **静默**落回默认（中立）值，日志只显示"文化 100.0"，
+            //   玩家完全看不出"八国行为规则"对帝国三家没生效。判据：原版家族 id 形如 `clan_empire_south_1`。
+            ["empire_south"] = new StrategicCulture
             {
-                KingdomId = "southern_empire", DisplayName = "南帝国",
+                KingdomId = "empire_south", DisplayName = "南帝国",
                 CanDeclareWar = true, CanRaidVillages = false, PreferredTargetType = "Town",
                 WarAppetiteMultiplier = 1.0f, ArmySizeMultiplier = 1.0f, PeaceScoreModifier = -200,
                 MaxWarDurationDays = 0, PeakFightingDays = 0,
             },
             // 北帝国：稳健推进——有节制，打到一定程度愿意谈
-            ["northern_empire"] = new StrategicCulture
+            ["empire_north"] = new StrategicCulture
             {
-                KingdomId = "northern_empire", DisplayName = "北帝国",
+                KingdomId = "empire_north", DisplayName = "北帝国",
                 CanDeclareWar = true, CanRaidVillages = false, PreferredTargetType = "Castle",
                 WarAppetiteMultiplier = 1.0f, ArmySizeMultiplier = 1.0f, PeaceScoreModifier = 100,
                 MaxWarDurationDays = 120, PeakFightingDays = 60,
             },
             // 西帝国：大军团压境——规模取胜，极难议和
-            ["western_empire"] = new StrategicCulture
+            ["empire_west"] = new StrategicCulture
             {
-                KingdomId = "western_empire", DisplayName = "西帝国",
+                KingdomId = "empire_west", DisplayName = "西帝国",
                 CanDeclareWar = true, CanRaidVillages = false, PreferredTargetType = "Town",
                 WarAppetiteMultiplier = 1.2f, ArmySizeMultiplier = 1.5f, PeaceScoreModifier = -500,
                 MaxWarDurationDays = 0, PeakFightingDays = 0,
@@ -151,7 +155,27 @@ namespace CalradiaRoundtable.Core
         {
             var id = kingdom?.StringId;
             if (!string.IsNullOrEmpty(id) && Table.TryGetValue(id, out var c)) return c;
+            WarnCultureLookupMiss(kingdom, id);   // **不静默**（见方法注释）
             return Neutral;
+        }
+
+        /// <summary>文化表取不到时的留痕去重集（<c>Get</c> 是热路径）。</summary>
+        private static readonly System.Collections.Generic.HashSet<string> CultureLookupWarned =
+            new System.Collections.Generic.HashSet<string>();
+
+        /// <summary>
+        /// **不静默**（2026-10-04）：文化表键写错时**必须留痕**。
+        /// 本项目已经踩过一次：三个帝国的键写成 `southern_empire` 那一写法 ⇒ **八国行为规则与政体双双失效**，
+        /// 而日志只显示"文化 100.0"、界面只显示"政体 无（未启用）"，玩家只会以为开关没开。
+        /// </summary>
+        private static void WarnCultureLookupMiss(Kingdom kingdom, string id)
+        {
+            if (kingdom == null) return;
+            if (CultureLookupWarned.Add(kingdom.StringId))
+                RoundtableDiagnostics.LogError(
+                    $"[战略文化·分配] ⚠️ {kingdom.Name}（id={id}）**不在文化表内** ⇒ 按中立值处理"
+                    + "（该国将没有自己的行为规则：宣战偏好／矛头类型／军团规模／议和倾向全部走默认）。"
+                    + "请回填 `StrategicCultureFactory.Table` 的正确键（键必须是原版 Kingdom.StringId）。");
         }
 
         /// <summary>中立默认：一切为"不修正"，保证未配置的国家行为与加入本系统前完全一致。</summary>
