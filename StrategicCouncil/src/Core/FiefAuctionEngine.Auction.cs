@@ -372,12 +372,24 @@ namespace CalradiaRoundtable.Core
                 .Where(c => c?.Leader != null && c != ruler && WantsMoreLand(c))
                 .ToList();
             var candidates = wants.Where(c => !StateManager.IsDisloyalToClaim(state, c)).ToList();
+
+            // **政体大修 · 批二（寡头 · 步②）**：寡头下**地只在望族三席之间走** ⇒ 非三席不进候选
+            // （与"玩家申领"同一个闸，见 `FiefAuctionEngine.Request`）。其余政体一字不动。
+            if (ClanRankEngine.IsOligarchy(kingdom))
+            {
+                var oligSeats = ClanRankEngine.TopClans(kingdom);
+                candidates = candidates.Where(c => oligSeats.Contains(c)).ToList();
+            }
+
             if (candidates.Count == 0)
             {
                 if (wants.Count > 0)
+                {
+                    string extra = ClanRankEngine.IsOligarchy(kingdom) ? "／不在望族三席" : string.Empty;
                     RoundtableDiagnostics.Log(
                         $"[分封] 「{auction.SettlementName}」无人可申领："
-                        + $"{wants.Count} 家有意向者均已不忠越线");
+                        + $"{wants.Count} 家有意向者均不合格（不忠越线{extra}）");
+                }
                 return;
             }
 

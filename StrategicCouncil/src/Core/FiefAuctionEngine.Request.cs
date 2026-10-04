@@ -61,6 +61,19 @@ namespace CalradiaRoundtable.Core
                 return;
             }
 
+            // **政体大修 · 批二（寡头 · 步②）**：寡头下**地只在望族三席之间分配** —— 非三席（含不占席的皇室）
+            // 不再受理申领（"分封由三席掌握，皇室只盖章"）。其余政体一字不动（零回归）。
+            if (ClanRankEngine.IsOligarchy(kingdom) && !ClanRankEngine.TopClans(kingdom).Contains(playerClan))
+            {
+                string seats = string.Join("／", ClanRankEngine.TopClans(kingdom).Select(c => c.Name.ToString()));
+                RoundtableDiagnostics.Log(
+                    $"[分封] 玩家申领「{auction.SettlementName}」被拒：寡头下只有望族三席可领（{seats}）");
+                RoundtableDiagnostics.Notify(Localizer.Pick(
+                    $"[分封] 你家不在望族三席（{seats}）⇒ 寡头下不受理申领",
+                    $"[Fief] Not among the top three ({seats}) - no claims under oligarchy"));
+                return;
+            }
+
             var ruler = kingdom.RulingClan;
             int rel = playerClan.Leader.GetRelation(ruler.Leader);
             int needed = RequiredRelation(RoundtableEngine.RulerGrantPreference(ruler));

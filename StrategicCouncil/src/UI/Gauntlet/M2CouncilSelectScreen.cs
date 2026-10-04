@@ -375,14 +375,19 @@ namespace CalradiaRoundtable.UI.Gauntlet
                 int supporters = 0;
                 foreach (var clan in clans)
                 {
-                    float s = DraftGenerator.CalculateClanSupportForDraft(_state, clan, level);
+                    // **政体大修 · 批二（寡头 · 步②）**：预览与落定**同一条 A 段规则**（君恩 ≥3 的望族票跟随皇室）
+                    // —— 预览里显示的支持度，就是落定时真正用的那个数。
+                    float s = OligarchyRule.TryBoundSupport(_kingdom, _state, clan, level, out float boundSupport)
+                        ? boundSupport
+                        : DraftGenerator.CalculateClanSupportForDraft(_state, clan, level);
                     support[clan.StringId] = s;
                     if (s >= RoundtableUIConstants.SupportThreshold) supporters++;
                 }
 
                 var preview = new StrategicResolution { Level = level, ClanSupport = support };
                 float passed = DraftGenerator.RecalculatePassedScore(_kingdom, preview);
-                bool passGate = passed >= gov.PassThreshold;
+                // **同一判据**（寡头＝三席投入分胜负；其余政体＝阈值）⇒ 预览说能过，落定就一定过。
+                bool passGate = DraftGenerator.Adoptable(_kingdom, _state, preview, out _);
 
                 string kind = DraftGenerator.TargetKindOf(level);
                 var target = DraftGenerator.GetTargetFor(_kingdom, _state, level);
@@ -492,6 +497,16 @@ namespace CalradiaRoundtable.UI.Gauntlet
         {
             var gov = RoundtableEngine.GetGovernment(_kingdom);
             _govSummary = Localizer.Pick(gov.Summary, gov.SummaryEn);
+
+            // **政体大修 · 批二（寡头 · 步②）**：寡头**不显示阈值** —— 规则是"三席投入多者胜"，
+            // 显示旧门槛会让玩家按错口径算票；顺带把三席摊在政体行上（可查）。
+            if (ClanRankEngine.IsOligarchy(_kingdom))
+            {
+                return Localizer.Get("gov_label") + Localizer.Pick(
+                    $"寡头 · 三族共治：{ClanRankEngine.DescribeTop(_kingdom)}｜三席投入多者胜",
+                    $"Oligarchy: {ClanRankEngine.DescribeTop(_kingdom)} | seats decide by committed influence");
+            }
+
             return Localizer.Get("gov_label")
                    + string.Format(Localizer.Get("gov_gate"),
                        Localizer.Pick(gov.Name, gov.NameEn), gov.PassThreshold);

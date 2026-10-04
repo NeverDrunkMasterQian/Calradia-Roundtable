@@ -193,6 +193,17 @@ namespace CalradiaRoundtable.Core
 
             resolution.ClanSupport = BuildClanSupport(kingdom, state, level, proposals);
             resolution.PassedScore = RecalculatePassedScore(kingdom, resolution);
+
+            // **政体大修 · 批二（寡头 · 步②）**：**君主的提案也要过三席** —— 皇室实力不足时就该是"盖章机器"
+            //   （用户原话）。被搁置 ⇒ 退回内政建设并**如实留痕**（不许静默）。
+            // ⚠️ 只寡头走这一步；**其余政体**"君主提案即决议"的既有口径**一字未动**（零回归）。
+            if (OligarchyRule.Applies(kingdom) && !Adoptable(kingdom, state, resolution, out string why))
+            {
+                RoundtableDiagnostics.Log(
+                    $"[搁置] {kingdom.Name} 君主提案「{NameOf(level)}」未过三席：{why}（退回内政建设）");
+                return BuildFallbackResolution(resolution.PassedScore);
+            }
+
             return resolution;
         }
 
@@ -300,16 +311,36 @@ namespace CalradiaRoundtable.Core
 
             // 最优草案也得不到足够支持：议会分裂，谁也说服不了谁。
             // 2026-09-11：阈值改由**政体**给出——专制最低(8，君主说了算)、共和最高(20，元老院难达成共识)。
-            // 全局默认值仍取 PassThreshold 常量（未启用政体时行为不变）。
-            float passThreshold = RoundtableEngine.GetGovernment(kingdom).PassThreshold;
-            if (passThreshold <= 0f) passThreshold = PassThreshold;
+            // **政体大修 · 批二（寡头 · 步②）**：寡头**不走 `PassThreshold`** —— 改判"三席投入分胜负"
+            //   （＋ 无人附议即搁置 ＋ 厚重望族反对即阻塞）；判据与界面预览**同一份**（`Adoptable`）。
+            if (best == null) return BuildFallbackResolution(0f);
 
-            if (best == null || best.PassedScore < passThreshold)
+            if (!Adoptable(kingdom, state, best, out string gateWhy))
             {
-                return BuildFallbackResolution(best != null ? best.PassedScore : 0f);
+                RoundtableDiagnostics.Log(
+                    $"[搁置] {kingdom.Name}「{NameOf(best.Level)}」未过闸：{gateWhy}");
+                return BuildFallbackResolution(best.PassedScore);
             }
 
             return best;
+        }
+
+        /// <summary>
+        /// **唯一判据**：该草案**此刻**能否通过 —— 寡头走**三席**（`OligarchyRule.Verdict`），
+        /// 其余政体走**阈值**（档案 `PassThreshold`，未启用政体时回落到常量 ⇒ 行为不变）。
+        /// AI 裁定、君主提案落定、界面预览**三处共用**（预览与结果永远一致；§六 单一数据源）。
+        /// </summary>
+        public static bool Adoptable(Kingdom kingdom, KingdomState state, StrategicResolution res, out string why)
+        {
+            why = null;
+            if (res == null) return false;
+            if (OligarchyRule.Applies(kingdom)) return OligarchyRule.Verdict(kingdom, state, res, out why);
+
+            float passThreshold = RoundtableEngine.GetGovernment(kingdom).PassThreshold;
+            if (passThreshold <= 0f) passThreshold = PassThreshold;
+            bool ok = res.PassedScore >= passThreshold;
+            why = $"支持 {res.PassedScore:F1} {(ok ? "≥" : "<")} 门槛 {passThreshold:F0}";
+            return ok;
         }
 
         /// <summary>
@@ -431,6 +462,14 @@ namespace CalradiaRoundtable.Core
                     // 联邦专属：既非盟友也非同派的"孤家寡人"说服力减半——联邦里人脉就是权力
                     else if (gov.UnalignedHalved) value *= UnalignedSupportPenalty;
                 }
+
+                // **政体大修 · 批二（寡头 · 步②）**：**君恩 A 段锁** —— 君恩 ≥ 3 的**望族**票**跟随皇室**
+                //   （"亏欠了君恩…只能跟随皇室的决定并且不能做出拒绝"）：它只支持**皇室主张的那一档**，
+                //   其余档一律 0（＝不反对、不另提）。**B 段（≥8）不受此约束** —— 那已是"功高震主"，
+                //   由 `OligarchyRule.Verdict` 反向给它否决力。非寡头 ⇒ 一个比特都不变。
+                //   ⚠️ 规则本体在 `OligarchyRule.TryBoundSupport`（**唯一落点**，界面预览读同一份）。
+                if (OligarchyRule.TryBoundSupport(kingdom, state, clan, level, out float boundValue))
+                    value = boundValue;
 
                 // **案一 §五①（2026-10-03）**：君恩消费点① —— 支持度 ×(1 ＋ 君恩×2%)（负君恩 ⇒ 反向，结怨者反对更狠）。
                 // 口径：只乘"君主对该家族"的君恩（`FavorLedger` 720 天窗口）；开关关闭 ⇒ 系数恒 1 ⇒ 逐字同旧。
