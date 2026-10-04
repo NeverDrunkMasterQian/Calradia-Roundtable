@@ -2344,8 +2344,12 @@ eturn true ＋ 说明注释。
     注释里的「ItemDescription 刻意不动」旧口径**已更新**为本次口径。
   · **`docs\core\项目介绍.md`**：宣传版（Slogan/动机/功能/目标/愿景）**由用户亲自润色**（旧讲稿底稿归档至 `docs\archive\`）。
   · 版本口径同步：`蓝图`（当前版本/渠道/版本状态）、`代码规范`（§对外版本）、`四件套时效检测`、`项目报告`。
-- **待办（发版动作尚未执行）**：① 打 `release\CalradiaRoundtable_v1.3.0.0_20261004.zip` ② 跑 `tools\WorkshopUpdate.xml` 上传
-  ③ **上传后必须回查线上**（历史坑：`Uploading done!` 不是成功判据）。
+- **✅ 打包完成**：`release\CalradiaRoundtable_v1.3.0.0_20261004.zip` —— **469,938 B** ／ **13 条目** ／ 顶层 `CalradiaRoundtable\`
+  ／ SHA256 `48DB815CAF92A5D6D736F2D42C0698889D50DF821675C90D95C80B861E0FB231`。
+  **包内 DLL 与游戏目录那份逐位一致**（`6DC0AD09…`）—— 有意**不从 `bin\` 取**：跑 `dotnet test` 会连带重编主项目，
+  dev 那份体积一字不差但 SHA256 已变（MVID 每次编译都变）⇒ **发包取"游戏目录那份"**（= 实机验证过的那份）。
+  ⚠️ 打包坑留证：直接对仓库根调 `ZipFile.CreateFromDirectory` 会把 `.git`／`docs`／旧 zip 全打进去（实测 3,149 条目 / 48 MB），**必须先复制发布目录到临时目录再压并核对条目清单**。
+- **待办（发版动作尚未执行）**：① ~~打包~~ **已完成** ② 跑 `tools\WorkshopUpdate.xml` 上传 ③ **上传后必须回查线上**（历史坑：`Uploading done!` 不是成功判据）。
 - 验证：门禁 7/7 PASS（含 `docs` 引用检查）；`release\` 被 `.gitignore` 忽略 ⇒ **包内 README.txt 的改动是本机侧的**，打包时才会进包。
 
 ---
