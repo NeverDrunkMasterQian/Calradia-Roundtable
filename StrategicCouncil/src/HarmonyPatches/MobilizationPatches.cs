@@ -33,6 +33,28 @@ namespace CalradiaRoundtable.HarmonyPatches
                 // 国家行为规则（变更案 §5）：军团规模再按战略文化加权（西帝国/斯特吉亚 1.5 倍、巴旦尼亚 1.3 倍）
                 float cultureFactor = StrategicCultureFactory.Get(__0.MapFaction as Kingdom).ArmySizeMultiplier;
                 float total = factor * cultureFactor;
+
+                // **政体大修 · 批二（联邦）**：**私盟的部队规模加成** —— 军事盟每份 +档案值（联邦 10%），
+                //   政治盟取**一半**（用户："给家族部队一些部队上限增强，也不用太多"）。
+                //   ⚠️ 其余政体档案值为 0 ⇒ 本段**整体不进**（先把"有没有加成"判掉，避免热路径开销）。
+                var kingdom = __0.MapFaction as Kingdom;
+                if (kingdom != null)
+                {
+                    var gov = RoundtableEngine.GetGovernment(kingdom);
+                    if (gov.PactMilitarySizeBonus > 0f)
+                    {
+                        var clan = __0.ActualClan ?? __0.LeaderHero?.Clan;
+                        if (clan != null)
+                        {
+                            var st = RoundtableEngine.GetOrCreateState(kingdom);
+                            int mil = RoundtableEngine.PactKindCountOf(st, clan, PactKinds.Military);
+                            int pol = RoundtableEngine.PactKindCountOf(st, clan, PactKinds.Political);
+                            float pactBonus = mil * gov.PactMilitarySizeBonus + pol * gov.PactMilitarySizeBonus * 0.5f;
+                            if (pactBonus > 0f) total *= 1f + pactBonus;
+                        }
+                    }
+                }
+
                 if (total == 1f) return;
 
                 // ExplainedNumber 用绝对增量缩放：在现有结果上叠加 (total-1) 倍，即整体乘以 total

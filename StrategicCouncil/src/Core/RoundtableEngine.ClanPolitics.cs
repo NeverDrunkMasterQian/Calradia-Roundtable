@@ -573,6 +573,14 @@ namespace CalradiaRoundtable.Core
                 int adherence = distN > 0 ? (int)Math.Round(100f * (6 - distSum / distN) / 6f) : 0;
                 f.Adherence = adherence;
                 f.Cohesion = (f.Cohesion * 3 + adherence) / 4;   // 平滑：不让单日波动直接决定纪律档位
+                // **政体大修 · 批二（联邦）**：**派系更难维持** —— 用户口径："派系会更难维持"
+                //   ⇒ 每日额外衰减（走档案 `FactionCohesionDecayPerDay`：联邦 1.0，其余档 0 ＝ 逐字同旧）。
+                //   衰减放在**纪律托底之前**：领袖定了纪律的派仍能靠托底扛住（纪律＝抵抗离心的手段）。
+                float cohesionDecay = RoundtableEngine.GetGovernment(kingdom).FactionCohesionDecayPerDay;
+                if (cohesionDecay > 0f)
+                {
+                    f.Cohesion = Math.Max(0, (int)Math.Round(f.Cohesion - cohesionDecay));
+                }
                 // **纪律方针托底**（2026-10-03 夜）：领袖定过纪律 ⇒ 凝聚力不低于该下限（只往上托，不阻止自然上升）；
                 // 各凭本心（下限 0）＝不干预，凝聚力照常随派内分歧衰减。
                 if (f.DisciplineFloor > 0 && f.Cohesion < f.DisciplineFloor) f.Cohesion = f.DisciplineFloor;

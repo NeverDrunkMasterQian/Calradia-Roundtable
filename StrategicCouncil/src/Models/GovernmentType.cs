@@ -146,6 +146,49 @@ namespace CalradiaRoundtable.Models
         /// <summary>立族时**注入的定制 NPC 数**。现行 3；**共和 4**（"体现对派系扩张的欲望"）。</summary>
         public int InjectNpcCount { get; set; } = 3;
 
+        // ── **联邦 · 私盟网络参数**（2026-10-04 政体大修 · 批二；**默认＝现行值** ⇒ 其余档逐字同旧）──
+
+        /// <summary>每家私盟**总份数上限**。现行 2；**联邦 3**。</summary>
+        public int MaxPactsPerClan { get; set; } = 2;
+
+        /// <summary>**皇室**的私盟总上限（0 ＝ 与普通家族同）。**联邦 4** —— "皇室是最大的私盟头子"。</summary>
+        public int MaxPactsPerRulingClan { get; set; }
+
+        /// <summary>
+        /// **同一类型**（轨）的私盟上限。**基准 1 ＝ 私盟按类型排他**（用户："有一份军事私盟不能再签订一份军事私盟"）。
+        /// **联邦 2** —— "联邦体制下可以签订两份相同类型的私盟"（同类增强）。
+        /// ⚠️ **登记**：这条基准规则**此前代码里没有**（只有"每家 ≤2 份"与"同一对唯一"）⇒ 本批**补上**，
+        /// 属**有意的基线补齐**（用户口径），非回归。
+        /// </summary>
+        public int MaxPactsPerKind { get; set; } = 1;
+
+        /// <summary>盟约家族加入军团时的**影响力折扣**（现行 0.5 ＝ `ArmyPactCostPatch.PactCostFactor`）。**联邦 0**（完全免费）。</summary>
+        public float PactArmyCostFactor { get; set; } = 0.5f;
+
+        /// <summary>**经济盟**：结盟双方**每块封地每日繁荣增量**（硬数值）。现行 0；**联邦 +20**（≈ 一张抵掉普通远征 −15 还剩 5；三张全抵大远征 −60）。</summary>
+        public float PactProsperityPerDay { get; set; }
+
+        /// <summary>**政治盟**：结盟双方每块封地**每日忠诚增量**。现行 0；**联邦 +0.2**（对齐繁荣 +20 的比例）。</summary>
+        public float PactLoyaltyPerDay { get; set; }
+
+        /// <summary>**政治盟**：**签约即时**忠诚（一次性，非每日）。现行 0；**联邦 +2**。</summary>
+        public float PactLoyaltySigningBonus { get; set; }
+
+        /// <summary>
+        /// **军事盟**：**每份**给双方**部队规模**上限的加成（比例；0.10 ＝ +10%）。现行 0；**联邦 0.10**。
+        /// **政治盟取它的一半**（用户口径："给家族部队一些部队上限增强，也不用太多"）。
+        ///
+        /// ⚠️ **登记（兜底，不静默降级）**：原计划的"家族部队**栏位** +1"**未落地** —— 扫描
+        /// `TaleWorlds.CampaignSystem.dll` 只见 `AddPartyLimitPerkEffects`／`GetPartyLimitForTier`／`WarPartyLimit`
+        /// 等 perk 效果名与 `DefaultPartySizeLimitModel`，**没有**可 patch 的"家族部队数"模型
+        /// （`DefaultClanPartyLimitModel` 不存在）⇒ 按事先登记的**兜底**改为"部队**规模**"（复用现成的
+        /// `PartySizeLimitPatch` 技术路线），并在 CHANGELOG／实测清单留痕。
+        /// </summary>
+        public float PactMilitarySizeBonus { get; set; }
+
+        /// <summary>**联邦**：派系凝聚力**每日额外衰减**（0 ＝ 无；**联邦 1.0** —— 用户："派系会更难维持"）。</summary>
+        public float FactionCohesionDecayPerDay { get; set; }
+
         /// <summary>联邦专属：**未与任何人结盟**的家族支持度 ×0.5（孤家寡人说服不了谁）。</summary>
         public bool UnalignedHalved { get; set; }
 
@@ -290,9 +333,20 @@ namespace CalradiaRoundtable.Models
             ProposalCostScale = 0.90f,
             // 中央最弱：否决几乎压不住 ⇒ 代价高、离心也重
             PeaceVetoCostScale = 1.5f, PeaceVetoDisloyaltyScale = 1.2f,
-            DisloyaltyScale = 0.70f, TreasonThresholdDelta = 3,
+            // **2026-10-04 政体大修 · 批二（联邦）**：**离心更强**（用户："互相之间的信任有限……离心力比其他政体更高"）
+            //   ⇒ `DisloyaltyScale` 0.70 → **0.875**（×1.25）、叛国阈值 +3 → **0**（收回宽容）。
+            //   ⚠️ 登记：读数仍低于专制（1.15），"比其他政体更高"按"**比现状/基线更高**"落地。
+            DisloyaltyScale = 0.875f, TreasonThresholdDelta = 0,
             ArmyBoostScale = 0.85f, WarAppetiteDelta = 0f, PeaceScoreDelta = 0f,
             IdBonus = 0.10f,
+            // ── **联邦独家：私盟网络**（用户："联邦的游玩风味应该着落在私盟上"）──────────────
+            MaxPactsPerClan = 3, MaxPactsPerRulingClan = 4,   // 每家 2→3；皇室 4（"最大的私盟头子"）
+            MaxPactsPerKind = 2,                              // 同类可签两份（基准为 1 ＝ 排他）
+            PactArmyCostFactor = 0f,                          // 军事盟：拉军团影响力**清零**
+            PactProsperityPerDay = 20f,                       // 经济盟：+20/日/封地（三张全抵大远征 −60）
+            PactLoyaltyPerDay = 0.2f, PactLoyaltySigningBonus = 2f,   // 政治盟：忠诚（每日 +0.2／签约即 +2）
+            PactMilitarySizeBonus = 0.10f,                    // 军事盟：部队规模 +10%/份（政治盟取半 ⇒ +5%）
+            FactionCohesionDecayPerDay = 1f,                  // "派系会更难维持"
         };
 
         /// <summary>未配置的王国：一切"不修正"，保证与加入本系统前完全一致。</summary>

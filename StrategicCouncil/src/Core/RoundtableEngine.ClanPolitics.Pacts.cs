@@ -118,8 +118,8 @@ namespace CalradiaRoundtable.Core
             // **私盟排他**（2026-09-26）：本日因"任一方满员"而未结的**组数**——一次性留痕（红线 4：读数可验）。
             if (skippedByCap > 0)
                 RoundtableDiagnostics.Log(
-                    $"[私盟] {kingdom.Name}：{skippedByCap} 组家族因**盟约已达上限（{MaxPactsPerClan} 家）**"
-                    + "本日未结盟（私盟排他，2026-09-26）");
+                    $"[私盟] {kingdom.Name}：{skippedByCap} 组家族因**盟约已达上限**"
+                    + $"本日未结盟（基准每 {MaxPactsPerClan} 份／同类 {MaxPactsPerKind} 份；**联邦 3 份／同类 2 份、皇室 4 份**）");
         }
 
         /// <summary>
@@ -696,9 +696,15 @@ namespace CalradiaRoundtable.Core
 
             if (HasPact(state, a, b)) { reason = Localizer.Get("pact_reason_exists"); return false; }
 
-            if (PactCountOfClan(state, a) >= MaxPactsPerClan) { reason = Localizer.Get("pact_reason_full", a.Name.ToString()); return false; }
+            if (PactCountOfClan(state, a) >= PactCapOf(a)) { reason = Localizer.Get("pact_reason_full", a.Name.ToString()); return false; }
 
-            if (PactCountOfClan(state, b) >= MaxPactsPerClan) { reason = Localizer.Get("pact_reason_full", b.Name.ToString()); return false; }
+            if (PactCountOfClan(state, b) >= PactCapOf(b)) { reason = Localizer.Get("pact_reason_full", b.Name.ToString()); return false; }
+
+            // **按类型排他**（**2026-10-04 政体大修 · 批二**）：基准 1 份/类型；**联邦 2 份/类型**
+            // —— 用户口径："有一份军事私盟不能再签订一份军事私盟"（联邦："可以签订两份相同类型的私盟"）。
+            if (PactKindCountOf(state, a, kind) >= PactKindCapOf(a)) { reason = Localizer.Get("pact_reason_same_kind", a.Name.ToString(), PactKindName(kind)); return false; }
+
+            if (PactKindCountOf(state, b, kind) >= PactKindCapOf(b)) { reason = Localizer.Get("pact_reason_same_kind", b.Name.ToString(), PactKindName(kind)); return false; }
 
             int ready = PactBreakReadyDay(state, a, b);
 
@@ -730,13 +736,44 @@ namespace CalradiaRoundtable.Core
 
             state.Pacts.Add(new ClanPactRecord { ClanAId = a.StringId, ClanBId = b.StringId, StartDay = CurrentDay, DurationDays = 60, Kind = kind });
 
-            RoundtableDiagnostics.LogError($"[私盟] {PactKindName(kind)}：{a.Name} × {b.Name}（每家限 1 份）");
+            // **政体大修 · 批二**：留痕文案与**实际口径**对齐（旧文案写"每家限 1 份"，而实际上限是 2 ⇒ 文案/行为漂移，
+            // 本批一并修掉；同类排他也在这一行里写明）。
+            RoundtableDiagnostics.LogError(
+                $"[私盟] {PactKindName(kind)}：{a.Name} × {b.Name}"
+                + $"（总上限 {PactCapOf(a)} 份／同类上限 {PactKindCapOf(a)} 份，随政体；与同一家之间只有一份）");
+
+            // **政体大修 · 批二（联邦）**：**政治盟签约即时忠诚**（一次性；用户："忠诚度增强……+2 就够了"）。
+            float signBonus = RoundtableEngine.GetGovernment(kingdom).PactLoyaltySigningBonus;
+            if (signBonus > 0f) ApplySigningLoyalty(kingdom, a, b, signBonus);
 
             return true;
 
         }
 
 
+
+        /// <summary>
+        /// **签约即时忠诚**（**2026-10-04 政体大修 · 批二（联邦）**）：政治盟缔结当天，双方**每块封地**忠诚
+        /// 一次性 +值（夹在原生 0~100 内）。用户口径："经济上给一个据点忠诚度增强，也不用太多，+2 就够了"。
+        /// ⚠️ 只写 **Town.Loyalty**（`Fief.Loyalty` 是只读转发，见 `StateManager.ApplyFiefStance` 的同款注释）。
+        /// </summary>
+        private static void ApplySigningLoyalty(Kingdom kingdom, Clan a, Clan b, float amount)
+        {
+            if (kingdom?.Fiefs == null) return;
+            int n = 0;
+            foreach (var town in kingdom.Fiefs)
+            {
+                if (town == null) continue;
+                if (town.OwnerClan != a && town.OwnerClan != b) continue;
+                float v = town.Loyalty + amount;
+                if (v > 100f) v = 100f;
+                if (v < 0f) v = 0f;
+                town.Loyalty = v;
+                n++;
+            }
+            RoundtableDiagnostics.Log(
+                $"[私盟·政治] {a?.Name} × {b?.Name}：**签约即时忠诚 +{amount:F1}**（{n} 块封地，一次性）");
+        }
 
         /// <summary>解除（唯一入口）：解表 + 关系 −25 + 污点记档（冷却由污点日推导）＋AI 侧对称惩罚沿用污点口径。</summary>
 
@@ -830,6 +867,47 @@ namespace CalradiaRoundtable.Core
         public const int MaxPactsPerClan = 2;   // 2026-10-03 用户口径（修订）：**每家最多 2 份**（可分别与两家签），**同一对家族之间只有一份**
 
         /// <summary>
+        /// **同一类型（轨）的私盟上限 · 基准值**（**2026-10-04 政体大修 · 批二**）：
+        /// **1 ＝ 按类型排他** —— 用户口径："私盟是排他的，既有一份军事私盟不能再签订一份军事私盟"。
+        /// **联邦档**用 `GovernmentProfile.MaxPactsPerKind = 2`（同类可签两份）。
+        ///
+        /// ⚠️ **登记**：这条基准规则**此前代码里不存在**（只有"每家 ≤2 份"与"同一对唯一"）——
+        /// 本批按用户口径**补齐基线**（有意的基线修正，非回归）。
+        /// </summary>
+        public const int MaxPactsPerKind = 1;
+
+        /// <summary>
+        /// **私盟总上限**（读政体档案；**皇室**用 `MaxPactsPerRulingClan`）：
+        /// 其余档 2；**联邦 3、皇室 4**（"皇室是最大的私盟头子"）。`clan.Kingdom` 取不到 ⇒ 回落常量。
+        /// </summary>
+        public static int PactCapOf(Clan clan)
+        {
+            var kingdom = clan?.Kingdom;
+            if (kingdom == null) return MaxPactsPerClan;
+            var gov = RoundtableEngine.GetGovernment(kingdom);
+            if (kingdom.RulingClan == clan && gov.MaxPactsPerRulingClan > 0) return gov.MaxPactsPerRulingClan;
+            return gov.MaxPactsPerClan > 0 ? gov.MaxPactsPerClan : MaxPactsPerClan;
+        }
+
+        /// <summary>**同类型上限**（基准 1 ＝ 按类型排他；**联邦 2**）。</summary>
+        public static int PactKindCapOf(Clan clan)
+        {
+            var kingdom = clan?.Kingdom;
+            int cap = kingdom == null ? MaxPactsPerKind : RoundtableEngine.GetGovernment(kingdom).MaxPactsPerKind;
+            return cap > 0 ? cap : MaxPactsPerKind;
+        }
+
+        /// <summary>该家**在有效期内**、**某类型**的私盟份数（按类型排他的判据；口径与 `PactCountOfClan` 同源）。</summary>
+        public static int PactKindCountOf(KingdomState state, Clan clan, int kind)
+        {
+            if (state?.Pacts == null || clan == null) return 0;
+            int today = CurrentDay;
+            return state.Pacts.Count(p => p != null && p.Kind == kind
+                && today - p.StartDay < p.DurationDays
+                && (p.ClanAId == clan.StringId || p.ClanBId == clan.StringId));
+        }
+
+        /// <summary>
         /// 该家族**当前仍在有效期内**的盟约份数（过期条目不计数——判据与 <see cref="HasPact"/> /
         /// <see cref="ActivePacts"/> **同源**，都用 `today - StartDay &lt; DurationDays`）。
         /// </summary>
@@ -849,7 +927,24 @@ namespace CalradiaRoundtable.Core
         /// ⚠️ 判据是"**此刻有效**"而非"历史累计"：撕毁（`BreakPact`）或到期后立刻就有余量。
         /// </summary>
         public static bool CanClanFormNewPact(KingdomState state, Clan clan)
-            => clan != null && PactCountOf(state, clan) < MaxPactsPerClan;
+            => clan != null && PactCountOf(state, clan) < PactCapOf(clan);   // 政体大修批二：上限读档案（联邦 3／皇室 4）
+
+        /// <summary>
+        /// **盟约的每日封地加成**（**政体大修 · 批二（联邦）**）：按该据点**所属家族**的私盟轨给出
+        /// `繁荣/日`（**经济盟**：档案 `PactProsperityPerDay` × 份数）与 `忠诚/日`（**政治盟**：`PactLoyaltyPerDay` × 份数）。
+        /// 其余档这两项档案值为 0 ⇒ **恒返回 0**（`StateManager.ApplyFiefStance` 里**逐字同旧**）。
+        /// </summary>
+        public static void PactDailyFiefBonus(KingdomState state, Clan owner,
+            out float prosperityPerDay, out float loyaltyPerDay)
+        {
+            prosperityPerDay = 0f;
+            loyaltyPerDay = 0f;
+            if (state?.Pacts == null || owner?.Kingdom == null) return;
+            var gov = RoundtableEngine.GetGovernment(owner.Kingdom);
+            if (gov.PactProsperityPerDay <= 0f && gov.PactLoyaltyPerDay <= 0f) return;
+            prosperityPerDay = PactKindCountOf(state, owner, PactKinds.Economic) * gov.PactProsperityPerDay;
+            loyaltyPerDay = PactKindCountOf(state, owner, PactKinds.Political) * gov.PactLoyaltyPerDay;
+        }
 
         /// <summary>派系成员家族名（含领袖），供界面展示。</summary>
         public static string FactionMembersLine(ClanFaction f)

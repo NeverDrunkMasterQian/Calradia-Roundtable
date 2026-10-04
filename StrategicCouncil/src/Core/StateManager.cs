@@ -567,7 +567,7 @@ namespace CalradiaRoundtable.Core
                     if (fief == null) continue;
                     try
                     {
-                        ApplyFiefStance(fief, level, civicScale);
+                        ApplyFiefStance(fief, level, civicScale, state);
                         sumProsperity += fief.Prosperity;
                         sumLoyalty += fief.Loyalty;
                         sumSecurity += fief.Security;
@@ -647,14 +647,20 @@ namespace CalradiaRoundtable.Core
         /// 单块封地的档位效果：内政五项（繁荣 / 忠诚 / 治安 / 民兵 / 属村户数）。
         /// 数值一律取自 <see cref="StanceBalance"/>（唯一数据源），本方法只负责"怎么落"。
         /// </summary>
-        private static void ApplyFiefStance(Town fief, MobilizationLevel level, float civicScale)
+        private static void ApplyFiefStance(Town fief, MobilizationLevel level, float civicScale, KingdomState state)
         {
             bool castle = fief.IsCastle;
-            fief.Loyalty = StepToward(fief.Loyalty, StanceBalance.LoyaltyPerDay(level) * civicScale,
+
+            // **政体大修 · 批二（联邦）**：**私盟的每日封地加成** —— 经济盟 ⇒ 繁荣、政治盟 ⇒ 忠诚
+            //   （用户："增加了据点繁荣增速……硬数值要能对冲大远征的扣减"；"忠诚度增强 +2"）。
+            //   其余政体这两项档案值为 0 ⇒ 与档位效果相加时**逐字同旧**；上下限仍走同一个 `StepToward`。
+            RoundtableEngine.PactDailyFiefBonus(state, fief.OwnerClan, out float pactProsperity, out float pactLoyalty);
+
+            fief.Loyalty = StepToward(fief.Loyalty, StanceBalance.LoyaltyPerDay(level) * civicScale + pactLoyalty,
                 StanceBalance.LoyaltyFloor, StanceBalance.LoyaltySecurityCap);
             fief.Security = StepToward(fief.Security, StanceBalance.SecurityPerDay(level) * civicScale,
                 StanceBalance.SecurityFloor, StanceBalance.LoyaltySecurityCap);
-            fief.Prosperity = StepToward(fief.Prosperity, StanceBalance.ProsperityPerDay(level) * civicScale,
+            fief.Prosperity = StepToward(fief.Prosperity, StanceBalance.ProsperityPerDay(level) * civicScale + pactProsperity,
                 castle ? StanceBalance.CastleProsperityFloor : StanceBalance.TownProsperityFloor,
                 castle ? StanceBalance.CastleProsperityCap : StanceBalance.TownProsperityCap);
 

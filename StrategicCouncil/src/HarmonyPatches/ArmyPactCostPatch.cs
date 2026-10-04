@@ -55,8 +55,11 @@ namespace CalradiaRoundtable.HarmonyPatches
                 var state = RoundtableEngine.GetOrCreateState(kingdom);
                 if (state == null || !RoundtableEngine.HasPactOfKind(state, a, b, PactKinds.Military)) return;
 
-                int reduced = (int)(__result * PactCostFactor);
-                if (reduced < 1) reduced = 1;
+                // **政体大修 · 批二（联邦）**：折扣率改读**政体档案**（默认 0.5 ＝现行；**联邦 0 ＝完全免费**）。
+                float factor = RoundtableEngine.GetGovernment(a.Kingdom ?? b.Kingdom).PactArmyCostFactor;
+                int reduced = factor <= 0f ? 0 : (int)(__result * factor);
+                if (reduced < 0) reduced = 0;
+                if (reduced > 0 && reduced < 1) reduced = 1;   // 非零折扣仍保底 1（防"四舍五入成免费"）
                 if (reduced >= __result) return;
 
                 if (ShouldLogOnce(a, b))

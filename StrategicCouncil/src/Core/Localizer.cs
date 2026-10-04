@@ -759,6 +759,7 @@ namespace CalradiaRoundtable.Core
             ["dr_cost_hostile_refusal"] = "敌对派系直拒 —— 无兵可派",
             ["obedience_reason_faction_pushthrough"] = "君主不顾派系反对照推（君威压派）",
             ["obedience_reason_royal_intake_refused"] = "拒受皇室吸纳（回绝皇室赐婚 ＝ 宣告不忠）",
+            ["pact_reason_same_kind"] = "{0} 已有同一类型的私盟（{1}）：按类型排他，不能重复签",
             ["dr_cost_none_sent"] = "无（无人出兵）",
             ["dr_part_line"] = "{0} 收 {1}",
             ["dr_part_sep"] = "；",

@@ -735,6 +735,7 @@ namespace CalradiaRoundtable.Core
             ["dr_cost_hostile_refusal"] = "Hostile faction refused outright",
             ["obedience_reason_faction_pushthrough"] = "The ruler pushed the motion through over faction objections",
             ["obedience_reason_royal_intake_refused"] = "Refused royal intake (declining a royal marriage equals disloyalty)",
+            ["pact_reason_same_kind"] = "{0} already holds a pact of the same kind ({1}): one per kind only",
             ["dr_cost_none_sent"] = "none (no one sent troops)",
             ["dr_part_line"] = "{0} receives {1}",
             ["dr_part_sep"] = "; ",
