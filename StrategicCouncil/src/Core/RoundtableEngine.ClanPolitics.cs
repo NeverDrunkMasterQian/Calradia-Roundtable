@@ -269,6 +269,42 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         private const int FactionStanceExitDistance = 4;
 
+        // ══ **异议线**（**2026-10-04 · 变更案《国策与派系异议》#10** · 用户口径"认同一览＋退派抗议＋异议过半改回"）══
+        // 与既有两条线构成**三级滞回**：进派需派内立场 ≤1 ／ **离心（可抗议）≥2** ／ 自动退派 ≥4。
+        // ⚠️ 中间"离心带（2~3）"**不自动走人** —— 补的正是"成员个体异议"这条缺口：给他一条**当面抗议**的路
+        //   （留痕、代价、双方可见），而不是只有"忍着"或"悄悄退派"两种。
+
+        /// <summary>**离心线**：成员个人立场与本派主张距离 ≥ 此值 ⇒ 计入离心成员（可退派抗议；过半 ⇒ 触发定位回退）。</summary>
+        public const int FactionStanceDisagree = 2;
+
+        /// <summary>退派抗议的代价：抗议方对**领袖**的关系扣减（正值）。</summary>
+        public const int FactionProtestRelationPenalty = 5;
+
+        /// <summary>异议类动作的冷却（天）：同派"退派抗议"与"异议过半回退"共用（防抖）。</summary>
+        public const int FactionDissentCooldownDays = 30;
+
+        /// <summary>
+        /// 本派的**离心成员**（非领袖、个人立场与本派主张距离 ≥ `FactionStanceDisagree`）——**唯一判据**：
+        /// 供 ① 异议过半回退（`UpdateFactions`）② 派系现状全表的【离心】一览（UI）③ 退派抗议（AI/玩家）三处共用。
+        /// `memberCount` 回带**非领袖成员数**（判"过半"与显示分母用同一口径）。
+        /// </summary>
+        public static List<Clan> DissentMembers(ClanFaction faction, out int memberCount)
+        {
+            memberCount = 0;
+            var list = new List<Clan>();
+            if (faction?.MemberClanIds == null) return list;
+
+            foreach (var id in faction.MemberClanIds)
+            {
+                if (id == faction.LeaderClanId) continue;   // 领袖不参与"异议自己"
+                var m = Clan.All.FirstOrDefault(c => c != null && c.StringId == id);
+                if (m?.Leader == null) continue;
+                memberCount++;
+                if (StanceDistanceToFaction(faction, m) >= FactionStanceDisagree) list.Add(m);
+            }
+            return list;
+        }
+
         /// <summary>
         /// **派系判定频率（天）**：成员进出与解散判定不再每日执行（治抖动）。
         /// 每日判定会让"擦线关系"天天翻面；改 3 日一次后，一次波动不足以引发进出。

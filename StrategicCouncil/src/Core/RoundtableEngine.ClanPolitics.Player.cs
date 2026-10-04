@@ -730,10 +730,83 @@ namespace CalradiaRoundtable.Core
             var me = Clan.PlayerClan;
             if (faction == null || me == null || state == null) return false;
             if (faction.LeaderClanId != me.StringId && me != kingdom?.RulingClan) return false;
+            // ★ **异议过半回退的锚点**（**2026-10-04 · 变更案《国策与派系异议》#10③**）：
+            // 调整**之前**先把当前三标签存成"上次定位快照"，并记录调整日（兼作回退冷却锚点）——
+            // 若派内离心成员**过半数**，`UpdateFactions` 会把三标签**退回这一版**（并清纪律下限）。
+            faction.PrevStancePol = faction.StancePol;
+            faction.PrevStanceMil = faction.StanceMil;
+            faction.PrevStanceEco = faction.StanceEco;
+            faction.LastReAlignDay = CurrentDay;
+
             faction.StancePol = Math.Max(-1, Math.Min(1, pol));
             faction.StanceMil = Math.Max(-1, Math.Min(1, mil));
             faction.StanceEco = Math.Max(-1, Math.Min(1, eco));
             RoundtableDiagnostics.LogError($"[派系·定位] {me.Name} 调整三标签 ⇒ 政治 {faction.StancePol}／军事 {faction.StanceMil}／经济 {faction.StanceEco}");
+            return true;
+        }
+
+        /// <summary>
+        /// **派系主张异议 · 退派抗议（玩家侧 · 可用性判据）**（**2026-10-04 · 变更案《国策与派系异议》#10②**）。
+        /// null ⇒ 可用；否则给出**置灰原因**（UI 用它显隐/置灰；执行入口再做一次同样判定 ⇒ 两道闸同源）。
+        /// </summary>
+        public static string PlayerFactionProtestBlockReason(KingdomState state)
+        {
+            var me = Clan.PlayerClan;
+            if (state == null || me == null) return Localizer.Pick("没有政局数据", "No politics state");
+
+            var f = FactionOf(state, me);
+            if (f == null) return Localizer.Pick("我不在任何派系里", "You are in no faction");
+            if (f.LeaderClanId == me.StringId) return Localizer.Pick("我是本派领袖——异议自己说不通", "You lead this faction");
+
+            int dist = StanceDistanceToFaction(f, me);
+            if (dist < FactionStanceDisagree)
+                return Localizer.Pick($"我与本派主张距离 {dist} < {FactionStanceDisagree}，无由抗议",
+                                      $"Stance gap {dist} < {FactionStanceDisagree} - no grounds to protest");
+            return null;
+        }
+
+        /// <summary>
+        /// **派系主张异议 · 退派抗议（玩家侧）**（**2026-10-04 · 变更案《国策与派系异议》#10②** · 用户口径"三条全上"）。
+        ///
+        /// 适用：我是**成员而非领袖**，且与本派主张距离 ≥ `FactionStanceDisagree`（离心）。
+        /// 效果：**退出该派 ＋ 与领袖关系 −5（`FactionProtestRelationPenalty`）＋ 留痕播报**。
+        /// 为什么补这条路：此前玩家身为成员只有"忍着"或"等距离 ≥4 自动退派"两种，**没有个体异议的表达**；
+        /// AI 成员侧走同一段口径（见 `UpdateFactions` 里的退派抗议分支）。
+        /// </summary>
+        public static bool PlayerLeaveFactionProtest(Kingdom kingdom, KingdomState state)
+        {
+            var me = Clan.PlayerClan;
+            if (kingdom == null || state == null || me == null) return false;
+            if (PlayerFactionProtestBlockReason(state) != null) return false;   // 第二道闸
+
+            var f = FactionOf(state, me);
+            if (f?.MemberClanIds == null) return false;
+
+            int dist = StanceDistanceToFaction(f, me);
+            var leader = Clan.All.FirstOrDefault(c => c != null && c.StringId == f.LeaderClanId);
+
+            f.MemberClanIds.Remove(me.StringId);
+            f.LastProtestDay = CurrentDay;
+
+            if (leader?.Leader != null && me.Leader != null)
+            {
+                try
+                {
+                    TaleWorlds.CampaignSystem.Actions.ChangeRelationAction.ApplyRelationChangeBetweenHeroes(
+                        me.Leader, leader.Leader, -FactionProtestRelationPenalty);
+                }
+                catch (System.Exception ex)
+                {
+                    RoundtableDiagnostics.LogError($"[派系·异议] 关系变更失败：{ex.GetType().Name}");
+                }
+            }
+
+            RoundtableDiagnostics.LogError(
+                $"[派系·异议] 你**退派抗议**：与本派主张距离 {dist} ≥ {FactionStanceDisagree}"
+                + $"｜与领袖 {leader?.Name} 关系 −{FactionProtestRelationPenalty}");
+            RoundtableDiagnostics.Notify(Localizer.Pick(
+                $"[派系异议] 你已退派抗议（不认同本派主张，距离 {dist}）｜与 {leader?.Name} 关系 −{FactionProtestRelationPenalty}",
+                $"[Faction dissent] You protested and left (stance gap {dist}); relation -{FactionProtestRelationPenalty}"));
             return true;
         }
 

@@ -3398,3 +3398,31 @@ eturn true ＋ 说明注释。
   `IsHostAllowedNow`／`RefusalRelationOf`／`ApplyPlayerPact`／`FormFactionPair`）。
 
 ---
+
+## [Unreleased] - 2026-10-04（八十六）（**国策异议（#9）＋ 派系主张异议（#10）** · 另立变更案后一次做全）
+
+- **变更案**：`docs/design/变更案-2026-10-04-国策与派系异议.md`（由《否决权》§二 登记的"另立"两项升格而来）。
+- **用户口径**（原话）：① "国策……这个是大战略，**只需要知道谁表态不同意就行了**，但是……是**某几个家族**还是**某个派系**，
+  这个要**告知决策者**"；② 派系侧 **认同一览 ＋ 退派抗议 ＋ 异议过半改回定位**（三条全上）；③ **一次做全**。
+- **#9 国策异议（纯告知 · 不扣代价）**：
+  · `DraftGenerator.ReportOpposition`：判据＝**自家最优提案 ≠ 落定档位**（`GetClanProposal`，与"投票支持度"同源）；
+  · **归类**：某派**过半成员**不同意 ⇒ 记**派系级异议**（报"派系（N/M 家）"，其成员不再单列）；其余逐家记**家族级**；
+  · 留痕 `[国策·异议] {国}「{档位}」表态不同意 N 家｜派系级：…｜家族级：…` ＋ 决策者**左下角通知**一行；
+  · **钩子有意偏离 §四**：不在 `Council.cs` 落定瞬间，而在 `StateManager.DailyUpdate` 每日块（内存快照去重）——
+    因为**玩家当君主**时那里的决议是**暂定**的（随后被 `RoundtableUI.FinalizeResolution` 覆盖）。
+- **#10 派系主张异议（三条全上）**：
+  · **① 认同一览**：派系现状（全表）成员行带**主张距离**，并加 **【离心】N/M 家点名**（判据 `DissentMembers`）；
+  · **② 退派抗议**：成员在**离心带（距离 2~3）**可**当面退出**（关系 −5 ＋ 留痕 ＋ 本国播报）。
+    AI 侧在 `UpdateFactions` 退出检视环内按 `ProtestWanted`（**荣誉/仁慈主导 ⇒ 抗议**，算计主导 ⇒ 忍）裁决，每派 30 天至多一次；
+    玩家侧＝派系现状菜单新行「退派抗议」（判据 `PlayerFactionProtestBlockReason`，与执行入口同源两道闸）；
+  · **③ 异议过半 ⇒ 定位被迫回退**：非领袖成员中离心者**过半** ⇒ 三标签**退回上次快照**（`ReAlignFaction` 调整前写入 `PrevStance*`）
+    ＋ **纪律下限清零**（托底解除 ⇒ 凝聚力按实际从属度回落 ＝ 领袖"受罚"的具体形态）＋ 30 天冷却（兼防"回退→改回→再回退"死循环）。
+  · **三级滞回**（防抖的设计核心）：进派 ≤1 ／ **离心（可抗议）≥2** ／ 自动退派 ≥4（既有，逐字不变）。
+- **存档**：`ClanFaction` 新增 5 个 `SaveableProperty`（`PrevStancePol/Mil/Eco`、`LastReAlignDay`、`LastProtestDay`）——老档读入为 0（＝中庸/无冷却）安全。
+- **不新造本地化键**：新文案一律 `Localizer.Pick(中, 英)`（与 `ConsentAsk` 同口径）。
+- 验证：编译 **0/0**；测试 **133**（129 过／4 跳过／0 挂）；门禁 **7/7 PASS**（dead-private=0／**dead-save=0**）；
+  已部署 **765,440 B**（标记验真 11 项全 True：`ReportOpposition`／`DissentMembers`／`ProtestWanted`／
+  `PlayerLeaveFactionProtest`／`PlayerFactionProtestBlockReason`／`[国策·异议]`／`[派系·异议]`／`PrevStancePol`／
+  `LastReAlignDay`／`LastProtestDay`／`【离心】`）。
+
+---

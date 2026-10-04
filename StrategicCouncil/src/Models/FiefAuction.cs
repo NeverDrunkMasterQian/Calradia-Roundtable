@@ -68,6 +68,24 @@ namespace CalradiaRoundtable.Models
         ///    直接写值次日就被拉回去 ⇒ 只在下限处**托底**，"强制纪律"才维持得住。
         /// </summary>
         [SaveableProperty(11)] public int DisciplineFloor { get; set; }
+
+        // ══ **派系主张异议**（**2026-10-04 · 变更案《国策与派系异议》#10** · 用户口径"三条全上"）══
+        // 装的是"上次定位快照"与两个冷却日：异议过半时**被迫回退**要退回到哪儿、多久才能再动。
+
+        /// <summary>上次定位快照（政治）：异议过半被迫回退时的目标值。</summary>
+        [SaveableProperty(16)] public int PrevStancePol { get; set; }
+
+        /// <summary>上次定位快照（军事）。</summary>
+        [SaveableProperty(17)] public int PrevStanceMil { get; set; }
+
+        /// <summary>上次定位快照（经济）。</summary>
+        [SaveableProperty(18)] public int PrevStanceEco { get; set; }
+
+        /// <summary>最近一次**定位调整**（或被迫回退）的游戏内天数：异议类动作的冷却锚点。</summary>
+        [SaveableProperty(19)] public int LastReAlignDay { get; set; }
+
+        /// <summary>最近一次**退派抗议**的游戏内天数（同一派 30 天至多一次）。</summary>
+        [SaveableProperty(20)] public int LastProtestDay { get; set; }
     }
 
     /// <summary>

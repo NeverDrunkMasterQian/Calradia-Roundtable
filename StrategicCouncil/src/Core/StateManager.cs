@@ -144,6 +144,12 @@ namespace CalradiaRoundtable.Core
                 // 派系的聚散：关系紧密的家族抱团结派，成员散尽的派系自行消散
                 RoundtableEngine.UpdateFactions(kingdom, state);
 
+                // **国策异议名单**（**2026-10-04 · 变更案《国策与派系异议》#9**）：决议落定后**只报一次** ——
+                // 只告知"谁表态不同意"（**派系级 / 家族级分开点名**），**不扣任何代价**（用户口径："大战略，只需要知道谁不同意"）。
+                // ⚠️ 钩子放在每日块而非"落定瞬间"：玩家当君主时决议会被 `RoundtableUI.FinalizeResolution` 覆盖，
+                //    落定瞬间拿到的可能是**暂定**决议；每日快照比对（档位:起始日）能保证报到的是**最终**那一版。
+                DraftGenerator.ReportOpposition(kingdom, state);
+
                 // 君主训示的日常维护（2026-09-13）：只调部队的攻守倾向、**不碰行军**——
                 // 行军令日日重下就是日日打断部队手上的事，正是 09-12 刚修掉的那类毛病
                 RoundtableEngine.UpdateDirectives(kingdom, state);

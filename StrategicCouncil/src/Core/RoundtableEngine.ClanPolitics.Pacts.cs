@@ -234,6 +234,40 @@ namespace CalradiaRoundtable.Core
                     // **立场背离**（拍板 3）：进需距离 ≤1、出需 ≥ `FactionStanceExitDistance`(4) ⇒ 中间区**不动**（滞回，治抖动）
                     int stanceDist = StanceDistanceToFaction(faction, m);
                     bool stanceBreak = stanceDist >= FactionStanceExitDistance;
+
+                    // ★ **退派抗议**（**2026-10-04 · 变更案《国策与派系异议》#10②** · 用户口径"三条全上"）：
+                    // 离心带（2~3）**不再只有"忍着"** —— 成员可**当面抗议**：退出 ＋ 对领袖关系 −5 ＋ 留痕播报。
+                    // 与"自动退派"分开：自动退派在 ≥4 或反目时发生（无额外关系代价）；抗议是**主动表态**（更早、有代价）。
+                    // AI 裁决：`GetClanTraitProfile` 的**荣誉/仁慈主导 ⇒ 更愿当面抗议**（体面与原则），算计主导 ⇒ 忍着（留着名分）。
+                    if (!relationBreak && !stanceBreak
+                        && stanceDist >= FactionStanceDisagree
+                        && CurrentDay - faction.LastProtestDay >= FactionDissentCooldownDays
+                        && ProtestWanted(m))
+                    {
+                        faction.MemberClanIds.Remove(id);
+                        faction.LastProtestDay = CurrentDay;
+                        if (leader?.Leader != null && m.Leader != null)
+                        {
+                            try
+                            {
+                                TaleWorlds.CampaignSystem.Actions.ChangeRelationAction.ApplyRelationChangeBetweenHeroes(
+                                    m.Leader, leader.Leader, -FactionProtestRelationPenalty);
+                            }
+                            catch (System.Exception ex)
+                            {
+                                RoundtableDiagnostics.LogError($"[派系·异议] 关系变更失败：{ex.GetType().Name}");
+                            }
+                        }
+                        RoundtableDiagnostics.LogError(
+                            $"[派系·异议] {m.Name} **退派抗议**：与本派主张距离 {stanceDist} ≥ {FactionStanceDisagree}"
+                            + $"｜与领袖 {leader?.Name} 关系 −{FactionProtestRelationPenalty}（当面表态，非默默走人）");
+                        if (kingdom == Clan.PlayerClan?.Kingdom)
+                            RoundtableDiagnostics.Notify(Localizer.Pick(
+                                $"[派系异议] {m.Name} 退派抗议：不认同本派主张（距离 {stanceDist}）｜与领袖关系 −{FactionProtestRelationPenalty}",
+                                $"[Faction dissent] {m.Name} protests and leaves (stance gap {stanceDist}); relation -{FactionProtestRelationPenalty}"));
+                        continue;
+                    }
+
                     if (!relationBreak && !stanceBreak) continue;
 
                     faction.MemberClanIds.Remove(id);
@@ -332,6 +366,50 @@ namespace CalradiaRoundtable.Core
             // **立场刷新**（**2026-09-27 派系立场体系**）：成员变动之后重算各派三轴立场。
             // ⚠️ 开关关着时该函数**第一行就返回**（不推导、不写日志）⇒ 关态零新增。
             RefreshFactionStances(kingdom, state);
+
+            // ★ **异议过半 ⇒ 定位被迫回退**（**2026-10-04 · 变更案《国策与派系异议》#10③** · 用户口径"三条全上"）：
+            // 非领袖成员中"离心"（距离 ≥ `FactionStanceDisagree`）者**过半** ⇒ 领袖的主张在派内已无多数支持 ⇒
+            //   ① 三标签**回退到上一次定位快照**（`ReAlignFaction` 每次调整前写入 `PrevStance*`）；
+            //   ② **纪律下限清零**（托底解除 ⇒ 凝聚力按实际从属度回落 —— 这就是领袖"受罚"的具体形态）；
+            //   ③ 30 天内不再触发（`LastReAlignDay` 兼作冷却锚点，防"回退 → 领袖立刻改回 → 再回退"的死循环）。
+            // 口径：**不额外扣领袖影响力**（见变更案 §三 备注）。
+            foreach (var f in state.Factions.ToList())
+            {
+                if (f?.MemberClanIds == null) continue;
+
+                var dissent = DissentMembers(f, out int nonLeaderCount);
+                if (nonLeaderCount <= 0 || dissent.Count == 0) continue;
+                if (dissent.Count * 2 <= nonLeaderCount) continue;                          // 未过半
+                if (CurrentDay - f.LastReAlignDay < FactionDissentCooldownDays) continue;    // 冷却中
+
+                f.StancePol = f.PrevStancePol;
+                f.StanceMil = f.PrevStanceMil;
+                f.StanceEco = f.PrevStanceEco;
+                f.DisciplineFloor = 0;
+                f.LastReAlignDay = CurrentDay;
+
+                var leadF = Clan.All.FirstOrDefault(c => c != null && c.StringId == f.LeaderClanId);
+                RoundtableDiagnostics.LogError(
+                    $"[派系·异议] 以 {leadF?.Name} 为首的派系**异议过半**（{dissent.Count}/{nonLeaderCount} 家，离心线 {FactionStanceDisagree}）"
+                    + $"⇒ 定位被迫回退到 政治{f.StancePol}/军事{f.StanceMil}/经济{f.StanceEco}｜纪律下限清零（离心压不住）");
+                if (kingdom == Clan.PlayerClan?.Kingdom)
+                    RoundtableDiagnostics.Notify(Localizer.Pick(
+                        $"[派系异议] {leadF?.Name} 的派系异议过半（{dissent.Count}/{nonLeaderCount}）⇒ 定位被迫回退、纪律失效",
+                        $"[Faction dissent] {leadF?.Name}: majority dissent - stance rolled back, discipline void"));
+            }
+        }
+
+        /// <summary>
+        /// 退派抗议的 **AI 裁决**（性格函数，与 `ConsentEngine` 同源画像 `GetClanTraitProfile`）：
+        /// **荣誉或仁慈主导** ⇒ 愿意**当面抗议**（体面与原则）；算计主导 ⇒ 忍着（留着名分，等别人先动）；
+        /// 并列/无主导 ⇒ 不抗议（求稳，避免天天有人退派把派系拆散）。
+        /// </summary>
+        private static bool ProtestWanted(Clan m)
+        {
+            var p = GetClanTraitProfile(m);
+            bool honor = p.Honor > p.Valor && p.Honor > p.Calculating && p.Honor > p.Mercy && p.Honor > p.Generosity;
+            bool mercy = p.Mercy > p.Valor && p.Mercy > p.Calculating && p.Mercy > p.Honor && p.Mercy > p.Generosity;
+            return honor || mercy;
         }
 
         /// <summary>

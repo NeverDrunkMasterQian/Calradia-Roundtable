@@ -677,6 +677,86 @@ namespace CalradiaRoundtable.Core
                 .ToList();
         }
 
+        /// <summary>
+        /// **国策异议名单**（**2026-10-04 · 变更案《国策与派系异议》#9**）—— 用户口径：
+        /// "国策方面，这个是大战略，**只需要知道谁表态不同意就行了**，但是具体表态不同意的是**某几个家族**，
+        ///  还是**某个派系**，这个要**告知决策者**。"
+        ///
+        /// 判据：**自家最优提案 ≠ 落定档位**（`GetClanProposal`；含玩家家族）—— 与"投票支持度"同源，不另造一把尺。
+        /// 归类：某派**过半成员**都不同意 ⇒ 记**派系级异议**（报"派系（N/M 家）"，其成员不再单列）；其余逐家记**家族级**。
+        /// 性质：**纯告知，不扣任何代价**（#9 是"表态可见"，不是对抗，也不是处分）。
+        /// 频率：**每份决议只报一次**（内存快照 = `档位:起始日`；读档后可能重报一次，无害、不打扰玩家以外的国）。
+        /// </summary>
+        public static void ReportOpposition(Kingdom kingdom, KingdomState state)
+        {
+            if (kingdom == null || state == null) return;
+            var res = state.CurrentResolution;
+            if (res == null) return;
+
+            string key = ((int)res.Level) + ":" + res.StartDay;
+            string kingdomKey = kingdom.StringId ?? "";
+            if (_lastOppositionReport.TryGetValue(kingdomKey, out var seen) && seen == key) return;
+            _lastOppositionReport[kingdomKey] = key;
+
+            var oppose = new List<Clan>();
+            foreach (var c in kingdom.Clans)
+            {
+                if (c?.Leader == null) continue;
+                if (GetClanProposal(kingdom, c) != res.Level) oppose.Add(c);
+            }
+
+            if (oppose.Count == 0)
+            {
+                RoundtableDiagnostics.Log($"[国策·异议] {kingdom.Name}「{NameOf(res.Level)}」：无家族表态不同意");
+                return;
+            }
+
+            // 派系级：过半成员不同意 ⇒ 整派记一笔（其成员不再单列，免得同一批人报两遍）
+            var factionLevel = new List<string>();
+            var covered = new HashSet<string>();
+            foreach (var f in (state.Factions ?? new List<ClanFaction>()))
+            {
+                if (f?.MemberClanIds == null || f.MemberClanIds.Count == 0) continue;
+
+                var members = new List<Clan>();
+                foreach (var id in f.MemberClanIds)
+                {
+                    var m = Clan.All.FirstOrDefault(x => x != null && x.StringId == id);
+                    if (m?.Leader != null) members.Add(m);
+                }
+                if (members.Count == 0) continue;
+
+                int dis = members.Count(m => oppose.Contains(m));
+                if (dis * 2 <= members.Count) continue;   // 未过半
+
+                var lead = Clan.All.FirstOrDefault(x => x != null && x.StringId == f.LeaderClanId);
+                factionLevel.Add($"{lead?.Name}（{dis}/{members.Count} 家）");
+                foreach (var m in members) covered.Add(m.StringId);
+            }
+
+            var clanLevel = new List<string>();
+            foreach (var c in oppose)
+            {
+                if (covered.Contains(c.StringId)) continue;
+                clanLevel.Add(c.Name.ToString());
+            }
+
+            string facText = factionLevel.Count == 0 ? Localizer.Pick("无", "none") : string.Join("、", factionLevel);
+            string clanText = clanLevel.Count == 0 ? Localizer.Pick("无", "none") : string.Join("、", clanLevel);
+
+            RoundtableDiagnostics.LogError(
+                $"[国策·异议] {kingdom.Name}「{NameOf(res.Level)}」表态不同意 {oppose.Count} 家"
+                + $"｜派系级：{facText}｜家族级：{clanText}");
+
+            if (kingdom == Clan.PlayerClan?.Kingdom)
+                RoundtableDiagnostics.Notify(Localizer.Pick(
+                    $"[国策异议]「{NameOf(res.Level)}」{oppose.Count} 家不同意 —— 派系级：{facText}｜家族级：{clanText}",
+                    $"[Policy dissent] '{NameOf(res.Level)}': {oppose.Count} houses disagree - factions: {facText} | houses: {clanText}"));
+        }
+
+        /// <summary>已报过的决议快照（`国` → `档位:起始日`）：内存态，不写存档（读档后重报一次可接受）。</summary>
+        private static readonly Dictionary<string, string> _lastOppositionReport = new Dictionary<string, string>();
+
         // 提案代价计算已移至 Core/ResolutionCost（按档位固定值 + 第纳尔替代，变更案 §3）。
         // 旧的「起手 100 + 反对派影响力之和 × 对冲比例」动态模型已废除，勿再使用。
 

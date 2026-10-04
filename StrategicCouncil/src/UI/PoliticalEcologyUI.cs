@@ -642,12 +642,28 @@ namespace CalradiaRoundtable.UI
                     var c = Clan.All.FirstOrDefault(x => x != null && x.StringId == id);
                     if (c == null) continue;
                     bool isLeader = mine.LeaderClanId == id;
+                    int gapMember = RoundtableEngine.StanceDistanceToFaction(mine, c);   // 个人立场 vs 本派主张
                     lines.Add("· " + c.Name + " · " + (isLeader
                         ? string.Format(Localizer.Get("politics_sta_member_row_leader"), c.Influence)
                         : string.Format(Localizer.Get("politics_sta_member_row"), c.Influence,
-                            me != null ? c.GetRelationWithClan(me) : 0)));
+                            me != null ? c.GetRelationWithClan(me) : 0))
+                        + Localizer.Pick($"，主张距离 {gapMember}", $", stance gap {gapMember}"));
                 }
             }
+
+            // **【离心】一览**（**2026-10-04 · 变更案《国策与派系异议》#10①** · 用户口径"认同一览"）：
+            // 把"谁与本派主张离心"**点名**到人 —— 领袖据此看到隐患（**过半 ⇒ 定位会被迫回退**，日志/播报同步），
+            // 成员据此看到自己在派内的位置。判据与引擎**同源**（`RoundtableEngine.DissentMembers`），不另写一套。
+            var dissentMembers = RoundtableEngine.DissentMembers(mine, out int nonLeaderMembers);
+            lines.Add("");
+            lines.Add(dissentMembers.Count == 0
+                ? Localizer.Pick("【离心】无 —— 派内成员与当前主张同心。",
+                                 "[Dissent] none - all members align with the current stance.")
+                : Localizer.Pick(
+                    $"【离心】{dissentMembers.Count}/{nonLeaderMembers} 家与本派主张离心（距离 ≥{RoundtableEngine.FactionStanceDisagree}；过半 ⇒ 定位被迫回退）："
+                    + string.Join("、", dissentMembers.Select(x => x.Name.ToString())),
+                    $"[Dissent] {dissentMembers.Count}/{nonLeaderMembers} houses off-stance (gap >= {RoundtableEngine.FactionStanceDisagree}; majority rolls the stance back): "
+                    + string.Join(", ", dissentMembers.Select(x => x.Name.ToString()))));
 
             lines.Add("");
             var others = (state.Factions ?? new List<ClanFaction>())
@@ -706,17 +722,46 @@ namespace CalradiaRoundtable.UI
                         Localizer.Get("politics_sta_advice_none_detail")));
                 }
             }
+
+            // ★ **退派抗议**（**2026-10-04 · 变更案《国策与派系异议》#10②** · 用户口径"三条全上"）：
+            // 适用＝我是**成员而非领袖**、且与本派主张**离心**（距离 ≥ `FactionStanceDisagree`）。
+            // 「悄悄等到距离 ≥4 自动退派」之外，给玩家一条**当面表态**的路（关系 −5、留痕、双方可见）。
+            // 判据与执行入口**同源**（`PlayerFactionProtestBlockReason`）⇒ 界面放的，执行也放得过。
+            string protestBlock = RoundtableEngine.PlayerFactionProtestBlockReason(state);
+            if (protestBlock == null && mine != null && me != null)
+            {
+                int gapNow = RoundtableEngine.StanceDistanceToFaction(mine, me);
+                items.Add(new M2ChoiceItem("sta:protest", Localizer.Pick("退派抗议", "Protest and leave"),
+                    Localizer.Pick($"不认同本派主张（距离 {gapNow}）｜与领袖关系 −{RoundtableEngine.FactionProtestRelationPenalty}",
+                                   $"Off-stance (gap {gapNow}); relation with leader -{RoundtableEngine.FactionProtestRelationPenalty}"),
+                    true, null,
+                    Localizer.Pick("当面表态：退出该派，明说\"我不认这套主张\"——比等距离到 4 自动退派更早、更明确。",
+                                   "Leave openly: quit the faction to register dissent (earlier and louder than silent auto-exit).")));
+            }
+            else if (mine != null && mine.LeaderClanId != me?.StringId && protestBlock != null)
+            {
+                items.Add(new M2ChoiceItem("sta:protest", Localizer.Pick("退派抗议", "Protest and leave"),
+                    Localizer.Pick("尚不可用", "Not available"), false, protestBlock, null));
+            }
+
             ShowPicker(Localizer.Get("politics_sta_title"), Localizer.Get("politics_sta_head"), items, Localizer.Get("politics_sta_ok"), id =>
             {
-                if (id == "sta:read") { ShowFactionReport(kingdom); return false; }   // 正文走**原生文本弹窗**（非选项）⇒ 本层正常收尾，弹窗顶上来了
+                if (id == "sta:read") { ShowFactionReport(kingdom); return false; }   // 正文走**自绘文本页**（非选项）⇒ 本层正常收尾，文本页顶上来
                 if (id == "sta:advice") { PickAdviceDecision(kingdom); return true; }
+                if (id == "sta:protest")
+                {
+                    RoundtableEngine.PlayerLeaveFactionProtest(kingdom, state);
+                    ShowFactionStatus(kingdom);   // 退派后重开本页：我不再是成员 ⇒ 该行自然消失
+                    return false;
+                }
                 return false;
             });
         }
 
         /// <summary>
-        /// **派系现状 · 纯文本页**（2026-10-03 夜 三改）：用户要"**独立文本，不要搞选项**" ⇒ 不再用选择器承载正文，
-        /// 改走原生 **`InformationManager.ShowInquiry`**（真正的文本弹窗：正文满铺 ＋ 一个"关闭"按钮，**无选项、无分页、无选中框**）。
+        /// **派系现状 · 纯文本页**（2026-10-03 夜 三改，**四改后再改**）：用户要"**独立文本，不要搞选项**" ⇒ 正文不再用选择器承载；
+        /// 载体＝**自绘纯文本页** `M2TextScreen`（同壳自绘：正文满铺 ＋ 一个"关闭"按钮，**无选项、无分页、无选中态**）。
+        /// ⚠️ 曾一度走原生 `InformationManager.ShowInquiry`（三改），被用户否掉 ⇒ 户口径："纯文本界面是最简单的界面，干嘛非得用原生界面？"
         /// </summary>
         private static void ShowFactionReport(Kingdom kingdom)
         {
