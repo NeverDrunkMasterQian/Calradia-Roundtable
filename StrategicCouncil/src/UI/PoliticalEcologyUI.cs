@@ -248,6 +248,33 @@ namespace CalradiaRoundtable.UI
                     || (_page == 0 ? (i.Id == "act_pact" || i.Id == "act_break")
                                    : (myFactionNow == null ? (i.Id == "act_faction" || i.Id == "act_directive") : (i.Id == "act_control" || i.Id == "act_order" || i.Id == "act_status"))))).ToList();
 
+            // ══ **批三 · 君主退位**（2026-10-04 用户八条裁决）══════════════════════
+            // 君主 ⇒ 「退位」（选继任族确认）；封臣 ⇒ 「逼宫」（显示模式与代价；发起即走同日判定）。
+            // ⚠️ 放在 `act_*` 白名单过滤**之后**（id 不带 act_ 前缀 ⇒ 两种页型都露）。
+            {
+                bool iAmRuler = playerClan != null && playerClan == kingdom.RulingClan;
+                var abdGov = RoundtableEngine.GetGovernment(kingdom);
+                if (iAmRuler)
+                {
+                    items.Add(new M2ChoiceItem("abd",
+                        Localizer.Pick("退位", "Abdicate"),
+                        Localizer.Pick("让位给别家（保留家族与封地）", "Yield the throne"),
+                        true, null,
+                        Localizer.Pick("旧君私盟当场清零（无背盟惩罚）；此后五年内不会再有逼宫。",
+                                       "Old pacts dissolve without penalty; no coup for five years.")));
+                }
+                else if (abdGov.AbdicationMode >= 1)
+                {
+                    items.Add(new M2ChoiceItem("chl",
+                        Localizer.Pick("逼宫", "Challenge the throne"),
+                        Localizer.Pick($"本政体模式 {abdGov.AbdicationMode}｜失败 ⇒ 关系 −100（血仇）＋不忠 +{AbdicationEngine.FailureDisloyalty:F0}",
+                                       $"mode {abdGov.AbdicationMode} | failure: relation -100, disloyalty +{AbdicationEngine.FailureDisloyalty:F0}"),
+                        true, null,
+                        Localizer.Pick($"刺王杀驾（{AbdicationEngine.ModeName(abdGov.AbdicationMode)}）：成功则换君、旧君私盟清零；失败按重罚处理。",
+                                       $"Coup ({AbdicationEngine.ModeName(abdGov.AbdicationMode)}): win and the throne changes hands; lose and pay dearly.")));
+                }
+            }
+
             // —— 现状行（只读：置灰但可点，点开看成员，不提交）——
             string readOnlyReason = Localizer.Get("politics_readonly_reason");
 
@@ -318,6 +345,8 @@ namespace CalradiaRoundtable.UI
                 case "act_faction": PickFactionTarget(kingdom); return;
                 case "act_break": PickBreakPact(kingdom); return;
                 case "act_directive": PickDirectiveFaction(kingdom); return;
+                case "abd": PickAbdicationHeir(kingdom); return;          // 批三：君主主动退位
+                case "chl": DoAbdicationChallenge(kingdom); return;       // 批三：封臣逼宫
         case "act_advice": _adviceMode = true; PickDirectiveFaction(kingdom); return;
         case "act_control": PickFactionControl(kingdom); return;
         case "act_order": PickFactionOrder(kingdom); return;
@@ -328,6 +357,68 @@ namespace CalradiaRoundtable.UI
                     Reset();
                     return;
             }
+        }
+
+        // ══ **批三 · 君主退位**（2026-10-04 用户八条裁决）════════════════════════
+
+        /// <summary>**主动退位 · 选继任族**（门第 ≥ `NewRulerMinTier`；选定即办）。</summary>
+        private static void PickAbdicationHeir(Kingdom kingdom)
+        {
+            if (kingdom?.RulingClan == null || kingdom.RulingClan != Clan.PlayerClan) return;
+            var cands = kingdom.Clans?.Where(c => c != null && c != kingdom.RulingClan && c.Leader != null
+                                                  && c.Tier >= AbdicationEngine.NewRulerMinTier).ToList();
+            if (cands == null || cands.Count == 0)
+            {
+                GraceEngine.Announce(Localizer.Pick(
+                    $"[退位] 无合格继任家族（门第 ≥{AbdicationEngine.NewRulerMinTier}）", ""));
+                return;
+            }
+
+            var items = new List<M2ChoiceItem>();
+            foreach (var c in cands)
+                items.Add(new M2ChoiceItem("h:" + c.StringId, c.Name.ToString(),
+                    Localizer.Pick($"门第 {c.Tier}｜影响力 {c.Influence:F0}", $"tier {c.Tier} | influence {c.Influence:F0}"),
+                    true, null, Localizer.Pick("选定即让位（旧君私盟当场清零、无背盟惩罚）。", "Pick to abdicate at once.")));
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Pick("御前 · 退位 —— 选继任家族", "Abdicate - pick the successor house"),
+                HeadLine = Localizer.Pick(
+                    "让位后你仍是贵族（保留家族与封地）；旧君私盟当场清零、无背盟惩罚；五年内不会再有逼宫。",
+                    "You stay a noble; old pacts dissolve without penalty."),
+                Items = items,
+                PrimaryLabel = Localizer.Pick("让位", "Yield"),
+                LogTag = "[退位]",
+                OnConfirm = ids =>
+                {
+                    if (ids == null || ids.Count == 0 || !ids[0].StartsWith("h:")) return;
+                    var heir = kingdom.Clans?.FirstOrDefault(c => c != null && c.StringId == ids[0].Substring(2));
+                    if (heir != null) AbdicationEngine.PlayerAbdicate(kingdom, heir);
+                },
+                OnCancel = () => { },
+            });
+        }
+
+        /// <summary>
+        /// **逼宫（玩家发起）**：跑一次**同日判定**（`AbdicationEngine.TryDaily` —— 与 AI 路径**同一份闸**）：
+        /// 闸过 ⇒ 当场换君；闸未过/冷却中 ⇒ 播报；**启动了但表决没过** ⇒ 按失败重罚（−100 血仇）。
+        /// </summary>
+        private static void DoAbdicationChallenge(Kingdom kingdom)
+        {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            int before = state.AbdicationDay;
+            bool succeeded = state.AbdicationSucceeded;
+            AbdicationEngine.TryDaily(kingdom, state);
+
+            bool ran = state.AbdicationDay != before;
+            string msg = !ran
+                ? Localizer.Pick("[逼宫] 当前闸未过或冷却中（详见日志与变更案 §十二 的判据）",
+                                 "[Coup] Gate not met or on cooldown")
+                : state.AbdicationSucceeded
+                    ? Localizer.Pick("[逼宫] 成功：君主已换人（旧君私盟当场清零）", "[Coup] Success: the throne changed hands")
+                    : Localizer.Pick($"[逼宫] 失败：关系 −{AbdicationEngine.FailureRelationPenalty}（血仇）＋不忠 +{AbdicationEngine.FailureDisloyalty:F0}＋冷却 {AbdicationEngine.FailureCooldownDays} 天",
+                                     "[Coup] Failed: heavy penalties applied");
+            GraceEngine.Announce(msg);
         }
 
         // ———————————————— 二级：选定对象并执行 ————————————————

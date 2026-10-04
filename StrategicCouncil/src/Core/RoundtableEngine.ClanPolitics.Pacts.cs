@@ -946,6 +946,22 @@ namespace CalradiaRoundtable.Core
             loyaltyPerDay = PactKindCountOf(state, owner, PactKinds.Political) * gov.PactLoyaltyPerDay;
         }
 
+        /// <summary>
+        /// **退位清算**（**批三 · 用户#7**）：把某家族（＝旧皇室）的私盟**当场全部解除** ——
+        /// **无背盟惩罚、不留污点、不动对方的账**。用户原话："别人和你结盟是看在你是皇室的份上，
+        /// 你都不是皇室了，谁还理你"。
+        /// </summary>
+        public static int DissolveAllPactsOfClan(KingdomState state, Clan clan)
+        {
+            if (state?.Pacts == null || clan == null) return 0;
+            int n = state.Pacts.RemoveAll(p => p != null
+                && (p.ClanAId == clan.StringId || p.ClanBId == clan.StringId));
+            if (n > 0)
+                RoundtableDiagnostics.LogError(
+                    $"[私盟·退位清算] {clan.Name} 的 **{n} 份私盟当场解除**（无背盟惩罚、不留污点 —— 用户#7 口径）");
+            return n;
+        }
+
         /// <summary>派系成员家族名（含领袖），供界面展示。</summary>
         public static string FactionMembersLine(ClanFaction f)
         {

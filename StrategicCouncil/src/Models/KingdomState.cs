@@ -64,6 +64,21 @@ namespace CalradiaRoundtable.Models
         /// </summary>
         public List<ClanFaction> Factions { get; set; } = new List<ClanFaction>();
 
+        // ══ **批三 · 君主退位机制**（2026-10-04）状态槽 ══
+
+        /// <summary>**上次君主更迭日**（成功或失败都记；-9999 ＝ 从未）—— 冷却判据（成功 420 天＝五年／失败 90 天）。</summary>
+        public int AbdicationDay { get; set; } = -9999;
+
+        /// <summary>**上次逼宫是否成功**（冷却时长按它分流：成功 420 天／失败 90 天）。</summary>
+        public bool AbdicationSucceeded { get; set; }
+
+        /// <summary>
+        /// **寡头 · 实力碾压的连续天数计数**（用户#1："凌驾于皇室之上，并且**持续一段时间**"）：
+        /// 当日满足"望族分 ≥ 皇室 ×`AbdicationDominanceRatio`"就 +1，不满足清零；
+        /// 达到 `AbdicationDominanceDays`（30）⇒ 触发逼宫。
+        /// </summary>
+        public int DominanceDays { get; set; }
+
         /// <summary>
         /// **战争目标账本**（**2026-09-28** · 用户口径：「**保留每次开会的既定目标，
         /// 直到停战以后一次性清空——不论达成还是没达成**，以防多次宣战/被宣战造成的目标覆盖」）。

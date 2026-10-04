@@ -166,6 +166,9 @@ namespace CalradiaRoundtable.Core
                 // **政体大修 · 批二（专制块）**：专制 AI 君主的**皇室吸纳**（84 天一次；玩家当君主不代决；
                 // 目标是玩家家族时交 `ConsentAsk` 问玩家 —— 跨家族施加不受"家族内部事务"那条豁免）。
                 MatchmakingEngine.TryAutoIntake(kingdom, state);
+                // **批三**：**君主退位判定**（四模式；0 ＝ 不可被逼退；成功 420 天／失败 90 天冷却；
+                // 玩家是君主时弹确认页不代决；换君走原生 `ChangeRulingClanAction`）。
+                AbdicationEngine.TryDaily(kingdom, state);
 
                 // **政体大修 · 批二（寡头 · 步①）**：望族三席每日重算 ＋ 易席点名（非寡头 ⇒ 直接返回，零动静）。
                 ClanRankEngine.NoteReshuffle(kingdom);

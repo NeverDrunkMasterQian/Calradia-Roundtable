@@ -93,10 +93,27 @@ namespace CalradiaRoundtable.Models
         public bool ReliefToNeighbors { get; set; }
 
         /// <summary>
-        /// **君主退位模式**（**批三**用；默认 0 ＝不可被逼退，仅玩家主动退位）：
-        /// 1 ＝大族逼宫（寡头）／2 ＝表决（共和）／3 ＝邦联推举（联邦）。**批三接线**。
+        /// **君主退位模式**（**批三** · 2026-10-04 用户八条裁决）：
+        /// **0 ＝ 不可被逼退**（基线／未启用政体；仅玩家主动退位，走原生 `AbdicateTheThrone`）／
+        /// **1 ＝ 大族逼宫**（寡头：**实力碾压持续** —— 望族分 ≥ 皇室 ×`AbdicationDominanceRatio` 且连续
+        /// `AbdicationDominanceDays` 天；**不读不满/君恩** —— 用户原话："皇室可以用皇恩来强行控制，反而没那个味了"）／
+        /// **2 ＝ 表决**（共和：影响力加权过半）／
+        /// **3 ＝ 邦联推举**（联邦：**不满家族 ≥ `AbdicationClanFraction`（1/4）** 即启动罢免流程，各邦 1 票）／
+        /// **4 ＝ 极压政变**（专制：**阈值全档最高** —— 不忠 ≥8 ＋ 关系 ≤−50 ＋ 派系覆盖 ≥2/3 三重闸全过）。
         /// </summary>
         public int AbdicationMode { get; set; }
+
+        /// <summary>**寡头逼宫 · 实力碾压倍数**：某族望族分 ≥ 皇室 ×本值 ⇒ 计一天（默认 1.5）。</summary>
+        public float AbdicationDominanceRatio { get; set; } = 1.5f;
+
+        /// <summary>**寡头逼宫 · 碾压需持续天数**（默认 30；"持续一段时间"）。</summary>
+        public int AbdicationDominanceDays { get; set; } = 30;
+
+        /// <summary>**共和 · 表决门槛**（影响力加权支持占比，默认 0.5 ＝ 过半）。</summary>
+        public float AbdicationSupportFraction { get; set; } = 0.5f;
+
+        /// <summary>**联邦 · 联署门槛**（不满家族占家族总数比例，默认 0.25 ＝ 1/4 即启动罢免流程）。</summary>
+        public float AbdicationClanFraction { get; set; } = 0.25f;
 
         /// <summary>
         /// **专制招牌 · 皇室吸纳**（**批二**；默认 false ＝照旧）：true ⇒ 君主可把封臣家的未婚男女
@@ -266,6 +283,7 @@ namespace CalradiaRoundtable.Models
             // 独有机制：**皇室吸纳**（赐婚反向＋外娶，同一通道；只此一档）；数值层：`GraceClosureScale` 1.5
             // ⇒ 君恩 2%→3%/点、派系豁免门槛 2→1（用户口径："只做数值调整不做机制调整"）。
             RoyalIntakeEnabled = true, GraceClosureScale = 1.5f,
+            AbdicationMode = 4,   // 批三（用户#8）：**专制也可被逼宫，但阈值全档最高**（不忠 ≥8 ＋ 关系 ≤−50 ＋ 派系 ≥2/3 三重闸）
         };
 
         public static readonly GovernmentProfile Oligarchy = new GovernmentProfile
@@ -287,6 +305,9 @@ namespace CalradiaRoundtable.Models
             DisloyaltyScale = 0.90f, TreasonThresholdDelta = 1,
             ArmyBoostScale = 1.05f, WarAppetiteDelta = -0.15f, PeaceScoreDelta = 150f,
             EgoBonus = 0.10f,
+            // 批三（用户#1）：寡头逼宫**不看不满**（"皇室可以用皇恩来强行控制，反而没那个味了"），
+            // 只看**实力碾压持续**：望族分 ≥ 皇室 ×1.5 且连续 30 天 ⇒ 自然触发。
+            AbdicationMode = 1,
         };
 
         public static readonly GovernmentProfile Senate = new GovernmentProfile
@@ -311,6 +332,7 @@ namespace CalradiaRoundtable.Models
             FactionBreakRelation = 10,   // 退派线同步下调（15 → 10）⇒ **保留 5 点滞回带**（入=出会每日抖动）
             NewClanTier = 3,             // 新族 2 → 3（"新家族要比其他家族更强"）
             InjectNpcCount = 4,          // 注入 NPC 3 → 4
+            AbdicationMode = 2,          // 批三：表决（影响力加权过半，与 ReformBlockReason 同尺）
             ProposalCostScale = 1.0f,
             // 一人一票：压票＝违宪 ⇒ 代价**最高**；但元老院讲体面，离心反而不烈
             PeaceVetoCostScale = 2.0f, PeaceVetoDisloyaltyScale = 0.8f,
@@ -347,6 +369,9 @@ namespace CalradiaRoundtable.Models
             PactLoyaltyPerDay = 0.2f, PactLoyaltySigningBonus = 2f,   // 政治盟：忠诚（每日 +0.2／签约即 +2）
             PactMilitarySizeBonus = 0.10f,                    // 军事盟：部队规模 +10%/份（政治盟取半 ⇒ +5%）
             FactionCohesionDecayPerDay = 1f,                  // "派系会更难维持"
+            // 批三（用户#2）：**联邦退位最容易** —— 不满家族 ≥ **1/4** 即启动罢免流程（各邦 1 票）；
+            // 这就是用户留的"**皇室地位更易受冲击**"的落地。
+            AbdicationMode = 3, AbdicationClanFraction = 0.25f,
         };
 
         /// <summary>未配置的王国：一切"不修正"，保证与加入本系统前完全一致。</summary>
