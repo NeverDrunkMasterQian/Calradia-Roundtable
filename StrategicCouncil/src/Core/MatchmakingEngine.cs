@@ -39,18 +39,30 @@ namespace CalradiaRoundtable.Core
         public static bool Enabled => Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled == true
             || Settings.RoundtableSettings.Instance?.RoyalFavorEnabled == true;   // 案一独立开关（2026-10-03）
 
-        /// <summary>某家的"可婚成员"：存活 ＋ 未婚 ＋ 适龄 ＋ 指定性别（null ⇒ 不限）。</summary>
+        /// <summary>
+        /// **他是不是自己家族的族长**（**2026-10-04 用户裁决**："联姻不能是家族族长联姻，必须是除族长之外的人员"）。
+        ///
+        /// 为什么要单独钳一道：原实现只在 `Marry` 的"迁人"那一步跳过族长（`h.Clan?.Leader == h ⇒ continue`），
+        /// **婚却照样成了** ⇒ 会出现"**族长娶了别家女、自己家族却没变**"的怪相（用户 2026-10-04 实机撞见）。
+        /// ⇒ 现在是**双层**：**候选层**（`FindEligible`／`StillEligible`／`RoyalBridesByAge` 全走这一份 ＋
+        /// 吸纳侧的 `PickRoyal` 本来就排除）＋ **执行层**（`Marry` 硬拒并留痕）。
+        /// </summary>
+        public static bool IsLeaderOfHisClan(Hero h)
+            => h != null && h.Clan != null && h.Clan.Leader == h;
+
+        /// <summary>某家的"可婚成员"：存活 ＋ 未婚 ＋ 适龄 ＋ 指定性别（null ⇒ 不限）＋ **非族长**。</summary>
         public static Hero FindEligible(Clan clan, bool? female)
         {
             if (clan?.Heroes == null) return null;
             return clan.Heroes.FirstOrDefault(h =>
                 h != null && h.IsAlive && h.Spouse == null && h.Age >= AdultAge
+                && !IsLeaderOfHisClan(h)                 // **族长不得联姻**（2026-10-04 用户裁决）
                 && (!female.HasValue || h.IsFemale == female.Value));
         }
 
-        /// <summary>执行前一刻的**原子复核**（草稿 §六）：人还在、还没配偶、还够岁。</summary>
+        /// <summary>执行前一刻的**原子复核**（草稿 §六）：人还在、还没配偶、还够岁、**且不是族长**。</summary>
         public static bool StillEligible(Hero h)
-            => h != null && h.IsAlive && h.Spouse == null && h.Age >= AdultAge;
+            => h != null && h.IsAlive && h.Spouse == null && h.Age >= AdultAge && !IsLeaderOfHisClan(h);
 
         public static bool CanDowry(Kingdom kingdom, Clan target, out string reason)
         {
@@ -414,6 +426,19 @@ namespace CalradiaRoundtable.Core
             }
 
 
+
+            // **族长不得联姻**（**2026-10-04 用户裁决**："联姻不能是家族族长联姻，必须是除族长之外的人员"）
+            // —— **执行层硬拒 ＋ 留痕**。候选层（`FindEligible`／`StillEligible`）已排除族长，这里是**兜底**：
+            // 原实现只在下面"迁人"那一步跳过族长（`h.Clan?.Leader == h ⇒ continue`），**婚却照样成了**
+            // ⇒ 出现过"族长娶了别家女、自己家族却没变"的怪相（用户实机撞见）。
+            if (IsLeaderOfHisClan(bride) || IsLeaderOfHisClan(groom))
+            {
+                var who = IsLeaderOfHisClan(bride) ? bride : groom;
+                RoundtableDiagnostics.LogError(
+                    $"[赐婚] **拒绝族长联姻**（用户 2026-10-04 裁决：联姻必须是非族长成员）："
+                    + $"{who.Name} 是 {who.Clan?.Name} 的族长 ⇒ 本桩不办");
+                return false;
+            }
 
             var destClan = receiver ?? groom.Clan;   // 接收方：调用方指定优先，未指定＝传统"新娘入新郎婚前家"
 
