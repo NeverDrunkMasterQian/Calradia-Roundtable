@@ -276,8 +276,8 @@ namespace CalradiaRoundtable.Core
                     return Localizer.Get("politics_block_faction_full", ClanNameOf(hisFaction.LeaderClanId), MaxFactionSize);
 
                 var fLeader = Clan.All.FirstOrDefault(c => c.StringId == hisFaction.LeaderClanId);
-                if (fLeader != null && playerClan.GetRelationWithClan(fLeader) < FactionBreakRelation)
-                    return Localizer.Get("politics_block_faction_rival", fLeader.Name, FactionBreakRelation);
+                if (fLeader != null && playerClan.GetRelationWithClan(fLeader) < FactionBreakRelationFor(kingdom))
+                    return Localizer.Get("politics_block_faction_rival", fLeader.Name, FactionBreakRelationFor(kingdom));
 
                 // 自动路径要求"派内至少有一人与自己关系够好"——此处不必重复要求，
                 // 因为玩家**指名**要加入的就是 other 所在的派，而上面已核过与 other 的关系。

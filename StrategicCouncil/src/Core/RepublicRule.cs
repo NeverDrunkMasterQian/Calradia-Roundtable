@@ -1,0 +1,147 @@
+using System.Collections.Generic;
+using System.Linq;
+using CalradiaRoundtable.Models;
+using TaleWorlds.CampaignSystem;
+
+namespace CalradiaRoundtable.Core
+{
+    /// <summary>
+    /// **共和 · 派系表决**（**2026-10-04 政体大修 · 批二**；设计见
+    /// `docs/design/变更案-2026-10-04-政体大修.md` §十一）。
+    ///
+    /// **用户口径**（原话）："共和政治最出名的问题……是**拉帮结派的派系斗争**，所以……共和政体的机制应该着眼于
+    /// **派系壮大及互相倾轧**……常规的表决也**集合收敛为派系表决**"；"皇室会几乎退化为**盖章机器**，
+    /// 但是如果皇室自己是**派系领袖**的话，话语权依然很强"；"褫夺·皇恩仅做**加权影响**"（不做硬锁）。
+    ///
+    /// 落成：
+    ///   · **圆桌决议与立族动议一律按派系票裁**：**支持派系影响力之和 ＞ 反对派系影响力之和 ⇒ 过**；
+    ///     派系的立场方向**复用既有那把尺**（`TryDraftStanceBonus`：一致 ⇒ 支持／相悖 ⇒ 反对／中性 ⇒ 弃权 ——
+    ///     与 `ReformBlockReason`、立族派系门槛同源，**零新规则**）；
+    ///   · **被游说拉满的派系 ⇒ 记支持**（游说的语义就是"押上影响力附议"）；
+    ///   · **散户（无派系家族）保留独立票**：其票**押满才计入**（≥ `ProposerSupport`），投入按其家族影响力 ——
+    ///     否则"只有一两个派系"的国家会退化成寡头变体；
+    ///   · **无人附议 ⇒ 搁置**（与寡头同一口径）；
+    ///   · **退路**：开关关着／国中一个派系都没有 ⇒ **退回基线**（阈值判定）并留痕说明（不静默）。
+    ///
+    /// ⚠️ **只在共和生效**（档案 `FactionVoteDecides`）；其余政体：`TryVerdict` 直接返回 false ⇒ 走既有阈值。
+    /// ⚠️ **皇室无特权**：不额外加权、不额外否决；它是派系领袖时，其派系票**自然**归它（派系立场由成员影响力加权漂移）。
+    /// </summary>
+    public static class RepublicRule
+    {
+        /// <summary>本规则是否在该国生效（共和）。</summary>
+        public static bool Applies(Kingdom kingdom)
+            => kingdom != null && RoundtableEngine.GetGovernment(kingdom).FactionVoteDecides;
+
+        /// <summary>派系数据是否可用（案二开关 ＋ 国中确有派系）；不可用 ⇒ 本机制退回基线。</summary>
+        public static bool DataReady(Kingdom kingdom, KingdomState state,
+            out List<ClanFaction> factions, out string why)
+        {
+            factions = null;
+            why = null;
+            if (state?.Factions == null || state.Factions.Count == 0)
+            {
+                why = "国中无派系";
+                return false;
+            }
+            if (Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled != true)
+            {
+                why = "派系表态开关关着";
+                return false;
+            }
+            factions = state.Factions.Where(f => f != null && f.MemberClanIds != null && f.MemberClanIds.Count > 0).ToList();
+            if (factions.Count == 0)
+            {
+                why = "国中无有效派系";
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// **派系票判定**（共和的唯一判据）。返回 **false ＝ 本机制不适用**（调用方应继续走基线阈值）；
+        /// 返回 true 时 <paramref name="pass"/> 为裁决、<paramref name="why"/> 为可查的一句话。
+        /// </summary>
+        public static bool TryVerdict(Kingdom kingdom, KingdomState state, StrategicResolution res,
+            out bool pass, out string why)
+        {
+            pass = false;
+            why = null;
+            if (!Applies(kingdom) || state == null || res == null) return false;
+            if (!DataReady(kingdom, state, out var factions, out string notReady))
+            {
+                why = $"（{notReady} ⇒ 本档按**基线**裁决）";
+                return false;
+            }
+
+            float unit = RoundtableEngine.GetGovernment(kingdom).ProposerSupport;
+            float with = 0f, against = 0f, abstain = 0f;
+            var withNames = new List<string>();
+            var againstNames = new List<string>();
+
+            foreach (var f in factions)
+            {
+                float w = RoundtableEngine.FactionInfluenceSum(f);
+                if (w <= 0f) continue;
+
+                // ① 被游说/被押满 ⇒ 记支持（游说＝押上影响力附议）
+                bool lobbied = f.MemberClanIds.Any(id =>
+                    !string.IsNullOrEmpty(id) && res.ClanSupport != null
+                    && res.ClanSupport.TryGetValue(id, out float v) && v >= unit - 0.01f);
+                if (lobbied) { with += w; withNames.Add($"{FactionName(f)}(游说附议)"); continue; }
+
+                // ② 否则按**该派立场**对本案方向（复用既有那把尺：一致 ⇒ 支持／相悖 ⇒ 反对／中性 ⇒ 弃权）
+                int side = FactionSideOn(kingdom, state, f, res.Level);
+                if (side > 0) { with += w; withNames.Add($"{FactionName(f)}(立场一致)"); }
+                else if (side < 0) { against += w; againstNames.Add($"{FactionName(f)}(立场相悖)"); }
+                else abstain += w;
+            }
+
+            // ③ 散户：押满才计入（投入按其家族影响力）
+            var unaligned = kingdom.Clans?.Where(c => c != null && !RoundtableEngine.HasFaction(state, c)).ToList()
+                            ?? new List<Clan>();
+            foreach (var c in unaligned)
+            {
+                if (res.ClanSupport == null) continue;
+                if (res.ClanSupport.TryGetValue(c.StringId, out float v) && v >= unit - 0.01f)
+                {
+                    float w = c.Influence > 0f ? c.Influence : 1f;
+                    with += w;
+                    withNames.Add($"{c.Name}(散户附议)");
+                }
+            }
+
+            if (withNames.Count == 0)
+            {
+                why = $"共和 · 派系表决：**无人附议**（反对派影响力 {against:F0}）⇒ 搁置";
+                pass = false;
+                return true;
+            }
+
+            pass = with > against;
+            why = $"共和 · 派系表决：支持 {with:F0} {(pass ? "＞" : "≤")} 反对 {against:F0}"
+                  + $"（弃权 {abstain:F0}）｜支持：{string.Join("／", withNames)}"
+                  + (againstNames.Count > 0 ? $"｜反对：{string.Join("／", againstNames)}" : "");
+            return true;
+        }
+
+        /// <summary>
+        /// 派系的可读名 —— **复用既有公共口径** `FactionMembersLine`（界面/日志用同一叫法，免得两处各写一种）。
+        /// </summary>
+        private static string FactionName(ClanFaction f)
+            => RoundtableEngine.FactionMembersLine(f) ?? "派系";
+
+        /// <summary>
+        /// 某派对某**档位**的立场：**复用 `TryDraftStanceBonus`**（一致 ×1.5／中性 ×1.3／相悖 ×0.6 ⇒ 同一把尺）；
+        /// 取该派**领袖家族**为该派的代表（与"派级表态"口径一致）。返回 +1 / 0 / −1。
+        /// </summary>
+        private static int FactionSideOn(Kingdom kingdom, KingdomState state, ClanFaction f, MobilizationLevel level)
+        {
+            var leaderClan = Clan.All?.FirstOrDefault(c => c != null && c.StringId == f.LeaderClanId);
+            if (leaderClan == null) return 0;
+            if (!RoundtableEngine.TryDraftStanceBonus(state, leaderClan, level, out float mul)) return 0;
+            if (mul > 1.0f) return 1;
+            if (mul < 1.0f) return -1;
+            return 0;
+        }
+    }
+}

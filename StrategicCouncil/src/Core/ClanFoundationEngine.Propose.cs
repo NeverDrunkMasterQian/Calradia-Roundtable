@@ -515,6 +515,16 @@ namespace CalradiaRoundtable.Core
         private const int FoundRateLimitDays = 7;
 
         /// <summary>
+        /// 立族**成立限速**的即时取值（**政体大修 · 批二 · 共和**）：读档案 `ClanFoundRateLimitDays`
+        /// （默认 7 ＝ 现行；**共和 10**）。传 0/负 ⇒ 回落常量（未配置/老档 ⇒ **逐字同旧**）。
+        /// </summary>
+        private static int FoundRateLimitDaysFor(Kingdom kingdom)
+        {
+            int v = RoundtableEngine.GetGovernment(kingdom).ClanFoundRateLimitDays;
+            return v > 0 ? v : FoundRateLimitDays;
+        }
+
+        /// <summary>
         /// **新家族退盟保护期**（天）：新立的家族在这段时间内不得退盟
         /// （写 `Clan.ShouldStayInKingdomUntil`——**反射实证 get / set 均为 public**，类型 `CampaignTime`）。
         ///
@@ -548,7 +558,7 @@ namespace CalradiaRoundtable.Core
             }
 
             if (lastFoundDay == int.MinValue) return true;      // 该王国还没立过族（或旧记录无王国字段）
-            return (int)CampaignTime.Now.ToDays - lastFoundDay >= FoundRateLimitDays;
+            return (int)CampaignTime.Now.ToDays - lastFoundDay >= FoundRateLimitDaysFor(kingdom);
         }
 
 
@@ -574,7 +584,7 @@ namespace CalradiaRoundtable.Core
             if (!RateLimitAllows(kingdom, out var lastClanId, out var lastFoundDay))
             {
                 RoundtableDiagnostics.LogError(
-                    $"[立族·AI 提议] {kingdom.Name}｜**限速**：{FoundRateLimitDays} 天内已成立过新家族"
+                    $"[立族·AI 提议] {kingdom.Name}｜**限速**：{FoundRateLimitDaysFor(kingdom)} 天内已成立过新家族"
                     + $"（最近一家 `{lastClanId}`，第 {lastFoundDay} 天；今天第 {(int)CampaignTime.Now.ToDays} 天）"
                     + "⇒ 本窗口不提议（⚠️ 限速只约束 AI；玩家自己的动议不受此闸影响）");
                 return;
@@ -588,7 +598,7 @@ namespace CalradiaRoundtable.Core
                 $"[立族·AI 提议] {kingdom.Name}｜**限速通过**："
                 + (lastFoundDay == int.MinValue
                     ? "该王国尚无成立记录"
-                    : $"距最近一次成立（`{lastClanId}` 第 {lastFoundDay} 天）已 {(int)CampaignTime.Now.ToDays - lastFoundDay} 天 ≥ {FoundRateLimitDays}")
+                    : $"距最近一次成立（`{lastClanId}` 第 {lastFoundDay} 天）已 {(int)CampaignTime.Now.ToDays - lastFoundDay} 天 ≥ {FoundRateLimitDaysFor(kingdom)}")
                 + "（限速只约束提议；落地另有落地复检）");
 
             // 挑一个合规家族——**排除玩家家族**（那是玩家自己的 B 路径）

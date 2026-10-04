@@ -230,7 +230,7 @@ namespace CalradiaRoundtable.Core
                         continue;
                     }
 
-                    bool relationBreak = m.GetRelationWithClan(leader) < FactionBreakRelation;
+                    bool relationBreak = m.GetRelationWithClan(leader) < FactionBreakRelationFor(kingdom);
                     // **立场背离**（拍板 3）：进需距离 ≤1、出需 ≥ `FactionStanceExitDistance`(4) ⇒ 中间区**不动**（滞回，治抖动）
                     int stanceDist = StanceDistanceToFaction(faction, m);
                     bool stanceBreak = stanceDist >= FactionStanceExitDistance;
@@ -317,7 +317,7 @@ namespace CalradiaRoundtable.Core
                     // ⚠️ 旧口径是"**与任一成员** ≥ `FactionRelation`(40)" —— 由"与成员 A 的关系"进来、
                     //    却由"与**领袖**的关系"（< 15）被清出去 ⇒ 一进一出立刻发生，这就是抖动的根因。
                     //    现改为"**只看与领袖的关系** ≥ `FactionJoinRelation`(25)"，与退出线 15 之间留出**滞回带**。
-                    if (clan.GetRelationWithClan(fLeader) < FactionJoinRelation) return false;
+                    if (clan.GetRelationWithClan(fLeader) < FactionJoinRelationFor(kingdom)) return false;
 
                     // **立场优先**（拍板 3，开关默认关）：立场距离 ≤1 才进（进 ≤1 / 出 ≥ `FactionStanceExitDistance`(4) ⇒ 滞回）。
                     if (StanceDistanceToFaction(f, clan) > 1) return false;
@@ -501,7 +501,7 @@ namespace CalradiaRoundtable.Core
             RefreshFactionLeader(faction);
             bool becameLeader = faction.LeaderClanId == clan.StringId;
             // 2026-09-29 转正：入派理由**一律**带上立场距离（原"关态只写关系"的分支已删）
-            string joinWhy = $"（与首领关系 {joinRel} ≥ {FactionJoinRelation}"
+            string joinWhy = $"（与首领关系 {joinRel} ≥ {FactionJoinRelationFor(kingdom)}"
                              + $"｜立场距离 {StanceDistanceToFaction(faction, clan)} ≤ 1）";
             RoundtableDiagnostics.Log(becameLeader
                 ? $"[派系] {clan.Name} 加入以 {leaderBefore} 为首的派系，并凭影响力成为新首领{joinWhy}"

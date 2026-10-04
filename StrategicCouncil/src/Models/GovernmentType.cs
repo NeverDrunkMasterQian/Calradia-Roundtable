@@ -112,6 +112,40 @@ namespace CalradiaRoundtable.Models
         /// </summary>
         public bool ThreeClanRule { get; set; }
 
+        /// <summary>
+        /// **共和招牌 · 派系表决**（**批二**；默认 false ＝照旧）：true ⇒ 圆桌决议与立族动议**一律按派系票裁**
+        /// （支持派系影响力之和 ＞ 反对派系；散户保留独立票；无派系／开关关 ⇒ 退回基线）；
+        /// 立族门槛与"新族更强"同批落在这里的下面几个字段。见 `Core/RepublicRule`。
+        /// </summary>
+        public bool FactionVoteDecides { get; set; }
+
+        // ── **共和 · 立族与新族参数**（默认＝**现行值** ⇒ 其余政体逐字同旧）────────────────
+
+        /// <summary>立族**主家成本乘子**（共和 ×1.5：立族更难）。</summary>
+        public float ClanFoundCostScale { get; set; } = 1f;
+
+        /// <summary>立族**成立限速**（天）：同国距上次成立不足此天数 ⇒ AI 动议作废。现行 7；共和 10。</summary>
+        public int ClanFoundRateLimitDays { get; set; } = 7;
+
+        /// <summary>立族动议**时效**（天）：超期未裁 ⇒ 过期作废。现行 10；共和 14。</summary>
+        public int MotionExpiryDays { get; set; } = 10;
+
+        /// <summary>入派关系门槛（与派系领袖关系 ≥ 此值）。现行 25；**共和 15**（更容易做大 —— "派系壮大"）。</summary>
+        public int FactionJoinRelation { get; set; } = 25;
+
+        /// <summary>
+        /// 自动退派关系线（低于此值 ⇒ 退派）。现行 15；**共和 10**。
+        /// ⚠️ **必须与 <see cref="FactionJoinRelation"/> 拉出滞回带**（否则入=出 ⇒ 每日反复进退抖动）——
+        /// 共和下 15 入 / 10 出 ＝ 5 点带（用户"压到 15"的口径按此安全落地，见变更案登记）。
+        /// </summary>
+        public int FactionBreakRelation { get; set; } = 15;
+
+        /// <summary>立族后**新家族等级**。现行 2（取原生 `CompanionToLordClanStartingTier`）；**共和 3**（"新族更强"）。</summary>
+        public int NewClanTier { get; set; } = 2;
+
+        /// <summary>立族时**注入的定制 NPC 数**。现行 3；**共和 4**（"体现对派系扩张的欲望"）。</summary>
+        public int InjectNpcCount { get; set; } = 3;
+
         /// <summary>联邦专属：**未与任何人结盟**的家族支持度 ×0.5（孤家寡人说服不了谁）。</summary>
         public bool UnalignedHalved { get; set; }
 
@@ -222,6 +256,18 @@ namespace CalradiaRoundtable.Models
             PactBonus = 1.15f, FactionBonus = 1.20f,
             FactionRecallThresholdScale = 1.0f,   // 共和：基准（过半数说话）
             PassThreshold = 20f,
+            // ── 招牌层（**2026-10-04 政体大修 · 批二 · 共和 = 派系表决**）──
+            // 用户口径（原话）："共和政治最出名的问题……是拉帮结派的派系斗争" ⇒ 表决**收敛为派系票**；
+            // 「立族更难（门槛↑）、但立出来更强（Tier 3 ＋ 多一名注入 NPC）」；派系更容易做大（入派 15）；
+            // 皇室**无特权**（不在派系 ⇒ 只剩散户票；当派系领袖 ⇒ 该派票归它 —— 涌现，不加显式规则）。
+            FactionVoteDecides = true,
+            ClanFoundCostScale = 1.5f,   // 立族主家成本 ×1.5
+            ClanFoundRateLimitDays = 10, // 限速 7 → 10
+            MotionExpiryDays = 14,       // 动议时效 10 → 14
+            FactionJoinRelation = 15,    // 入派门槛 25 → 15（"压到 15"）
+            FactionBreakRelation = 10,   // 退派线同步下调（15 → 10）⇒ **保留 5 点滞回带**（入=出会每日抖动）
+            NewClanTier = 3,             // 新族 2 → 3（"新家族要比其他家族更强"）
+            InjectNpcCount = 4,          // 注入 NPC 3 → 4
             ProposalCostScale = 1.0f,
             // 一人一票：压票＝违宪 ⇒ 代价**最高**；但元老院讲体面，离心反而不烈
             PeaceVetoCostScale = 2.0f, PeaceVetoDisloyaltyScale = 0.8f,

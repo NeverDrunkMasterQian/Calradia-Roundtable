@@ -550,15 +550,19 @@ namespace CalradiaRoundtable.Core
         /// 造人后由 <see cref="ApplyCultureAppearance"/> 按**本次母家文化**重设——
         /// 否则七个文化的人会长得一模一样（所有模板共用同一个 key）。
         /// </summary>
-        private static List<Hero> InjectCustomNpcs(Clan newClan, CultureObject culture, Settlement settlement)
+        private static List<Hero> InjectCustomNpcs(Clan newClan, CultureObject culture, Settlement settlement,
+            int count = 0)
         {
+            // **政体大修 · 批二（共和）**：数量按**档案**（默认 3 ＝ 现行；共和 4）；
+            // 传 0/负数 ⇒ 回落常量（老调用点零改动）。
+            if (count <= 0) count = CustomNpcCount;
             var list = new List<Hero>();
             // 一次立族内三名 NPC 的"已用兵种"台账：让三档尽量穿上不同兵种的装备（见 PickTopTroopForRole）
             var usedTroopIds = new HashSet<string>();
             // 一次立族内三名 NPC 的"已用性格组合"台账：三人的三正两负组合必须互不相同（见 ApplyFounderTraits）
             var usedTraitCombos = new HashSet<string>();
 
-            for (int i = 0; i < CustomNpcCount; i++)
+            for (int i = 0; i < count; i++)
             {
                 var role = (NpcRole)(i % 3);                    // 0 战将 / 1 游侠 / 2 总管
 

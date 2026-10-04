@@ -156,7 +156,7 @@ namespace CalradiaRoundtable.Core
                         else if (!m.IsFromPlayerClan
                                  && !RateLimitAllows(kingdom, out var limitClanId, out var limitFoundDay))
                             why = $"立族限速：{kingdom.Name} 距上次成立（`{limitClanId}` 第 {limitFoundDay} 天）"
-                                + $"不足 {FoundRateLimitDays} 天（今天第 {day} 天）";
+                                + $"不足 {FoundRateLimitDaysFor(kingdom)} 天（今天第 {day} 天）";
                     }
 
                     // ══ **派系正式表态（2026-10-02 第 2 批 · 案二 §八）** ══════════════════════
@@ -180,7 +180,25 @@ namespace CalradiaRoundtable.Core
                             foreach (var line in voteLines)
                                 RoundtableDiagnostics.Log($"[派系表态] {kingdom.Name} 动议 {m.Id}｜{line}");
 
-                            if (vote.Blocked)
+                            // ★ **政体大修 · 批二（共和 · 派系表决）**：**君主不能独断** ——
+                            //   共和下**没有**"谨慎驳回／强硬照推"的分流，直接**照票数裁**：
+                            //   反对派影响力 ＞ 支持派 ⇒ 驳回（留痕写明票数）；否则照准、继续往下执行。
+                            //   （非共和：下面那条既有的君主分流**一字未动**。）
+                            if (RepublicRule.Applies(kingdom))
+                            {
+                                if (vote.Blocked)
+                                {
+                                    why = $"共和·派系表决**否决**：{vote.AgainstCount}/{vote.Total} 派反对"
+                                        + $"（合计影响力 {vote.Against:F0} > {vote.With:F0}）—— **君主不能独断**";
+                                }
+                                else
+                                {
+                                    RoundtableDiagnostics.LogError(
+                                        $"[派系表态] {kingdom.Name}：动议 {m.Id} 交付**共和·派系表决**："
+                                        + $"{vote.Total} 派参与，支持 {vote.With:F0} ≥ 反对 {vote.Against:F0} ⇒ **照准**执行");
+                                }
+                            }
+                            else if (vote.Blocked)
                             {
                                 var profile = RoundtableEngine.GetClanTraitProfile(kingdom.RulingClan);
                                 if (FactionVote.IsCautiousRuler(profile.Valor, profile.Calculating, profile.Honor, profile.Mercy))
@@ -324,22 +342,25 @@ namespace CalradiaRoundtable.Core
                 //      失败了说明**条件仍然不成立**，此时按部就班作废才是对的。
                 if (!m.IsPending) continue;             // 别的原因已非待批（含本轮成功执行的）
                 int age = day - m.ProposedDay;
-                if (age <= MotionExpiryDays) continue;
+                // **政体大修 · 批二（共和）**：时效按**档案**（默认 10 ＝ 现行；共和 **14** —— 立族门槛更高的配套）。
+                int expiryDays = RoundtableEngine.GetGovernment(kingdom).MotionExpiryDays;
+                if (expiryDays <= 0) expiryDays = MotionExpiryDays;
+                if (age <= expiryDays) continue;
 
                 ClanMotionRegistry.Expire(m, day);
                 expired++;
                 RoundtableDiagnostics.LogError(
                     $"[立族·审批] {kingdom.Name} 的动议 {m.Id} **超时作废**"
                     + $"｜来源 {ClanMotionRegistry.ResolveClan(m.SourceClanId)?.Name}"
-                    + $"｜提案日 {m.ProposedDay}（距今 {age} 天 > 时效 {MotionExpiryDays} 天）"
+                    + $"｜提案日 {m.ProposedDay}（距今 {age} 天 > 时效 {expiryDays} 天）"
                     + "｜族中可再提，不设冷却");
                 if (m.IsFromPlayerClan)
                     RoundtableDiagnostics.Notify(
-                        Localizer.Get("motion_ruler_expired", m.ProposedDay, MotionExpiryDays));
+                        Localizer.Get("motion_ruler_expired", m.ProposedDay, expiryDays));
             }
             if (expired > 0)
                 RoundtableDiagnostics.LogError(
-                    $"[立族·审批] {kingdom.Name} 本轮另清掉 {expired} 条超期动议（时效 {MotionExpiryDays} 天）");
+                    $"[立族·审批] {kingdom.Name} 本轮另清掉 {expired} 条超期动议（时效 {RoundtableEngine.GetGovernment(kingdom).MotionExpiryDays} 天）");
         }
 
         /// <summary>同一动议**连续执行失败**的计数上限（内存态，不落档）：到线即**当场作废**，不再退回待批（2026-10-03 防空转）。</summary>

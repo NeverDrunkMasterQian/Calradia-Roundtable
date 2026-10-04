@@ -247,8 +247,13 @@ namespace CalradiaRoundtable.Core
                 //      2026-09-21 反编译实证：`_tier` 全类只有 Tier 的 private setter 这一个赋值点）。
                 //    原生两条建族路径能"直接赋值"是因为它们在 `Clan` 类**内部**；MOD 在外部，
                 //    故只能反射调那个 private setter。**这是本路径第二处也是最后一处反射。**
-                SetClanTier(newClan,
-                    Campaign.Current?.Models?.ClanTierModel?.CompanionToLordClanStartingTier ?? 2);
+                // **政体大修 · 批二（共和）= 新族更强**：等级取**档案** `NewClanTier`
+                //   （默认 2 ＝ 原生 `CompanionToLordClanStartingTier`；共和 3 —— 用户："共和政体的立族出来的
+                //   新家族要比其他家族更强"）。其余政体取值不变 ⇒ 逐字同旧。
+                int newTier = RoundtableEngine.GetGovernment(kingdom).NewClanTier;
+                if (newTier <= 0)
+                    newTier = Campaign.Current?.Models?.ClanTierModel?.CompanionToLordClanStartingTier ?? 2;
+                SetClanTier(newClan, newTier);
 
                 // ⑧ 迁移来源成员（**必须排在 ⑫ 之前**）
                 foreach (var h in members)
@@ -296,7 +301,9 @@ namespace CalradiaRoundtable.Core
                 //    homeSettlement"名单里——但 `Hero.HomeSettlement` 是**惰性求值**的
                 //    （`_homeSettlement == null` 时自行 `UpdateHomeSettlement()`），首次访问即算对，
                 //    故此顺序既无必要也无害，不再作为"修复手段"记录。
-                injected.AddRange(InjectCustomNpcs(newClan, culture, settlement));
+                // **政体大修 · 批二（共和）**：注入数量按档案（默认 3；共和 4 —— "体现对派系扩张的欲望"）。
+                injected.AddRange(InjectCustomNpcs(newClan, culture, settlement,
+                    RoundtableEngine.GetGovernment(kingdom).InjectNpcCount));
 
                 // ⑬ 系统广播（不调则百科 / AI / 各 campaign behavior 不认这个家族）
                 CampaignEventDispatcher.Instance.OnClanCreated(newClan, false);

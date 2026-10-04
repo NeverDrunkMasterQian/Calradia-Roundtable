@@ -336,6 +336,16 @@ namespace CalradiaRoundtable.Core
             if (res == null) return false;
             if (OligarchyRule.Applies(kingdom)) return OligarchyRule.Verdict(kingdom, state, res, out why);
 
+            // **政体大修 · 批二（共和）= 派系表决**：圆桌决议按**派系票**裁（支持派系影响力 ＞ 反对派系）。
+            // 返回 false ⇒ 派系数据不可用（开关关着／国中无派系）⇒ **退回下面的基线阈值**并带留痕说明。
+            if (RepublicRule.TryVerdict(kingdom, state, res, out bool repPass, out string repWhy))
+            {
+                why = repWhy;
+                return repPass;
+            }
+            if (RepublicRule.Applies(kingdom) && !string.IsNullOrEmpty(repWhy))
+                RoundtableDiagnostics.Log($"[共和·派系表决] {kingdom.Name}「{NameOf(res.Level)}」{repWhy}");
+
             float passThreshold = RoundtableEngine.GetGovernment(kingdom).PassThreshold;
             if (passThreshold <= 0f) passThreshold = PassThreshold;
             bool ok = res.PassedScore >= passThreshold;

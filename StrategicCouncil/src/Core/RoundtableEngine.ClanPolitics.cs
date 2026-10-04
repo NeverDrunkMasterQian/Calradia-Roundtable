@@ -221,6 +221,28 @@ namespace CalradiaRoundtable.Core
         /// <summary>派系瓦解阈值：成员与领袖关系低于此值即退出派系（反目成仇，便不再同派）。</summary>
         private const int FactionBreakRelation = 15;
 
+        /// <summary>
+        /// **入派关系门槛的即时取值**（**政体大修 · 批二 · 共和**）：读档案 `FactionJoinRelation`
+        /// （默认 25 ＝ 现行；**共和 15** —— 用户裁决"门槛压到 15"，即**派系更容易做大**）。
+        /// 传 0/负 ⇒ 回落常量 ⇒ 未配置/其余政体**逐字同旧**。
+        /// </summary>
+        private static int FactionJoinRelationFor(Kingdom kingdom)
+        {
+            int v = RoundtableEngine.GetGovernment(kingdom).FactionJoinRelation;
+            return v > 0 ? v : FactionJoinRelation;
+        }
+
+        /// <summary>
+        /// **自动退派关系线的即时取值**（同上）：读档案 `FactionBreakRelation`（默认 15 ＝ 现行；**共和 10**）。
+        /// ⚠️ **必须与入派线拉出滞回带** —— 用户口径"压到 15"指的是**入派线**；若退派线也停在 15
+        /// （入＝出）会**每日反复进退抖动**，故共和档把退派线同步下调到 10（5 点带）。
+        /// </summary>
+        private static int FactionBreakRelationFor(Kingdom kingdom)
+        {
+            int v = RoundtableEngine.GetGovernment(kingdom).FactionBreakRelation;
+            return v > 0 ? v : FactionBreakRelation;
+        }
+
         /// <summary>派系人数上限：再大就成国中之国了。</summary>
         private const int MaxFactionSize = 4;
 
