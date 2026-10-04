@@ -86,6 +86,17 @@ namespace CalradiaRoundtable.Models
 
         /// <summary>最近一次**退派抗议**的游戏内天数（同一派 30 天至多一次）。</summary>
         [SaveableProperty(20)] public int LastProtestDay { get; set; }
+
+        // ══ **异议罢免领袖**（**2026-10-04** · 用户口径："人头过半即可罢免；被罢免者 90 天后可再当选"）══
+
+        /// <summary>最近一次**罢免领袖**的游戏内天数（同一派两次罢免的最短间隔＝`FactionRecallCooldownDays`）。</summary>
+        [SaveableProperty(21)] public int LastRecallDay { get; set; }
+
+        /// <summary>**被罢免者**的家族 Id（空＝无）：他在这段时间内**不参与重选**。</summary>
+        [SaveableProperty(22)] public string DeposedLeaderClanId { get; set; }
+
+        /// <summary>被罢免的当天（重选冷却起点，`FactionRecallReElectionCooldownDays` 天）。</summary>
+        [SaveableProperty(23)] public int DeposedDay { get; set; }
     }
 
     /// <summary>

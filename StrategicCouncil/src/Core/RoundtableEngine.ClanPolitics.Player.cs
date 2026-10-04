@@ -746,6 +746,51 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
+        /// **异议罢免领袖 · 发起罢免（玩家侧 · 可用性判据）**（**2026-10-04** · 用户口径："**人头过半**即可罢免"）。
+        /// null ⇒ 可用；否则给出**置灰原因**（UI 用它显隐/置灰；执行入口再做一次同样判定 ⇒ 两道闸同源）。
+        /// </summary>
+        public static string FactionRecallBlockReason(KingdomState state)
+        {
+            var me = Clan.PlayerClan;
+            if (state == null || me == null) return Localizer.Pick("没有政局数据", "No politics state");
+
+            var f = FactionOf(state, me);
+            if (f == null) return Localizer.Pick("我不在任何派系里", "You are in no faction");
+            if (f.LeaderClanId == me.StringId) return Localizer.Pick("我是本派领袖——罢免自己说不通", "You lead this faction");
+            if (CurrentDay - f.LastRecallDay < FactionRecallCooldownDays)
+                return Localizer.Pick($"本派刚罢免过领袖（{FactionRecallCooldownDays} 天冷却中）", "A recall was held recently");
+
+            var dissent = DissentMembers(f, out int nonLeaderCount);
+            float need = FactionRecallThresholdRatio(state);
+            if (nonLeaderCount <= 0 || dissent.Count <= nonLeaderCount * need)
+                return Localizer.Pick($"离心成员 {dissent.Count}/{nonLeaderCount} 未过门槛（需 ＞{need:P0}）",
+                                      $"Dissent {dissent.Count}/{nonLeaderCount} below the bar (>{need:P0})");
+            return null;
+        }
+
+        /// <summary>
+        /// **异议罢免领袖 · 发起罢免（玩家侧）**（**2026-10-04**）。
+        /// **多数决、不走 `ConsentEngine`** —— 罢免不是跟领袖谈判（那是权柄的回收，不是谈判桌上的事）；
+        /// 条件满足即成立，落账与 AI 自动检视共用 `ExecuteRecall`（唯一落点 ⇒ 换人规则与留痕不会两套）。
+        /// </summary>
+        public static bool PlayerRecallFactionLeader(Kingdom kingdom, KingdomState state)
+        {
+            if (kingdom == null || state == null) return false;
+            if (FactionRecallBlockReason(state) != null) return false;   // 第二道闸
+
+            var f = FactionOf(state, Clan.PlayerClan);
+            if (f?.MemberClanIds == null) return false;
+
+            var dissent = DissentMembers(f, out int nonLeaderCount);
+            bool ok = ExecuteRecall(kingdom, state, f, dissent.Count, nonLeaderCount);
+            if (ok)
+                RoundtableDiagnostics.Notify(Localizer.Pick(
+                    $"[派系罢免] 你发起了罢免：本派已改选领袖（离心 {dissent.Count}/{nonLeaderCount}）",
+                    $"[Faction recall] You called a recall: the faction has a new leader ({dissent.Count}/{nonLeaderCount})"));
+            return ok;
+        }
+
+        /// <summary>
         /// **派系主张异议 · 退派抗议（玩家侧 · 可用性判据）**（**2026-10-04 · 变更案《国策与派系异议》#10②**）。
         /// null ⇒ 可用；否则给出**置灰原因**（UI 用它显隐/置灰；执行入口再做一次同样判定 ⇒ 两道闸同源）。
         /// </summary>

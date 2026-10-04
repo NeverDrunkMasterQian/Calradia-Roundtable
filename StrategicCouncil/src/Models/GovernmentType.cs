@@ -64,6 +64,18 @@ namespace CalradiaRoundtable.Models
         /// <summary>同派支持度加成。</summary>
         public float FactionBonus { get; set; } = 1.3f;
 
+        /// <summary>
+        /// **派系罢免领袖的门槛乘子**（**2026-10-04 · 异议罢免领袖** · 用户口径"现在就把乘子放进政体档案，大修时统一调"）。
+        ///
+        /// 语义：罢免门槛＝**离心成员占非领袖成员的比例**（基数 **0.5** ＝人头过半）× 本乘子 ——
+        ///   · 联邦 **0.8** ⇒ 过 40% 即可罢（成员自治，领袖本是协调者）；
+        ///   · 议院 **1.0** ⇒ 基准（一人一票，过半数说话）；
+        ///   · 寡头 **1.2** ⇒ 过 60% 才可罢（大族把持，动领袖要更大共识）；
+        ///   · 专制 **1.5** ⇒ 过 75% 才可罢（不容异心，派内也不轻易换帅）。
+        /// 默认 1.0（＝中立值）：未启用政体系统时行为与加入本机制前**逐字一致**（代码规范 §六）。
+        /// </summary>
+        public float FactionRecallThresholdScale { get; set; } = 1f;
+
         /// <summary>联邦专属：**未与任何人结盟**的家族支持度 ×0.5（孤家寡人说服不了谁）。</summary>
         public bool UnalignedHalved { get; set; }
 
@@ -131,6 +143,7 @@ namespace CalradiaRoundtable.Models
             PactBonus = 1.10f, FactionBonus = 1.15f,
             PassThreshold = 8f,
             ProposalCostScale = 0.85f,
+            FactionRecallThresholdScale = 1.5f,   // 专制：过 75% 才可罢免本派领袖（不容异心）
             // 君权：否决众议最便宜（一言九鼎），**但压不住不满**（离心最重，与本档 Summary 一致）
             PeaceVetoCostScale = 0.6f, PeaceVetoDisloyaltyScale = 1.5f,
             DisloyaltyScale = 1.15f, TreasonThresholdDelta = -1,
@@ -148,6 +161,7 @@ namespace CalradiaRoundtable.Models
             PactBonus = 1.25f, FactionBonus = 1.30f,
             PassThreshold = 16f,
             ProposalCostScale = 1.15f,
+            FactionRecallThresholdScale = 1.2f,   // 寡头：过 60% 才可罢免（大族把持）
             // 大族共治：否决要先压服大族 ⇒ 代价偏高
             PeaceVetoCostScale = 1.2f, PeaceVetoDisloyaltyScale = 1.0f,
             DisloyaltyScale = 0.90f, TreasonThresholdDelta = 1,
@@ -163,6 +177,7 @@ namespace CalradiaRoundtable.Models
             ProposerSupport = 100f,
             InfluencePower = 0.3f,
             PactBonus = 1.15f, FactionBonus = 1.20f,
+            FactionRecallThresholdScale = 1.0f,   // 议院：基准（过半数说话）
             PassThreshold = 20f,
             ProposalCostScale = 1.0f,
             // 一人一票：压票＝违宪 ⇒ 代价**最高**；但元老院讲体面，离心反而不烈
@@ -180,6 +195,7 @@ namespace CalradiaRoundtable.Models
             ProposerSupport = 110f,
             InfluencePower = 1.0f,
             PactBonus = 1.40f, FactionBonus = 1.50f,
+            FactionRecallThresholdScale = 0.8f,   // 联邦：过 40% 即可罢免（成员自治，领袖是协调者）
             UnalignedHalved = true,
             PassThreshold = 14f,
             ProposalCostScale = 0.90f,

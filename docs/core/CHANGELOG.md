@@ -3473,3 +3473,28 @@ eturn true ＋ 说明注释。
 - 验证：纯文档批次（无代码改动、无需重编/重部署）；工作区干净、已推送。
 
 ---
+
+## [Unreleased] - 2026-10-04（九十）（**异议罢免领袖** · 批次二开工；复决按用户口径**不做**）
+
+- **用户拍板（四条）**：① 触发线＝**人头过半**（照现有异议线，同一把尺）② 被罢免者 **90 天后可再当选** ③ **政体乘子现在就落字段** ④ 政体大修范围**还没定**（先把罢免做完）。
+  另有明确口径：**不做"投票阶段复决"** —— 理由不是逻辑复杂，而是"**对玩家来说太复杂**"。
+- **设计**：罢免门槛 ＝ **离心成员 ÷ 非领袖成员 ＞ 0.5 × 政体乘子**
+  —— **联邦 0.8（＞40%）／议院 1.0（＞50%）／寡头 1.2（＞60%）／专制 1.5（＞75%）**；
+  离心沿用 `DissentMembers`（与本批之前的"异议过半 ⇒ 定位回退"**同一把尺**）。
+  **两件事分开**：回退管**主张**（改三标签）、罢免管**人**（换领袖），互不依赖、日志各写各的。
+- **落地**：
+  · `GovernmentProfile` 新增 `FactionRecallThresholdScale`（默认 1.0＝中立值，未启用政体时行为**逐字同旧**）；四政体各设 0.8/1.0/1.2/1.5。
+  · `ClanFaction` 新增 3 个存档字段：`LastRecallDay`／`DeposedLeaderClanId`／`DeposedDay`。
+  · 常量与判据（`ClanPolitics.cs`）：`FactionRecallBaseRatio`(0.5)／`ReElectionCooldown`(90)／`Cooldown`(90)／`RelationPenalty`(10) ＋ `FactionRecallThresholdRatio` ＋ `IsUnderRecallCooldown`。
+  · **AI 三日检视**：`UpdateFactions` 末尾逐派 `TryRecallFactionLeader`；**唯一落点** `ExecuteRecall`（与玩家发起共用）。
+  · **重选规则**：`RefreshFactionLeader` 增一行 —— **被罢免者 90 天内跳过**（否则"影响力最高者当选"会让他在下次成员变动时**原样复辟**）。
+  · **玩家侧**：`FactionRecallBlockReason`（UI 判据）＋ `PlayerRecallFactionLeader`（**多数决，不走 `ConsentEngine`** —— 罢免不是谈判）；
+    派系现状菜单新行「**发起罢免**」（可用/灰置两态，写明离心进度与门槛）；全表新增 **【罢免】** 状态行（门槛／冷却／前领袖重选中）。
+- **与政体大修的关系**（用户："这块工作要和政体大修在一起"）：凡政体相关数值**只经 `GovernmentProfile` 读写**（不散落常量），
+  且 `FactionRecallThresholdRatio` / `ExecuteRecall` 是**单一入口** ⇒ 大修时替换实现即可，不动调用点。
+- 验证：编译 **0/0**；测试 **133**（129 过／4 跳过）；门禁 **7/7 PASS**（dead-private=0／**dead-save=0**）；
+  已部署 **771,584 B**（标记验真 **13 项全 True**：`FactionRecallThresholdScale`／`FactionRecallThresholdRatio`／`IsUnderRecallCooldown`／
+  `TryRecallFactionLeader`／`ExecuteRecall`／`FactionRecallBlockReason`／`PlayerRecallFactionLeader`／`LastRecallDay`／
+  `DeposedLeaderClanId`／`DeposedDay`／`[派系·罢免]`／`【罢免】`／`发起罢免`）。
+
+---

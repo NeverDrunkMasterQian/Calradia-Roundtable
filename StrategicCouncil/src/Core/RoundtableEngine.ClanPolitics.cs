@@ -283,6 +283,40 @@ namespace CalradiaRoundtable.Core
         /// <summary>异议类动作的冷却（天）：同派"退派抗议"与"异议过半回退"共用（防抖）。</summary>
         public const int FactionDissentCooldownDays = 30;
 
+        // ══ **异议罢免领袖**（**2026-10-04** · 用户口径："**人头过半**即可罢免；被罢免者 **90 天**后可再当选"）══
+        // 与"异议过半 ⇒ 定位回退"**同一把尺**（`DissentMembers`，人头制），但**两件事分开记**：
+        //   回退管**主张**（改的是三标签）；罢免管**人**（换的是领袖）。可能只发生一件，也可能同日都发生。
+
+        /// <summary>罢免门槛基数：离心成员占**非领袖成员**的比例基数 —— **0.5 ＝人头过半**（用户口径）。</summary>
+        public const float FactionRecallBaseRatio = 0.5f;
+
+        /// <summary>**被罢免者重选冷却**（天）：此期间不参与领袖重选（用户口径 90 天）；到期后照旧按"影响力最高"可再当选。</summary>
+        public const int FactionRecallReElectionCooldownDays = 90;
+
+        /// <summary>**同派罢免冷却**（天）：两次罢免的最短间隔（防"罢免 → 复辟 → 再罢免"空转）。</summary>
+        public const int FactionRecallCooldownDays = 90;
+
+        /// <summary>被罢免者对**新领袖**的关系扣减（正值）。</summary>
+        public const int FactionRecallRelationPenalty = 10;
+
+        /// <summary>
+        /// **罢免领袖的门槛比例** ＝ `FactionRecallBaseRatio`(0.5) × 政体乘子
+        /// （`GovernmentProfile.FactionRecallThresholdScale`：联邦 0.8 最易／议院 1.0 基准／寡头 1.2／专制 1.5 最难）。
+        /// **人头制**（不按影响力）——与"异议过半 ⇒ 定位回退"共用同一个 `DissentMembers`。
+        /// </summary>
+        public static float FactionRecallThresholdRatio(KingdomState state)
+        {
+            var kingdom = DraftGenerator.FindKingdom(state?.KingdomId);
+            float scale = kingdom == null ? 1f : GetGovernment(kingdom).FactionRecallThresholdScale;
+            return FactionRecallBaseRatio * scale;
+        }
+
+        /// <summary>该成员是否处于"**被罢免者重选冷却**"内 ⇒ 领袖重选时**跳过**他（`RefreshFactionLeader` 与罢免重选共用）。</summary>
+        public static bool IsUnderRecallCooldown(ClanFaction faction, Clan clan)
+            => faction != null && clan != null
+               && faction.DeposedLeaderClanId == clan.StringId
+               && CurrentDay - faction.DeposedDay < FactionRecallReElectionCooldownDays;
+
         /// <summary>
         /// 本派的**离心成员**（非领袖、个人立场与本派主张距离 ≥ `FactionStanceDisagree`）——**唯一判据**：
         /// 供 ① 异议过半回退（`UpdateFactions`）② 派系现状全表的【离心】一览（UI）③ 退派抗议（AI/玩家）三处共用。

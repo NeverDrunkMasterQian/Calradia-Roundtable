@@ -665,6 +665,19 @@ namespace CalradiaRoundtable.UI
                     $"[Dissent] {dissentMembers.Count}/{nonLeaderMembers} houses off-stance (gap >= {RoundtableEngine.FactionStanceDisagree}; majority rolls the stance back): "
                     + string.Join(", ", dissentMembers.Select(x => x.Name.ToString()))));
 
+            // **罢免状态**（**2026-10-04 · 异议罢免领袖**）：门槛（人头 0.5 × 政体乘子）、同派冷却、以及"前领袖重选中"——
+            // 领袖据此看到"离被罢免还有多远"，成员据此看到"够不够发起"。判据与引擎同源（`FactionRecallThresholdRatio` 等）。
+            float recallNeed = RoundtableEngine.FactionRecallThresholdRatio(state);
+            bool recallCooling = RoundtableEngine.CurrentDay - mine.LastRecallDay < RoundtableEngine.FactionRecallCooldownDays;
+            string deposedNote = string.IsNullOrEmpty(mine.DeposedLeaderClanId)
+                ? ""
+                : Localizer.Pick($"｜前领袖 {RoundtableEngine.ClanNameById(mine.DeposedLeaderClanId)} 重选冷却中（{RoundtableEngine.FactionRecallReElectionCooldownDays} 天）",
+                                 $" | deposed leader on re-election cooldown ({RoundtableEngine.FactionRecallReElectionCooldownDays}d)");
+            lines.Add(Localizer.Pick(
+                $"【罢免】门槛 ＞{recallNeed:P0}（离心 {dissentMembers.Count}/{nonLeaderMembers}）"
+                + $"｜{(recallCooling ? $"同派冷却中（{RoundtableEngine.FactionRecallCooldownDays} 天）" : "可发起")}{deposedNote}",
+                $"[Recall] bar >{recallNeed:P0} (dissent {dissentMembers.Count}/{nonLeaderMembers})" + deposedNote));
+
             lines.Add("");
             var others = (state.Factions ?? new List<ClanFaction>())
                 .Where(f => f != null && f != mine).ToList();
@@ -744,6 +757,28 @@ namespace CalradiaRoundtable.UI
                     Localizer.Pick("尚不可用", "Not available"), false, protestBlock, null));
             }
 
+            // ★ **异议罢免领袖**（**2026-10-04** · 用户口径"人头过半即可罢免；被罢免者 90 天后可再当选"）：
+            // 离心成员过半（× 政体乘子：联邦 0.8／议院 1.0／寡头 1.2／专制 1.5）⇒ 可**发起罢免**。
+            // 与「退派抗议」的区别：**抗议＝自己走，罢免＝换人**（我留下、他下台）；且罢免是**多数决**，
+            // 不走 `ConsentEngine`（不是跟领袖谈判）。判据与执行入口同源（`FactionRecallBlockReason`）。
+            string recallBlock = RoundtableEngine.FactionRecallBlockReason(state);
+            if (recallBlock == null && mine != null && me != null)
+            {
+                var dissentR = RoundtableEngine.DissentMembers(mine, out int nonLeaderR);
+                float needR = RoundtableEngine.FactionRecallThresholdRatio(state);
+                items.Add(new M2ChoiceItem("sta:recall", Localizer.Pick("发起罢免", "Call a recall"),
+                    Localizer.Pick($"离心 {dissentR.Count}/{nonLeaderR}（门槛 ＞{needR:P0}）⇒ 改选领袖",
+                                   $"Dissent {dissentR.Count}/{nonLeaderR} (bar >{needR:P0}) - replace the leader"),
+                    true, null,
+                    Localizer.Pick("多数决：离心成员过门槛即成立（不问领袖同不同意）。被罢免者 90 天内不参与重选，对继任者关系 −10。",
+                                   "A majority decision: the leader is replaced; the deposed cannot stand again for 90 days.")));
+            }
+            else if (mine != null && mine.LeaderClanId != me?.StringId && recallBlock != null)
+            {
+                items.Add(new M2ChoiceItem("sta:recall", Localizer.Pick("发起罢免", "Call a recall"),
+                    Localizer.Pick("尚不可用", "Not available"), false, recallBlock, null));
+            }
+
             ShowPicker(Localizer.Get("politics_sta_title"), Localizer.Get("politics_sta_head"), items, Localizer.Get("politics_sta_ok"), id =>
             {
                 if (id == "sta:read") { ShowFactionReport(kingdom); return false; }   // 正文走**自绘文本页**（非选项）⇒ 本层正常收尾，文本页顶上来
@@ -752,6 +787,12 @@ namespace CalradiaRoundtable.UI
                 {
                     RoundtableEngine.PlayerLeaveFactionProtest(kingdom, state);
                     ShowFactionStatus(kingdom);   // 退派后重开本页：我不再是成员 ⇒ 该行自然消失
+                    return false;
+                }
+                if (id == "sta:recall")
+                {
+                    RoundtableEngine.PlayerRecallFactionLeader(kingdom, state);
+                    ShowFactionStatus(kingdom);   // 罢免后重开本页：领袖已换人 ⇒ 该行按新条件显隐
                     return false;
                 }
                 return false;

@@ -397,6 +397,79 @@ namespace CalradiaRoundtable.Core
                         $"[派系异议] {leadF?.Name} 的派系异议过半（{dissent.Count}/{nonLeaderCount}）⇒ 定位被迫回退、纪律失效",
                         $"[Faction dissent] {leadF?.Name}: majority dissent - stance rolled back, discipline void"));
             }
+
+            // ★ **异议罢免领袖**（**2026-10-04** · 用户口径"人头过半即可罢免；被罢免者 90 天后可再当选"）：
+            //   与上面的"定位回退"是**两件事** —— 回退管**主张**（改三标签）、罢免管**人**（换领袖）；
+            //   同一批异议可能只触发其中一件，也可能同日都触发（门槛都基于 `DissentMembers` 同一把尺）。
+            foreach (var f in state.Factions.ToList())
+                TryRecallFactionLeader(kingdom, state, f);
+        }
+
+        /// <summary>
+        /// **异议罢免领袖**（**2026-10-04** · 用户口径："**人头过半**即可罢免；被罢免者 **90 天**后可再当选"）。
+        ///
+        /// 判据：离心成员（`DissentMembers`：非领袖、与本派主张距离 ≥ `FactionStanceDisagree`）占**非领袖成员**的比例
+        /// **超过** `FactionRecallThresholdRatio`（0.5 × 政体乘子：联邦 0.8／议院 1.0／寡头 1.2／专制 1.5）。
+        /// 频率：同派 **90 天**至多一次；被罢免者 **90 天内不参与重选**。
+        /// </summary>
+        private static void TryRecallFactionLeader(Kingdom kingdom, KingdomState state, ClanFaction f)
+        {
+            if (f?.MemberClanIds == null) return;
+            if (CurrentDay - f.LastRecallDay < FactionRecallCooldownDays) return;
+
+            var dissent = DissentMembers(f, out int nonLeaderCount);
+            if (nonLeaderCount <= 0 || dissent.Count == 0) return;
+            if (dissent.Count <= nonLeaderCount * FactionRecallThresholdRatio(state)) return;   // 未过门槛
+
+            ExecuteRecall(kingdom, state, f, dissent.Count, nonLeaderCount);
+        }
+
+        /// <summary>
+        /// 罢免**落账**（**唯一落点**：AI 自动检视 与 玩家"发起罢免"共用 ⇒ 换人规则、后果与留痕不会两套）。
+        /// 新领袖＝影响力最高且**不在重选冷却**者；被罢免者对新领袖关系 −`FactionRecallRelationPenalty`。
+        /// </summary>
+        private static bool ExecuteRecall(Kingdom kingdom, KingdomState state, ClanFaction f, int dissentCount, int nonLeaderCount)
+        {
+            if (f?.MemberClanIds == null || f.MemberClanIds.Count < 2) return false;
+
+            var oldLeader = Clan.All.FirstOrDefault(c => c != null && c.StringId == f.LeaderClanId);
+            Clan best = null;
+            foreach (var id in f.MemberClanIds)
+            {
+                if (id == f.LeaderClanId) continue;                        // 被罢免者本轮不参与
+                var m = Clan.All.FirstOrDefault(c => c != null && c.StringId == id);
+                if (m?.Leader == null) continue;
+                if (best == null || m.Influence > best.Influence) best = m;
+            }
+            if (best == null) return false;                                // 只剩领袖一人 ⇒ 无从换人（该派本就会解散）
+
+            f.DeposedLeaderClanId = f.LeaderClanId;
+            f.DeposedDay = CurrentDay;
+            f.LastRecallDay = CurrentDay;
+            f.LeaderClanId = best.StringId;
+
+            if (oldLeader?.Leader != null && best.Leader != null)
+            {
+                try
+                {
+                    TaleWorlds.CampaignSystem.Actions.ChangeRelationAction.ApplyRelationChangeBetweenHeroes(
+                        oldLeader.Leader, best.Leader, -FactionRecallRelationPenalty);
+                }
+                catch (System.Exception ex)
+                {
+                    RoundtableDiagnostics.LogError($"[派系·罢免] 关系变更失败：{ex.GetType().Name}");
+                }
+            }
+
+            RoundtableDiagnostics.LogError(
+                $"[派系·罢免] 以 {oldLeader?.Name} 为首的派系**罢免领袖**"
+                + $"（离心 {dissentCount}/{nonLeaderCount} 家 ＞ 门槛 {FactionRecallThresholdRatio(state):P0}）"
+                + $"⇒ 新领袖 {best.Name}｜被罢免者 {FactionRecallReElectionCooldownDays} 天内不参与重选｜同派 {FactionRecallCooldownDays} 天冷却");
+            if (kingdom == Clan.PlayerClan?.Kingdom)
+                RoundtableDiagnostics.Notify(Localizer.Pick(
+                    $"[派系罢免] {oldLeader?.Name} 被本派罢免 ⇒ 新领袖 {best.Name}（离心 {dissentCount}/{nonLeaderCount}）",
+                    $"[Faction recall] {oldLeader?.Name} was recalled; {best.Name} leads now ({dissentCount}/{nonLeaderCount})"));
+            return true;
         }
 
         /// <summary>
@@ -494,6 +567,10 @@ namespace CalradiaRoundtable.Core
             {
                 var c = Clan.All.FirstOrDefault(x => x.StringId == id);
                 if (c == null || c.Influence <= best) continue;
+                // ★ **被罢免者重选冷却**（**2026-10-04 · 异议罢免领袖**）：冷却期内**不参与重选** ——
+                //   否则"影响力最高者当选"这条规则会让刚被罢免的领袖在下次成员变动时**原样复辟**
+                //   （用户口径：**90 天后**才可再当选）。到期后本判据自然放行，无需清理字段。
+                if (IsUnderRecallCooldown(faction, c)) continue;
                 best = c.Influence;
                 bestId = c.StringId;
             }
