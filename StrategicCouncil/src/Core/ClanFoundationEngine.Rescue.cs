@@ -78,6 +78,12 @@ namespace CalradiaRoundtable.Core
             foreach (var c in clans)
             {
                 if (c == null || (keepClan != null && c == keepClan)) continue;
+                // ⚠️ **非贵族家族（劫匪等）与空家族一律跳过**（**2026-10-05 读日志揪出**）：
+                //   「劫匪」这类家族**本来就没有族长、也没有成员**，却每天被拉进"族长唯一化"流程 ⇒
+                //   改立必抛 NullReferenceException（日志里 `[族·自愈] 异常（已吞）` 与
+                //   `[族·唯一化] …成员 0` **一一配对、每小时十几条**）。它们不需要族长唯一化 ⇒ 跳过。
+                if (c.IsBanditFaction) continue;
+                if (c.Heroes == null || c.Heroes.Count == 0) continue;
                 if (c.Leader != hero) continue;                        // 已被别处改过 ⇒ 幂等跳过
 
                 var pick = PickSuccessor(c, taken);

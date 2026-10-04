@@ -220,8 +220,13 @@ namespace CalradiaRoundtable.Core
             // 成婚 ＋ 归宗：**同一份 Marry**（receiver ＝ 皇室 ⇒ 对方那位进皇室；族长会被它跳过）
             if (!Marry(royal, outsider, kingdom.RulingClan))
             {
+                // **成婚未成也记冷却**（**2026-10-05 读日志揪出**）：同一对被原生拒绝后**天天重试**
+                //   ⇒ 日志里同一行刷到 73 次（"瓦拉 × 拉塔戈斯特"）。成婚不成＝这次没办成，
+                //   但**按下一次冷却**才不会每天空转（冷却走 `AiActionLedger.RoyalIntake` 同一把尺）。
+                AiActionLedger.Note(state.AiActions, kingdom.StringId, AiActionLedger.RoyalIntake, RoundtableEngine.CurrentDay);
                 RoundtableDiagnostics.LogError(
-                    $"[吸纳] 成婚未成 ⇒ 本次不落账：{royal.Name} × {outsider.Name}（{target.Name}）");
+                    $"[吸纳] 成婚未成 ⇒ 本次不落账（已记冷却 {IntakeCooldownDays} 天）："
+                    + $"{royal.Name} × {outsider.Name}（{target.Name}）");
                 return false;
             }
 

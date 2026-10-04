@@ -146,12 +146,21 @@ namespace CalradiaRoundtable.Core
                             if (angry.Count == 0) return;
                             bool start = (float)angry.Count / others.Count >= gov.AbdicationClanFraction;
                             if (!start) return;
-                            challenger = angry.OrderByDescending(c => c.Influence).FirstOrDefault();
-                            // 启动后的**邦联表决**：1 家 1 票 ⇒ 过半 ⇒ 罢免
+                            // 启动后的**邦联表决**：1 家 1 票 ⇒ 过半才**真的动手**
                             passed = angry.Count * 2 >= others.Count;
                             why = Localizer.Pick(
                                 $"邦联推举：{angry.Count}/{others.Count} 家不满（≥1/4 启动）⇒ 票 {angry.Count}／需 {others.Count / 2 + 1}",
                                 $"confederation: {angry.Count}/{others.Count} houses");
+                            if (!passed)
+                            {
+                                // **不发动手 ⇒ 不付代价**（用户#5："这个代价要加入到 AI 的判断逻辑里"）：
+                                // 1/4 只是"成气候"的**启动线**，票不够就**不冲上去送死** —— 只有真动手失败才付血仇。
+                                RoundtableDiagnostics.Log(
+                                    $"[政体·逼宫] {kingdom.Name}：{angry.Count}/{others.Count} 家不满已过启动线"
+                                    + $"⇒ 但票 {angry.Count}＜需 {others.Count / 2 + 1} ⇒ **未发动手（不记代价、不记冷却）**");
+                                return;
+                            }
+                            challenger = angry.OrderByDescending(c => c.Influence).FirstOrDefault();
                             break;
                         }
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
@@ -96,29 +97,30 @@ namespace CalradiaRoundtable.Core
                 MaxWarDurationDays = 0, PeakFightingDays = 0, DisloyaltyAccumulationRate = 0.8f,
             },
             // 南帝国：正统复兴——盯着重镇，绝不轻言罢手
-            // ⚠️ **键必须是原版 Kingdom.StringId**（2026-10-04 实测订正）：三个帝国是
-            //   `empire_south` / `empire_north` / `empire_west`，**不是** `southern_empire` 那一写法。
-            //   写错 ⇒ `Get(kingdom)` 取不到 ⇒ **静默**落回默认（中立）值，日志只显示"文化 100.0"，
-            //   玩家完全看不出"八国行为规则"对帝国三家没生效。判据：原版家族 id 形如 `clan_empire_south_1`。
-            ["empire_south"] = new StrategicCulture
+            // ⚠️ **键＝原版 Kingdom.StringId，且以日志为准（2026-10-05 二次订正）**：
+            //   三个帝国的真实 id 是 **`empire_s`（南） / `empire`（北） / `empire_w`（西）**
+            //   —— **不是** `empire_s/north/west`，也不是 `southern_empire` 那一族（**两次都写错过**）。
+            //   写错 ⇒ `Get(kingdom)` 取不到 ⇒ **静默**落回中立值，日志只显示"文化 100.0"，
+            //   玩家完全看不出"各国行为规则"对帝国三家没生效。判据：日志里 `[战略文化·分配] …id=empire_s…`。
+            ["empire_s"] = new StrategicCulture
             {
-                KingdomId = "empire_south", DisplayName = "南帝国",
+                KingdomId = "empire_s", DisplayName = "南帝国",
                 CanDeclareWar = true, CanRaidVillages = false, PreferredTargetType = "Town",
                 WarAppetiteMultiplier = 1.0f, ArmySizeMultiplier = 1.0f, PeaceScoreModifier = -200,
                 MaxWarDurationDays = 0, PeakFightingDays = 0,
             },
             // 北帝国：稳健推进——有节制，打到一定程度愿意谈
-            ["empire_north"] = new StrategicCulture
+            ["empire"] = new StrategicCulture
             {
-                KingdomId = "empire_north", DisplayName = "北帝国",
+                KingdomId = "empire", DisplayName = "北帝国",
                 CanDeclareWar = true, CanRaidVillages = false, PreferredTargetType = "Castle",
                 WarAppetiteMultiplier = 1.0f, ArmySizeMultiplier = 1.0f, PeaceScoreModifier = 100,
                 MaxWarDurationDays = 120, PeakFightingDays = 60,
             },
             // 西帝国：大军团压境——规模取胜，极难议和
-            ["empire_west"] = new StrategicCulture
+            ["empire_w"] = new StrategicCulture
             {
-                KingdomId = "empire_west", DisplayName = "西帝国",
+                KingdomId = "empire_w", DisplayName = "西帝国",
                 CanDeclareWar = true, CanRaidVillages = false, PreferredTargetType = "Town",
                 WarAppetiteMultiplier = 1.2f, ArmySizeMultiplier = 1.5f, PeaceScoreModifier = -500,
                 MaxWarDurationDays = 0, PeakFightingDays = 0,
@@ -148,6 +150,18 @@ namespace CalradiaRoundtable.Core
                 WarAppetiteMultiplier = 1.0f, ArmySizeMultiplier = 1.0f, PeaceScoreModifier = 300,
                 MaxWarDurationDays = 0, PeakFightingDays = 0,
             },
+            // 诺德：城邦自治——海军立国，守土为主，不轻易远征
+            // ⚠️ **2026-10-05 补上**：原表**根本没收录诺德**（日志实证 `[战略文化·分配] ⚠️ 诺德（id=nord）不在文化表内`）
+            //   ⇒ 诺德一直**没有自己的行为规则**（政体表有它，所以政体生效、文化不生效，两表不一致才漏出来）。
+            //   取**中性偏守**的保守档：不自创极端数值，宁可少给（日后按实测再调）。
+            ["nord"] = new StrategicCulture
+            {
+                KingdomId = "nord", DisplayName = "诺德",
+                CanDeclareWar = true, CanRaidVillages = false, PreferredTargetType = "Castle",
+                MustTargetAdjacent = true,
+                WarAppetiteMultiplier = 1.0f, ArmySizeMultiplier = 1.0f, PeaceScoreModifier = 0,
+                MaxWarDurationDays = 0, PeakFightingDays = 0, DisloyaltyAccumulationRate = 1.0f,
+            },
         };
 
         /// <summary>取某王国的战略文化；未配置的国家返回中立默认（不改变任何行为）。</summary>
@@ -155,8 +169,29 @@ namespace CalradiaRoundtable.Core
         {
             var id = kingdom?.StringId;
             if (!string.IsNullOrEmpty(id) && Table.TryGetValue(id, out var c)) return c;
+
+            // 兜底：按**统治家族 id 前缀**再试一次（`clan_empire_s_1` ⇒ `empire_s`）—— 与政体侧同一手法；
+            // 三个帝国的键已被写错过两次，有这道兜底就不会再"静默变中立"。
+            var prefix = ClanKeyOf(kingdom?.RulingClan?.StringId);
+            if (!string.IsNullOrEmpty(prefix) && prefix != id && Table.TryGetValue(prefix, out var byClan))
+            {
+                WarnCultureLookupMiss(kingdom, id, prefix);
+                return byClan;
+            }
+
             WarnCultureLookupMiss(kingdom, id);   // **不静默**（见方法注释）
             return Neutral;
+        }
+
+        /// <summary>家族 id → 王国键：<c>clan_empire_s_1</c> ⇒ <c>empire_s</c>；不匹配前缀返回 null。</summary>
+        private static string ClanKeyOf(string clanId)
+        {
+            if (string.IsNullOrEmpty(clanId)) return null;
+            const string p = "clan_";
+            if (!clanId.StartsWith(p, StringComparison.Ordinal)) return null;
+            var rest = clanId.Substring(p.Length);
+            int cut = rest.LastIndexOf('_');
+            return cut > 0 ? rest.Substring(0, cut) : rest;
         }
 
         /// <summary>文化表取不到时的留痕去重集（<c>Get</c> 是热路径）。</summary>
@@ -168,9 +203,17 @@ namespace CalradiaRoundtable.Core
         /// 本项目已经踩过一次：三个帝国的键写成 `southern_empire` 那一写法 ⇒ **八国行为规则与政体双双失效**，
         /// 而日志只显示"文化 100.0"、界面只显示"政体 无（未启用）"，玩家只会以为开关没开。
         /// </summary>
-        private static void WarnCultureLookupMiss(Kingdom kingdom, string id)
+        private static void WarnCultureLookupMiss(Kingdom kingdom, string id, string prefixHit = null)
         {
             if (kingdom == null) return;
+            if (prefixHit != null)
+            {
+                if (CultureLookupWarned.Add(kingdom.StringId))
+                    RoundtableDiagnostics.LogError(
+                        $"[战略文化·分配] {kingdom.Name}（id={id}）不在文化表内 ⇒ 改按**统治家族前缀** {prefixHit} 命中"
+                        + "（请把正确键回填 `StrategicCultureFactory.Table`）");
+                return;
+            }
             if (CultureLookupWarned.Add(kingdom.StringId))
                 RoundtableDiagnostics.LogError(
                     $"[战略文化·分配] ⚠️ {kingdom.Name}（id={id}）**不在文化表内** ⇒ 按中立值处理"

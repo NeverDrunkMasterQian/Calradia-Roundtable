@@ -141,9 +141,18 @@ namespace CalradiaRoundtable.Core
             var pa = FindEligible(a, null);
             // **必须异性配对**（2026-10-03 封臣实测：原先两边各取"第一个可婚者" ⇒ 出过"男配男"）
             var pb = pa == null ? null : FindEligible(b, !pa.IsFemale);
+            // **双向都试**（**2026-10-05 读日志揪出**）：只按"先 A 后 B"取一次 ⇒
+            // A 家只剩女性而 B 家没有男丁时**天天落空**（"撮合复核未过"同一族刷到 251 条）
+            // ⇒ 换成"先 B 后 A"再试一次；两边都凑不出异性对子才算真的不成。
+            if (pa == null || pb == null)
+            {
+                var alt = FindEligible(b, null);
+                var altOther = alt == null ? null : FindEligible(a, !alt.IsFemale);
+                if (alt != null && altOther != null) { pa = altOther; pb = alt; }
+            }
             if (!StillEligible(pa) || !StillEligible(pb))
             {
-                RoundtableDiagnostics.Log($"[赐婚] 撮合复核未过（生死/婚配状态已变）⇒ 不执行：{a.Name} × {b.Name}");
+                RoundtableDiagnostics.Log($"[赐婚] 撮合复核未过（两家凑不出异性对子）⇒ 不执行：{a.Name} × {b.Name}");
                 return false;
             }
 
@@ -632,11 +641,14 @@ namespace CalradiaRoundtable.Core
             // 红线 8：玩家所在的国不代决 —— **但"AI 向玩家家族求配"是允许的**（弹确认框，仍由玩家拍板）。
             // **2026-10-03 补齐**：原来这一行 return 把"求配"整条挡掉了（旧注释也明说"本期先不做"）。
             if (kingdom == Clan.PlayerClan?.Kingdom && kingdom.RulingClan == Clan.PlayerClan) return;   // 玩家当君主 ⇒ 走他自己的恩典/赐婚 UI
-            TryAskPlayerClan(kingdom, state);
 
             int today = RoundtableEngine.CurrentDay;
             string key = kingdom.StringId ?? "";
+            // ⚠️ **"AI 向玩家家族求配"也要过同一把冷却**（**2026-10-05 读日志揪出**）：
+            //   它原先排在冷却闸**之前**，于是每天都跑一遍 ⇒ `[赐婚] 撮合复核未过…` 四天 3407 条，
+            //   真信号被噪音埋掉。现在与自动撮合共用 `AiActionLedger.Matchmake` 这一把尺。
             if (!AiActionLedger.IsDue(state?.AiActions, key, AiActionLedger.Matchmake, today, AutoMatchIntervalDays)) return;
+            TryAskPlayerClan(kingdom, state);
 
             var vassals = kingdom.Clans
                    .Where(c => c != null && c != kingdom.RulingClan && c.Leader != null
