@@ -409,9 +409,15 @@ namespace CalradiaRoundtable.Models
             new Dictionary<string, GovernmentProfile>
             {
                 // 帝国三家：同一文化、三种政体（本次更新的核心对照）
-                ["empire_west"] = Autocracy,     // 西帝国：大军团压境，君主独断
+                // ⚠️ **归属订正（2026-10-04 用户口径）**：**南帝国＝专制、西帝国＝寡头**
+                //   （此前写的是 南＝寡头／西＝专制，用户按"统治者出身"纠正）：
+                //   · 南帝国的**拉盖亚是前任皇帝的遗孀** —— 天然带着"君主独断"的倾向 ⇒ 专制；
+                //   · 西帝国的**加里俄斯军头起家** —— 军队与贵族听他的，而不是听王座的 ⇒ 寡头；
+                //   · **北帝国＝共和**（元老院议事）不变。
+                //   三者仍构成"同文化、三种政体"的对照；键坑的来龙去脉见 `代码规范.md` §十三·D。
+                ["empire_south"] = Autocracy,    // 南帝国：遗孀摄政，君主一言九鼎
                 ["empire_north"] = Senate,       // 北帝国：元老院议事
-                ["empire_south"] = Oligarchy,    // 南帝国：正统复兴，大族共治
+                ["empire_west"] = Oligarchy,     // 西帝国：军头世家，大族共治
                 // 王权与商业
                 ["vlandia"] = Autocracy,            // 瓦兰迪亚：骑士王权
                 ["sturgia"] = Autocracy,            // 斯特吉亚：雪原王公
