@@ -68,12 +68,35 @@ namespace CalradiaRoundtable.UI
                                    "Four steps: house A, person, house B, person - applies at once.")),
             };
 
+            // **政体大修 · 批二（2026-10-04）**：**专制专属**第四行 —— **皇室吸纳**
+            //   （一级「御前会议」恒四项**不动**，这里只是「恩典」多一行；非专制不出现）。
+            if (MatchmakingEngine.IntakeEnabled(kingdom))
+            {
+                var st = RoundtableEngine.GetOrCreateState(kingdom);
+                int cdLeft = MatchmakingEngine.IntakeCooldownLeft(kingdom, st);
+                bool anyTarget = kingdom.Clans != null && kingdom.Clans.Any(c =>
+                    c != null && c != kingdom.RulingClan &&
+                    (MatchmakingEngine.CanIntake(kingdom, c, MatchmakingEngine.IntakeDirection.AbsorbMale, out _)
+                     || MatchmakingEngine.CanIntake(kingdom, c, MatchmakingEngine.IntakeDirection.AbsorbFemale, out _)));
+                bool canIntake = cdLeft == 0 && anyTarget;
+                items.Add(new M2ChoiceItem("intake",
+                    Localizer.Pick("吸纳", "Intake"),
+                    Localizer.Pick("收封臣家的人进皇室", "Bring a vassal's kin into the royal house"),
+                    canIntake,
+                    canIntake ? null
+                              : cdLeft > 0
+                                  ? Localizer.Pick($"一年一次：冷却还剩 {cdLeft} 天", $"Once a year: {cdLeft} days left")
+                                  : Localizer.Pick("眼下无人可纳（门第 ≥2／关系 ≥0／双方都有人可婚）", "No eligible house right now"),
+                    Localizer.Pick($"三步：选方向（入赘／外娶）→ 选家 → 选人 ⇒ 选定即办；被婉拒则关系 −{MatchmakingEngine.IntakeRefusalRelationPenalty}、他家不忠 +{MatchmakingEngine.IntakeRefusalDisloyaltyGain:F0}。",
+                                   $"Three steps: direction, house, person; a refusal costs -{MatchmakingEngine.IntakeRefusalRelationPenalty} and +{MatchmakingEngine.IntakeRefusalDisloyaltyGain:F0} disloyalty.")));
+            }
+
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
                 Title = Localizer.Pick("恩典 · 皇家私恩", "Royal Grace - private favour"),
                 HeadLine = Localizer.Pick("赐与婚，都是君主的私事，不必过会。",
                                           "Gifts and marriage belong to the ruler alone."),
-                FootNote = Localizer.Pick("三项各走三步；ESC ＝ 不办。", "Three rows, three steps each; ESC = do nothing."),
+                FootNote = Localizer.Pick("各项各走三步；ESC ＝ 不办。", "Each takes three steps; ESC = do nothing."),
                 Items = items,
                 PrimaryLabel = Localizer.Pick("进入", "Continue"),
                 LogTag = "[恩典]",
@@ -82,13 +105,155 @@ namespace CalradiaRoundtable.UI
                     if (ids == null || ids.Count == 0) return;
                     if (ids[0] == "give") ShowTargets(kingdom, KindReward);
                     else if (ids[0] == "dowry") ShowDowryBride(kingdom);
-                    else ShowBrokerClanA(kingdom);
+                    else if (ids[0] == "broker") ShowBrokerClanA(kingdom);
+                    else if (ids[0] == "intake") ShowIntakeDirection(kingdom);
                 },
                 OnCancel = () => { },
             });
         }
 
         // ══ L2：选对象（赦免／赏赐／褫夺共用）═══════════════════════════════
+        // ══ 恩典 · 吸纳（**专制专属** · 2026-10-04 政体大修批二）：三步向导 ══════════════
+        // 口径见 `MatchmakingEngine.Intake`（数值与判据**只有一份**，本处只做界面与转交）。
+
+        /// <summary>**吸纳 ①：选方向** —— 入赘（他家男丁进皇室）／外娶（他家女子进皇室），同一通道两个方向。</summary>
+        private static void ShowIntakeDirection(Kingdom kingdom)
+        {
+            if (!MatchmakingEngine.IntakeEnabled(kingdom)) return;
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            int cdLeft = MatchmakingEngine.IntakeCooldownLeft(kingdom, state);
+
+            var items = new List<M2ChoiceItem>();
+            foreach (var dir in new[] { MatchmakingEngine.IntakeDirection.AbsorbMale, MatchmakingEngine.IntakeDirection.AbsorbFemale })
+            {
+                int n = kingdom.Clans?.Count(c => c != null && c != kingdom.RulingClan
+                                                  && MatchmakingEngine.CanIntake(kingdom, c, dir, out _)) ?? 0;
+                bool ok = n > 0 && cdLeft == 0;
+                bool male = dir == MatchmakingEngine.IntakeDirection.AbsorbMale;
+                items.Add(new M2ChoiceItem(
+                    male ? "d:m" : "d:f",
+                    male ? Localizer.Pick("入赘", "Absorb a man") : Localizer.Pick("外娶", "Absorb a woman"),
+                    male ? Localizer.Pick($"他家男丁进皇室（娶皇室女）｜可选 {n} 家", $"Their man joins the royal house | {n} houses")
+                         : Localizer.Pick($"他家女子进皇室（嫁皇室男）｜可选 {n} 家", $"Their woman joins the royal house | {n} houses"),
+                    ok,
+                    ok ? null
+                       : cdLeft > 0 ? Localizer.Pick($"一年一次：冷却还剩 {cdLeft} 天", $"Once a year: {cdLeft} days left")
+                                    : Localizer.Pick("眼下无人可纳（门第 ≥2／关系 ≥0／双方都有人可婚）", "No eligible house right now"),
+                    Localizer.Pick("先定方向，再选家、选人。", "Direction, then house, then person.")));
+            }
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Pick("恩典 · 吸纳 · ① 选方向", "Intake - step 1: direction"),
+                HeadLine = Localizer.Pick(
+                    $"成事：他家关系 +{MatchmakingEngine.IntakeRelationGain}、君恩 +{MatchmakingEngine.IntakeRoyalFavor:F0}（高于嫁女）；被婉拒：关系 −{MatchmakingEngine.IntakeRefusalRelationPenalty}、他家不忠 +{MatchmakingEngine.IntakeRefusalDisloyaltyGain:F0}。",
+                    "Accept: relation +30, favour +3. Refusal: relation -30, disloyalty +2."),
+                Items = items,
+                PrimaryLabel = Localizer.Pick("下一步", "Next"),
+                LogTag = "[吸纳]",
+                OnConfirm = ids =>
+                {
+                    if (ids == null || ids.Count == 0) return;
+                    if (ids[0] == "d:m") ShowIntakeClan(kingdom, MatchmakingEngine.IntakeDirection.AbsorbMale);
+                    else if (ids[0] == "d:f") ShowIntakeClan(kingdom, MatchmakingEngine.IntakeDirection.AbsorbFemale);
+                },
+                OnCancel = () => { },
+            });
+        }
+
+        /// <summary>**吸纳 ②：选家**（不合闸的行置灰并写明原因）。</summary>
+        private static void ShowIntakeClan(Kingdom kingdom, MatchmakingEngine.IntakeDirection dir)
+        {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            var royal = MatchmakingEngine.RoyalForIntake(kingdom, dir);
+            var items = new List<M2ChoiceItem>();
+
+            foreach (var clan in kingdom.Clans.Where(c => c != null && c != kingdom.RulingClan))
+            {
+                bool ok = MatchmakingEngine.CanIntake(kingdom, clan, dir, out string reason);
+                int favor = GraceEngine.RoyalFavorOf(state, clan);
+                int rel = kingdom.RulingClan.GetRelationWithClan(clan);
+                items.Add(new M2ChoiceItem(
+                    "c:" + clan.StringId,
+                    clan.Name.ToString(),
+                    Localizer.Pick($"门第 {clan.Tier}｜关系 {rel}｜君恩 {favor}", $"Tier {clan.Tier} | relation {rel} | favour {favor}"),
+                    ok, ok ? null : reason,
+                    Localizer.Pick("选中它再选人。", "Then pick the person.")));
+            }
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Pick($"恩典 · 吸纳 · ② 选家（{MatchmakingEngine.IntakeDirectionName(dir)}）",
+                                       $"Intake - step 2: house ({MatchmakingEngine.IntakeDirectionName(dir)})"),
+                HeadLine = Localizer.Pick(
+                    $"皇室这一侧：{(royal == null ? "无人可婚" : royal.Name.ToString())}｜门第 ≥{MatchmakingEngine.IntakeMinTier}、关系 ≥{MatchmakingEngine.IntakeMinRelation} 才可选。",
+                    $"Royal side: {(royal == null ? "none" : royal.Name.ToString())}"),
+                Items = items,
+                PrimaryLabel = Localizer.Pick("下一步", "Next"),
+                LogTag = "[吸纳]",
+                OnConfirm = ids =>
+                {
+                    if (ids != null && ids.Count > 0 && ids[0].StartsWith("c:"))
+                        ShowIntakePerson(kingdom, dir, ids[0].Substring(2));
+                },
+                OnCancel = () => { },
+            });
+        }
+
+        /// <summary>**吸纳 ③：选人**（写明意愿：&lt;0 会婉拒 —— 关系 −30、他家不忠 +2；选定即办）。</summary>
+        private static void ShowIntakePerson(Kingdom kingdom, MatchmakingEngine.IntakeDirection dir, string clanId)
+        {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            var clan = FindClan(kingdom, clanId);
+            var royal = MatchmakingEngine.RoyalForIntake(kingdom, dir);
+            if (clan == null || royal == null) return;
+
+            var items = new List<M2ChoiceItem>();
+            foreach (var person in MatchmakingEngine.IntakeCandidates(clan, dir))
+            {
+                bool willing = MatchmakingEngine.WouldAccept(kingdom, clan, royal, person, out int will);
+                items.Add(new M2ChoiceItem(
+                    "i:" + person.StringId,
+                    Localizer.Pick($"{person.Name}（{person.Age:F0} 岁）", $"{person.Name} ({person.Age:F0})"),
+                    Localizer.Pick($"意愿 {will}", $"Willingness {will}"),
+                    true, null,
+                    willing
+                        ? Localizer.Pick($"入皇室，与 {royal.Name} 成婚｜选定即办", $"Joins the royal house, marries {royal.Name}")
+                        : Localizer.Pick($"意愿 {will} < 0 ⇒ **会婉拒**：关系 −{MatchmakingEngine.IntakeRefusalRelationPenalty}、他家不忠 +{MatchmakingEngine.IntakeRefusalDisloyaltyGain:F0}",
+                                         $"Willingness {will} < 0 - would decline: relation -{MatchmakingEngine.IntakeRefusalRelationPenalty}, disloyalty +{MatchmakingEngine.IntakeRefusalDisloyaltyGain:F0}")));
+            }
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Pick($"恩典 · 吸纳 · ③ {clan.Name} 的人", $"Intake - step 3: a person of {clan.Name}"),
+                HeadLine = Localizer.Pick($"选定即办：{royal.Name} 与所选之人成婚，对方入皇室。", $"Picking applies it at once."),
+                Items = items,
+                PrimaryLabel = Localizer.Pick("吸纳", "Intake"),
+                LogTag = "[吸纳]",
+                OnConfirm = ids =>
+                {
+                    if (ids == null || ids.Count == 0 || !ids[0].StartsWith("i:")) return;
+                    var person = clan.Heroes?.FirstOrDefault(h => h != null && h.StringId == ids[0].Substring(2));
+                    if (person == null) return;
+
+                    if (!MatchmakingEngine.WouldAccept(kingdom, clan, royal, person, out int will))
+                    {
+                        MatchmakingEngine.NoteRefusal(kingdom, state, clan, $"意愿 {will} < 0 ⇒ {clan.Name}");
+                        GraceEngine.Announce(Localizer.Pick(
+                            $"[吸纳] {clan.Name} 婉拒（意愿 {will} < 0）：关系 −{MatchmakingEngine.IntakeRefusalRelationPenalty}、不忠 +{MatchmakingEngine.IntakeRefusalDisloyaltyGain:F0}",
+                            $"[Intake] {clan.Name} declined"));
+                        return;
+                    }
+
+                    if (MatchmakingEngine.ApplyIntake(kingdom, state, clan, royal, person))
+                        GraceEngine.Announce(Localizer.Pick(
+                            $"[吸纳] {clan.Name} 的 {person.Name} 入皇室（{MatchmakingEngine.IntakeDirectionName(dir)}，与 {royal.Name} 成婚）｜关系 +{MatchmakingEngine.IntakeRelationGain}、君恩 +{MatchmakingEngine.IntakeRoyalFavor:F0}",
+                            $"[Intake] {person.Name} of {clan.Name} joined the royal house"));
+                },
+                OnCancel = () => { },
+            });
+        }
+
         private static void ShowTargets(Kingdom kingdom, string kind)
         {
             if (kingdom == null || !GraceEngine.Enabled) return;

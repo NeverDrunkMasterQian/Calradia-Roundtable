@@ -44,6 +44,8 @@ namespace CalradiaRoundtable.Core
             HelpDefense = 5,
             /// <summary>结派/入伙（与谁结派）。</summary>
             ForgeFaction = 6,
+            /// <summary>**皇室吸纳**（专制独有：把封臣家的未婚男女吸进皇室；**婉拒代价极重** —— 见 §八）。</summary>
+            RoyalIntake = 7,
         }
 
         // ── 权重（改数值前先读本类的"可查规律"口径：改一处，留痕里的分项会跟着变）──
@@ -198,6 +200,7 @@ namespace CalradiaRoundtable.Core
                 case RequestKind.FoundClanFollow: return "随迁";
                 case RequestKind.HelpDefense: return "协防";
                 case RequestKind.ForgeFaction: return "结派";
+                case RequestKind.RoyalIntake: return "吸纳";
                 default: return "事由";
             }
         }
@@ -227,6 +230,8 @@ namespace CalradiaRoundtable.Core
                 case RequestKind.Pact: return RoundtableEngine.PactRefusedRelationPenalty;
                 case RequestKind.Marriage: return MatchWillingness.RefusalRelationPenalty;
                 case RequestKind.HelpDefense: return ReliefRelationLayer.AllyRefusalRelationPenalty;
+                // 驳回皇室吸纳 ＝ 宣告不忠（用户 2026-10-04 裁决：**至少 −30**；另有不忠 +2，见 `MatchmakingEngine.IntakeRefusalDisloyaltyGain`）
+                case RequestKind.RoyalIntake: return MatchmakingEngine.IntakeRefusalRelationPenalty;
                 default: return 0;
             }
         }

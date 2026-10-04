@@ -435,7 +435,8 @@ namespace CalradiaRoundtable.Core
                 // **案一 §五①（2026-10-03）**：君恩消费点① —— 支持度 ×(1 ＋ 君恩×2%)（负君恩 ⇒ 反向，结怨者反对更狠）。
                 // 口径：只乘"君主对该家族"的君恩（`FavorLedger` 720 天窗口）；开关关闭 ⇒ 系数恒 1 ⇒ 逐字同旧。
                 if (GraceEngine.Enabled)
-                    value *= RoyalFavorLayer.SupportMultiplier(GraceEngine.RoyalFavorOf(state, clan));
+                    value *= RoyalFavorLayer.SupportMultiplier(
+                        GraceEngine.RoyalFavorOf(state, clan), gov.GraceClosureScale);   // 政体大修批二：专制 1.5 ⇒ 3%/点；其余 1.0 ⇒ 逐字同旧
 
                 support[clan.StringId] = value;
             }

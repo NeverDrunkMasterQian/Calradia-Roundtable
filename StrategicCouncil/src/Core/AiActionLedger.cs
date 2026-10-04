@@ -22,6 +22,8 @@ namespace CalradiaRoundtable.Core
         public const string PactAsk = "pactask";
         /// <summary>否决权 · 结派"问玩家"（入伙／合立共用一个冷却）。</summary>
         public const string FactionAsk = "factionask";
+        /// <summary>政体大修 · **专制皇室吸纳**（84 天 ≤1 次 ＝ 一年一次；**玩家君主与 AI 君主共用同一个国级冷却**）。</summary>
+        public const string RoyalIntake = "royalintake";
 
         /// <summary>取最后一次执行日；**无记录 ⇒ −1**（只用于日志/显示，判定请用 <see cref="IsDue"/>）。</summary>
         public static int LastDay(List<AiActionRecord> rows, string kingdomId, string action)

@@ -68,19 +68,24 @@ namespace CalradiaRoundtable.Core
                 // （计票本体不动，仍走 `FactionVote.Tally`）。开关关闭 ⇒ 不豁免 ⇒ 读数与计票**逐字同旧**。
                 if (side < 0 && GraceEngine.Enabled && f.MemberClanIds != null)
                 {
+                    // **政体大修 · 批二（专制块）**：豁免门槛按 `GraceClosureScale` 缩放
+                    // （专制 1.5 ⇒ 门槛 2→1、"吃人嘴短"更容易生效；其余三档 1.0 ⇒ 逐字同旧）。
+                    float graceScale = RoundtableEngine.GetGovernment(
+                        DraftGenerator.FindKingdom(state?.KingdomId)).GraceClosureScale;
+                    int exemptBar = RoyalFavorLayer.ExemptThreshold(graceScale);
                     float exempt = 0f;
                     int exemptHouses = 0;
                     foreach (var id in f.MemberClanIds)
                     {
                         var mc = Clan.All.FirstOrDefault(x => x != null && x.StringId == id);
-                        if (mc == null || !RoyalFavorLayer.IsExempt(GraceEngine.RoyalFavorOf(state, mc))) continue;
+                        if (mc == null || !RoyalFavorLayer.IsExempt(GraceEngine.RoyalFavorOf(state, mc), graceScale)) continue;
                         exempt += Math.Max(1f, mc.Influence);   // 与 FactionInfluenceSum 同一口径
                         exemptHouses++;
                     }
                     if (exempt > 0f)
                     {
                         w = Math.Max(0f, w - exempt);
-                        lines.Add($"[派系表态·君恩] {FactionLabel(f, i + 1)}：{exemptHouses} 家君恩 ≥{RoyalFavorLayer.FactionExemptFavor} ⇒ 不随派反对（反对权重 -{exempt:F0}）");
+                        lines.Add($"[派系表态·君恩] {FactionLabel(f, i + 1)}：{exemptHouses} 家君恩 ≥{exemptBar} ⇒ 不随派反对（反对权重 -{exempt:F0}）");
                     }
                 }
 

@@ -93,5 +93,34 @@ namespace CalradiaRoundtable.Tests
             Assert.Equal(1, RoyalFavorLayer.StanceWithGrace(1, 9, false));    // 支持不受影响
             Assert.Equal(-1, RoyalFavorLayer.StanceWithGrace(-1, 9, false));  // 非"反对君主"的方向不受影响
         }
+
+        // ── **政体大修 · 批二（专制块）**：闭环保值走**数值层** ──────────────────
+
+        [Theory]
+        [InlineData(0, 1.00f, 1f)]      // scale=1 ⇒ 与原式**逐字相同**（其余三档的零回归保证）
+        [InlineData(5, 1.10f, 1f)]
+        [InlineData(-5, 0.90f, 1f)]
+        [InlineData(5, 1.15f, 1.5f)]    // 专制 1.5 ⇒ 君恩 3%/点
+        [InlineData(-5, 0.85f, 1.5f)]
+        public void Support_multiplier_scales_with_government(int favor, float expected, float scale)
+            => Assert.Equal(expected, RoyalFavorLayer.SupportMultiplier(favor, scale), 3);
+
+        [Theory]
+        [InlineData(1f, 2)]     // 中性 ⇒ 原门槛 2
+        [InlineData(1.5f, 1)]   // 专制 ⇒ 2÷1.5 四舍五入 = 1
+        [InlineData(0.75f, 3)]
+        public void Exempt_threshold_scales_with_government(float scale, int expected)
+            => Assert.Equal(expected, RoyalFavorLayer.ExemptThreshold(scale));
+
+        [Fact]
+        public void Intake_constants_match_the_2026_10_04_decisions()
+        {
+            Assert.Equal(84, MatchmakingEngine.IntakeCooldownDays);              // 一年一次
+            Assert.Equal(30, MatchmakingEngine.IntakeRelationGain);              // 高于嫁女的 +20
+            Assert.Equal(3f, MatchmakingEngine.IntakeRoyalFavor);                // 高于嫁女的 +2
+            Assert.Equal(30, MatchmakingEngine.IntakeRefusalRelationPenalty);    // "至少 −30"
+            Assert.Equal(2f, MatchmakingEngine.IntakeRefusalDisloyaltyGain);     // 宣告不忠
+            Assert.Equal(2, MatchmakingEngine.IntakeMinTier);                    // 门第闸
+        }
     }
 }

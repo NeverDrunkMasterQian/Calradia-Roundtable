@@ -22,7 +22,7 @@ namespace CalradiaRoundtable.Core
     /// **不做**（草稿 §六 明列）：跨国婚姻、玩家自家成员婚姻、子嗣长期效果。
     /// 开关关闭 ⇒ 入口不出现、动作直接 false（**关态逐字同旧**）。
     /// </summary>
-    public static class MatchmakingEngine
+    public static partial class MatchmakingEngine
     {
         /// <summary>适龄下限（草稿说"年龄口径先 P0 求证再定"——本版取 18 并登记；`MarriageAction` 自身还会再校验，越界会被原生拒绝）。</summary>
         public const float AdultAge = 18f;

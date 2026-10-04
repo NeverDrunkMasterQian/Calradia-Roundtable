@@ -98,6 +98,13 @@ namespace CalradiaRoundtable.Models
         /// </summary>
         public int AbdicationMode { get; set; }
 
+        /// <summary>
+        /// **专制招牌 · 皇室吸纳**（**批二**；默认 false ＝照旧）：true ⇒ 君主可把封臣家的未婚男女
+        /// **吸进皇室**（男＝入赘／女＝外娶，**同一通道**）。**2026-10-04 用户裁决**：此机制
+        /// **只存在于专制** —— 故它是**档案字段**而非"按枚举名写死"（单一数据源：换档即随档案走）。
+        /// </summary>
+        public bool RoyalIntakeEnabled { get; set; }
+
         /// <summary>联邦专属：**未与任何人结盟**的家族支持度 ×0.5（孤家寡人说服不了谁）。</summary>
         public bool UnalignedHalved { get; set; }
 
@@ -171,6 +178,10 @@ namespace CalradiaRoundtable.Models
             DisloyaltyScale = 1.15f, TreasonThresholdDelta = -1,
             ArmyBoostScale = 1.15f, WarAppetiteDelta = 0.15f, PeaceScoreDelta = 0f,
             EgoBonus = 0.05f,
+            // ── 招牌层（**2026-10-04 政体大修 · 批二**）──
+            // 独有机制：**皇室吸纳**（赐婚反向＋外娶，同一通道；只此一档）；数值层：`GraceClosureScale` 1.5
+            // ⇒ 君恩 2%→3%/点、派系豁免门槛 2→1（用户口径："只做数值调整不做机制调整"）。
+            RoyalIntakeEnabled = true, GraceClosureScale = 1.5f,
         };
 
         public static readonly GovernmentProfile Oligarchy = new GovernmentProfile
