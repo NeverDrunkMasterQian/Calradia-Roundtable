@@ -21,7 +21,7 @@ namespace CalradiaRoundtable.Models
         /// <summary>寡头：军头 / 富商政治。大族影响力独大，惜战。</summary>
         Oligarchy = 1,
 
-        /// <summary>议院：贵族元老院。一人一票，最稳也最不敢动。</summary>
+        /// <summary>共和：贵族元老院。一人一票，最稳也最不敢动。</summary>
         Senate = 2,
 
         /// <summary>联邦：城邦联邦。私盟/派系决定票数，中央最弱、成员自治。</summary>
@@ -69,12 +69,34 @@ namespace CalradiaRoundtable.Models
         ///
         /// 语义：罢免门槛＝**离心成员占非领袖成员的比例**（基数 **0.5** ＝人头过半）× 本乘子 ——
         ///   · 联邦 **0.8** ⇒ 过 40% 即可罢（成员自治，领袖本是协调者）；
-        ///   · 议院 **1.0** ⇒ 基准（一人一票，过半数说话）；
+        ///   · 共和 **1.0** ⇒ 基准（一人一票，过半数说话）；
         ///   · 寡头 **1.2** ⇒ 过 60% 才可罢（大族把持，动领袖要更大共识）；
         ///   · 专制 **1.5** ⇒ 过 75% 才可罢（不容异心，派内也不轻易换帅）。
         /// 默认 1.0（＝中立值）：未启用政体系统时行为与加入本机制前**逐字一致**（代码规范 §六）。
         /// </summary>
         public float FactionRecallThresholdScale { get; set; } = 1f;
+
+        // ══ **政体大修 · 招牌层字段**（**2026-10-04 批一** · 见 `docs/design/变更案-2026-10-04-政体大修.md`）══
+        // ⚠️ **批一只落字段：全默认中性、零读取点** ⇒ 行为与改动前**逐字一致**（代码规范 §六）。
+        //    批二/批三接线时才赋四档取值；"一强一弱其余中性"由招牌字段与既有 18 维共同表达。
+
+        /// <summary>**专制招牌 · 褫夺与君恩的闭环强度**（1.0＝中性）：赏（君恩）⇒ 被赏之族在投票/协防/派系中更配合；罚（褫夺）⇒ 震慑同派与私盟。**批二接线**。</summary>
+        public float GraceClosureScale { get; set; } = 1f;
+
+        /// <summary>**寡头招牌 · 门第（Tier）门槛乘子**（1.0＝中性）：&gt;1 ⇒ 门第差距更难跨越、同门第／上嫁收益更大（门阀政治）。**批二接线**。</summary>
+        public float MarriageTierPenaltyScale { get; set; } = 1f;
+
+        /// <summary>**共和招牌 · 立族是否须经表决**（默认 false ＝照旧由君主裁决）：true ⇒ 立族动议一律走**影响力加权表决**，君主不能独断。**批二接线**。</summary>
+        public bool FoundationVoteRequired { get; set; }
+
+        /// <summary>**联邦招牌 · 协防是否改向邻邦**（默认 false ＝照旧向君主请援）：true ⇒ 求援对象是同派／私盟／邻族，君主不负责中央军。**批二接线**。</summary>
+        public bool ReliefToNeighbors { get; set; }
+
+        /// <summary>
+        /// **君主退位模式**（**批三**用；默认 0 ＝不可被逼退，仅玩家主动退位）：
+        /// 1 ＝大族逼宫（寡头）／2 ＝表决（共和）／3 ＝邦联推举（联邦）。**批三接线**。
+        /// </summary>
+        public int AbdicationMode { get; set; }
 
         /// <summary>联邦专属：**未与任何人结盟**的家族支持度 ×0.5（孤家寡人说服不了谁）。</summary>
         public bool UnalignedHalved { get; set; }
@@ -90,7 +112,7 @@ namespace CalradiaRoundtable.Models
         ///
         /// 语义：君主**否决"主和的众议"**时，其家族须付的影响力代价 ＝ 基准 × 本乘子。
         /// ⚠️ 与 `ProposalCostScale`（**提案**代价）**刻意分开**：那是"提一件事多贵"，这是"**压下一件事**多贵"，
-        ///    两者在不同政体下的高低顺序并不一致（如议院提案不贵，**否决却最贵**——一人一票下压票＝违宪）。
+        ///    两者在不同政体下的高低顺序并不一致（如共和提案不贵，**否决却最贵**——一人一票下压票＝违宪）。
         /// ⚠️ 中立值 1.0 ⇒ 未启用政体时行为与"无本机制"一致（§六）。
         /// </summary>
         public float PeaceVetoCostScale { get; set; } = 1f;
@@ -171,13 +193,13 @@ namespace CalradiaRoundtable.Models
 
         public static readonly GovernmentProfile Senate = new GovernmentProfile
         {
-            Type = GovernmentType.Senate, Name = "议院", NameEn = "Senate",
-            Summary = "元老院议事：近乎一人一票，任何家族都能提案；门槛最高、最保守，执行也最拖沓。",
-            SummaryEn = "A senate deliberates: nearly one clan, one vote, and any clan may propose; the bar is highest, it is the most conservative, and it executes most sluggishly.",
+            Type = GovernmentType.Senate, Name = "共和", NameEn = "Republic",
+            Summary = "贵族共和：近乎一人一票，任何家族都能提案；门槛最高、最保守，执行也最拖沓。",
+            SummaryEn = "A republic of nobles: nearly one clan, one vote, and any clan may propose; the bar is highest, it is the most conservative, and it executes most sluggishly.",
             ProposerSupport = 100f,
             InfluencePower = 0.3f,
             PactBonus = 1.15f, FactionBonus = 1.20f,
-            FactionRecallThresholdScale = 1.0f,   // 议院：基准（过半数说话）
+            FactionRecallThresholdScale = 1.0f,   // 共和：基准（过半数说话）
             PassThreshold = 20f,
             ProposalCostScale = 1.0f,
             // 一人一票：压票＝违宪 ⇒ 代价**最高**；但元老院讲体面，离心反而不烈
@@ -221,7 +243,7 @@ namespace CalradiaRoundtable.Models
         /// 按 **王国 StringId** 固定的初始政体。
         ///
         /// 为什么不用文化（Culture）判定：**帝国三家共用同一文化**，按文化无法区分
-        /// 北帝国（议院）/ 南帝国（寡头）/ 西帝国（专制）——只能按王国。
+        /// 北帝国（共和）/ 南帝国（寡头）/ 西帝国（专制）——只能按王国。
         /// 键与 <c>StrategicCultureFactory</c> 的表保持一致，便于对照维护。
         /// </summary>
         private static readonly Dictionary<string, GovernmentProfile> FixedTable =

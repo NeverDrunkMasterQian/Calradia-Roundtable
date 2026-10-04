@@ -3519,3 +3519,22 @@ eturn true ＋ 说明注释。
 - **状态**：**设计成稿、未写代码**（等批次开工）。
 
 ---
+
+## [Unreleased] - 2026-10-04（九十二）（**政体大修 · 批一：改名（议院→共和）＋ 档案新增列**）
+
+- **用户口径**（本轮）："先做1，然后我们讨论2"（＝先做改名与档案列，再逐块谈招牌机制）。
+- **改名（只改显示名，成本最低的一条路）**：
+  · `GovernmentTypes.Senate`：`Name` **议院 → 共和**、`NameEn` **Senate → Republic**；摘要改 **"贵族共和：…"／"A republic of nobles: …"**；
+  · **枚举名 `GovernmentType.Senate` 一个字未动** ⇒ 老存档、改革界面、日志**全兼容**；
+  · **MCM 提示键 `crt_hint_enable_gov` 四份同步**：CNs XML／EN XML（`Oligarchy / Senate /` → `Oligarchy / Republic /`）＋ `RoundtableSettings` 内的回退文案；
+  · **全仓"议院"清零**：另含 6 个源文件的注释（`DraftGenerator`／`ClanPolitics`／`Pacts`／`StateManager`／`StrategicCulture`／`PoliticalEcologyUI`）。
+- **档案新增 5 列（批一纪律：只落字段、全默认中性、零读取点）**：
+  `GraceClosureScale`（专制·褫夺君恩闭环）／`MarriageTierPenaltyScale`（寡头·门第）／`FoundationVoteRequired`（共和·立族表决）／
+  `ReliefToNeighbors`（联邦·协防邻邦）／`AbdicationMode`（**批三**·退位模式 0/1/2/3）。
+  ⇒ **行为与改动前逐字一致**（代码规范 §六：新增机制不得改变既有行为）；批二/批三接线时才赋四档取值。
+- **文档同批**：`政体现状盘点`／`变更案-异议罢免领袖`／`蓝图`／`文本规范`／`项目报告` 里的"议院"统一为"共和"；
+  `变更案-政体大修` 落点清单的字段名与实际实现对齐（`ReliefNeighborMode` → **`ReliefToNeighbors`**）＋ 批一进度行收口。
+- 验证：编译 **0/0**；测试 **133**；门禁 **7/7 PASS**（`tables` 亦过；唯一 warn ＝ 发布包旧 DLL，与本次改动无关）；
+  已部署 **772,608 B**；验真 6 项全 True（`共和`／`贵族共和`／`Republic`／5 个新字段），且**旧名 `议院` 在 DLL 里已绝迹**（反证）。
+
+---

@@ -140,7 +140,7 @@ namespace CalradiaRoundtable.Core.Settings
         /// 关闭时 `RoundtableEngine.GetGovernment` 一律返回中性档案 —— 便于对比"有/无政体"的差异。
         /// </summary>
         [SettingPropertyBool("{=crt_set_enable_gov}启用国家政体", Order = 5, RequireRestart = false,
-            HintText = "{=crt_hint_enable_gov}开启后，各国按其政体（专制 / 寡头 / 议院 / 联邦）议事与执行：提案者权重、支持度聚合、通过门槛、提案代价、不忠容忍、军队执行强度、三角指数权重都会不同；君主还可通过御前会议改革政体。关闭则一律取中立值（与加入政体系统前一致），便于对比差异。")]
+            HintText = "{=crt_hint_enable_gov}开启后，各国按其政体（专制 / 寡头 / 共和 / 联邦）议事与执行：提案者权重、支持度聚合、通过门槛、提案代价、不忠容忍、军队执行强度、三角指数权重都会不同；君主还可通过御前会议改革政体。关闭则一律取中立值（与加入政体系统前一致），便于对比差异。")]
         [SettingPropertyGroup("{=crt_grp_general}通用", GroupOrder = 0)]
         public bool EnableGovernment { get; set; } = true;
 

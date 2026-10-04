@@ -167,7 +167,7 @@ namespace CalradiaRoundtable.Core
             var culture = Get(kingdom);
             float weight = culture.PeaceScoreModifier;
 
-            // 政体（2026-09-11 执行层）：寡头惜战（+150）、议院保守（+100）——议和倾向整体上移。
+            // 政体（2026-09-11 执行层）：寡头惜战（+150）、共和保守（+100）——议和倾向整体上移。
             weight += RoundtableEngine.GetGovernment(kingdom).PeaceScoreDelta;
 
             if (culture.MaxWarDurationDays > 0 && warDurationDays > culture.PeakFightingDays)
@@ -182,8 +182,8 @@ namespace CalradiaRoundtable.Core
         public static float WarAppetiteWeight(Kingdom kingdom)
         {
             var culture = Get(kingdom);
-            // 政体（2026-09-11 执行层）：专制更好战（+0.15）、议院最保守（−0.25）。
-            // 下限钳到 0，避免"文化本就厌战 + 议院 −0.25"把倍数压成负数（那会翻转加权方向）。
+            // 政体（2026-09-11 执行层）：专制更好战（+0.15）、共和最保守（−0.25）。
+            // 下限钳到 0，避免"文化本就厌战 + 共和 −0.25"把倍数压成负数（那会翻转加权方向）。
             float appetite = culture.WarAppetiteMultiplier
                              + RoundtableEngine.GetGovernment(kingdom).WarAppetiteDelta;
             if (appetite < 0f) appetite = 0f;

@@ -834,7 +834,7 @@ namespace CalradiaRoundtable.Core
         private static float ComputeSpiritTarget(KingdomState state)
         {
             // 政体（2026-09-11）：**不同政体看重的维度不同**，故精神公式的三项权重随政体浮动。
-            // 专制更看"自我"（实力即话语权）、议院更看"超我"（道统与共识）、
+            // 专制更看"自我"（实力即话语权）、共和更看"超我"（道统与共识）、
             // 联邦更看"本我"（领主之间的人情关系），寡头同样吃"自我"（钱与兵）。
             // 修正后重新归一化，保证三项之和仍为 1（否则精神量级会随政体漂移，无法横向比较）。
             var gov = RoundtableEngine.GetGovernment(DraftGenerator.FindKingdom(state?.KingdomId));

@@ -45,7 +45,7 @@
     <string id="crt_hint_verbose_log" text="Writes triangle-index details and events to council_debug.log. Off by default; turn it on only when you need to troubleshoot." />
 
     <string id="crt_set_enable_gov" text="Enable Governments" />
-    <string id="crt_hint_enable_gov" text="When on, each realm deliberates and acts according to its government type (Autocracy / Oligarchy / Senate / Federation): proposer weight, support aggregation, passing threshold, proposal cost, disloyalty tolerance, army execution strength and triangle-index weights all differ; a monarch can also reform the government through the council. When off, neutral values are used everywhere (as before the government system existed), which makes it easy to compare the difference." />
+    <string id="crt_hint_enable_gov" text="When on, each realm deliberates and acts according to its government type (Autocracy / Oligarchy / Republic / Federation): proposer weight, support aggregation, passing threshold, proposal cost, disloyalty tolerance, army execution strength and triangle-index weights all differ; a monarch can also reform the government through the council. When off, neutral values are used everywhere (as before the government system existed), which makes it easy to compare the difference." />
 
 
     <string id="crt_set_peace_interval" text="Peacetime Council Interval (years)" />

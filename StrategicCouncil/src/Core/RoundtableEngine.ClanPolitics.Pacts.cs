@@ -409,7 +409,7 @@ namespace CalradiaRoundtable.Core
         /// **异议罢免领袖**（**2026-10-04** · 用户口径："**人头过半**即可罢免；被罢免者 **90 天**后可再当选"）。
         ///
         /// 判据：离心成员（`DissentMembers`：非领袖、与本派主张距离 ≥ `FactionStanceDisagree`）占**非领袖成员**的比例
-        /// **超过** `FactionRecallThresholdRatio`（0.5 × 政体乘子：联邦 0.8／议院 1.0／寡头 1.2／专制 1.5）。
+        /// **超过** `FactionRecallThresholdRatio`（0.5 × 政体乘子：联邦 0.8／共和 1.0／寡头 1.2／专制 1.5）。
         /// 频率：同派 **90 天**至多一次；被罢免者 **90 天内不参与重选**。
         /// </summary>
         private static void TryRecallFactionLeader(Kingdom kingdom, KingdomState state, ClanFaction f)

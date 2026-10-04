@@ -38,7 +38,7 @@
     <string id="crt_hint_verbose_log" text="将三角指数明细与事件写入 council_debug.log。默认关闭，需要排查问题时再手动打开。" />
 
     <string id="crt_set_enable_gov" text="启用国家政体" />
-    <string id="crt_hint_enable_gov" text="开启后，各国按其政体（专制 / 寡头 / 议院 / 联邦）议事与执行：提案者权重、支持度聚合、通过门槛、提案代价、不忠容忍、军队执行强度、三角指数权重都会不同；君主还可通过御前会议改革政体。关闭则一律取中立值（与加入政体系统前一致），便于对比差异。" />
+    <string id="crt_hint_enable_gov" text="开启后，各国按其政体（专制 / 寡头 / 共和 / 联邦）议事与执行：提案者权重、支持度聚合、通过门槛、提案代价、不忠容忍、军队执行强度、三角指数权重都会不同；君主还可通过御前会议改革政体。关闭则一律取中立值（与加入政体系统前一致），便于对比差异。" />
 
 
     <string id="crt_set_peace_interval" text="和平期议会间隔（年）" />

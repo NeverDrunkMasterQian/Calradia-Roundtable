@@ -301,7 +301,7 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>
         /// **罢免领袖的门槛比例** ＝ `FactionRecallBaseRatio`(0.5) × 政体乘子
-        /// （`GovernmentProfile.FactionRecallThresholdScale`：联邦 0.8 最易／议院 1.0 基准／寡头 1.2／专制 1.5 最难）。
+        /// （`GovernmentProfile.FactionRecallThresholdScale`：联邦 0.8 最易／共和 1.0 基准／寡头 1.2／专制 1.5 最难）。
         /// **人头制**（不按影响力）——与"异议过半 ⇒ 定位回退"共用同一个 `DissentMembers`。
         /// </summary>
         public static float FactionRecallThresholdRatio(KingdomState state)

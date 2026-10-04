@@ -758,7 +758,7 @@ namespace CalradiaRoundtable.UI
             }
 
             // ★ **异议罢免领袖**（**2026-10-04** · 用户口径"人头过半即可罢免；被罢免者 90 天后可再当选"）：
-            // 离心成员过半（× 政体乘子：联邦 0.8／议院 1.0／寡头 1.2／专制 1.5）⇒ 可**发起罢免**。
+            // 离心成员过半（× 政体乘子：联邦 0.8／共和 1.0／寡头 1.2／专制 1.5）⇒ 可**发起罢免**。
             // 与「退派抗议」的区别：**抗议＝自己走，罢免＝换人**（我留下、他下台）；且罢免是**多数决**，
             // 不走 `ConsentEngine`（不是跟领袖谈判）。判据与执行入口同源（`FactionRecallBlockReason`）。
             string recallBlock = RoundtableEngine.FactionRecallBlockReason(state);

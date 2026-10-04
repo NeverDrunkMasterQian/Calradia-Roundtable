@@ -299,7 +299,7 @@ namespace CalradiaRoundtable.Core
             }
 
             // 最优草案也得不到足够支持：议会分裂，谁也说服不了谁。
-            // 2026-09-11：阈值改由**政体**给出——专制最低(8，君主说了算)、议院最高(20，元老院难达成共识)。
+            // 2026-09-11：阈值改由**政体**给出——专制最低(8，君主说了算)、共和最高(20，元老院难达成共识)。
             // 全局默认值仍取 PassThreshold 常量（未启用政体时行为不变）。
             float passThreshold = RoundtableEngine.GetGovernment(kingdom).PassThreshold;
             if (passThreshold <= 0f) passThreshold = PassThreshold;
@@ -452,7 +452,7 @@ namespace CalradiaRoundtable.Core
             float influenceSum = 0f;
 
             // 政体（2026-09-11）：支持度聚合对影响力取**幂次 α**——
-            // 议院 ^0.3 削平大族（近乎一人一票），寡头 ^1.4 放大（大族独大），
+            // 共和 ^0.3 削平大族（近乎一人一票），寡头 ^1.4 放大（大族独大），
             // 专制 ^0.8 略削（君主一言九鼎，不容几个大族合起来压过君主）。
             var gov = RoundtableEngine.GetGovernment(kingdom);
 
