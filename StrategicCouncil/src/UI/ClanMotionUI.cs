@@ -211,7 +211,7 @@ namespace CalradiaRoundtable.UI
             //   · 动议**没带地** ⇒ 只剩钱轨 ⇒ 主家**必须付得起**立族钱，否则批不了。
             // ⚠️ 代价必须是约束（与 `SourceCanAffordSupport` 同条理由）：付不起就不给批。
             bool hasOffer = !string.IsNullOrEmpty(_motion.OfferedSettlementId);
-            bool canPay = ClanFoundationEngine.SourceCanAffordSupport(src);
+            bool canPay = ClanFoundationEngine.SourceCanAffordSupport(src, kingdom);
             bool canApprove = hasOffer || canPay;
 
             var offered = hasOffer
@@ -223,13 +223,13 @@ namespace CalradiaRoundtable.UI
             {
                 new M2ChoiceItem("approve", Localizer.Get("motion_approve"),
                     Localizer.Get("motion_approve_hint"), canApprove,
-                    canApprove ? null : Localizer.Get("motion_approve_poor", srcName, ClanFoundationEngine.SourceSupportGold),
+                    canApprove ? null : Localizer.Get("motion_approve_poor", srcName, ClanFoundationEngine.SourceSupportGoldFor(kingdom)),
                     hasOffer
                         ? Localizer.Get("motion_approve_detail_fief",
-                            srcName, offeredName, ClanFoundationEngine.SourceSupportGold)
+                            srcName, offeredName, ClanFoundationEngine.SourceSupportGoldFor(kingdom))
                         : canPay
-                            ? Localizer.Get("motion_approve_detail_gold", srcName, ClanFoundationEngine.SourceSupportGold)
-                            : Localizer.Get("motion_approve_poor", srcName, ClanFoundationEngine.SourceSupportGold)),
+                            ? Localizer.Get("motion_approve_detail_gold", srcName, ClanFoundationEngine.SourceSupportGoldFor(kingdom))
+                            : Localizer.Get("motion_approve_poor", srcName, ClanFoundationEngine.SourceSupportGoldFor(kingdom))),
 
                 new M2ChoiceItem("reject", Localizer.Get("motion_reject"),
                     Localizer.Get("motion_reject_hint"), true, null,
@@ -241,7 +241,7 @@ namespace CalradiaRoundtable.UI
                 Title = Localizer.Get("motion_action_title"),
                 HeadLine = DescribeMotion(_motion),
                 SubLine = Localizer.Get("motion_action_sub"),
-                FootNote = Localizer.Get("motion_action_footnote", ClanFoundationEngine.SourceSupportGold) + FactionStancePreview(),
+                FootNote = Localizer.Get("motion_action_footnote", ClanFoundationEngine.SourceSupportGoldFor(kingdom)) + FactionStancePreview(),
                 Items = items,
                 MultiSelect = false,
                 PrimaryLabel = Localizer.Get("motion_action_confirm"),
@@ -291,7 +291,7 @@ namespace CalradiaRoundtable.UI
             string offeredName = offered?.Name?.ToString() ?? _motion.OfferedSettlementId;
 
             // 主家能否承担钱轨（不准拆 ⇒ 主家出立族钱）——代价必须是约束，付不起就把该选项置灰。
-            bool canPay = ClanFoundationEngine.SourceCanAffordSupport(src);
+            bool canPay = ClanFoundationEngine.SourceCanAffordSupport(src, kingdom);
 
             var items = new List<M2ChoiceItem>
             {
@@ -301,16 +301,16 @@ namespace CalradiaRoundtable.UI
 
                 new M2ChoiceItem("split_no", Localizer.Get("motion_split_no"),
                     Localizer.Get("motion_split_no_hint"), canPay,
-                    canPay ? null : Localizer.Get("motion_approve_poor", srcName, ClanFoundationEngine.SourceSupportGold),
+                    canPay ? null : Localizer.Get("motion_approve_poor", srcName, ClanFoundationEngine.SourceSupportGoldFor(kingdom)),
                     canPay
-                        ? Localizer.Get("motion_split_no_detail", srcName, ClanFoundationEngine.SourceSupportGold)
-                        : Localizer.Get("motion_approve_poor", srcName, ClanFoundationEngine.SourceSupportGold)),
+                        ? Localizer.Get("motion_split_no_detail", srcName, ClanFoundationEngine.SourceSupportGoldFor(kingdom))
+                        : Localizer.Get("motion_approve_poor", srcName, ClanFoundationEngine.SourceSupportGoldFor(kingdom))),
             };
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
                 Title = Localizer.Get("motion_split_title"),
-                HeadLine = Localizer.Get("motion_split_head", offeredName, ClanFoundationEngine.SourceSupportGold),
+                HeadLine = Localizer.Get("motion_split_head", offeredName, ClanFoundationEngine.SourceSupportGoldFor(kingdom)),
                 SubLine = Localizer.Get("motion_split_sub"),
                 FootNote = Localizer.Get("motion_split_footnote"),
                 Items = items,
@@ -378,7 +378,7 @@ namespace CalradiaRoundtable.UI
                 Title = Localizer.Get("motion_fief_title"),
                 HeadLine = Localizer.Get("motion_fief_head"),
                 SubLine = Localizer.Get("motion_fief_sub"),
-                FootNote = Localizer.Get("motion_fief_footnote", ClanFoundationEngine.SourceSupportGold),
+                FootNote = Localizer.Get("motion_fief_footnote", ClanFoundationEngine.SourceSupportGoldFor(kingdom)),
                 Items = items,
                 MultiSelect = false,
                 PrimaryLabel = Localizer.Get("motion_fief_confirm"),
@@ -451,7 +451,7 @@ namespace CalradiaRoundtable.UI
                 $"[御前会议] 立族·审批 批准：动议 {m.Id}｜来源 {src?.Name}"
                 + $"｜随迁 {m.MemberIds.Count} 人｜授封地 {fiefName}"
                 + (costPaidInGold
-                    ? $"｜**钱轨**：主家出 {ClanFoundationEngine.SourceSupportGold} 立族钱（封地取自君主下表）"
+                    ? $"｜**钱轨**：主家出 {ClanFoundationEngine.SourceSupportGoldFor(Clan.PlayerClan?.Kingdom)} 立族钱（封地取自君主下表）"
                     : "｜**地轨**：主家出地（拆自家封地）、不出钱")
                 + $"｜裁决日 {day}｜**执行建族**");
 
@@ -496,7 +496,7 @@ namespace CalradiaRoundtable.UI
             RoundtableDiagnostics.Notify(ok
                 ? (costPaidInGold
                     ? Localizer.Get("motion_done_approved_gold",
-                        src?.Name?.ToString() ?? "?", fiefName, ClanFoundationEngine.SourceSupportGold)
+                        src?.Name?.ToString() ?? "?", fiefName, ClanFoundationEngine.SourceSupportGoldFor(kingdom))
                     : Localizer.Get("motion_done_approved_fief", src?.Name?.ToString() ?? "?", fiefName))
                 : Localizer.Get("motion_exec_failed"));
 
@@ -534,7 +534,8 @@ namespace CalradiaRoundtable.UI
             string offerText;
             if (string.IsNullOrEmpty(m.OfferedSettlementId))
             {
-                offerText = Localizer.Get("motion_offer_gold", ClanFoundationEngine.SourceSupportGold);
+                offerText = Localizer.Get("motion_offer_gold",
+                    ClanFoundationEngine.SourceSupportGoldFor(Clan.PlayerClan?.Kingdom));
             }
             else
             {

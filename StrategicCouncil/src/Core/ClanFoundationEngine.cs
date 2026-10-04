@@ -85,7 +85,7 @@ namespace CalradiaRoundtable.Core
                 if (chargeGold && !SourceCanAffordSupport(source))
                 {
                     RoundtableDiagnostics.LogError(
-                        $"[立族·成立] 中止：**钱轨**但主家 {source.Name} 付不起资金支援 {SourceSupportGold}"
+                        $"[立族·成立] 中止：**钱轨**但主家 {source.Name} 付不起资金支援 {SourceSupportGoldFor(kingdom)}"
                         + $"（族长 {source.Leader?.Name} 持有 {SourceWealth(source)}）——动议 {motion.Id} 未执行");
                     return false;
                 }
@@ -338,7 +338,7 @@ namespace CalradiaRoundtable.Core
                 //    ⚠️ 转的是**族长的个人金库**：`Clan.Gold` 只读，扣费只能走 `Hero.ChangeHeroGold`。
                 if (chargeGold)
                 {
-                    supportPaid = PaySourceSupport(source, newClan);
+                    supportPaid = PaySourceSupport(source, newClan, SourceSupportGoldFor(kingdom));
                 }
                 else
                 {
@@ -394,7 +394,7 @@ namespace CalradiaRoundtable.Core
                     + $"｜**退盟保护至第 {(int)newClan.ShouldStayInKingdomUntil.ToDays} 天**"
                     + $"（成立第 {day} 天 ＋ {LeaveProtectionDays}）"
                     + (chargeGold
-                        ? $"｜**钱轨**：主家资金支援 {supportPaid}/{SourceSupportGold}（{source.Name} → {newClan.Name}）"
+                        ? $"｜**钱轨**：主家资金支援 {supportPaid}/{SourceSupportGoldFor(kingdom)}（{source.Name} → {newClan.Name}）"
                         : $"｜**地轨**：主家出地（{source.Name} 拆 {settlement.Name}），不出钱"));
 
                 // **初始关系生成**（§4.12 · **2026-09-27 用户拍板六条**）：把"新家族对外一片空白"填成
@@ -792,7 +792,7 @@ namespace CalradiaRoundtable.Core
         /// ⚠️ 扣费 clamp 到 ≥ 0（绝不把余额打成负数）；正常路径下 ⓪ 已确认付得起 ⇒ 实付恒为
         /// <see cref="SourceSupportGold"/>，"仅付部分"只作异常兜底留痕。
         /// </summary>
-        private static int PaySourceSupport(Clan source, Clan newClan)
+        private static int PaySourceSupport(Clan source, Clan newClan, int amount)
         {
             if (source?.Leader == null || newClan?.Leader == null)
             {
@@ -802,7 +802,7 @@ namespace CalradiaRoundtable.Core
 
             int payerBefore = source.Leader.Gold;
             int payeeBefore = newClan.Leader.Gold;
-            int pay = Math.Min(SourceSupportGold, Math.Max(0, payerBefore));
+            int pay = Math.Min(amount, Math.Max(0, payerBefore));
             if (pay > 0)
             {
                 source.Leader.ChangeHeroGold(-pay);
@@ -811,10 +811,10 @@ namespace CalradiaRoundtable.Core
 
             RoundtableDiagnostics.LogError(
                 $"[立族·资金支援] 主家 {source.Name}（族长 {source.Leader.Name}）→ 新家族 {newClan.Name}"
-                + $"（族长 {newClan.Leader.Name}）：应付 {SourceSupportGold} / 实付 {pay}"
+                + $"（族长 {newClan.Leader.Name}）：应付 {amount} / 实付 {pay}"
                 + $"｜主家 第纳尔 {payerBefore} → {source.Leader.Gold}"
                 + $"｜新家族 第纳尔 {payeeBefore} → {newClan.Leader.Gold}"
-                + (pay < SourceSupportGold ? " ⚠ 主家余额不足，仅付部分" : ""));
+                + (pay < amount ? " ⚠ 主家余额不足，仅付部分" : ""));
             return pay;
         }
 

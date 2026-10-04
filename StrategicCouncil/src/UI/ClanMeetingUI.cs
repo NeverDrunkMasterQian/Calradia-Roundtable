@@ -279,7 +279,7 @@ case ClanMeetingEngine.AgendaPact:
                 Title = Localizer.Get("clan_found_pick_title"),
                 HeadLine = Localizer.Get("clan_found_pick_head"),
                 SubLine = Localizer.Get("clan_found_pick_sub"),
-                FootNote = Localizer.Get("clan_found_pick_footnote", ClanFoundationEngine.SourceSupportGold),
+                FootNote = Localizer.Get("clan_found_pick_footnote", ClanFoundationEngine.SourceSupportGoldFor(Clan.PlayerClan?.Kingdom)),
                 Items = items,
                 MultiSelect = true,          // 指定 N 名（N ≥ 1）
                 PrimaryLabel = Localizer.Get("clan_found_pick_confirm"),
@@ -319,7 +319,7 @@ case ClanMeetingEngine.AgendaPact:
                 RoundtableDiagnostics.LogError(
                     $"[家族会议] 立族·代价轨：{clan.Name} 自有封地 {own.Count} 块"
                     + $"（＜ {ClanFoundationEngine.SourceOfferFiefMinFiefs} 块的拆分门槛，§4.9 C-1 拆分后须留一块）"
-                    + $"⇒ **封地不够，下退到给钱**（主家出 {ClanFoundationEngine.SourceSupportGold} 立族钱）");
+                    + $"⇒ **封地不够，下退到给钱**（主家出 {ClanFoundationEngine.SourceSupportGoldFor(Clan.PlayerClan?.Kingdom)} 立族钱）");
                 CreateFoundMotion(clan, chosenIds, "");
                 return;
             }
@@ -346,16 +346,16 @@ case ClanMeetingEngine.AgendaPact:
             items.Add(new M2ChoiceItem(
                 PayGoldChoiceId,
                 Localizer.Get("clan_found_pay_gold"),
-                Localizer.Get("clan_found_pay_gold_hint", ClanFoundationEngine.SourceSupportGold),
+                Localizer.Get("clan_found_pay_gold_hint", ClanFoundationEngine.SourceSupportGoldFor(Clan.PlayerClan?.Kingdom)),
                 true, null,
-                Localizer.Get("clan_found_pay_gold_detail", ClanFoundationEngine.SourceSupportGold)));
+                Localizer.Get("clan_found_pay_gold_detail", ClanFoundationEngine.SourceSupportGoldFor(Clan.PlayerClan?.Kingdom))));
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
                 Title = Localizer.Get("clan_found_fief_pick_title"),
-                HeadLine = Localizer.Get("clan_found_fief_pick_head", ClanFoundationEngine.SourceSupportGold),
+                HeadLine = Localizer.Get("clan_found_fief_pick_head", ClanFoundationEngine.SourceSupportGoldFor(Clan.PlayerClan?.Kingdom)),
                 SubLine = Localizer.Get("clan_found_fief_pick_sub"),
-                FootNote = Localizer.Get("clan_found_fief_pick_footnote", ClanFoundationEngine.SourceSupportGold),
+                FootNote = Localizer.Get("clan_found_fief_pick_footnote", ClanFoundationEngine.SourceSupportGoldFor(Clan.PlayerClan?.Kingdom)),
                 Items = items,
                 MultiSelect = false,
                 PrimaryLabel = Localizer.Get("clan_found_fief_pick_confirm"),
@@ -456,7 +456,7 @@ case ClanMeetingEngine.AgendaPact:
                 + $"｜随迁 {members.Count} 人：{string.Join(",", members.Select(m => m.Name?.ToString()))}"
                 + (fiefTrack
                     ? $"｜代价轨 **地轨**（家主拟拆自家封地「{offeredName}」，待君主准拆）"
-                    : $"｜代价轨 **钱轨**（主家出 {ClanFoundationEngine.SourceSupportGold} 立族钱，封地请君主划）")
+                    : $"｜代价轨 **钱轨**（主家出 {ClanFoundationEngine.SourceSupportGoldFor(Clan.PlayerClan?.Kingdom)} 立族钱，封地请君主划）")
                 + $"｜提案日 {day}｜{acceptance}");
 
             string schedule = clan.Kingdom == null

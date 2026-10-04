@@ -3663,3 +3663,24 @@ eturn true ＋ 说明注释。
   `FoundRateLimitDaysFor`／`派系表决`／`君主不能独断`）。
 
 ---
+
+## [Unreleased] - 2026-10-04（九十七）（**政体大修 · 批二 · 共和：游说派系化 ＋ 立族成本 ×1.5**）
+
+- **游说派系化**（用户口径："共和政体下的表决……包括游说也不用家族，直接用派系"）：
+  · `RoundtableUI.ShowLobby` 在共和下**列派系**（不再列家族）；列旁写明 `{N} 家｜合力 {影响力}`；
+  · **能不能拉得动 = `RepublicRule.CanLobbyFaction`**：**目标一致性**（该派立场对本案档位——
+    相悖（`TryDraftStanceBonus` ×0.6）即"谈不拢"）＋ **派系间关系**（`FactionRelations.Distance` 三轴距离
+    ≤ `LobbyMaxFactionDistance`(1) —— 散户无派系则无此项）；
+  · **已支持（立场一致 ×1.5）／谈不拢 ⇒ 置灰并写明原因** —— 避免"付了钱没效果"这种最坏体验；
+  · 选中 ⇒ **展开为该派全体成员**交给既有 `_lobbiedClans` 链路（**下游零改动**，拉就拉整派）；
+    费用＝成员数 × 单价（界面明码）。
+- **立族成本 ×1.5（共和）** —— 新 `ClanFoundationEngine.SourceSupportGoldFor(kingdom)`（读档案 `ClanFoundCostScale`）：
+  · 作为**唯一入口**贯穿：**判据**（`SourceCanAffordSupport` 加可选 `kingdom` 参；`Motion` 的钱轨可行性）
+    ＋ **扣费**（`PaySourceSupport` 加金额参，应付/实付日志同步）＋ **留痕**（提案/裁决/成立/资金支援各日志）
+    ＋ **界面**（`ClanMotionUI`／`ClanMeetingUI` 全部文案与按钮置灰判据）；
+  · ⇒ **不会再出现"界面说 50000、实际收 75000"**的文案/行为漂移（本项目明令禁止的那一类）。
+- 验证：编译 **0/0**；测试 **148**；门禁 **7/7 PASS**；已部署 **805,888 B**；标记验真全 True
+  （`SourceSupportGoldFor`／`CanLobbyFaction`／`LobbyMaxFactionDistance`／`游说 · 派系`／`谈不拢`／`本来就支持本案`）。
+- **共和块至此全部落地**（判据 ＋ 游说 ＋ 新族 ＋ 门槛 ＋ 成本）；**批二只剩联邦**。
+
+---

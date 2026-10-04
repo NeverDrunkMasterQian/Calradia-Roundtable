@@ -53,6 +53,21 @@ namespace CalradiaRoundtable.Core
         public const int SourceSupportGold = 50000;
 
         /// <summary>
+        /// **立族主家成本**（读档案 `ClanFoundCostScale`；默认 1.0 ⇒ 常量原值；**共和 ×1.5**；2026-10-04 政体大修批二）。
+        ///
+        /// ⚠️ **唯一入口**：Core 的**判据／扣费／留痕**与界面的**文案／按钮置灰**全部读它 ——
+        /// 否则会出现"界面说 50000、实际收 75000"的**文案/行为漂移**（本项目明令禁止）。
+        /// `kingdom` 为 null（无法取档案的场合）⇒ 回落常量。
+        /// </summary>
+        public static int SourceSupportGoldFor(Kingdom kingdom)
+        {
+            if (kingdom == null) return SourceSupportGold;
+            float scale = RoundtableEngine.GetGovernment(kingdom).ClanFoundCostScale;
+            if (scale <= 0f) scale = 1f;
+            return (int)System.Math.Round(SourceSupportGold * scale);
+        }
+
+        /// <summary>
         /// **地轨门槛**（**双轨制 · 2026-09-21**）：主家的城镇 / 城堡数 ≥ 本值，才"**拿得出一块地**"
         /// 给新家族（拆出一块后主家仍留 ≥ 2 —— §4.9 C-1"必须给原家族留一块"的**加强口径**）。
         ///
@@ -212,8 +227,8 @@ namespace CalradiaRoundtable.Core
         /// 扣费若只被 clamp 到 0，提案照样成立，"代价"就成了一句空话。付不起 ⇒ 不许立族。
         /// ⚠️ 判据取**族长的个人金库**：扣费只能走 `Hero.ChangeHeroGold`（`Clan.Gold` 只读）。
         /// </summary>
-        public static bool SourceCanAffordSupport(Clan source)
-            => source?.Leader != null && source.Leader.Gold >= SourceSupportGold;
+        public static bool SourceCanAffordSupport(Clan source, Kingdom kingdom = null)
+            => source?.Leader != null && source.Leader.Gold >= SourceSupportGoldFor(kingdom);
 
         /// <summary>主家可动用资金（**仅用于日志留痕**；判据口径见 <see cref="SourceCanAffordSupport"/>）。</summary>
         public static int SourceWealth(Clan source) => source?.Leader?.Gold ?? 0;
@@ -644,7 +659,7 @@ namespace CalradiaRoundtable.Core
             RoundtableDiagnostics.LogError(
                 $"[立族·AI 提议] {source.Name} 的分家动议已产出：{motion.Id}"
                 + $"｜夫妻 {husband.Name} × {wife.Name}｜随迁 {members.Count} 人｜提案日 {day}"
-                + $"｜**代价轨 {(string.IsNullOrEmpty(offered) ? $"钱（{SourceSupportGold}）" : $"地（{offered}）")}**"
+                + $"｜**代价轨 {(string.IsNullOrEmpty(offered) ? $"钱（{SourceSupportGoldFor(kingdom)}）" : $"地（{offered}）")}**"
                 + $"｜主家封地 {SourceOwnFiefs(source).Count} / 门槛 {SourceOfferFiefMinFiefs}"
                 + $"｜族长金库 {SourceWealth(source)}");
 

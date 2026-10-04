@@ -261,14 +261,14 @@ namespace CalradiaRoundtable.Core
                     if (offeredFief == null || offeredFief.OwnerClan != source)
                     {
                         string goldFief = PickRulerFief(kingdom);
-                        bool goldOk = source != null && source.Gold >= SourceSupportGold
+                        bool goldOk = source != null && source.Gold >= SourceSupportGoldFor(kingdom)
                                       && !string.IsNullOrEmpty(goldFief);
                         if (goldOk)
                         {
                             RoundtableDiagnostics.LogError(
                                 $"[立族·审批] {kingdom.Name} 的动议 {m.Id} **地轨已失效**"
                                 + $"（{m.OfferedSettlementId} 现属 {offeredFief?.OwnerClan?.Name}）"
-                                + $" ⇒ **改走钱轨重新裁决**：主家 {source.Name} 出 {SourceSupportGold} 金"
+                                + $" ⇒ **改走钱轨重新裁决**：主家 {source.Name} 出 {SourceSupportGoldFor(kingdom)} 金"
                                 + $"｜授封地 {goldFief}｜执行建族");
                             m.OfferedSettlementId = "";   // 落定：代价轨已改为钱轨（`payInGold` 的判据与之同源）
                             payInGold = true;
@@ -280,7 +280,7 @@ namespace CalradiaRoundtable.Core
                             RoundtableDiagnostics.LogError(
                                 $"[立族·审批] {kingdom.Name} 的动议 {m.Id} **否决并作废**：地轨已失效"
                                 + $"（{m.OfferedSettlementId} 现属 {offeredFief?.OwnerClan?.Name}）且钱轨不可行"
-                                + $"（主家金 {source?.Gold:F0} / 需 {SourceSupportGold}；君主可划地「{goldFief}」）"
+                                + $"（主家金 {source?.Gold:F0} / 需 {SourceSupportGoldFor(kingdom)}；君主可划地「{goldFief}」）"
                                 + " —— **不再退回待批反复重试**"
                                 + (m.IsFromPlayerClan ? "｜**玩家家族所提**" : ""));
                             if (m.IsFromPlayerClan)
@@ -311,7 +311,7 @@ namespace CalradiaRoundtable.Core
                 RoundtableDiagnostics.LogError(
                     $"[立族·审批] {kingdom.Name} 的 AI 君主自批通过动议 {m.Id}"
                     + $"｜来源 {source?.Name}｜随迁 {m.MemberIds.Count} 人｜授封地 {fiefId}"
-                    + $"｜**代价轨 {(payInGold ? $"主家出钱 {SourceSupportGold}" : "主家出地（准其拆）")}**"
+                    + $"｜**代价轨 {(payInGold ? $"主家出钱 {SourceSupportGoldFor(kingdom)}" : "主家出地（准其拆）")}**"
                     + "｜**执行建族**"
                     + (m.IsFromPlayerClan ? "｜**玩家家族所提**" : ""));
                 ExecuteMotion(kingdom, m, fiefId, payInGold);
@@ -439,7 +439,7 @@ namespace CalradiaRoundtable.Core
             string fiefName = fief.Name?.ToString() ?? fiefId;
             RoundtableDiagnostics.Notify(ok
                 ? (payInGold
-                    ? Localizer.Get("motion_ruler_approved_gold", kingdom.Name, fiefName, SourceSupportGold)
+                    ? Localizer.Get("motion_ruler_approved_gold", kingdom.Name, fiefName, SourceSupportGoldFor(kingdom))
                     : Localizer.Get("motion_ruler_approved_fief", kingdom.Name, fiefName))
                 : Localizer.Get("motion_exec_failed"));
 

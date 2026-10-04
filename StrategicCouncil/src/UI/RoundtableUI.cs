@@ -388,6 +388,71 @@ namespace CalradiaRoundtable.UI
             var lobbyable = new List<M2ChoiceItem>();
             int perVote = ResolutionCost.LobbyGoldCost(1);   // 单价一次算出，循环内共用
 
+            // ══ **政体大修 · 批二（共和 · 派系游说）** ══════════════════════════════════
+            // 用户口径（原话）："共和政体下的表决……包括**游说也不用家族**，直接用派系"；
+            // 成败＝"看**派系之间的相互关系**及**目标一致性**"。谈不拢的派系**根本不可选**
+            // （避免"付了钱没效果"这种最坏体验；判定与留痕同源 = `RepublicRule.CanLobbyFaction`）。
+            if (RepublicRule.Applies(kingdom) && state?.Factions != null && state.Factions.Count > 0)
+            {
+                var facItems = new List<M2ChoiceItem>();
+                foreach (var f in state.Factions)
+                {
+                    if (f?.MemberClanIds == null || f.MemberClanIds.Count == 0) continue;
+                    var fMembers = f.MemberClanIds
+                        .Select(id => Clan.All.FirstOrDefault(x => x != null && x.StringId == id))
+                        .Where(x => x != null).ToList();
+                    if (fMembers.Count == 0) continue;
+
+                    var leaderClan = Clan.All?.FirstOrDefault(x => x != null && x.StringId == f.LeaderClanId);
+                    float mul = 1f;
+                    bool hasStance = leaderClan != null
+                                     && RoundtableEngine.TryDraftStanceBonus(state, leaderClan, level, out mul);
+                    bool alreadyBacks = hasStance && mul >= 1.5f - 0.01f;   // 立场一致（×1.5）⇒ 本来就支持
+                    string why = null;                                       // ⚠️ 必须先赋值：短路时不进 CanLobby 的 out
+                    bool ok = !alreadyBacks && RepublicRule.CanLobbyFaction(kingdom, state, f, level, out why);
+                    int cost = perVote * fMembers.Count;   // 游说一个派系 = 拉它**全体成员**的票
+                    facItems.Add(new M2ChoiceItem("f:" + f.LeaderClanId,
+                        RoundtableEngine.FactionMembersLine(f) ?? "派系",
+                        Localizer.Pick($"{fMembers.Count} 家｜合力 {RoundtableEngine.FactionInfluenceSum(f):F0}",
+                                       $"{fMembers.Count} houses"),
+                        ok,
+                        ok ? null
+                           : alreadyBacks
+                               ? Localizer.Pick("该派本来就支持本案", "Already backs this")
+                               : (why ?? Localizer.Pick("谈不拢", "Cannot be lobbied")),
+                        Localizer.Pick($"游说该派 ＝ 其 {fMembers.Count} 家一起押上影响力附议｜花费 {cost} 第纳尔",
+                                       $"Lobby the whole faction: {cost} denars")));
+                }
+                if (facItems.Count == 0)
+                {
+                    ShowCostConfirmation(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler);
+                    return;
+                }
+                M2ChoiceScreen.Request(new M2ChoiceRequest
+                {
+                    Title = Localizer.Pick($"游说 · 派系 · {DraftGenerator.NameOf(level)}",
+                                           $"Lobby factions - {DraftGenerator.NameOf(level)}"),
+                    HeadLine = Localizer.Pick("共和：游说以**派系**为单位 —— 谈得动才可选（关系近 ＋ 目标一致），拉就拉整派。",
+                                              "Republic: lobbying is by faction; only workable factions are selectable."),
+                    Items = facItems,
+                    LogTag = "[游说]",
+                    OnConfirm = ids =>
+                    {
+                        var expanded = new List<string>();
+                        if (ids != null)
+                            foreach (var id in ids)
+                            {
+                                if (string.IsNullOrEmpty(id) || !id.StartsWith("f:")) continue;
+                                var ff = state.Factions.FirstOrDefault(x => x != null && x.LeaderClanId == id.Substring(2));
+                                if (ff?.MemberClanIds != null) expanded.AddRange(ff.MemberClanIds);
+                            }
+                        ConfirmLobby(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler, expanded);
+                    },
+                    OnCancel = () => ShowCostConfirmation(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler),
+                });
+                return;
+            }
+
             foreach (var c in kingdom.Clans)
             {
                 if (c == playerClan || c == monarch || c.Leader == null) continue;

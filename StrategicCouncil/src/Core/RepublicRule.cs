@@ -130,6 +130,51 @@ namespace CalradiaRoundtable.Core
         private static string FactionName(ClanFaction f)
             => RoundtableEngine.FactionMembersLine(f) ?? "派系";
 
+        /// <summary>游说时允许的最大**派系间距离**（三轴曼哈顿距离，0~3；共和口径：只谈得动"近派"）。</summary>
+        public const int LobbyMaxFactionDistance = 1;
+
+        /// <summary>
+        /// **共和 · 游说某派能否成功**（用户口径："需要游说的时候就要看**派系之间的相互关系**及
+        /// **目标一致性**决定是否能成功游说"）。返回 false 时 <paramref name="why"/> 写明原因（界面置灰并摊开）。
+        ///
+        /// ⚠️ 与"游说花钱必成"的旧口径不同：**共和下谈不拢的派系根本不可选**（免得"付了钱没效果"这种最坏体验）。
+        /// </summary>
+        public static bool CanLobbyFaction(Kingdom kingdom, KingdomState state, ClanFaction target,
+            MobilizationLevel level, out string why)
+        {
+            why = null;
+            if (target?.MemberClanIds == null || target.MemberClanIds.Count == 0)
+            {
+                why = Localizer.Pick("无此派", "No such faction");
+                return false;
+            }
+
+            // ① **目标一致性**：该派（以领袖家族为代表）对本案档位的立场 —— 相悖（`TryDraftStanceBonus` ×0.6）⇒ 谈不拢。
+            var leaderClan = Clan.All?.FirstOrDefault(c => c != null && c.StringId == target.LeaderClanId);
+            if (leaderClan != null
+                && RoundtableEngine.TryDraftStanceBonus(state, leaderClan, level, out float mul) && mul < 1.0f)
+            {
+                why = Localizer.Pick("立场相悖（谈不拢）", "Opposed stance");
+                return false;
+            }
+
+            // ② **派系间的相互关系**：提议者所在派 ↔ 目标派（`FactionRelations.Distance`，三轴距离 0~3）。
+            //    提议者是散户（无派系）⇒ 无"派系间关系"可言 ⇒ 只要有目标一致性就能谈。
+            var me = Clan.PlayerClan;
+            var myFaction = me == null ? null
+                : state?.Factions?.FirstOrDefault(f => f?.MemberClanIds != null && f.MemberClanIds.Contains(me.StringId));
+            if (myFaction == null || myFaction == target) return true;
+
+            int dist = FactionRelations.Distance(myFaction, target);
+            if (dist > LobbyMaxFactionDistance)
+            {
+                why = Localizer.Pick($"两派关系太远（距离 {dist} > {LobbyMaxFactionDistance}）",
+                                     $"Factions too far apart ({dist} > {LobbyMaxFactionDistance})");
+                return false;
+            }
+            return true;
+        }
+
         /// <summary>
         /// 某派对某**档位**的立场：**复用 `TryDraftStanceBonus`**（一致 ×1.5／中性 ×1.3／相悖 ×0.6 ⇒ 同一把尺）；
         /// 取该派**领袖家族**为该派的代表（与"派级表态"口径一致）。返回 +1 / 0 / −1。
