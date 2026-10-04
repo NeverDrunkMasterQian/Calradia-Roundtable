@@ -744,14 +744,23 @@ namespace CalradiaRoundtable.Core
             string facText = factionLevel.Count == 0 ? Localizer.Pick("无", "none") : string.Join("、", factionLevel);
             string clanText = clanLevel.Count == 0 ? Localizer.Pick("无", "none") : string.Join("、", clanLevel);
 
+            // **本次推行的既有代价**（`ResolutionCost`：档位基础价 × 逆势乘子）—— 只作**参照**写进留痕与通知。
+            // ⚠️ 口径分界（**2026-10-04 用户追问后补**）：**"谁不同意"＝本条（纯告知，不叠加代价）**；
+            //    **"推行多贵"＝既有 `ResolutionCost`**（逆国情 ×1~3、家族体量 ×1~6、政体乘子；远征/大远征可用钱替代）。
+            //    两件事分开记，别混为一谈 —— 旧"起手 100 ＋ 反对派影响力之和 × 对冲比例"的动态模型**早已废除**（见本文件尾部注释）。
+            int baseCost = ResolutionCost.InfluenceCostOf(res.Level);
+            float divMul = ResolutionCost.DivergenceMultiplier(state, res.Level);
+            string costNote = Localizer.Pick($"基础影响力 {baseCost}｜逆势乘子 ×{divMul:F2}",
+                                             $"base influence {baseCost} | divergence x{divMul:F2}");
+
             RoundtableDiagnostics.LogError(
                 $"[国策·异议] {kingdom.Name}「{NameOf(res.Level)}」表态不同意 {oppose.Count} 家"
-                + $"｜派系级：{facText}｜家族级：{clanText}");
+                + $"｜派系级：{facText}｜家族级：{clanText}｜本次推行代价（{costNote}）");
 
             if (kingdom == Clan.PlayerClan?.Kingdom)
                 RoundtableDiagnostics.Notify(Localizer.Pick(
-                    $"[国策异议]「{NameOf(res.Level)}」{oppose.Count} 家不同意 —— 派系级：{facText}｜家族级：{clanText}",
-                    $"[Policy dissent] '{NameOf(res.Level)}': {oppose.Count} houses disagree - factions: {facText} | houses: {clanText}"));
+                    $"[国策异议]「{NameOf(res.Level)}」{oppose.Count} 家不同意 —— 派系级：{facText}｜家族级：{clanText}（本次推行：{costNote}）",
+                    $"[Policy dissent] '{NameOf(res.Level)}': {oppose.Count} houses disagree - factions: {facText} | houses: {clanText} (cost: {costNote})"));
         }
 
         /// <summary>已报过的决议快照（`国` → `档位:起始日`）：内存态，不写存档（读档后重报一次可接受）。</summary>
