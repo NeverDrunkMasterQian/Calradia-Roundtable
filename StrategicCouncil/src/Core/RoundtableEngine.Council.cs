@@ -429,6 +429,10 @@ namespace CalradiaRoundtable.Core
                  // 政体（2026-09-11）：诊断行必须能看出"这次会议是按什么制度开的"——
                  // 提案者权重、通过阈值、代价乘子全都随它变，不给出来就无法解释裁定结果。
                  + $" | 政体 {GetGovernment(kingdom).Name}"
+                 // **政体大修 · 批二（寡头 · 步①）**：寡头下必须一眼看到"谁是望族、我家第几"——
+                 // 这正是"分量感"的落点（用户原话："让玩家…都能感觉到自己提议的分量（前提是玩家是望族）"）。
+                 // 非寡头 ⇒ 一个字符都不加（**关态文案逐字同旧**）。
+                 + (ClanRankEngine.IsOligarchy(kingdom) ? $" | 望族 {ClanRankEngine.DescribeTop(kingdom)}" : string.Empty)
                  // 大远征门槛（2026-09-24 独立化）：决策链上最关键的一道闸，日志里必须能一眼看出
                  // "这次为什么没上大远征"——否则"被门槛拒了"与"AI 自己没选"在事后无法区分。
                  + $" | 大远征 {GreatExpeditionGate.Describe(kingdom, state)}"

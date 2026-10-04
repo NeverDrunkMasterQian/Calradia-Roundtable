@@ -105,6 +105,13 @@ namespace CalradiaRoundtable.Models
         /// </summary>
         public bool RoyalIntakeEnabled { get; set; }
 
+        /// <summary>
+        /// **寡头招牌 · 三族共治**（**批二 · 步①**；默认 false ＝照旧）：
+        /// true ⇒ 议事由**望族三席**主导（提案／表决／附议搁置／君恩两段锁）；
+        /// 望族榜与可见性见 `Core/ClanRankEngine`（**2026-10-04 用户设计**：独有机制由"联姻织网"改为三族共治）。
+        /// </summary>
+        public bool ThreeClanRule { get; set; }
+
         /// <summary>联邦专属：**未与任何人结盟**的家族支持度 ×0.5（孤家寡人说服不了谁）。</summary>
         public bool UnalignedHalved { get; set; }
 
@@ -191,6 +198,9 @@ namespace CalradiaRoundtable.Models
             SummaryEn = "Warlords and rich merchants share power: the influence of great clans is magnified, the bar is higher and proposals cost more; it is reluctant to fight and willing to negotiate.",
             ProposerSupport = 120f,
             InfluencePower = 1.4f,
+            // ── 招牌层（**2026-10-04 政体大修 · 批二 · 寡头 = 三族共治**）──
+            // 独有机制：望族三席主导议事（榜与可见性见 `ClanRankEngine`）；联姻侧**回基线**（不做门第特调）。
+            ThreeClanRule = true,
             PactBonus = 1.25f, FactionBonus = 1.30f,
             PassThreshold = 16f,
             ProposalCostScale = 1.15f,

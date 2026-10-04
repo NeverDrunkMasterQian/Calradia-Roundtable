@@ -280,7 +280,11 @@ namespace CalradiaRoundtable.UI
                 Title = Localizer.Get("politics_title"),
                 HeadLine = headLine,
                 SubLine = Localizer.Get("politics_sub"),
-                FootNote = Localizer.Get("politics_footnote") + LedgerSummary(RoundtableEngine.GetOrCreateState(Clan.PlayerClan?.Kingdom)),
+                FootNote = Localizer.Get("politics_footnote")
+                           + LedgerSummary(RoundtableEngine.GetOrCreateState(Clan.PlayerClan?.Kingdom))
+                           // **政体大修 · 批二（寡头 · 步①）**：望族三席可查（"我在不在桌上、差多少"）。
+                           // ⚠️ 接在 `LedgerSummary` **之外**：它是政体层信息，不该受案一/案二开关影响（非寡头 ⇒ 空串）。
+                           + ClanRankEngine.OligarchySummaryForPlayer(),
                 Items = items,
                 MultiSelect = false,
                 PrimaryLabel = Localizer.Get("politics_next"),
