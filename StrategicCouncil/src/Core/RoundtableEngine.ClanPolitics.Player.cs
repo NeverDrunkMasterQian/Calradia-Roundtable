@@ -117,6 +117,15 @@ namespace CalradiaRoundtable.Core
             if (!CanClanFormNewPact(state, other))
                 return Localizer.Get("politics_block_pact_target_full", other.Name, MaxPactsPerClan);
 
+            // **按类型排他 · 玩家侧同一把尺**（**2026-10-05 补**）：此前只有 `CanSignPact`（AI 私人行为那条路）核同类，
+            // 玩家界面与 `PlayerForgePact` 都没核 ⇒ **非联邦也能签两份军事盟**（破坏 2026-10-04 定的基线）。
+            // 判据与 AI 侧同源（`PactKindCountOf`／`PactKindCapOf` 读政体档案：基准 1 份/轨、**联邦 2 份/轨**）；
+            // 类别取 `PendingPactKind`（UI 选轨后写入，落账时用的也是它）。
+            if (!PactKindHasRoom(state, playerClan, PendingPactKind))
+                return Localizer.Get("pact_reason_same_kind", playerClan.Name, PactKindName(PendingPactKind));
+            if (!PactKindHasRoom(state, other, PendingPactKind))
+                return Localizer.Get("pact_reason_same_kind", other.Name, PactKindName(PendingPactKind));
+
             int rel = playerClan.GetRelationWithClan(other);
 
             // **背盟污点（2026-10-02 第 5 批 · 案二 §六；三处同源之②③：界面禁批 ＋ 执行前拦截，两处都走本方法）**：
@@ -193,14 +202,16 @@ namespace CalradiaRoundtable.Core
                 ClanBId = other.StringId,
                 StartDay = CurrentDay,
                 DurationDays = ProactivePactDurationDays,
+                Kind = PendingPactKind,   // 三类私盟：按 UI 选定类别（2026-10-05 并入初值，去掉事后补写）
             });
-            if (state.Pacts.Count > 0) state.Pacts[state.Pacts.Count - 1].Kind = PendingPactKind;   // 三类私盟：按 UI 选定类别
 
             // 玩家亲自出手是**低频、且事后最需要核对**的事件，故用 LogError（不受「详细日志」
             // 开关控制）——否则开关一关，"玩家到底做过什么"就零留痕（2026-09-13 曾因此误判）。
+            // **2026-10-05**：留痕写明**哪一轨 ＋ 该轨给什么**（回合制效果走单一数据源，联邦增强自动出现）。
             RoundtableDiagnostics.LogError(
-                $"[私盟] 玩家亲自与 {other.Name} 缔结盟约（关系 {playerClan.GetRelationWithClan(other)}，"
-                + $"代价：影响力 {payInf}、{payGold} 第纳尔）");
+                $"[私盟] 玩家亲自与 {other.Name} 缔结**{PactKindName(PendingPactKind)}**"
+                + $"（关系 {playerClan.GetRelationWithClan(other)}，代价：影响力 {payInf}、{payGold} 第纳尔"
+                + $"｜{PactKindEffectLine(kingdom, PendingPactKind)}）");
             RoundtableDiagnostics.Notify(Localizer.Get("notify_pact_formed_self", other.Name));
             return true;
         }

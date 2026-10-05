@@ -750,8 +750,9 @@ namespace CalradiaRoundtable.Core
         /// <summary>和平期主动结盟的关系门槛。</summary>
         private const int ProactivePactRelation = 30;
 
-        /// <summary>主动缔结的盟约有效期（天）。比随机冲动的 60 天略长——这是深思熟虑的选择。</summary>
-        private const int ProactivePactDurationDays = 90;
+        /// <summary>主动缔结的盟约有效期（天）。比随机冲动的 60 天略长——这是深思熟虑的选择。
+        /// （**2026-10-05 改 public**：求盟确认页要写明"缔结多少天"，界面与引擎必须同一份数，不许再抄一个 90。）</summary>
+        public const int ProactivePactDurationDays = 90;
 
         #endregion   // 贵族个人评分（性格权重）—— 该 region 的**后半段**（派系与私盟）已移入下一个文件，
                      // 故在此收口；上方的 region 只框住留在本文件的部分（2026-10-02 拆分）。

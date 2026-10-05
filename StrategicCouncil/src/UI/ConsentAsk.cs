@@ -162,25 +162,37 @@ namespace CalradiaRoundtable.UI
         // 便捷入口（各 AI 主动路径调用；口径与文案集中在这里，避免各写一套）
         // ══════════════════════════════════════════════════════════════
 
-        /// <summary>私盟：AI 家族向玩家家求盟（变更案 §二.3）。</summary>
-        public static void AskPact(Kingdom kingdom, KingdomState state, Clan requester, Clan playerClan, Action onAccept)
+        /// <summary>
+        /// 私盟：AI 家族向玩家家求盟（变更案 §二.3）。
+        ///
+        /// **2026-10-05 用户报**："AI 主动结盟怎么没说明白结的是什么私盟？" ⇒ 根因有两层：
+        /// ① 这个页面**没写类别**；② 更根本的是 **AI 侧此前从不写类别**（`FormPactRow` 不设 `Kind` ⇒ 一律默认＝军事），
+        /// 所以"三类私盟"当时只对玩家成立。现在 AI 会先选轨（`PickPactKind`），本页把**类别 ＋ 该轨给什么 ＋ 期限**
+        /// 一次写清（效果文案走 `RoundtableEngine.PactKindEffectLine` 单一数据源，数值读政体档案）。
+        /// </summary>
+        public static void AskPact(Kingdom kingdom, KingdomState state, Clan requester, Clan playerClan, int kind, Action onAccept)
         {
             if (!CooldownOk(state, kingdom, AiActionLedger.PactAsk)) return;
 
             int pen = ConsentEngine.RefusalRelationOf(ConsentEngine.RequestKind.Pact);
+            string kindName = RoundtableEngine.PactKindName(kind);
+            string effect = RoundtableEngine.PactKindEffectLine(kingdom, kind);
+            int days = RoundtableEngine.ProactivePactDurationDays;
+
             Enqueue(new Ask
             {
                 Kind = ConsentEngine.RequestKind.Pact,
                 From = requester,
                 To = playerClan,
                 HeadLine = Localizer.Pick(
-                    $"{requester?.Name} 想与你家缔结私盟：和平期内互不背盟、有事相帮。",
-                    $"{requester?.Name} proposes a pact with your house (non-aggression and mutual aid)."),
-                AcceptHint = Localizer.Pick("私盟成立（两家约定）", "the pact is signed"),
+                    $"{requester?.Name} 想与你家缔结**{kindName}**（{days} 天）：{effect}。",
+                    $"{requester?.Name} proposes a {kindName} pact ({days} days): {effect}."),
+                AcceptHint = Localizer.Pick($"私盟成立（{kindName}）", $"the {kindName} pact is signed"),
                 RefuseRelation = pen,
                 AcceptDetail = Localizer.Pick(
-                    "两家结盟：关系升温，盟期内互相支援；盟约可续、也可在污点与裂痕下被撕毁（撕毁记背盟污点）。",
-                    "The pact is recorded: warmer relations, mutual aid while it lasts."),
+                    $"两家结对（**{kindName}**）：{effect}。"
+                    + $"盟期内双方在**同一轨**上各只此一份；到期可续，也可在污点与裂痕下被撕毁（撕毁记背盟污点）。",
+                    $"A {kindName} pact is recorded: {effect}."),
                 RefuseDetail = Localizer.Pick(
                     $"驳了这家的面子：与 {requester?.Name} 的关系 −{pen}（事不成，但代价照记）。",
                     $"You turn them down: relation with {requester?.Name} -{pen}."),

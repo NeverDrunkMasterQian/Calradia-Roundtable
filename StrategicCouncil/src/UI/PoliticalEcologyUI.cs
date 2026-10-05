@@ -275,6 +275,16 @@ namespace CalradiaRoundtable.UI
                 }
             }
 
+            // ══ **私盟现状页入口**（**2026-10-05 用户**："少了个本家族的私盟看板，现在是在私盟页面里面列表，
+            // 表达很差，和派系一样整合一下搞个现状页面"）—— 与「③ 派系现状」同构：只讲**本家**的盟约，一屏看完。
+            // ⚠️ 放在 `act_*` 白名单过滤**之后**（id 不带 act_ 前缀 ⇒ 私盟页与派系页都露）。
+            items.Add(new M2ChoiceItem("pactst",
+                Localizer.Pick("私盟现状（本家看板）", "Pact status (my house)"),
+                Localizer.Pick($"本家盟约一览：对方 / 哪一轨 / 剩几天 / 给什么", "My pacts at a glance"),
+                true, null,
+                Localizer.Pick("与派系现状同构：只看你家的事，含容量读数（为什么签不了新的，一眼可查）。",
+                               "Your own pacts only, with capacity read-out.")));
+
             // —— 现状行（只读：置灰但可点，点开看成员，不提交）——
             string readOnlyReason = Localizer.Get("politics_readonly_reason");
 
@@ -346,6 +356,7 @@ namespace CalradiaRoundtable.UI
                 case "act_break": PickBreakPact(kingdom); return;
                 case "act_directive": PickDirectiveFaction(kingdom); return;
                 case "abd": PickAbdicationHeir(kingdom); return;          // 批三：君主主动退位
+                case "pactst": ShowPactStatus(kingdom); return;           // 2026-10-05：本家私盟现状页
                 case "chl": DoAbdicationChallenge(kingdom); return;       // 批三：封臣逼宫
         case "act_advice": _adviceMode = true; PickDirectiveFaction(kingdom); return;
         case "act_control": PickFactionControl(kingdom); return;
@@ -799,6 +810,79 @@ namespace CalradiaRoundtable.UI
         }
 
         /// <summary>
+        /// **私盟现状页**（**2026-10-05 用户**："少了个本家族的私盟看板……和派系一样整合一下搞个现状页面"）。
+        /// 与「派系现状」同构：**只讲本家**的盟约 —— 对方 / 哪一轨 / 剩几天 / **该轨给什么**（读政体档案，联邦的
+        /// 增强会自动出现在文案里）＋ **容量读数**（本家 N/上限、同类 N/上限 ⇒ "为什么签不了新的"一眼可查）。
+        /// </summary>
+        private static void ShowPactStatus(Kingdom kingdom)
+        {
+            var state = RoundtableEngine.GetOrCreateState(kingdom);
+            var me = Clan.PlayerClan;
+            var refClan = me ?? kingdom?.RulingClan;
+
+            var mine = (me == null || state?.Pacts == null)
+                ? new List<ClanPactRecord>()
+                : RoundtableEngine.ActivePacts(state)
+                    .Where(p => p != null && (p.ClanAId == me.StringId || p.ClanBId == me.StringId)).ToList();
+
+            int cap = RoundtableEngine.PactCapOf(refClan);           // 普通 3／皇室 4（随政体）
+            int kindCap = RoundtableEngine.PactKindCapOf(refClan);   // 基准 1／联邦 2
+
+            string readOnly = Localizer.Get("politics_readonly_reason");
+            var items = new List<M2ChoiceItem>();
+
+            foreach (var p in mine)
+            {
+                var other = Clan.All.FirstOrDefault(x => x != null &&
+                    x.StringId == (p.ClanAId == me.StringId ? p.ClanBId : p.ClanAId));
+                string otherName = other?.Name?.ToString() ?? "?";
+                string kindName = RoundtableEngine.PactKindName(p.Kind);
+                items.Add(new M2ChoiceItem("pst:" + (other?.StringId ?? "?"),
+                    Localizer.Pick($"{otherName}｜{kindName}｜剩 {RoundtableEngine.PactRemainingDays(p)} 天",
+                                   $"{otherName} | {kindName} | {RoundtableEngine.PactRemainingDays(p)}d left"),
+                    RoundtableEngine.PactKindEffectLine(kingdom, p.Kind),
+                    false, readOnly,
+                    Localizer.Pick(
+                        $"撕毁：与 {otherName} 关系 −{RoundtableEngine.PactBreakRelationPenalty}、记**背盟污点**"
+                        + $"（{RoundtableEngine.PactBreakCooldownDays} 天内不能再与它结）。",
+                        $"Breaking costs relation and leaves a stain.")));
+            }
+
+            if (mine.Count == 0)
+                items.Add(new M2ChoiceItem("pst:none",
+                    Localizer.Pick("本家暂无盟约", "No pacts yet"),
+                    Localizer.Pick($"容量 {cap} 份、同类 {kindCap} 份", $"cap {cap}, per kind {kindCap}"),
+                    false, readOnly,
+                    Localizer.Pick("与本国某家关系够好时，双方可缔结盟约；私盟分军事／经济／政治三轨，轨不同、给的东西不同。",
+                                   "Three kinds of pacts: military, economic, political.")));
+
+            // 容量读数（放在最后：先看内容、再看"还能签几份"）
+            int milN = RoundtableEngine.PactKindCountOf(state, me, PactKinds.Military);
+            int ecoN = RoundtableEngine.PactKindCountOf(state, me, PactKinds.Economic);
+            int polN = RoundtableEngine.PactKindCountOf(state, me, PactKinds.Political);
+            items.Add(new M2ChoiceItem("pst:cap",
+                Localizer.Pick($"容量：{mine.Count}/{cap} 份（同类上限 {kindCap}）",
+                               $"Capacity {mine.Count}/{cap} (per kind {kindCap})"),
+                Localizer.Pick($"军事 {milN}／经济 {ecoN}／政治 {polN}", $"mil {milN} / eco {ecoN} / pol {polN}"),
+                false, readOnly,
+                Localizer.Pick("三类私盟同一把尺：每份 90 天左右到期、可续；联邦可同类签两份。",
+                               "Three kinds, each lasting about 90 days and renewable.")));
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Pick("私盟现状 · 本家看板", "Pact status - my house"),
+                HeadLine = Localizer.Pick(
+                    $"本家盟约 {mine.Count} 份（上限 {cap}，同类 {kindCap}）｜三类各有各的实惠：军事看军团、经济看角逐、政治看议会。",
+                    $"{mine.Count} pact(s) held (cap {cap}, per kind {kindCap})."),
+                Items = items,
+                PrimaryLabel = Localizer.Get("politics_close"),
+                LogTag = "[政治生态·私盟]",
+                OnConfirm = ids => { },
+                OnCancel = () => { },
+            });
+        }
+
+        /// <summary>
         /// 派系页 · **③ 派系现状**（2026-10-03 夜 二改）：菜单只留"**进全表**"与"**待裁决**"两行；
         /// 正文**不再塞进左下角小框**（用户："就放在左下角这一小块能不能看清楚嘛"）⇒ 点进去是**满铺报告页**。
         /// 待裁决：领袖且真有待裁决＝可点；领袖但无人提＝灰行写明"暂无"；非领袖＝整行不显示。
@@ -1018,14 +1102,19 @@ namespace CalradiaRoundtable.UI
         /// <summary>
         /// **三类私盟 · ① 选类别**（2026-10-03 用户口径：军事／经济／政治**分开、不混为一谈**；恒三选项）。
         /// 选定后写入 `RoundtableEngine.PendingPactKind` ⇒ 缔结时按该类别记账（每家限 1 份）。
+        ///
+        /// **2026-10-05**：说明文字改走**单一数据源** `RoundtableEngine.PactKindEffectLine`（＋期限同源）
+        /// —— 原先三行静态小字（如"军团影响力 ×0.5"）在**联邦**（档案 `PactArmyCostFactor = 0`）是**错的**，
+        /// 且从不写期限。现在数值随政体档案自动变，界面与引擎不再两套话。
         /// </summary>
         private static void PickPactKind(Kingdom kingdom)
         {
+            int days = RoundtableEngine.ProactivePactDurationDays;
             var items = new List<M2ChoiceItem>
             {
-                new M2ChoiceItem("kind:" + PactKinds.Military,  Localizer.Get("pact_kind_military"),  Localizer.Get("pact_kind_military_hint"),  true, null, null),
-                new M2ChoiceItem("kind:" + PactKinds.Economic,  Localizer.Get("pact_kind_economic"),  Localizer.Get("pact_kind_economic_hint"),  true, null, null),
-                new M2ChoiceItem("kind:" + PactKinds.Political, Localizer.Get("pact_kind_political"), Localizer.Get("pact_kind_political_hint"), true, null, null),
+                KindItem(kingdom, PactKinds.Military,  "pact_kind_military",  "pact_kind_military_hint",  days),
+                KindItem(kingdom, PactKinds.Economic,  "pact_kind_economic",  "pact_kind_economic_hint",  days),
+                KindItem(kingdom, PactKinds.Political, "pact_kind_political", "pact_kind_political_hint", days),
             };
             ShowPicker(Localizer.Get("politics_act_pact"), Localizer.Get("pact_pick_kind_head"), items, Localizer.Get("pact_pick_kind_ok"), id =>
             {
@@ -1037,6 +1126,14 @@ namespace CalradiaRoundtable.UI
                 return true;
             });
         }
+
+        /// <summary>选轨页的一行：副题＝类别简介（既有键）＋**期限**；详注＝**该轨给什么**（读政体档案，单一数据源）。</summary>
+        private static M2ChoiceItem KindItem(Kingdom kingdom, int kind, string nameKey, string hintKey, int days)
+            => new M2ChoiceItem("kind:" + kind, Localizer.Get(nameKey),
+                Localizer.Pick($"{Localizer.Get(hintKey)}｜期限 {days} 天",
+                               $"{Localizer.Get(hintKey)} | {days} days"),
+                true, null,
+                RoundtableEngine.PactKindEffectLine(kingdom, kind));
 
         private static void PickPactTargetOfKind(Kingdom kingdom, int kind)
         {
@@ -1062,7 +1159,11 @@ namespace CalradiaRoundtable.UI
                 Localizer.Get("politics_pick_pact_title"),
                 string.Format(Localizer.Get("politics_pick_pact_desc"),
                     RoundtableEngine.PlayerPactInfluenceCost, RoundtableEngine.PlayerPactGoldCost,
-                    RoundtableEngine.PlayerPactMinRelation),
+                    RoundtableEngine.PlayerPactMinRelation)
+                    // **2026-10-05**：选人页也写明"这一轨给什么 ＋ 期限"（同一数据源，选完类别不会就看不见）
+                    + "\n" + Localizer.Pick($"{RoundtableEngine.PactKindName(kind)}｜期限 {RoundtableEngine.ProactivePactDurationDays} 天：",
+                                            $"{RoundtableEngine.PactKindName(kind)} | {RoundtableEngine.ProactivePactDurationDays} days: ")
+                    + RoundtableEngine.PactKindEffectLine(kingdom, kind),
                 items,
                 string.Format(Localizer.Get("politics_confirm_pact"),
                     RoundtableEngine.PlayerPactInfluenceCost, RoundtableEngine.PlayerPactGoldCost),

@@ -399,7 +399,7 @@ namespace CalradiaRoundtable.Models
         /// 键与 <c>StrategicCultureFactory</c> 的表保持一致，便于对照维护。
         ///
         /// ⚠️ **键必须是原版 Kingdom.StringId**（**2026-10-04 实测订正**）：三个帝国是
-        /// **`empire_west` / `empire_north` / `empire_south`**，**不是** `western_empire` 那一写法。
+        /// **`empire`（北） / `empire_s`（南） / `empire_w`（西）**，**不是** `empire_north` 那一写法（两次写错）。
         /// 写错的后果是**静默**的：该王国取不到档案 ⇒ 一律回落"无（未启用）"，界面与日志都只显示"无"，
         /// 玩家只会以为"开关没开"（本轮实测：北/南/西帝国全程显示"无（未启用）"，而 MCM 开关是开着的）。
         /// 判据：原版家族 id 形如 `clan_empire_south_3`（日志实证）⇒ **去掉 `clan_` 与末段序号即 kingdomId**，
