@@ -392,11 +392,18 @@ namespace CalradiaRoundtable.Models
             new System.Collections.Generic.HashSet<string>();
 
         /// <summary>
-        /// 按 **王国 StringId** 固定的初始政体。
+        /// **开局初始政体**（按 **王国 StringId** 查表）。
+        ///
+        /// ⚠️ **本表只管"开局／从未改革"这一段**（2026-10-05 用户提点后写明，**别当成"全游戏的政体"**）：
+        /// 君主在御前会议**改革**后的政体存 `KingdomState.Government`（可空枚举，**随存档持久化**）；
+        /// 全 MOD **唯一入口** `RoundtableEngine.GetGovernment` 的解析顺序是
+        /// **① 改革值 → ② 本表 → ③ MCM 总开关关 ⇒ 中性**（见 `RoundtableEngine.Government.cs`）。
+        /// ⇒ 对**改革过**的王国，本表**不再参与**该国的任何政体判定；改归属只影响**开局与未改革的存档**。
         ///
         /// 为什么不用文化（Culture）判定：**帝国三家共用同一文化**，按文化无法区分
-        /// 北帝国（共和）/ 南帝国（寡头）/ 西帝国（专制）——只能按王国。
+        /// 北帝国（共和）/ 南帝国（专制）/ 西帝国（寡头）——只能按王国。
         /// 键与 <c>StrategicCultureFactory</c> 的表保持一致，便于对照维护。
+        /// 本表另由 `tests/…/GovernmentAssignmentTests.cs` **钉死**（九键→四档 ＋ 旧错键反证）——改表写错会直接测试红。
         ///
         /// ⚠️ **键必须是原版 Kingdom.StringId**（**2026-10-04 实测订正**）：三个帝国是
         /// **`empire`（北） / `empire_s`（南） / `empire_w`（西）**，**不是** `empire_north` 那一写法（两次写错）。
