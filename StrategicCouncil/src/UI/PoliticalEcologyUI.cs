@@ -299,13 +299,18 @@ namespace CalradiaRoundtable.UI
                 string b = RoundtableEngine.ClanNameById(p.ClanBId);
                 bool mine = playerClan != null
                     && (p.ClanAId == playerClan.StringId || p.ClanBId == playerClan.StringId);
+                // **2026-10-05**：行标题补**哪一轨**、详注补**该轨给什么**（用户："在私盟页面里面列表，表达很差"）
+                // —— 类别与效果走同一数据源，联邦增强自动出现。
                 items.Add(new M2ChoiceItem(
                     "pact_" + p.ClanAId + "_" + p.ClanBId,
                     string.Format(Localizer.Get("politics_row_pact"), a, b)
+                        + Localizer.Pick($"｜{RoundtableEngine.PactKindName(p.Kind)}",
+                                         $" | {RoundtableEngine.PactKindName(p.Kind)}")
                         + (mine ? Localizer.Get("politics_row_mine") : ""),
                     string.Format(Localizer.Get("politics_row_pact_hint"), RoundtableEngine.PactRemainingDays(p)),
                     false, readOnlyReason,
-                    string.Format(Localizer.Get("politics_row_pact_detail"), a, b)));
+                    string.Format(Localizer.Get("politics_row_pact_detail"), a, b)
+                        + "\n" + RoundtableEngine.PactKindEffectLine(kingdom, p.Kind)));
             }
             }
 
