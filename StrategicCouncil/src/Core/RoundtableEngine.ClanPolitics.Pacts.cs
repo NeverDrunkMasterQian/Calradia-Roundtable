@@ -104,20 +104,21 @@ namespace CalradiaRoundtable.Core
                     // ★ **否决权（2026-10-04 · 批次四）**：私盟是**两家的约定** —— 涉及玩家家族时**先问玩家**
                     //   （自绘确认页：同意／婉拒，各写明后果）；婉拒走**与 AI 同一条路径**（同表同留痕）。
                     //   玩家不应答 ⇒ 本日不结；冷却期内不再追问（防每日刷屏）。
-                    // **AI 选轨**（2026-10-05）：缔结前先定"结的是哪一类私盟"，并把它带进询问与落账。
-                    int kind = PickPactKind(kingdom, state, a, b);
-                    if (kind < 0) { skippedByKind++; continue; }   // 三轨皆满 ⇒ 本对不结（同类排他）
+                    // **AI 选轨**（2026-10-05；同日改为"处境 → 性格"两级筛）：缔结前先定"结的是哪一类私盟"
+                    //   （需求定首选、性格定意愿），并把判据原文（`kindWhy`）带进询问与落账。
+                    int kind = PickPactKind(kingdom, state, a, b, out string kindWhy);
+                    if (kind < 0) { skippedByKind++; continue; }   // 三轨皆满/脾性不合 ⇒ 本对不结
 
                     if (a == Clan.PlayerClan || b == Clan.PlayerClan)
                     {
                         var askFrom = a == Clan.PlayerClan ? b : a;
                         int askKind = kind;
-                        UI.ConsentAsk.AskPact(kingdom, state, askFrom, Clan.PlayerClan, askKind,
-                                              () => ApplyPlayerPact(kingdom, state, a, b, rel, askKind));
+                        UI.ConsentAsk.AskPact(kingdom, state, askFrom, Clan.PlayerClan, askKind, kindWhy,
+                                              () => ApplyPlayerPact(kingdom, state, a, b, rel, askKind, kindWhy));
                         continue;
                     }
 
-                    FormPactRow(kingdom, state, a, b, rel, kind);
+                    FormPactRow(kingdom, state, a, b, rel, kind, kindWhy);
                 }
             }
 
@@ -128,14 +129,15 @@ namespace CalradiaRoundtable.Core
                     + $"本日未结盟（基准每 {MaxPactsPerClan} 份／同类 {MaxPactsPerKind} 份；**联邦 3 份／同类 2 份、皇室 4 份**）");
             if (skippedByKind > 0)
                 RoundtableDiagnostics.Log(
-                    $"[私盟] {kingdom.Name}：{skippedByKind} 组家族因**三轨皆满**本日未结盟"
-                    + "（按类型排他：基准 1 份/轨，联邦 2 份/轨 —— 与玩家侧同一判据）");
+                    $"[私盟] {kingdom.Name}：{skippedByKind} 组家族因**无共同可结之轨**本日未结盟"
+                    + "（三轨皆满员，或处境所需之轨**两家脾性谈不拢** —— 判据见 `PickPactKind`；"
+                    + "按类型排他：基准 1 份/轨，联邦 2 份/轨，与玩家侧同一判据）");
         }
 
         /// <summary>
         /// 私盟落表 ＋ 留痕 ＋ 播报（**唯一落点**：AI-AI 即时结 与 "玩家应允"回调**共用** ⇒ 数值不会两套）。
         /// </summary>
-        private static void FormPactRow(Kingdom kingdom, KingdomState state, Clan a, Clan b, int rel, int kind)
+        private static void FormPactRow(Kingdom kingdom, KingdomState state, Clan a, Clan b, int rel, int kind, string why)
         {
             // **同类余量 · 终态复核**（2026-10-05）：等玩家答复期间局面会变（别家先签走了同类额度）⇒ 落表前再核一次，
             // 与 `CanSignPact`／`PickPactKind` 同一判据（按类型排他：基准 1 份/轨、联邦 2 份/轨）。
@@ -155,7 +157,8 @@ namespace CalradiaRoundtable.Core
                 Kind = kind,      // **必写**（2026-10-05）：原先不写 ⇒ 一律吃默认值＝军事，"三类私盟"对 AI 形同不存在
             });
             RoundtableDiagnostics.Log(
-                $"[私盟] {a.Name} 与 {b.Name} 缔结**{PactKindName(kind)}**（关系 {rel}｜{PactKindEffectLine(kingdom, kind)}）");
+                $"[私盟] {a.Name} 与 {b.Name} 缔结**{PactKindName(kind)}**（关系 {rel}｜{PactKindEffectLine(kingdom, kind)}"
+                + (string.IsNullOrEmpty(why) ? "" : $"｜{why}") + "）");
 
             if (a == Clan.PlayerClan || b == Clan.PlayerClan)
             {
@@ -174,7 +177,7 @@ namespace CalradiaRoundtable.Core
         /// <summary>
         /// 玩家**应允**之后落账：先复核"现在还结得成吗"（等答复期间局面会变），再走**同一落点**。
         /// </summary>
-        private static void ApplyPlayerPact(Kingdom kingdom, KingdomState state, Clan a, Clan b, int rel, int kind)
+        private static void ApplyPlayerPact(Kingdom kingdom, KingdomState state, Clan a, Clan b, int rel, int kind, string why)
         {
             if (a == null || b == null || state == null) return;
             if (HasPact(state, a, b) || !CanClanFormNewPact(state, a) || !CanClanFormNewPact(state, b))
@@ -183,43 +186,88 @@ namespace CalradiaRoundtable.Core
                     $"[否决·私盟] 你应允了，但局面已变（已有盟约／盟约已满）⇒ 本次不落账：{a.Name} × {b.Name}");
                 return;
             }
-            FormPactRow(kingdom, state, a, b, rel, kind);
+            FormPactRow(kingdom, state, a, b, rel, kind, why);
         }
 
         /// <summary>
-        /// **AI 选轨**（**2026-10-05** · 用户："AI 主动结盟怎么没说明白结的是什么私盟？"）——
-        /// 原先 AI 缔结**从不写类别** ⇒ 一律吃 `ClanPactRecord.Kind` 的默认值＝**军事**
-        /// （"三类私盟"此前只对玩家成立）。现按局面给三轨，规则一句话能说清，并逐条留痕：
-        ///   ① 本国在战 ⇒ **军事**（互保最实用）；
-        ///   ② 否则两家**同属一个派系**、或两家影响力都在全国前三 ⇒ **政治**（票数上的互相背书）；
-        ///   ③ 其余（和平、且非政治大户）⇒ **经济**（角逐桌上的让位与实惠）。
+        /// **AI 选轨**（**2026-10-05**；同日按用户口径**改为"处境 → 性格"两级筛**）——
+        /// 用户原话："**结党营私都是和平时期干的活**"（`TryFormPacts` 本就只在和平期跑 ⇒ 旧版
+        /// "本国在战 ⇒ 军事"是**不可达分支**，已删）；"**先筛选是不是有这个需求，再根据性格去筛选
+        /// 容易和己方结所需盟约的家族**"。
+        ///
+        /// **① 处境定需求**（先筛"有没有这个需求"）：两家**实力都低于全国均值**（望族分）⇒ **军事**（弱势求庇护）；
+        ///   否则**同派系**或两家**都在全国前三** ⇒ **政治**（议会求势）；其余 ⇒ **经济**（图实惠：角逐让位与繁荣）。
+        /// **② 性格定意愿**（再筛"这家愿不愿意结"）：候选轨须**两家都谈得拢**（`ConsentEngine.PactKindWilling`，
+        ///   与 `Ask` 的 fit 同一份点积口径）；首选谈不拢**或该轨已满**（基准 1 份/轨、联邦 2 份/轨）⇒ 按需求次序
+        ///   退到下一轨；**三轨都不成 ⇒ 返回 -1**（本对不结）。
+        /// <paramref name="why"/> 回传判据原文（进求盟页与落表留痕，读数可验）。
+        ///
+        /// ⚠️ **未做的判据（登记）**：用户选项里的"**旁边有强邻** ⇒ 求庇护"**暂未实现** —— 本仓没有现成、廉价的
+        /// "邻接威胁"读数（需地理邻接＋外邦实力两张表组合）；先以"两家实力都低于全国均值"代表"弱势求庇护"这一动机。
         /// </summary>
-        public static int PickPactKind(Kingdom kingdom, KingdomState state, Clan a, Clan b)
+        public static int PickPactKind(Kingdom kingdom, KingdomState state, Clan a, Clan b, out string why)
         {
+            why = null;
             try
             {
-                bool atWar = kingdom != null && Kingdom.All != null
-                    && Kingdom.All.Any(k => k != null && k != kingdom
-                                            && FactionManager.IsAtWarAgainstFaction(kingdom, k));
+                // ── ① 处境（B）：先看"有没有这个需求" ⇒ 定首选轨 ──
+                var clans = kingdom?.Clans?.Where(c => c?.Leader != null).ToList();
+                float avg = (clans == null || clans.Count == 0) ? 0f : clans.Average(ClanRankEngine.PowerScore);
+                bool bothWeak = avg > 0f
+                    && ClanRankEngine.PowerScore(a) < avg && ClanRankEngine.PowerScore(b) < avg;
 
                 var fa = FactionOf(state, a);
                 bool sameFaction = fa != null && fa == FactionOf(state, b);
-                bool bigTwo = ClanRankEngine.RankOf(kingdom, a) <= 3 && ClanRankEngine.RankOf(kingdom, b) <= 3;
+                bool bothTop3 = ClanRankEngine.RankOf(kingdom, a) <= ClanRankEngine.Seats
+                             && ClanRankEngine.RankOf(kingdom, b) <= ClanRankEngine.Seats;
 
-                // 首选轨按局面；**任一方该轨已满** ⇒ 依序退到下一条（三轨都满 ⇒ -1 ⇒ 调用方跳过这一对）。
-                int[] order = atWar
-                    ? new[] { PactKinds.Military, PactKinds.Political, PactKinds.Economic }
-                    : sameFaction || bigTwo
-                        ? new[] { PactKinds.Political, PactKinds.Economic, PactKinds.Military }
-                        : new[] { PactKinds.Economic, PactKinds.Political, PactKinds.Military };
+                string need;
+                int[] order;
+                if (bothWeak)
+                {
+                    need = "两家实力都低于全国均值 ⇒ 弱势求庇护";
+                    order = NeedOrderWeak;
+                }
+                else if (sameFaction || bothTop3)
+                {
+                    need = sameFaction ? "同派系 ⇒ 议会求势" : "两家都在前三 ⇒ 议会求势";
+                    order = NeedOrderPolitical;
+                }
+                else
+                {
+                    need = "寻常人家 ⇒ 图实惠（角逐让位与繁荣）";
+                    order = NeedOrderDefault;
+                }
 
+                // ── ② 性格（A）：两家都"谈得拢"才算数（画像点积 ≥ 中性；与 `Ask` 同源）──
+                var pa = GetClanTraitProfile(a);
+                var pb = GetClanTraitProfile(b);
+                bool anyRoom = false;
                 foreach (int k in order)
-                    if (PactKindHasRoom(state, a, k) && PactKindHasRoom(state, b, k)) return k;
+                {
+                    if (!PactKindHasRoom(state, a, k) || !PactKindHasRoom(state, b, k)) continue;
+                    anyRoom = true;
+                    if (!ConsentEngine.PactKindWilling(pa, k) || !ConsentEngine.PactKindWilling(pb, k)) continue;
+                    why = $"需求：{need}｜性格：两家都谈得拢（{PactKindName(k)}）";
+                    return k;
+                }
 
-                return -1;   // 三轨皆满：本对不结（**不许**硬造第二份同类 —— 按类型排他）
+                why = anyRoom
+                    ? $"需求：{need} ⇒ 但候选轨两家脾性谈不拢 ⇒ 本对不结"
+                    : $"需求：{need} ⇒ 但三轨皆满员 ⇒ 本对不结";
+                return -1;
             }
-            catch { return PactKinds.Military; }   // 判定失败 ⇒ 退回最实用的那一轨（落表前还有终态复核兜底）
+            catch
+            {
+                why = "判定异常 ⇒ 按军事处理（落表前仍有同类终态复核）";
+                return PactKinds.Military;
+            }
         }
+
+        // 需求次序（首选在前；首选谈不拢/满员时依序补位）——静态只读，避免 n² 循环里反复分配数组。
+        private static readonly int[] NeedOrderWeak = { PactKinds.Military, PactKinds.Economic, PactKinds.Political };
+        private static readonly int[] NeedOrderPolitical = { PactKinds.Political, PactKinds.Economic, PactKinds.Military };
+        private static readonly int[] NeedOrderDefault = { PactKinds.Economic, PactKinds.Political, PactKinds.Military };
 
         /// <summary>
         /// **该家在某轨还有余量吗**（按类型排他的正向判据；**三处创建点共用** ——

@@ -170,7 +170,8 @@ namespace CalradiaRoundtable.UI
         /// 所以"三类私盟"当时只对玩家成立。现在 AI 会先选轨（`PickPactKind`），本页把**类别 ＋ 该轨给什么 ＋ 期限**
         /// 一次写清（效果文案走 `RoundtableEngine.PactKindEffectLine` 单一数据源，数值读政体档案）。
         /// </summary>
-        public static void AskPact(Kingdom kingdom, KingdomState state, Clan requester, Clan playerClan, int kind, Action onAccept)
+        public static void AskPact(Kingdom kingdom, KingdomState state, Clan requester, Clan playerClan,
+            int kind, string kindWhy, Action onAccept)
         {
             if (!CooldownOk(state, kingdom, AiActionLedger.PactAsk)) return;
 
@@ -185,7 +186,8 @@ namespace CalradiaRoundtable.UI
                 From = requester,
                 To = playerClan,
                 HeadLine = Localizer.Pick(
-                    $"{requester?.Name} 想与你家缔结**{kindName}**（{days} 天）：{effect}。",
+                    $"{requester?.Name} 想与你家缔结**{kindName}**（{days} 天）：{effect}。"
+                    + (string.IsNullOrEmpty(kindWhy) ? "" : $"（对方的盘算：{kindWhy}）"),
                     $"{requester?.Name} proposes a {kindName} pact ({days} days): {effect}."),
                 AcceptHint = Localizer.Pick($"私盟成立（{kindName}）", $"the {kindName} pact is signed"),
                 RefuseRelation = pen,

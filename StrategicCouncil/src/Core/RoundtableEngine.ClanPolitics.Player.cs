@@ -176,7 +176,10 @@ namespace CalradiaRoundtable.Core
 
             // 费用与门槛同源（案二 §六：污点对手 ⇒ ×1.5；开关关闭 ⇒ 倍率 1.0）
             // ★ **否决权（2026-10-04 · 批次二）**：对方家族**有权说不** —— 私盟是**两家的约定**，不是单方宣布。
-            if (!ConsentEngine.Ask(ConsentEngine.RequestKind.Pact, state, playerClan, other, out string pterms))
+            // **按轨画像判婉拒**（2026-10-05）：对方"愿不愿意"要看**哪一轨**（军事=勇武荣誉／经济=算计慷慨／政治=荣誉仁慈）
+            // —— 与 AI 主动路径的 `PactKindWilling` 同一份事由画像（`StanceOfPactKind`），不再用泛指 Pact 画像。
+            if (!ConsentEngine.Ask(ConsentEngine.RequestKind.Pact, state, playerClan, other, out string pterms,
+                    ConsentEngine.StanceOfPactKind(PendingPactKind)))
             {
                 ConsentEngine.LogRefusal(ConsentEngine.RequestKind.Pact, playerClan, other, pterms);
                 if (playerClan.Leader != null && other.Leader != null)

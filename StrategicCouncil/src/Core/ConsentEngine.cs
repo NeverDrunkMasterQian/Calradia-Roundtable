@@ -123,11 +123,34 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
+        /// **私盟三轨各自的事由画像**（**2026-10-05 用户口径**：\"先看处境定'该结哪一轨'，再按性格筛'愿不愿意结'\"）——
+        /// 与 <see cref="StanceOf"/> 的泛指 `RequestKind.Pact`（私下承诺：算计＋慷慨）并列，三条各有各的"做这件事需要什么品质"，**取数口径全部沿用既有那一份**（不另造尺度）：
+        ///   · **军事**（互保）：**勇武＋荣誉** —— 与 `HelpDefense` 同源（敢战、重信义）；
+        ///   · **经济**（角逐让位）：**算计＋慷慨** —— 与泛指 `Pact` 同源（算得清、给得出）；
+        ///   · **政治**（议会背书）：**荣誉＋仁慈＋慷慨** —— 与 `Marriage` 同源（体面与人情）。
+        /// </summary>
+        public static TraitProfile StanceOfPactKind(int kind)
+            => kind == PactKinds.Military
+                ? TraitProfile.Normalize(0.32f, 0.18f, 0.25f, 0.15f, 0.10f)
+                : kind == PactKinds.Economic
+                    ? TraitProfile.Normalize(0.10f, 0.40f, 0.15f, 0.05f, 0.30f)
+                    : TraitProfile.Normalize(0.10f, 0.15f, 0.40f, 0.20f, 0.15f);
+
+        /// <summary>
+        /// **该家族愿不愿意谈这一轨的私盟**（画像点积 ≥ <see cref="TraitProfile.Neutral"/> ⇒ 愿意）
+        /// —— 口径与 <see cref="Ask"/> 里的 `fit` **同源**（同一 `Dot` 机制、同一中性值），只是这里问的是"三轨之中的哪一轨"。
+        /// </summary>
+        public static bool PactKindWilling(TraitProfile p, int kind)
+            => p.Dot(StanceOfPactKind(kind)) - TraitProfile.Neutral >= 0f;
+
+        /// <summary>
         /// **问一次"你答应吗"**（AI 侧裁决）。返回 true ＝ 答应。
         /// <paramref name="terms"/> 是**逐项账**（写进留痕，可查规律）；<paramref name="score"/> 是合计分。
+        /// <paramref name="stanceOverride"/>（**2026-10-05**）：**事由画像替换** —— 私盟分三轨后，
+        /// "愿不愿意"要看**哪一轨**（`StanceOfPactKind`）；不传＝按 <see cref="StanceOf"/> 的泛指画像。
         /// </summary>
         public static bool Ask(RequestKind kind, KingdomState state, Clan from, Clan to,
-            out int score, out string terms)
+            out int score, out string terms, TraitProfile? stanceOverride = null)
         {
             score = 0;
             terms = "";
@@ -156,7 +179,7 @@ namespace CalradiaRoundtable.Core
             float fit = 0f;
             try
             {
-                fit = RoundtableEngine.GetClanTraitProfile(to).Dot(StanceOf(kind)) - TraitProfile.Neutral;
+                fit = RoundtableEngine.GetClanTraitProfile(to).Dot(stanceOverride ?? StanceOf(kind)) - TraitProfile.Neutral;
             }
             catch (Exception ex)
             {
@@ -185,8 +208,9 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>一次调用同时出"是否答应 + 留痕账"（调用方只需处理后果）。</summary>
-        public static bool Ask(RequestKind kind, KingdomState state, Clan from, Clan to, out string terms)
-            => Ask(kind, state, from, to, out _, out terms);
+        public static bool Ask(RequestKind kind, KingdomState state, Clan from, Clan to, out string terms,
+            TraitProfile? stanceOverride = null)
+            => Ask(kind, state, from, to, out _, out terms, stanceOverride);
 
         /// <summary>事由的中文名（留痕用）。</summary>
         public static string KindName(RequestKind kind)
