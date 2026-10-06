@@ -301,13 +301,22 @@ namespace CalradiaRoundtable.UI
                         Localizer.Pick("旧君私盟当场清零（无背盟惩罚）；此后五年内不会再有逼宫。",
                                        "Old pacts dissolve without penalty; no coup for five years.")));
                 }
-                else if (abdGov.AbdicationMode >= 1)
+                else if (abdGov.AbdicationMode >= 1
+                         && (RoundtableSettings.Instance?.FactionCoupEnabled ?? true))
                 {
+                    // **逼宫归派系**（**2026-10-07 用户裁决**："派系领袖能发起逼宫"）⇒ 只有**派系领袖**才给这一项：
+                    // 不是领袖 ⇒ 置灰并写明原因（"显示即判据"：本项是**唯一入口**，故执行处不再重复判定；
+                    // ⚠️ 若日后新增第二条入口，**必须复用同一判据**，否则会出现"绕过界面直接逼宫"）。
+                    var coupFaction = RoundtableEngine.FactionOf(state, playerClan);
+                    bool iLeadFaction = coupFaction != null
+                                        && coupFaction.LeaderClanId == playerClan.StringId;
                     items.Add(new M2ChoiceItem("chl",
                         Localizer.Pick("逼宫", "Challenge the throne"),
                         Localizer.Pick($"本政体模式 {abdGov.AbdicationMode}｜失败 ⇒ 关系 −100（血仇）＋不忠 +{AbdicationEngine.FailureDisloyalty:F0}",
                                        $"mode {abdGov.AbdicationMode} | failure: relation -100, disloyalty +{AbdicationEngine.FailureDisloyalty:F0}"),
-                        true, null,
+                        iLeadFaction,
+                        iLeadFaction ? null : Localizer.Pick("须先成为某派系领袖（逼宫＝领袖带头）",
+                                                             "You must lead a faction first"),
                         Localizer.Pick($"刺王杀驾（{AbdicationEngine.ModeName(abdGov.AbdicationMode)}）：成功则换君、旧君私盟清零；失败按重罚处理。",
                                        $"Coup ({AbdicationEngine.ModeName(abdGov.AbdicationMode)}): win and the throne changes hands; lose and pay dearly.")));
                 }

@@ -178,6 +178,15 @@ namespace CalradiaRoundtable.Core.Settings
         [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
         public bool AiTargetingEnabled { get; set; } = true;
 
+        /// <summary>
+        /// **派系领袖可发起逼宫**（**2026-10-07 用户裁决 · 分类对齐第三项**；**默认开 ＝ 保持现状**）。
+        ///
+        /// 口径：逼宫属**派系**层面的动作（领袖牵头）⇒ 开关放这里、入口也归派系；
+        /// 关掉 ⇒ 政治生态里**不再出现"逼宫"入口**（且因它是唯一入口，等于关闭玩家侧逼宫）。
+        /// ⚠️ **AI 侧的逼宫判定不受本开关影响**（它直接走 `AbdicationEngine.TryDaily`）。
+        /// </summary>
+        public bool FactionCoupEnabled { get; set; } = true;
+
         [SettingPropertyInteger("{=crt_set_target_boost}进攻专注度", 1, 20, "F0", Order = 1, RequireRestart = false,
             HintText = "{=crt_hint_target_boost}调高：部队更死磕决议指定的据点（进攻更果断、更快拿下目标），但过高可能忽视本土防御与后勤；调低：越接近原生 AI 的分散作战，攻防更均衡。1＝接近原生，20＝极度专注。")]
         [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
