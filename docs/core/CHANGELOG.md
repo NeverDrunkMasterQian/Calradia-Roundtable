@@ -4532,4 +4532,10 @@ MCM 加载 `MCMv5.dll`（5.12.3）**零报错**、引擎补丁失败 **0 处**�
   （主动出击／领土防御）；`politics_advice_title` **去掉自带"派系 · "**（中英同步）。
 - **删键**：`politics_title`（写死标题的键；改动态后**零引用** ⇒ `dead-key` 风险 ⇒ 按键纪律删除）。
 
+**发布（2026-10-07）**：**工坊已更新至 v1.3.0**（ItemId `3800890935`；线上上一版为 **v1.2.4**）。
+包 `release\CalradiaRoundtable_v1.3.0.0_20261007.zip`（504,542 B，`audit-release` **PASS**）；
+线上核验 `visibility=0`、`subscriptions=29`、`time_updated` 为上传后 1 分钟。
+上传与两个坑（`steam_appid.txt`／`Console.ReadKey` 收尾异常）的**判据**见 `release-notes\steam_20261007.md`。
+⚠️ `SubModule.xml` 的 `<Version>`（三处）**均保持 `v1.2.0.0`** —— 存档兼容开关，不随发布升。
+
 ---
