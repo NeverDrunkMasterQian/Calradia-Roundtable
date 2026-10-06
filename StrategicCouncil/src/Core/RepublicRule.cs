@@ -126,7 +126,7 @@ namespace CalradiaRoundtable.Core
 
             // **平票 ⇒ 无派系皇室拍板**（**2026-10-07 用户口径**）：平票不搁置、也不按"≤"判死，
             // 而由**皇室那一票**定夺 —— 它押满／被游说（态度够）⇒ 判过；否则判不过（僵局落在它身上，留痕写清）。
-            if (Math.Abs(with - against) < 0.01f && royalUnallied)
+            if (System.Math.Abs(with - against) < 0.01f && royalUnallied)
             {
                 bool royalBacks = res.ClanSupport != null
                     && res.ClanSupport.TryGetValue(monarch.StringId, out float rv) && rv >= unit - 0.01f;
