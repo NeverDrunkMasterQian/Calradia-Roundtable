@@ -78,6 +78,13 @@ namespace CalradiaRoundtable.UI
                 return;
             }
 
+            // ── **本界面的"选择 ID"**（`M2ChoiceScreen` 的 `ids[0]` 回传用，**不落盘**）──
+            // 一级四项＝`pardon` / `grace` / `seize` / `agenda`：下方各 `M2ChoiceItem` 的**首参**必须与
+            // `Route` 里的 `case` 标签**逐字一致**（写错＝点了没反应，且不报错、不留痕迹）。
+            // ⚠️ **同名多义登记（2026-10-06 批 1b 尾项）**：`pardon` 与**存档键** `GraceKinds.Pardon`
+            //    同值不同域：这边是界面回传 ID（改了只影响触发），那边是**落盘/判据键**（改了老档读回错位）。
+            //    `seize` 与恩典**组前缀** `GraceKinds.SeizeGroup` 同理。⇒ **刻意不共用常量**，别"顺手统一"。
+            // 常量登记（`IdPardon` 等）随后续**批 3**（键统一枚举）一并做 —— 本轮不与键域绑进同一批改动。
             var items = new List<M2ChoiceItem>
             {
                 new M2ChoiceItem("pardon",
