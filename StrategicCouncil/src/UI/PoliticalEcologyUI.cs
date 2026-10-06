@@ -265,7 +265,7 @@ namespace CalradiaRoundtable.UI
             // 君主专属（2026-09-13）：君主自己不结党，但可以过问朝中已有的派系。
             // 非君主、或本国尚无派系时，在这一级就置灰写明原因。
             items.Add(new M2ChoiceItem(IdDirective,
-                Localizer.Get("politics_act_directive"),
+                Localizer.Get("politics_act_directive_own"),   // ⚠️ **家事那条**：派系领袖号令本派 —— 与议程那条（君主过问）**刻意用不同的键**（2026-10-07 用户裁决：两处都留、语义不同）
                 string.Format(Localizer.Get("politics_act_directive_hint"), state.Factions?.Count ?? 0),
                 directiveGate == null, directiveGate,
                 string.Format(Localizer.Get("politics_act_directive_detail"),

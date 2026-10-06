@@ -163,6 +163,9 @@ namespace CalradiaRoundtable.Core
             ["politics_advice_reject_hint"] = "Clear it with a log",
             ["politics_advice_ok"] = "Decide",
             ["politics_act_directive"] = "Direct a faction (ruler only)",
+        // Two separate "directive" entries on purpose (2026-10-07): the agenda one is the **ruler's** say over
+        // court factions; this one is a **faction leader commanding their own faction** (house-level).
+        ["politics_act_directive_own"] = "Directive (command your faction)",
             ["politics_act_directive_hint"] = "{0} faction(s) in the realm",
             ["politics_act_directive_detail"] = "A ruler does not join factions, but may weigh in on the ones at court: bid a faction either 'Press the attack' or 'Hold our own lands'. The leader obeys only if your relation is at least {0}, and declines otherwise. A directive lasts {1} days.",
             ["politics_pick_directive_title"] = "Political Ecology - Which faction to direct",

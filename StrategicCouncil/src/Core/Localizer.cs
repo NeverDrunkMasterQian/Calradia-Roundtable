@@ -179,6 +179,11 @@ namespace CalradiaRoundtable.Core
             ["politics_advice_reject_hint"] = "清位并留痕（未获通过）",
             ["politics_advice_ok"] = "裁决",
             ["politics_act_directive"] = "训示派系（君主过问）",
+        // ⚠️ **两处训示，语义不同，文案必须分开**（**2026-10-07 用户裁决**）：
+        //   · 议程里那条（`politics_act_directive`）＝**君主过问朝中派系**（他在国是层面对别人发话）；
+        //   · 政治生态里那条（本键）＝**派系领袖号令本派**（家事层面、对本派成员说话）。
+        //   此前两处**共用同一个键** ⇒ 玩家看到两条一模一样的入口，以为是重复功能（属"内容不符分类"的一例）。
+        ["politics_act_directive_own"] = "训示（号令本派）",
             ["politics_act_directive_hint"] = "本国 {0} 个派系",
             ["politics_act_directive_detail"] = "君主不结党，但可过问朝中已有的派系：令其一派「主动出击」或「固守本土」。首领与你的关系达 {0} 才会领命，否则婉拒。训示有效 {1} 日。",
             ["politics_pick_directive_title"] = "政治生态 · 训示哪一派",
