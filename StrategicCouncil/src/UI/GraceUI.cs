@@ -109,7 +109,7 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick("恩典 · 皇家私恩", "Royal Grace - private favour"),
+                Title = Localizer.Pick("御前会议 · 恩典 · 皇家私恩", "Royal Grace - private favour"),
                 HeadLine = Localizer.Pick("赐与婚，都是君主的私事，不必过会。",
                                           "Gifts and marriage belong to the ruler alone."),
                 FootNote = Localizer.Pick("各项各走三步；ESC ＝ 不办。", "Each takes three steps; ESC = do nothing."),
@@ -129,7 +129,7 @@ namespace CalradiaRoundtable.UI
         }
 
         // ══ L2：选对象（赦免／赏赐／褫夺共用）═══════════════════════════════
-        // ══ 恩典 · 吸纳（**专制专属** · 2026-10-04 政体大修批二）：三步向导 ══════════════
+        // ══ 御前会议 · 恩典 · 吸纳（**专制专属** · 2026-10-04 政体大修批二）：三步向导 ══════════════
         // 口径见 `MatchmakingEngine.Intake`（数值与判据**只有一份**，本处只做界面与转交）。
 
         /// <summary>**吸纳 ①：选方向** —— 入赘（他家男丁进皇室）／外娶（他家女子进皇室），同一通道两个方向。</summary>
@@ -160,7 +160,7 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick("恩典 · 吸纳 · ① 选方向", "Intake - step 1: direction"),
+                Title = Localizer.Pick("御前会议 · 恩典吸纳 · 选方向", "Intake - step 1: direction"),
                 HeadLine = Localizer.Pick(
                     $"成事：他家关系 +{MatchmakingEngine.IntakeRelationGain}、君恩 +{MatchmakingEngine.IntakeRoyalFavor:F0}（高于嫁女）；被婉拒：关系 −{MatchmakingEngine.IntakeRefusalRelationPenalty}、他家不忠 +{MatchmakingEngine.IntakeRefusalDisloyaltyGain:F0}。",
                     "Accept: relation +30, favour +3. Refusal: relation -30, disloyalty +2."),
@@ -199,7 +199,7 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick($"恩典 · 吸纳 · ② 选家（{MatchmakingEngine.IntakeDirectionName(dir)}）",
+                Title = Localizer.Pick($"御前会议 · 恩典吸纳 · 选家（{MatchmakingEngine.IntakeDirectionName(dir)}）",
                                        $"Intake - step 2: house ({MatchmakingEngine.IntakeDirectionName(dir)})"),
                 HeadLine = Localizer.Pick(
                     $"皇室这一侧：{(royal == null ? "无人可婚" : royal.Name.ToString())}｜门第 ≥{MatchmakingEngine.IntakeMinTier}、关系 ≥{MatchmakingEngine.IntakeMinRelation} 才可选。",
@@ -241,7 +241,7 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick($"恩典 · 吸纳 · ③ {clan.Name} 的人", $"Intake - step 3: a person of {clan.Name}"),
+                Title = Localizer.Pick($"御前会议 · 恩典吸纳 · 选 {clan.Name} 的人", $"Intake - step 3: a person of {clan.Name}"),
                 HeadLine = Localizer.Pick($"选定即办：{royal.Name} 与所选之人成婚，对方入皇室。", $"Picking applies it at once."),
                 Items = items,
                 PrimaryLabel = Localizer.Pick("吸纳", "Intake"),
@@ -285,14 +285,14 @@ namespace CalradiaRoundtable.UI
 
                 if (kind == GraceKinds.Pardon)
                 {
-                    title = Localizer.Pick($"赦免 · {clan.Name}", $"Pardon - {clan.Name}");
+                    title = Localizer.Pick($"御前会议 · 赦免 · {clan.Name}", $"Pardon - {clan.Name}");
                     hint = Localizer.Pick($"不忠 {dis:F1}｜君恩 {favor}", $"Disloyalty {dis:F1} | favour {favor}");
                     ok = GraceEngine.CanPardon(kingdom, state, clan, out why);
                     if (ok) { var cd = GraceEngine.CooldownReason(state, clan, GraceKinds.Pardon); if (cd != null) { ok = false; why = cd; } }
                 }
                 else if (kind == GraceKinds.RewardGroup)
                 {
-                    title = Localizer.Pick($"恩典 · {clan.Name}", $"Reward - {clan.Name}");
+                    title = Localizer.Pick($"御前会议 · 恩典 · {clan.Name}", $"Reward - {clan.Name}");
                     hint = Localizer.Pick($"关系 {kingdom.RulingClan.Leader?.GetRelation(clan.Leader) ?? 0}｜君恩 {favor}",
                                           $"Relation {kingdom.RulingClan.Leader?.GetRelation(clan.Leader) ?? 0} | favour {favor}");
                     ok = GraceEngine.CanRewardGold(kingdom, clan, GraceEngine.RewardGoldMin, out why);
@@ -301,7 +301,7 @@ namespace CalradiaRoundtable.UI
                 else
                 {
                     int fiefs = clan.Fiefs != null ? clan.Fiefs.Count : 0;
-                    title = Localizer.Pick($"褫夺 · {clan.Name}", $"Seize - {clan.Name}");
+                    title = Localizer.Pick($"御前会议 · 褫夺 · {clan.Name}", $"Seize - {clan.Name}");
                     // **用户口径（2026-10-03）**：只要三个数 —— 家族资金、家族封地、家族装备。
                     hint = Localizer.Pick($"资金 {clan.Leader.Gold}｜封地 {fiefs}｜装备 {GraceEngine.WornGearCount(clan)}",
                                           $"Gold {clan.Leader.Gold} | fiefs {fiefs} | gear {GraceEngine.WornGearCount(clan)}");
@@ -318,9 +318,9 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = kind == GraceKinds.Pardon ? Localizer.Pick("赦免 · 选对象", "Pardon - pick a house")
-                      : kind == GraceKinds.RewardGroup ? Localizer.Pick("恩典 · 选对象", "Reward - pick a house")
-                                           : Localizer.Pick("褫夺 · 选对象", "Seize - pick a house"),
+                Title = kind == GraceKinds.Pardon ? Localizer.Pick("御前会议 · 赦免 · 选对象", "Pardon - pick a house")
+                      : kind == GraceKinds.RewardGroup ? Localizer.Pick("御前会议 · 恩典 · 选对象", "Reward - pick a house")
+                                           : Localizer.Pick("御前会议 · 褫夺 · 选对象", "Seize - pick a house"),
                 HeadLine = Localizer.Pick("选一家。", "Pick one house."),
                 FootNote = Localizer.Pick("灰行写明原因（含频控）；ESC ＝ 退出。", "Greyed rows explain why; ESC = leave."),
                 Items = items,
@@ -412,9 +412,9 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = kind == GraceKinds.Pardon ? Localizer.Pick("赦免 · 选方式", "Pardon - the way")
-                      : kind == GraceKinds.RewardGroup ? Localizer.Pick("恩典 · 选方式", "Reward - the way")
-                                           : Localizer.Pick("褫夺 · 选方式", "Seize - the way"),
+                Title = kind == GraceKinds.Pardon ? Localizer.Pick("御前会议 · 赦免 · 选方式", "Pardon - the way")
+                      : kind == GraceKinds.RewardGroup ? Localizer.Pick("御前会议 · 恩典 · 选方式", "Reward - the way")
+                                           : Localizer.Pick("御前会议 · 褫夺 · 选方式", "Seize - the way"),
                 HeadLine = Localizer.Pick("选一种方式，选中即执行。", "Pick the way; it applies at once."),
                 FootNote = Localizer.Pick("ESC ＝ 退出（不执行）。", "ESC = leave without applying."),
                 Items = items,
@@ -430,7 +430,7 @@ namespace CalradiaRoundtable.UI
         {
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick($"恩典 · 资金给 {clan.Name}", $"Reward - gold to {clan.Name}"),
+                Title = Localizer.Pick($"御前会议 · 恩典 · 资金给 {clan.Name}", $"Reward - gold to {clan.Name}"),
                 Items = new List<M2ChoiceItem>(),
                 LogTag = "[恩典]",
                 NumberInput = new M2NumberInputSpec
@@ -476,7 +476,7 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick($"恩典 · 选件给 {clan.Name}", $"Reward - pick an item for {clan.Name}"),
+                Title = Localizer.Pick($"御前会议 · 恩典 · 选件给 {clan.Name}", $"Reward - pick an item for {clan.Name}"),
                 HeadLine = Localizer.Pick("按基价降序列出君主库存（最多 12 件）。", "Ruler stock by base value (up to 12)."),
                 Items = items,
                 PrimaryLabel = Localizer.Pick("送出", "Send"),
@@ -553,7 +553,7 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick("恩典 · 嫁女 · ① 选皇室女", "Dowry - step 1: the bride"),
+                Title = Localizer.Pick("御前会议 · 恩典嫁女 · 选皇室女", "Dowry - step 1: the bride"),
                 HeadLine = Localizer.Pick("第一步：选一位皇室女（A）。", "Step 1: pick a royal bride (A)."),
                 Items = items,
                 PrimaryLabel = Localizer.Pick("下一步", "Next"),
@@ -586,7 +586,7 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick("恩典 · 嫁女 · ② 选 B 家", "Dowry - step 2: house B"),
+                Title = Localizer.Pick("御前会议 · 恩典嫁女 · 选乙家", "Dowry - step 2: house B"),
                 HeadLine = Localizer.Pick($"第二步：给 {bride.Name} 选亲家（B 家）。", $"Step 2: pick house B for {bride.Name}."),
                 Items = items,
                 PrimaryLabel = Localizer.Pick("下一步", "Next"),
@@ -621,7 +621,7 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick($"恩典 · 嫁女 · ③ {clan.Name} 的人", $"Dowry - step 3: a person of {clan.Name}"),
+                Title = Localizer.Pick($"御前会议 · 恩典嫁女 · 选 {clan.Name} 的人", $"Dowry - step 3: a person of {clan.Name}"),
                 HeadLine = Localizer.Pick($"第三步：给 {bride.Name} 选配偶，选定即嫁。", $"Step 3: pick the partner for {bride.Name}."),
                 Items = items,
                 PrimaryLabel = Localizer.Pick("嫁女", "Dowry"),
@@ -655,7 +655,7 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick("恩典 · 撮合 · ① 选 A 家", "Broker - step 1: house A"),
+                Title = Localizer.Pick("御前会议 · 恩典撮合 · 选甲家", "Broker - step 1: house A"),
                 HeadLine = Localizer.Pick("第一步：选 A 家。", "Step 1: pick house A."),
                 Items = items,
                 PrimaryLabel = Localizer.Pick("下一步", "Next"),
@@ -680,7 +680,7 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick($"恩典 · 撮合 · ② {a.Name} 的人", $"Broker - step 2: a person of {a.Name}"),
+                Title = Localizer.Pick($"御前会议 · 恩典撮合 · 选 {a.Name} 的人", $"Broker - step 2: a person of {a.Name}"),
                 HeadLine = Localizer.Pick($"第二步：选 {a.Name} 的可婚成员。", $"Step 2: pick a person from {a.Name}."),
                 Items = items,
                 PrimaryLabel = Localizer.Pick("下一步", "Next"),
@@ -712,7 +712,7 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick("恩典 · 撮合 · ③ 选 B 家", "Broker - step 3: house B"),
+                Title = Localizer.Pick("御前会议 · 恩典撮合 · 选乙家", "Broker - step 3: house B"),
                 HeadLine = Localizer.Pick($"第三步：给 {pa.Name} 选亲家（B 家）。", $"Step 3: pick house B for {pa.Name}."),
                 Items = items,
                 PrimaryLabel = Localizer.Pick("下一步", "Next"),
@@ -752,7 +752,7 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick($"恩典 · 撮合 · ④ {b.Name} 的人", $"Broker - step 4: a person of {b.Name}"),
+                Title = Localizer.Pick($"御前会议 · 恩典撮合 · 选 {b.Name} 的人", $"Broker - step 4: a person of {b.Name}"),
                 HeadLine = Localizer.Pick($"第四步：给 {pa.Name} 选配偶，选定即撮合。", $"Step 4: pick the partner for {pa.Name}."),
                 Items = items,
                 PrimaryLabel = Localizer.Pick("撮合", "Broker"),
