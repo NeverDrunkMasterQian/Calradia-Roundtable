@@ -122,9 +122,39 @@ foreach ($name in $dtoNames.Keys) {
     if ($dt -ne $st) { $typeMismatch.Add($name + ' [DTO ' + $dt + ' ⇄ state ' + $st + ']') | Out-Null; continue }
     if (Test-AutoType $dt) { $autoSet[$name] = $true }
 }
-$autoActive = ((Has-Pattern $buildBlock 'SnapshotMirror' 'assign') -or ([regex]::IsMatch($buildBlock, 'SnapshotMirror\.')) -or ([regex]::IsMatch($applyBlock, 'SnapshotMirror\.')))
+# 助手是否已在场：两个镜像方法里出现 `SnapshotMirror.` 调用 ⇒ 是
+$autoActive = (([regex]::IsMatch($buildBlock, 'SnapshotMirror\.')) -or ([regex]::IsMatch($applyBlock, 'SnapshotMirror\.')))
+
+# ── 与助手**对齐同一份例外名单**（`SnapshotMirror.NoMirror`）────────────────────────────
+# WHY：类型级判据（同名同型）会把 `AbdicationDay`/`AbdicationSucceeded` 也算成"可自动"，
+#      但助手**刻意不碰**它们（零值二义：老档读回 0 会冲掉 -9999 哨兵）⇒ 若门禁照旧认为"自动接管了"，
+#      就会把它们的手写行（那段 `if (snap.AbdicationDay != 0)`）失守也报不出来 —— **门禁必须读助手的名单**，
+#      而不是各维护一份（这也是"例外两处都登记"的落地：代码一处、门禁一处，且门禁自动对齐）。
+$noMirror = @{}
+$mirrorPath = Join-Path $Repo 'src\Core\Save\SnapshotMirror.cs'
+if (Test-Path $mirrorPath) {
+    $mirrorText = [System.IO.File]::ReadAllText($mirrorPath, [System.Text.Encoding]::UTF8)
+    $blk = [regex]::Match($mirrorText, 'NoMirror\s*=\s*new\s+HashSet<string>\s*\([^)]*\)\s*\{(?<body>.*?)\}\s*;', 'Singleline')
+    if ($blk.Success) {
+        foreach ($m in [regex]::Matches($blk.Groups['body'].Value, '"([A-Za-z_]\w*)"')) { $noMirror[$m.Groups[1].Value] = $true }
+    }
+}
+foreach ($n in @($noMirror.Keys)) { if ($autoSet.ContainsKey($n)) { $autoSet.Remove($n) } }
+
+# ── 豁免接线：助手在场时，把"自动覆盖"的字段并入例外表 ──────────────────────────────
+# 四个文本级检查（[H-a]/[H-b]/[H-c]/[I]）都以 `$exceptions.ContainsKey(...)` 为准 ⇒ 并入即豁免，
+# 不需要改四处循环。⚠️ 只在 `$autoActive` 为真时并入：助手还没接线就豁免＝白送一道口子。
+$autoExempt = 0
+if ($autoActive) {
+    foreach ($n in @($autoSet.Keys)) {
+        if (-not $exceptions.ContainsKey($n)) { $exceptions[$n] = '自动覆盖（同名同型，由 SnapshotMirror 搬运；[J] 段）'; $autoExempt++ }
+    }
+}
+
 Write-Output ('--- [J] 类型级：同名同型、可自动往返的字段 {0} 个｜自动助手是否已在场：{1} ---' -f $autoSet.Count, $autoActive)
 Write-Output ('  ' + (($autoSet.Keys | Sort-Object) -join ', '))
+if ($noMirror.Count -gt 0) { Write-Output ('  助手 NoMirror 排除（不参与自动，必须手写）：' + (($noMirror.Keys | Sort-Object) -join ', ')) }
+if ($autoActive) { Write-Output ('  **豁免生效**：{0} 个字段并入例外表 ⇒ 它们不再要求"文本级镜像"（由助手搬）—— 故 SUMMARY 的 exceptions 含它们' -f $autoExempt) }
 if ($typeMismatch.Count -gt 0) { Write-Output ('  同名但类型不同（**不能**自动，必须手工）：' + (($typeMismatch | Sort-Object) -join '；')) }
 Write-Output ''
 
