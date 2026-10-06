@@ -101,7 +101,8 @@ namespace CalradiaRoundtable.Core
             ["gov_apply_yes"] = "Proclaim the reform",
             ["gov_cannot_afford"] = "Not enough influence or denars; the reform is abandoned.",
             // —— Political ecology: pacts & factions (2026-09-13) ——
-            ["politics_title"] = "Privy Council - Political Ecology",
+            // 2026-10-07: key removed (politics_title) - the title is now built from the entry identity
+        // (_top/_mid, see PoliticalEcologyUI.RequestAs), so this key had zero references.
             ["politics_head"] = "This realm holds {0} pact(s) and {1} faction(s). The first three rows are yours to act on; the rest is the current web of allegiance.",
             ["politics_sub"] = "A pact makes two clans endorse each other in council; a faction binds several clans into one bloc.",
             ["politics_footnote"] = "Click a row to select it, then press the button at bottom right; Leave to exit. Rows marked Current are for reading only.",

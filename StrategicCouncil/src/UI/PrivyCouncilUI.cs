@@ -366,7 +366,8 @@ namespace CalradiaRoundtable.UI
                     return;
 
                 case IdPolitics:
-                    PoliticalEcologyUI.Request(kingdom);   // 政治生态：看人脉全貌 + 亲自出手
+                    // **2026-10-07**：带入口身份（一级＝御前会议，二级＝政治生态）。
+                PoliticalEcologyUI.RequestAs(kingdom, 0, "御前会议", "政治生态");
                     return;
 
                 default:

@@ -212,6 +212,34 @@ namespace CalradiaRoundtable.UI
             }
             catch { return string.Empty; }
         }
+        /// <summary>
+        /// 本屏**一级标题**（御前会议／家族会议）—— **由入口决定**（**2026-10-07 用户口径**）。
+        /// 用户原话："你家族会议的派系页面怎么还没改标题，还是御前会议？" ⇒ 同一套页面被**两个入口复用**，
+        /// 首段必须看"从哪进"，不能写死。
+        /// </summary>
+        private static string _top = "御前会议";
+
+        /// <summary>本屏**二级标题**（政治生态／私盟／派系）—— 同样由入口决定（见 `RequestAs`）。</summary>
+        private static string _mid = "政治生态";
+
+        /// <summary>
+        /// **带入口身份的打开**（**2026-10-07 用户口径 · 标题规范**）：
+        /// `一级（御前会议／家族会议） · 二级（议事单项名） · 三级（具体内容）`，**最多三段**。
+        ///
+        /// 三个门：
+        ///   · 御前会议 → 议程 → 政治生态 ⇒ `RequestAs(k, 0, "御前会议", "政治生态")`；
+        ///   · 家族会议 → 私盟         ⇒ `RequestAs(k, 0, "家族会议", "私盟")`；
+        ///   · 家族会议 → 派系         ⇒ `RequestAs(k, 1, "家族会议", "派系")`。
+        ///
+        /// ⚠️ **每次进入都显式设置**（不靠静态默认兜底）—— 否则"上次从家族会议进、这次从御前进"会串标题。
+        /// </summary>
+        public static void RequestAs(Kingdom kingdom, int page, string top, string mid)
+        {
+            _top = string.IsNullOrEmpty(top) ? "御前会议" : top;
+            _mid = string.IsNullOrEmpty(mid) ? "政治生态" : mid;
+            Request(kingdom, page);
+        }
+
         private static void ShowOverview(Kingdom kingdom)
         {
             var state = RoundtableEngine.GetOrCreateState(kingdom);
@@ -372,7 +400,9 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Get("politics_title"),
+                // **2026-10-07 标题规范**：一级标题**看入口** —— 御前会议 →「政治生态」／家族会议 →「私盟」或「派系」。
+            // （原先写死 `politics_title`＝"御前会议 · 政治生态" ⇒ 从家族会议进来也显示"御前会议"，用户报为错。）
+            Title = $"{_top} · {_mid}",
                 HeadLine = headLine,
                 SubLine = Localizer.Get("politics_sub"),
                 FootNote = Localizer.Get("politics_footnote")
@@ -915,8 +945,8 @@ namespace CalradiaRoundtable.UI
 
         M2ChoiceScreen.Request(new M2ChoiceRequest
         {
-            // **2026-10-07 标题规范**：首段＝御前会议，二段＝私盟，三段＝他族全貌。
-            Title = Localizer.Pick("御前会议 · 私盟 · 他族全貌", "Privy Council - pacts (other houses)"),
+            // **2026-10-07 标题规范**：首段看入口，二段恒为「私盟」（本页就是私盟域），三段＝他族全貌。
+            Title = $"{_top} · 私盟 · 他族全貌",
             HeadLine = Localizer.Pick(
                 $"本国他族盟约 {others.Count} 份（你自己的不在此页；动作请回盟约页）",
                 $"{others.Count} pact(s) among other houses."),
@@ -988,8 +1018,8 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                // **2026-10-07 标题规范**：首段＝御前会议，二段＝私盟，三段＝本家现状。
-            Title = Localizer.Pick("御前会议 · 私盟 · 本家现状", "Privy Council - pacts (my house)"),
+                // **2026-10-07 标题规范**：首段看入口，二段恒为「私盟」，三段＝本家现状。
+            Title = $"{_top} · 私盟 · 本家现状",
                 HeadLine = Localizer.Pick(
                     $"本家盟约 {mine.Count} 份（上限 {cap}，同类 {kindCap}）｜三类各有各的实惠：军事看军团、经济看角逐、政治看议会。",
                     $"{mine.Count} pact(s) held (cap {cap}, per kind {kindCap})."),

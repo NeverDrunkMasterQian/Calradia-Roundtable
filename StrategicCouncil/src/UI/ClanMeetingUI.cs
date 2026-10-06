@@ -202,14 +202,15 @@ namespace CalradiaRoundtable.UI
 case ClanMeetingEngine.AgendaPact:
                 // 私盟页（2026-10-03 三入口拆分：私盟 / 派系 / 立族各自独立）
                 ClanMeetingEngine.LogMeeting(Clan.PlayerClan, agenda);
-                PoliticalEcologyUI.Request(kingdom, 0);
+                // **2026-10-07**：带入口身份 —— 一级标题应为**家族会议**（用户：从家族会议进的私盟页不该写"御前会议"）。
+            PoliticalEcologyUI.RequestAs(kingdom, 0, "家族会议", "私盟");
                 return;
 
                 
                 case ClanMeetingEngine.AgendaPolitics:
                     // 私盟 / 派系 / 人脉：**复用既有界面，只换入口**（该方法与类一字未动）
                     ClanMeetingEngine.LogMeeting(Clan.PlayerClan, agenda);
-                    PoliticalEcologyUI.Request(kingdom, 1);   // 派系页
+                    PoliticalEcologyUI.RequestAs(kingdom, 1, "家族会议", "派系");   // 派系页（带入口身份）
                     return;
 
                 case ClanMeetingEngine.AgendaFound:

@@ -114,7 +114,8 @@ namespace CalradiaRoundtable.Core
             ["gov_apply_yes"] = "下诏改制",
             ["gov_cannot_afford"] = "影响力或第纳尔不足，改制之议作罢。",
             // —— 政治生态：私盟与派系（2026-09-13）——
-            ["politics_title"] = "御前会议 · 政治生态",
+            // ⚠️ **2026-10-07 删键**：原 `politics_title` = "御前会议 · 政治生态" —— 标题改为**看入口动态**拼接
+        //（`PoliticalEcologyUI._top/_mid`，见 `RequestAs`）后**零引用** ⇒ 按键纪律删除（避免 `dead-key`）。
             ["politics_head"] = "本国现有盟约 {0} 份、派系 {1} 个。前三项你可亲自出手，其后是人脉全貌。",
             ["politics_sub"] = "私盟令两家在议会互相背书；派系让几家抱成集团。",
             ["politics_footnote"] = "点击整行选中，再按右下按钮施行；「离开」退出。标「现状」的行只供查看。",
