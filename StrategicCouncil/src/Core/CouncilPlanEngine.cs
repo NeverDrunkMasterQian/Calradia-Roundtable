@@ -107,7 +107,7 @@ namespace CalradiaRoundtable.Core
                     ClanName = clan.Name?.ToString() ?? "",
                     PreferredLevel = preferred,
                     Target = target,
-                    Reason = ReasonOf(kingdom, clan, target),
+                    Reason = ReasonOf(clan, target, level),
                 });
             }
             return plans;
@@ -235,14 +235,86 @@ namespace CalradiaRoundtable.Core
             catch { return 0; }
         }
 
-        /// <summary>一句话理由（本地化）：无方向 ⇒ 明说"和平期不设方向"。</summary>
-        private static string ReasonOf(Kingdom kingdom, Clan clan, Kingdom target)
+        /// <summary>
+        /// 一句话理由 ＝ **具体进攻方向**（**2026-10-07 用户口径**：只报国名"都不说明白怎么选"）——
+        /// 列出目标国里**符合本档矛头**、且**离该家封地最近**的前 3 处据点（带类型：城市／城堡）。
+        ///
+        /// ⚠️ 刻意**不再提"该家主张的档位"**：档位是**已经定下来**的，裁决屏上再出现"主张建设"只会打架
+        /// （用户 2026-10-07 实测反馈："袭击已定，这里怎么还能有建设的"）。
+        /// 无方向（和平期）⇒ 明说；取不到据点 ⇒ 回落"只有国名"的短理由（**不留空**）。
+        /// </summary>
+        private static string ReasonOf(Clan clan, Kingdom target, MobilizationLevel level)
         {
             if (target == null)
                 return Localizer.Pick("和平期不设对外方向（与既有口径一致）",
                                       "No direction set in peacetime (existing rule)");
-            return Localizer.Pick($"其领地与我封地相接（就近用兵）· 目标：{target.Name}",
-                                  $"Borders my fiefs - closest target: {target.Name}");
+
+            var homes = HomesOf(clan);
+            var points = new List<Settlement>();
+            try
+            {
+                var all = Settlement.All;
+                if (all != null)
+                {
+                    foreach (var s in all)
+                    {
+                        if (s == null || s.MapFaction != target) continue;
+                        if (!DraftGenerator.IsSettlementMatchingKind(s, level)) continue;
+                        points.Add(s);
+                    }
+                }
+            }
+            catch { /* 取据点失败 ⇒ 走下面"只有国名"的短理由 */ }
+
+            if (points.Count == 0)
+                return Localizer.Pick($"方向：{target.Name}", $"Direction: {target.Name}");
+
+            var picked = points
+                .OrderBy(s => NearestHomeDistance(s, homes))
+                .Take(3)
+                .Select(s => $"{s.Name}（{DraftGenerator.KindLabelOf(s)}）")
+                .ToList();
+
+            return Localizer.Pick(
+                $"建议先取：{string.Join("、", picked)}",
+                $"Suggested first: {string.Join(", ", picked)}");
+        }
+
+        /// <summary>该家封地重心（`Clan.Fiefs` 的元素是 **Town**）；取不到 ⇒ 空表（距离退化为 0）。</summary>
+        private static List<CampaignVec2> HomesOf(Clan clan)
+        {
+            var homes = new List<CampaignVec2>();
+            try
+            {
+                var fiefs = clan?.Fiefs;
+                if (fiefs != null)
+                {
+                    foreach (var t in fiefs)
+                    {
+                        var s = t?.Settlement;
+                        if (s != null) homes.Add(s.Position);
+                    }
+                }
+            }
+            catch { /* 取封地失败 ⇒ 空表 */ }
+            return homes;
+        }
+
+        /// <summary>据点离该家封地的**最近距离**；无封地 ⇒ 0（保持原序，不偏袒任何一处）。</summary>
+        private static float NearestHomeDistance(Settlement s, List<CampaignVec2> homes)
+        {
+            if (homes == null || homes.Count == 0) return 0f;
+            float best = float.MaxValue;
+            try
+            {
+                foreach (var h in homes)
+                {
+                    float d = s.Position.Distance(h);
+                    if (d < best) best = d;
+                }
+            }
+            catch { return 0f; }
+            return best;
         }
     }
 }

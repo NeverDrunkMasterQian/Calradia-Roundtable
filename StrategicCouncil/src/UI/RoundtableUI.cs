@@ -370,6 +370,15 @@ namespace CalradiaRoundtable.UI
             var opponents = DraftGenerator.GetOpposingClans(kingdom, level);
 
             // 进入游说拉票步骤（变更案 §3，P3）：先决定要不要花钱买票，再一并付费落定。
+            // ⚠️ **2026-10-07 用户口径：君主不做游说** —— 游说是**封臣**买票的工具（他们没有一言九鼎，
+            // 得花钱把别人的票拉过来）；君主**一言九鼎、只做裁决** ⇒ **直接进付费确认**
+            //（与游说页的「不游说，直接提案」**同一去处**，不另开路径）。
+            // 君主的完整流程：**会议开启 → 定档 → 各家提议定方向／自定 → 盖棺定论**（**中间没有游说**）。
+            if (isRuler)
+            {
+                ShowCostConfirmation(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler);
+                return;
+            }
             ShowLobby(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler);
         }
 
@@ -627,9 +636,12 @@ namespace CalradiaRoundtable.UI
                 return;
             }
 
+            // ⚠️ **标题不再带"主张X 档位"**（**2026-10-07 用户口径**）：档位是**已经定下**的，
+            // 裁决屏上再出现"主张建设"只会与"袭击已定"打架（用户实测："这里怎么还能有建设的"）。
+            // 该讲的是**具体进攻哪里** ⇒ 右列＝目标国、详情（`Reason`）＝**建议先取的据点（带城/堡类型）**。
             var items = plans.Select((p, i) => new M2ChoiceItem(
                 i.ToString(),
-                $"{p.ClanName} 之议 · 主张{DraftGenerator.NameOf(p.PreferredLevel)}",
+                $"{p.ClanName} 之议",
                 p.Target.Name?.ToString() ?? "",
                 true, null,
                 p.Reason)).ToList();
