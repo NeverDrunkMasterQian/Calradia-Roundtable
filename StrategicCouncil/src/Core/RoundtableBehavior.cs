@@ -401,9 +401,20 @@ namespace CalradiaRoundtable.Core
                     if (legacy != null) restoredTargets.Add(legacy);
                 }
 
+                // **决议档位 · 校验**（**2026-10-06 批 3**）：存档里是裸 `int`（`[SaveableProperty(7)]`），
+                // 原先 `(MobilizationLevel)` **裸强转** —— 脏值（或将来删除某档后老档残留）会产生**未定义枚举值**，
+                // 于是后续所有 `level == X` 比较**一律为假** ⇒ 该王国"哪个档都不是"（症状诡异、极难查）。
+                // 现用 `Enum.IsDefined` 校验；非法值落 **`Build`（0 ＝ 建设）**：六级里**最保守**的一档
+                // （内政、不出兵 ⇒ 不会凭空产生战争消耗）。且**留痕** —— 静默修复比不修更危险。
+                bool levelOk = Enum.IsDefined(typeof(MobilizationLevel), snap.ResolutionLevel);
+                var level = levelOk ? (MobilizationLevel)snap.ResolutionLevel : MobilizationLevel.Build;
+                if (!levelOk)
+                    RoundtableDiagnostics.Log(
+                        $"[读档] {kingdom.Name} 决议档位读数非法（{snap.ResolutionLevel}）⇒ 落最保守档「建设」");
+
                 state.CurrentResolution = new StrategicResolution
                 {
-                    Level = (MobilizationLevel)snap.ResolutionLevel,
+                    Level = level,
                     TargetKingdom = DraftGenerator.FindKingdom(snap.TargetKingdomId),
                     TargetSettlements = restoredTargets,
                     // **2026-09-30**：随档恢复（原先"刻意不存"的理由已被推翻，见 `RoundtableSaveState` 注释）
