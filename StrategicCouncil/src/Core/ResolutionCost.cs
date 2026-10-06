@@ -343,6 +343,16 @@ namespace CalradiaRoundtable.Core
         public const float RoyalLobbyCostScale = 1.5f;
 
         /// <summary>
+        /// **"强推"（硬过）的影响力倍率**（**2026-10-07 用户口径 · 第 3 步**）。
+        ///
+        /// 用户原话：*"允许硬过，但是要给足够高的条件要求，我的想法是**至少得翻倍影响力消耗**。"*
+        /// 落成：付**本倍率 × 提案影响力** ⇒ **跳过裁定**，玩家档位**直接成为决议**
+        /// （复用君主那条"提案即决议"的路，见 `RoundtableUI.FinalizeResolution` 的 `forcePass`）。
+        /// ⚠️ **只对封臣有意义**（君主本就一言九鼎 ⇒ 不需要买）—— 界面给选项时**不要**给君主摆这一项。
+        /// </summary>
+        public const float ForcePassInfluenceScale = 2f;
+
+        /// <summary>
         /// **游说费用（混合名单）**：<paramref name="clanCount"/> ＝总票数，<paramref name="royalCount"/> ＝其中
         /// **王室之票数**（通常 0 或 1）—— 王室按 <see cref="RoyalLobbyCostScale"/> 计价，其余原价。
         /// ⚠️ `LobbyGoldCost` 对票数**线性**（无批量折扣）⇒ 拆分计价与合并**逐字等价**；

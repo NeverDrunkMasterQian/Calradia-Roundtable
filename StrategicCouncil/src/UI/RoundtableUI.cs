@@ -790,6 +790,12 @@ namespace CalradiaRoundtable.UI
                 ? Localizer.Get("costconfirm_detail_confirm")
                 : Localizer.Get("costconfirm_detail_unaffordable"));
 
+            // **强推的加倍代价**（用户口径"至少翻倍"）：**算一次、两处共用** —— 界面显示与下游落定
+            // 用的是同一个数（沿参数链带下去）⇒ 落定处**不再乘**（否则成 4×）。
+            // ⚠️ 必须声明在**对象初始化器之外**（初始化器里不能声明局部变量 —— 曾因此报 CS1525）；
+            //    `System.Math` 用全名（本文件不保证有 `using System;` —— 血泪在前一轮）。
+            int forceInfluence = (int)System.Math.Round(influenceCost * ResolutionCost.ForcePassInfluenceScale);
+
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
                 Title = Localizer.Get("proposal_cost_title"),
@@ -807,25 +813,48 @@ namespace CalradiaRoundtable.UI
                         affordable,
                         Localizer.Get("costconfirm_item_pay_no_detail", ResolutionCost.DescribeCost(influenceCost, totalGold)),
                         detail.ToString()),
-                },
+
+                    // ── **强推（硬过）**（**2026-10-07 用户口径 · 第 3 步**）────────────────────────────
+                    // 口径原话："允许硬过，但是要给足够高的条件要求 —— 至少得**翻倍影响力消耗**。"
+                    // · **只给封臣**：君主本就一言九鼎（他的提案即决议）⇒ 给他摆这项等于多收一倍钱，故 `!isRuler` 才给；
+                    // · **可负担性按加倍后判定**（否则会出现"选了却付不起"的死路）；
+                    // · 选中 ⇒ 走**同一条下游**（提案继续 → 选目标 → 落定），只是代价换成加倍值、
+                    //   并在落定时**跳过裁定**（见 `FinalizeResolution` 的 `hardPass`）。
+                    !isRuler ? new M2ChoiceItem("force",
+                        Localizer.Pick("强推（跳过裁定）", "Force it through"),
+                        Localizer.Pick($"×{ResolutionCost.ForcePassInfluenceScale:0.#} 影响力",
+                                       $"x{ResolutionCost.ForcePassInfluenceScale:0.#} influence"),
+                        ResolutionCost.CanAfford(playerClan, forceInfluence, totalGold),
+                        Localizer.Pick("加倍后的影响力不足", "Not enough influence (doubled)"),
+                        Localizer.Pick($"付 {forceInfluence} 影响力（原 {influenceCost}）⇒ **该档直接成文**，不再交圆桌裁定。",
+                                       $"Pay {forceInfluence} influence - passes without a vote."))
+                    : null,
+                }.Where(x => x != null).ToList(),
                 MultiSelect = false,
                 PrimaryLabel = Localizer.Get("proposal_cost_confirm"),
                 CancelLabel = Localizer.Get("proposal_cost_cancel"),
                 LogTag = "[提案代价]",
                 OnConfirm = ids =>
                 {
+                    bool force = ids != null && ids.Count > 0 && ids[0] == "force";
+                    int cost = force ? forceInfluence : influenceCost;
+                    if (force) _forcePassArmed = true;   // ⇒ 落定时**跳过裁定**（见 `FinalizeResolution`）
+
                     // 该档位允许用钱替代时，先让玩家自己决定替代多少（变更案 §6.1 第 2 步）。
                     // 此前是按档位的固定比例自动替代，玩家只能全盘接受。
-                    if (ResolutionCost.MaxSubstituteInfluence(state, playerClan, level) > 0)
+                    // ⚠️ **强推不走这一支**：替代会把"加倍后的影响力"换算丢掉 ⇒ 退回原价（等于白送硬过）。
+                    if (!force && ResolutionCost.MaxSubstituteInfluence(state, playerClan, level) > 0)
                     {
                         ShowSubstituteInput(kingdom, state, playerClan, level, totalGold, opponents, isRuler);
                         return;
                     }
                     // 二次核验：即使按钮可见（或将来改动绕过界面）也不放行付不起的提案
-                    if (!ResolutionCost.CanAfford(playerClan, influenceCost, totalGold)) return;
+                    if (!ResolutionCost.CanAfford(playerClan, cost, totalGold)) return;
                     // 此处**只放行、不扣费**：后面还有"选国 / 选具体目标"两步，玩家在那里点"返回"合法；
                     // 若此刻就扣，中途退出即成"钱花了、决议没定"（实测：付了 42636 却没落定大远征）。
-                    ContinueProposal(kingdom, state, playerClan, level, isRuler, influenceCost, totalGold);
+                    // ⚠️ **强推的代价就沿这条参数链带下去**（`ContinueProposal` → 选目标 → `FinalizeResolution` 的
+                    //    `PayProposalCost`）—— 所以**不需要**在落定处再乘一次（乘两次就成 4× 了）。
+                    ContinueProposal(kingdom, state, playerClan, level, isRuler, cost, totalGold);
                 },
                 OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
             });
@@ -961,15 +990,34 @@ namespace CalradiaRoundtable.UI
         private static void FinalizeResolution(
             Kingdom kingdom, KingdomState state, Clan playerClan,
             MobilizationLevel level, List<Settlement> targets, bool isRuler,
-            int influenceCost, int goldCost, Kingdom targetKingdom = null)
+            int influenceCost, int goldCost, Kingdom targetKingdom = null, bool forcePass = false)
         {
             var lobbiedClans = ResolveLobbiedClans();
 
-            if (isRuler)
+            // **强推（硬过）**（**2026-10-07 用户口径 · 第 3 步**）：付了 `ForcePassInfluenceScale` 倍的影响力 ⇒
+            // **跳过裁定**，玩家档位**直接成为决议**（与君主"提案即决议"**同一条路**，复用 `GeneratePlayerResolution`）。
+            // ⚠️ **君主本就一言九鼎**（上面的 `isRuler` 分支即提案 ⇒ 他的提案本来就是决议）⇒ 强推**只对封臣有意义**；
+            //    故 `hardPass` 里显式 `&& !isRuler` —— 免得日后接界面时给君主也摆一项"多花一倍钱买本来就有的东西"。
+            // ⚠️ 代价（2×）由**调用方**算好再传（见 `ResolutionCost.ForcePassInfluenceScale`）——
+            //    本方法只负责"跳过裁定"，不重复计价（单一数据源）。
+            // **读即清**：本次落定用掉标志；万一中途退出/失败，也不会残留到下一次提案（否则会白送一次硬过）。
+            bool armed = _forcePassArmed;
+            _forcePassArmed = false;
+            bool hardPass = (forcePass || armed) && !isRuler;
+
+            if (isRuler || hardPass)
             {
                 // 君主：玩家提案即决议（大远征传 targetKingdom，其余档传 targets＝**可多选**的据点列表）
+                // 封臣 + 强推：同上 —— **跳过 AI 裁定**，玩家那一档直接成文。
                 state.CurrentResolution =
                     DraftGenerator.GeneratePlayerResolution(kingdom, state, playerClan, level, targets, targetKingdom, lobbiedClans);
+
+                if (hardPass)
+                {
+                    RoundtableDiagnostics.LogError(
+                        $"[提案] **强推**：{playerClan.Name} 以 {ResolutionCost.ForcePassInfluenceScale:0.#}× 影响力"
+                        + $"硬推「{DraftGenerator.NameOf(level)}」 ⇒ **跳过裁定**，直接成文（应付 {influenceCost} 影响力 / {goldCost} 第纳尔）");
+                }
             }
             else
             {
@@ -1053,6 +1101,15 @@ namespace CalradiaRoundtable.UI
             var opponents = DraftGenerator.GetOpposingClans(kingdom, level);
             BeginProposalDownstream(kingdom, state, playerClan, level, influenceCost, goldCost, opponents);
         }
+
+        /// <summary>
+        /// **强推（硬过）的待用标志**（**2026-10-07 用户口径 · 第 3 步**）：
+        /// 玩家在"付费确认"屏选了**强推** ⇒ 置 true；`FinalizeResolution` **读即清**（用掉一次即复位）。
+        /// ⚠️ **运行期、不落盘**（它描述的是"这一屏的选择"，读档无意义）；
+        /// ⚠️ 之所以用标志而不是加参数：强推要**穿四层**（付费确认 → 提案继续 → 选目标 → 落定），
+        ///    沿途签名改动面大；而"加倍后的代价"**沿既有参数带下去** ⇒ 只剩"跳过裁定"这一个信息要传 ✓
+        /// </summary>
+        private static bool _forcePassArmed;
 
         /// <summary>
         /// **提案的下游分流**（**2026-10-07 新增 · 单一数据源**）—— 君主与封臣在这里分道：
