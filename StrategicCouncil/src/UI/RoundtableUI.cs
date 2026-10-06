@@ -369,17 +369,9 @@ namespace CalradiaRoundtable.UI
             ResolutionCost.CalculateFinalCost(state, playerClan, level, out int influenceCost, out int goldCost);
             var opponents = DraftGenerator.GetOpposingClans(kingdom, level);
 
-            // 进入游说拉票步骤（变更案 §3，P3）：先决定要不要花钱买票，再一并付费落定。
-            // ⚠️ **2026-10-07 用户口径：君主不做游说** —— 游说是**封臣**买票的工具（他们没有一言九鼎，
-            // 得花钱把别人的票拉过来）；君主**一言九鼎、只做裁决** ⇒ **直接进付费确认**
-            //（与游说页的「不游说，直接提案」**同一去处**，不另开路径）。
-            // 君主的完整流程：**会议开启 → 定档 → 各家提议定方向／自定 → 盖棺定论**（**中间没有游说**）。
-            if (isRuler)
-            {
-                ShowCostConfirmation(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler);
-                return;
-            }
-            ShowLobby(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler);
+            // 下游分流（游说 or 直进付费确认）——**单一数据源**见 `BeginProposalDownstream`
+            //（2026-10-07：**两条**提案入口共用它，防"改一处漏一处"）。
+            BeginProposalDownstream(kingdom, state, playerClan, level, influenceCost, goldCost, opponents);
         }
 
         /// <summary>
@@ -1028,7 +1020,7 @@ namespace CalradiaRoundtable.UI
         // 原生与自绘共用同一条下游链路，保证"同一输入同一输出"（M2-设计简报.md §七 验收 3）。
         // 注意：调用方须保证本方法在**下一帧**执行（见 M2CouncilSelectScreen.ProcessPendingHandoff）。
 
-        /// <summary>玩家已在自绘界面选定档位：与 OnPropose 同口径进入游说 → 代价确认 → 落定。</summary>
+        /// <summary>玩家已在自绘界面选定档位：与 OnPropose 同口径进入**下游分流**（君主直进付费确认／封臣游说）→ 落定。</summary>
         public static void ProposeFromExternal(Kingdom kingdom, KingdomState state, MobilizationLevel level)
         {
             var playerClan = Clan.PlayerClan;
@@ -1037,8 +1029,33 @@ namespace CalradiaRoundtable.UI
             _lobbiedClans.Clear();
             ResolutionCost.CalculateFinalCost(state, playerClan, level, out int influenceCost, out int goldCost);
             var opponents = DraftGenerator.GetOpposingClans(kingdom, level);
-            ShowLobby(kingdom, state, playerClan, level, influenceCost, goldCost, opponents,
-                RoundtableEngine.IsPlayerRuler(kingdom));
+            BeginProposalDownstream(kingdom, state, playerClan, level, influenceCost, goldCost, opponents);
+        }
+
+        /// <summary>
+        /// **提案的下游分流**（**2026-10-07 新增 · 单一数据源**）—— 君主与封臣在这里分道：
+        ///   · **君主**：**不做游说**（一言九鼎、只做裁决）⇒ 直进**付费确认**
+        ///     （与游说页的「不游说，直接提案」**同一去处**，不另开路径）；
+        ///   · **封臣**：进**游说拉票**（他们没有一言九鼎，得花钱把别人的票拉过来）。
+        /// ⇒ 君主的完整流程：**会议开启 → 定档 → 各家提议定方向／自定 → 盖棺定论**（**中间没有游说**）。
+        ///
+        /// ⚠️⚠️ **为什么必须抽成一处**（**2026-10-07 实测翻车记录**）：
+        /// 本 MOD 有**两条**提案入口 —— 原生链 `OnPropose` 与 **M2 自绘屏的交接点 `ProposeFromExternal`**
+        /// （**玩家实际走的是后者**）。上一轮只改了 `OnPropose` ⇒ 玩家那边**照旧弹"游说拉票"**，
+        /// 而日志与编译**都不会报**（两条路都合法，只是其中一条没改）。
+        /// ⇒ 规矩：**凡"玩家可见的流程分叉"，先找齐入口、再抽共用**，勿在单条路径上就地加判断。
+        /// </summary>
+        private static void BeginProposalDownstream(
+            Kingdom kingdom, KingdomState state, Clan playerClan, MobilizationLevel level,
+            int influenceCost, int goldCost, List<Clan> opponents)
+        {
+            bool isRuler = RoundtableEngine.IsPlayerRuler(kingdom);
+            if (isRuler)
+            {
+                ShowCostConfirmation(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler);
+                return;
+            }
+            ShowLobby(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler);
         }
 
         /// <summary>玩家在自绘界面明确选择"交由圆桌决定 / 附议君主裁定"。</summary>
