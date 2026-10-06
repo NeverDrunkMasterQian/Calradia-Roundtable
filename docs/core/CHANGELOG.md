@@ -2515,6 +2515,26 @@ eturn true ＋ 说明注释。
   **37 个语法错误**，而脚本"看起来"完全正常。现由预检直接拦下，规矩写入《代码规范》**§二十九**。
 - 门禁总况：**9 过 0 败 1 警**（`release` 的 `staleDll=1` 是作者机本地的既有 WARN，非回归）。
 
+### 八、批 2 推进（**镜像自动化：蓝图 → 助手 → 接线 → 豁免**，2026-10-06 同日）
+
+| 步 | 提交 | 做了什么 | 关键读数 / 安全点 |
+|---|---|---|---|
+| 蓝图 | `e2b153c` | [`镜像字段清单.md`](镜像字段清单.md)：31 个 DTO 字段的**两侧来去**逐条摆出（证据＝源码原样片段） | **A 直拷 14**（可自动）／**B1 真扁平 8**（`StrategicResolution`）／**B2 已嵌套 8**（贷款：改名 ＋ 记录字段）／**C 例外 1**（`KingdomId`） |
+| 容器结论 | `c37892c` | 回答"**为什么不顺手注册容器**" | **该注册的都已注册**（本 MOD 型号一律"嵌套 ＋ 注册容器"）；剩下的**注册不了**（成员指向游戏对象 ⇒ 撞定义 ＋ 牵出整张战局对象图）⇒ 扁平是**被迫**；并订正上一版把贷款误归"展平" |
+| 类型级门禁 | `142f249` | `audit-mirror` 新增 **[J]**：按"同名 ＋ 同型 ＋ 类型白名单"算自动覆盖面 | **15 个**（＝蓝图 A 14 ＋ `KingdomId`）；**无同名异型**；白名单取自实证（基元／`string`／`List<基元\|string>`／`List<本 MOD 已注册模型>`），state 侧只认 `{ get; set; }` |
+| 反射助手 | `af4e4d1` | `Core/Save/SnapshotMirror.cs` ＋ **5 个单测**（**只加不接线**） | 测试 **160 → 165**；三条边界进类注释（只认同名同型／列表永不为 null／不新增注册不碰编号）；单字段取写失败只跳过该字段 |
+| 接线（并行搬运） | `f0d8d53` | `BuildSnapshot` 插 `CopyToDto`／`ApplySnapshot` 插 `CopyToState`，**手写行暂留**（值相同 ⇒ **零行为变化**） | 自检"两个接线点命中＝**2**"；**关键安全点**：`AbdicationDay`／`AbdicationSucceeded` 因**零值二义**登记进 `NoMirror`，**不参与自动** |
+| 豁免接线 | `081a85c` | [J] 的 `autoActive` 接进四个文本检查；门禁**直接读助手的 `NoMirror` 名单**（单一来源，不各维护一份） | [J] **13** 个／NoMirror **2** 个／豁免 **12** 个（`KingdomId` 原已在例外）⇒ `exceptions 1→13`；`[H-a][H-b][H-c][I]` 仍全 `(none)` |
+
+**批 2 剩余（下一步清单，防断档）**：
+
+1. **摘手写行**（13 个字段：`BuildSnapshot` 初始化器里 6 行 ＋ 后段若干 `snap.X = state.X`；`ApplySnapshot` 里对应的 `state.X = snap.X`）
+   —— **`AbdicationDay`／`AbdicationSucceeded` 的手写守卫行必须保留**（它们不在自动范围内，见 `SnapshotMirror.NoMirror`）；
+2. **删死注册**：`Dictionary<string, KingdomState>`（`RoundtableSaveDefiner.cs:67`）＋ legacy 类定义 `KingdomState`（:32）／`StrategicResolution`（:33）
+   —— 依据见本卷 §七"**进存档就必须注册容器；不进存档就一个都别加**"；
+3. 摘完复跑：`audit-mirror`（应仍 PASS —— 此时靠 [J] 豁免兜着）＋ 测试 **165** ＋ 全门禁 **9 道**；
+4. 之后才进批 2 的**编号重排**与 `audit-save [C]` allowlist 清空（这两项会碰存档契约，按批 3/4 的节奏走）。
+
 ---
 
 ## [Unreleased] - 2026-10-06（一〇八）（**全量审核所出问题"一次全修"：性能 A/B ＋ 语义 6 条 ＋ 登记 4 条**）
