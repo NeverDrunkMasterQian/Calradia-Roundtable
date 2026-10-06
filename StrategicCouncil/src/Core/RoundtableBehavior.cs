@@ -234,22 +234,22 @@ namespace CalradiaRoundtable.Core
 
                 var snap = new RoundtableSaveState
                 {
-                    KingdomId = state.KingdomId,
-                    WarFatigue = state.WarFatigue,
-                    DiplomaticEnmity = state.DiplomaticEnmity,
-                    FiscalOverdraft = state.FiscalOverdraft,
-                    PublicWeariness = state.PublicWeariness,
-                    CouncilDay = state.CouncilDay,
-                    ObedienceRecords = state.ObedienceRecords ?? new List<ClanObedienceRecord>(),
+                    // **2026-10-06 批 2 · 摘手写（第一批）**：这里原先还有 7 行"同名同型"的手写搬运
+                    // （`KingdomId`／`WarFatigue`／`DiplomaticEnmity`／`FiscalOverdraft`／`PublicWeariness`／
+                    //  `CouncilDay`／`ObedienceRecords`）—— 已由构造后的 `SnapshotMirror.CopyToDto` **统一搬运**
+                    // （同一判据、同一个值），故从初始化器里摘掉：**值不变，只是不再有两处写法**。
+                    // ⚠️ `Loans` **不在**自动范围内（运行期叫 `ActiveLoans` ⇒ **改名映射必须手写**）⇒ 保留。
                     Loans = new List<RoundtableLoanSnapshot>(),
                 };
 
-                // **同名同型字段 · 自动搬运**（**2026-10-06 批 2 第 1b-b 步**）：
-                // 上面初始化器里那 7 行、以及本方法后段的若干行，都属于"同名同型直拷"（`audit-mirror` 的 [J] 段，
-                // 当前 13 个字段）⇒ 交给 `SnapshotMirror` 统一搬，省得"加一个字段要记得改两处、漏一处不报错"。
-                // ⚠️ **本步是"并行搬运"，不是"接管"**：手写行**暂时原样保留**（值相同 ⇒ 零行为变化）；
-                //    等门禁的 `[J] 自动助手是否已在场` 转真、豁免接线完成后，再单独一批把手写行摘掉。
-                //    （顺序刻意如此：任何中间状态都必须**正确**，而不是"先删后接"式的中途半成品。）
+                // **同名同型字段 · 自动搬运**（**2026-10-06 批 2**）：
+                // "同名同型直拷"交给 `SnapshotMirror` 统一搬（`audit-mirror` 的 [J] 段，当前 13 个字段），
+                // 省得"加一个字段要记得改两处、漏一处不报错"（P0-1/2/4 的成因）。
+                // ⚠️ **不在自动范围的**：① `SnapshotMirror.NoMirror` 登记的两个"零值二义"字段
+                //    （`AbdicationDay`／`AbdicationSucceeded`，见本方法后段的守卫生死）；
+                //    ② 改名/展平映射（`Loans`、`StrategicResolution` 的 8 个扁平字段）—— 这些**继续手写**。
+                // ⚠️ 摘手写分两批做（保证任何中间状态都正确）：**第一批＝本处初始化器 7 行**（已摘）；
+                //    第二批＝本方法后段与 `ApplySnapshot` 里对应的若干 `snap.X = state.X` / `state.X = snap.X`。
                 CalradiaRoundtable.Core.Save.SnapshotMirror.CopyToDto(state, snap);
 
                 foreach (var loan in state.ActiveLoans ?? new List<FiefLoanRecord>())

@@ -2530,8 +2530,12 @@ eturn true ＋ 说明注释。
 
 1. **摘手写行**（13 个字段：`BuildSnapshot` 初始化器里 6 行 ＋ 后段若干 `snap.X = state.X`；`ApplySnapshot` 里对应的 `state.X = snap.X`）
    —— **`AbdicationDay`／`AbdicationSucceeded` 的手写守卫行必须保留**（它们不在自动范围内，见 `SnapshotMirror.NoMirror`）；
-2. **删死注册**：`Dictionary<string, KingdomState>`（`RoundtableSaveDefiner.cs:67`）＋ legacy 类定义 `KingdomState`（:32）／`StrategicResolution`（:33）
-   —— 依据见本卷 §七"**进存档就必须注册容器；不进存档就一个都别加**"；
+2. **删死注册**（⚠️ **已识别为"兼容性破坏"动作 ⇒ 改期到批 4**）：`Dictionary<string, KingdomState>`（`RoundtableSaveDefiner.cs:67`）
+   ＋ legacy 类定义 `KingdomState`（:32）／`StrategicResolution`（:33）—— 依据见本卷 §七。
+   **为什么不能现在删**：这两类"legacy"是给 **P4 之前的老档**留的读档入口（`RoundtableSaveDefiner` 头部原话：
+   "仅保留以备旧档消费式读取"）；一旦从定义表里摘掉，而玩家读的是**含这些类型的旧档**，保存系统就会遇到
+   "定义表里没有的类型" ⇒ 正是 v1.1.2（读档死循环）／2026-09-28（创建存档失败）那一族的失败形状。
+   ⇒ **删它必须与"公开宣布不兼容老档"同批**（批 4 的 README／项目介绍／工坊正文同步），否则等于在用户毫无预告时弄坏旧档；
 3. 摘完复跑：`audit-mirror`（应仍 PASS —— 此时靠 [J] 豁免兜着）＋ 测试 **165** ＋ 全门禁 **9 道**；
 4. 之后才进批 2 的**编号重排**与 `audit-save [C]` allowlist 清空（这两项会碰存档契约，按批 3/4 的节奏走）。
 
