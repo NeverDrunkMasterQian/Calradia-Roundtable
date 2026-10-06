@@ -56,7 +56,25 @@ if ($Build) {
     Write-Output ''
 }
 
-foreach ($g in @('audit-keys.ps1', 'audit-code.ps1', 'audit-save.ps1', 'audit-docs.ps1', 'audit-tables.ps1', 'audit-release.ps1', 'audit-deploy.ps1')) {
+# ---- pre-flight: 每个脚本必须是 UTF-8 **with BOM** -------------------------------
+# WHY（2026-10-06 实测事故）：Windows PowerShell 5.1 对**无 BOM** 的 .ps1 按 ANSI/GBK 解码 ⇒
+# 中文注释的字节会把引号"吃掉" ⇒ 整份脚本解析失败（新建 audit-mirror.ps1 时吃了 37 个语法错误，
+# 而它"看起来"完全正常）。写文件的工具（编辑器/AI）默认不写 BOM ⇒ 新建脚本**必须**补，故设此预检。
+$bomBad = @()
+foreach ($f in (Get-ChildItem $PSScriptRoot -Filter '*.ps1')) {
+    $b = [System.IO.File]::ReadAllBytes($f.FullName)
+    if ($b.Length -lt 3 -or $b[0] -ne 0xEF -or $b[1] -ne 0xBB -or $b[2] -ne 0xBF) { $bomBad += $f.Name }
+}
+if ($bomBad.Count -gt 0) {
+    Write-Output ('  FAIL   bom       缺 UTF-8 BOM: ' + ($bomBad -join ', '))
+    $failed += 'bom'
+} else {
+    Write-Output '  PASS   bom       所有门禁脚本均带 UTF-8 BOM'
+    $passed += 'bom'
+}
+Write-Output ''
+
+foreach ($g in @('audit-keys.ps1', 'audit-code.ps1', 'audit-save.ps1', 'audit-mirror.ps1', 'audit-docs.ps1', 'audit-tables.ps1', 'audit-release.ps1', 'audit-deploy.ps1')) {
     $file = Join-Path $PSScriptRoot $g
     # NOTE: splat with a HASHTABLE -- an array splat passes elements POSITIONALLY in PowerShell
     # (that bug made every gate receive the literal string '-Repo' as its -Repo value, 2026-10-02).
