@@ -2577,6 +2577,18 @@ eturn true ＋ 说明注释。
   ⚠️ **此类改动需重启游戏**（brush/prefab 在 UI 初始化时加载，不是读档）。
 - 口径：**只归零特效、不改字号/对齐**；日后要微调某处字号 ⇒ 改 `M2Roundtable.xml` **一处**即可。
 
+- ⚠️⚠️ **同批翻车与修正：卡片羊皮纸底被一起换掉**（**血泪，判据必记**）
+  - **症状**：`M2CouncilSelect` 六张卡片（建设/防御/骚扰/袭击/远征/大远征）的**羊皮纸卷轴底全没了**（用户实测截图）。
+  - **根因**：同批把 `Kingdom.Voter.Tuple` 当成"两列文本 brush"一并换掉 —— 它**其实是卡片底图**：
+    `<Layers>` 里是 `SPKingdom\Decision\option` / `option_selected` 两个 **sprite**，**通篇没有文字属性、
+    本身也不需要"去特效"**。而且 prefab 里原本就写着注释：`<!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底 -->`
+    —— **注释就在眼前，我却按名字猜了**。
+  - **修法**：卡片 6 处引用**改回 `Kingdom.Voter.Tuple`**；误建的 `M2.Roundtable.TupleCrisp.Text` **删除**（零引用，避免"死 brush"误导）。
+  - **判据（写入 brush 文件头部）**：**带 `<Layers>`／`<BrushLayer>` 的 brush 一律别当文字档动**；
+    替换前**必须看定义**，不能按名字猜（`Tuple` 这名字骗了我：它管的是"选项/卡片"，不是"两列数值"）。
+  - 其余三处替换经定义核对**确为纯文字**：`Kingdom.DecisionParagraph.Text`（FiraSans 20，带阴影）、
+    `Kingdom.DecisionTitleMedium.Text`（Galahad 28）、`Popup.Button.Text`（Galahad 24，本就无特效）✓
+
 ### 八、批 2 推进（**镜像自动化：蓝图 → 助手 → 接线 → 豁免**，2026-10-06 同日）
 
 | 步 | 提交 | 做了什么 | 关键读数 / 安全点 |

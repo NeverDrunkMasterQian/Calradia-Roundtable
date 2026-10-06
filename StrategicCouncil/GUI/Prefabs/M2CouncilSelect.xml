@@ -459,7 +459,7 @@
 
                 <!-- 卡 1：建设 -->
                 <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
-                <ButtonWidget Id="M2Card0" Brush="M2.Roundtable.TupleCrisp.Text"
+                <ButtonWidget Id="M2Card0" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="39"
@@ -552,7 +552,7 @@
 
                 <!-- 卡 2：防御 -->
                 <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
-                <ButtonWidget Id="M2Card1" Brush="M2.Roundtable.TupleCrisp.Text"
+                <ButtonWidget Id="M2Card1" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="261"
@@ -642,7 +642,7 @@
 
                 <!-- 卡 3：骚扰 -->
                 <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
-                <ButtonWidget Id="M2Card2" Brush="M2.Roundtable.TupleCrisp.Text"
+                <ButtonWidget Id="M2Card2" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="483"
@@ -732,7 +732,7 @@
 
                 <!-- 卡 4：袭击 -->
                 <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
-                <ButtonWidget Id="M2Card3" Brush="M2.Roundtable.TupleCrisp.Text"
+                <ButtonWidget Id="M2Card3" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="705"
@@ -822,7 +822,7 @@
 
                 <!-- 卡 5：远征 -->
                 <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
-                <ButtonWidget Id="M2Card4" Brush="M2.Roundtable.TupleCrisp.Text"
+                <ButtonWidget Id="M2Card4" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="927"
@@ -912,7 +912,7 @@
 
                 <!-- 卡 6：大远征 -->
                 <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
-                <ButtonWidget Id="M2Card5" Brush="M2.Roundtable.TupleCrisp.Text"
+                <ButtonWidget Id="M2Card5" Brush="Kingdom.Voter.Tuple"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="1149"

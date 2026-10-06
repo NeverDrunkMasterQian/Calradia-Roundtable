@@ -7,14 +7,19 @@
      简体中文字体又被 NativeLanguages.xml 映射为楷体 simkai —— 笔画本就密，叠加后**整屏发糊、费眼**
      （2026-10-07 用户口径："去掉自绘页面的所有字体特殊效果，例如阴影、勾边"）。
 
-     做法：**每一项都只把四项特效置 0**，Font／字号／对齐照原生取值（或按既有档位），
-     颜色统一走本 MOD 两色（标题色 #FFF0DBFF ／ 正文色 #644644FF）—— 与既有两档同源。
+     做法：**每一项都只把四项特效置 0**，Font／字号／对齐照原生取值，颜色走本 MOD 两色。
      清单（原生 → 本档）：
        Kingdom.DecisionTitleMedium.Text → M2.Roundtable.TitleCrisp.Text      （Galahad 28 居中；与原生同规格）
-       Kingdom.DecisionParagraph.Text   → M2.Roundtable.ParagraphCrisp.Text  （原生 20 号居中）
-       Kingdom.Voter.Tuple              → M2.Roundtable.TupleCrisp.Text      （原生未声明字号 ⇒ 按 20 号档）
-       Popup.Button.Text                → M2.Roundtable.ButtonTextCrisp.Text （原生未声明字号 ⇒ 按 24 按钮档，
-                                                                             并保留 Disabled 半透明态）
+       Kingdom.DecisionParagraph.Text   → M2.Roundtable.ParagraphCrisp.Text  （原生 20 号居中，FiraSans）
+       Popup.Button.Text                → M2.Roundtable.ButtonTextCrisp.Text （原生 24 号，居中/垂直居中）
+
+     ⚠️⚠️ **替换前必须看定义，不能按名字猜**（**2026-10-07 血泪**）：
+     同批曾把 `Kingdom.Voter.Tuple` 当成"两列文本 brush"一并换掉 —— 它**其实是卡片的羊皮纸卷轴底图**
+     （`<Layers>` 里是 `SPKingdom\Decision\option` / `option_selected` 两个 sprite，**通篇没有文字属性、
+     本身也不需要去特效**）⇒ 一换就把 `M2CouncilSelect` 六张卡片（建设/防御/骚扰/袭击/远征/大远征）的
+     **羊皮纸底全搞没了**（用户实测截图）。处置：卡片引用**改回 `Kingdom.Voter.Tuple`**，本文件的
+     `TupleCrisp` 档**已删**（零引用）。判据：**带 `<Layers>`/`<BrushLayer>` 的 brush 一律别当文字档动**。
+
      ⚠️ `WideButton.Flat` **不含文字样式**（纯底图 sprite）⇒ 不动。
      ⚠️ 改档口径：**只归零特效，不改字号/对齐**；若日后发现某处字号需要微调，改本文件一处即可。 -->
 <Brushes>
@@ -42,7 +47,8 @@
   </Brush>
 
   <!-- ── 正文档（**2026-10-07 加**）：原 Kingdom.DecisionParagraph.Text（FiraSans 20 居中）─────────
-       它是三个 prefab 里用量最大的文本档（共 52 处），也是"整屏发糊"的主要来源。 -->
+       它是三个 prefab 里用量最大的文本档（共 52 处），也是"整屏发糊"的主要来源；
+       原生带 TextShadowOffset=1 / TextShadowAngle=60（阴影）⇒ 本档归零。 -->
   <Brush Name="M2.Roundtable.ParagraphCrisp.Text" Font="FiraSansExtraCondensed-Regular" FontSize="20" TextHorizontalAlignment="Center">
     <Styles>
       <Style Name="Default" FontColor="#644644FF"
@@ -52,18 +58,9 @@
     </Styles>
   </Brush>
 
-  <!-- ── 两列档（**2026-10-07 加**）：原 Kingdom.Voter.Tuple（投票/两列行；原生未声明字号 ⇒ 按 20 档）── -->
-  <Brush Name="M2.Roundtable.TupleCrisp.Text" Font="Galahad" FontSize="20" TextHorizontalAlignment="Center">
-    <Styles>
-      <Style Name="Default" FontColor="#644644FF"
-             TextOutlineAmount="0" TextOutlineColor="#00000000"
-             TextGlowRadius="0" TextBlur="0"
-             TextShadowOffset="0" TextShadowAngle="0" />
-    </Styles>
-  </Brush>
-
-  <!-- ── 按钮文字档（**2026-10-07 加**）：原 Popup.Button.Text（原生未声明字号 ⇒ 按 24 按钮档）────
-       ⚠️ 保留 `Disabled` 半透明态（置灰按钮仍要能看出"不可点"）。 -->
+  <!-- ── 按钮文字档（**2026-10-07 加**）：原 Popup.Button.Text（Galahad 24 居中）────────────
+       原生本身已无描边/光晕（TextOutlineAmount=0 等），本档只统一颜色并保留 `Disabled` 半透明态
+       （置灰按钮仍要能看出"不可点"）。 -->
   <Brush Name="M2.Roundtable.ButtonTextCrisp.Text" Font="Galahad" FontSize="24" TextHorizontalAlignment="Center" TextVerticalAlignment="Center">
     <Styles>
       <Style Name="Default" FontColor="#FFF0DBFF"
@@ -73,4 +70,8 @@
       <Style Name="Disabled" TextAlphaFactor="0.5" />
     </Styles>
   </Brush>
+
+  <!-- ⚠️ 曾有的 `M2.Roundtable.TupleCrisp.Text` **已删**（2026-10-07）：
+       它是按"Kingdom.Voter.Tuple 是两列文本"的**错误猜测**建的，而后者实为**卡片羊皮纸底图**（见文件头血泪注）。
+       卡片引用已改回 `Kingdom.Voter.Tuple`；本档零引用 ⇒ 删除，避免"死 brush"误导后来者。 -->
 </Brushes>
