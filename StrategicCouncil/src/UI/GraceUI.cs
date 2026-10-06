@@ -23,6 +23,15 @@ namespace CalradiaRoundtable.UI
     /// </summary>
     public static class GraceUI
     {
+        // ── **内部选择 ID 常量**（**2026-10-07 批 1c**）────────────────────────────────────
+        // 本屏四项（赏赐/嫁女/撮合/吸纳）此前在**两处**各写一遍裸串：items 首参 与 回传比较（ids[0] == …）
+        // ⇒ 改一处漏一处＝**点了没反应且不报错**（正是本文件类顶那段同名多义登记所记的坑）。现同源。
+        // ⚠️ 这些 ID **不落盘**（纯界面回传值）；与存档键（如 AiActionLedger.Dowry）**同值不同域** ⇒ 刻意不共用。
+        private const string IdGive = "give";
+        private const string IdDowry = "dowry";
+        private const string IdBroker = "broker";
+        private const string IdIntake = "intake";
+
         // ── **本界面的"选择 ID"**（`M2ChoiceScreen` 的 `ids[0]` 回传用：**不落盘、不进日志**）──
         // 取值见下方各处字面量（`give` / `dowry` / `broker` / `intake`）。
         // ⚠️ **同名多义登记（2026-10-06 批 1b-3）**：其中 `"dowry"` 与**存档键** `AiActionLedger.Dowry`
@@ -52,13 +61,13 @@ namespace CalradiaRoundtable.UI
 
             var items = new List<M2ChoiceItem>
             {
-                new M2ChoiceItem("give",
+                new M2ChoiceItem(IdGive,
                     Localizer.Pick("赏赐", "Give"),
                     Localizer.Pick("赏赐封臣", "Reward a vassal"),
                     canGive, canGive ? null : Localizer.Pick("君库不足、无可授封地、库存也空", "Nothing to give right now"),
                     Localizer.Pick("资金／封地／物品，三样任选。", "Gold / fief / item.")),
 
-                new M2ChoiceItem("dowry",
+                new M2ChoiceItem(IdDowry,
                     Localizer.Pick("嫁女", "Dowry"),
                     Localizer.Pick("皇室女嫁给封臣", "Marry a royal bride to a vassal"),
                     hasMatch && bride != null,
@@ -67,7 +76,7 @@ namespace CalradiaRoundtable.UI
                         ? Localizer.Pick($"当嫁：{bride.Name}（{bride.Age:F0} 岁）—— 先老后小。", $"Marrying off {bride.Name} ({bride.Age:F0}) - eldest first.")
                         : Localizer.Pick("皇室眼下没有适龄未婚的女性", "No eligible royal bride right now")),
 
-                new M2ChoiceItem("broker",
+                new M2ChoiceItem(IdBroker,
                     Localizer.Pick("撮合", "Broker"),
                     Localizer.Pick("为两家封臣做媒", "Match two vassal houses"),
                     hasMatch, hasMatch ? null : Localizer.Pick("赐婚功能关着", "Marriage feature is off"),
@@ -86,7 +95,7 @@ namespace CalradiaRoundtable.UI
                     (MatchmakingEngine.CanIntake(kingdom, c, MatchmakingEngine.IntakeDirection.AbsorbMale, out _)
                      || MatchmakingEngine.CanIntake(kingdom, c, MatchmakingEngine.IntakeDirection.AbsorbFemale, out _)));
                 bool canIntake = cdLeft == 0 && anyTarget;
-                items.Add(new M2ChoiceItem("intake",
+                items.Add(new M2ChoiceItem(IdIntake,
                     Localizer.Pick("吸纳", "Intake"),
                     Localizer.Pick("收封臣家的人进皇室", "Bring a vassal's kin into the royal house"),
                     canIntake,
@@ -110,10 +119,10 @@ namespace CalradiaRoundtable.UI
                 OnConfirm = ids =>
                 {
                     if (ids == null || ids.Count == 0) return;
-                    if (ids[0] == "give") ShowTargets(kingdom, GraceKinds.RewardGroup);
-                    else if (ids[0] == "dowry") ShowDowryBride(kingdom);
-                    else if (ids[0] == "broker") ShowBrokerClanA(kingdom);
-                    else if (ids[0] == "intake") ShowIntakeDirection(kingdom);
+                    if (ids[0] == IdGive) ShowTargets(kingdom, GraceKinds.RewardGroup);
+                    else if (ids[0] == IdDowry) ShowDowryBride(kingdom);
+                    else if (ids[0] == IdBroker) ShowBrokerClanA(kingdom);
+                    else if (ids[0] == IdIntake) ShowIntakeDirection(kingdom);
                 },
                 OnCancel = () => { },
             });
