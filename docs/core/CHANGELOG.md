@@ -2553,6 +2553,28 @@ eturn true ＋ 说明注释。
 
 ⇒ **分类对齐六项全部结案** ✓（含两次**自我纠正**：`absorb_` 不是恩典而是派系吸纳；`sta` 不是 stance 而是 status ⇒ 先查定义再改，别按名字猜）。
 
+### 十一、**各家之议 → AI 裁决**（中型工程）＋ 专制席位四条（2026-10-07）
+
+> 用户三问三答：①"各个政体不同，这是玩家最容易感觉到差距的地方"（保持各政体不同）②"专制给四条建议，玩家是君主的时候
+> 看到排名一二三四名的**派系及家族**的提案"③"**直接上你说的中型工程**"（让 AI 世界也跑提案机制）。
+
+**前置取证（回答"不同政体下 AI 的决定是否有区别"）**：**有，且是系统性的** ——
+政体档案 50+ 字段里 `WarAppetiteDelta`（战争胃口）/`PeaceScoreDelta`/`IdBonus`/`EgoBonus`/`SuperBonus`（五特质画像加成）
+直接改 AI 决策打分；通过条件分政体（寡头 `OligarchyRule` 三席门、共和 `FactionVoteDecides`）；
+成本与否决分政体（`PassThreshold`/`ProposalCostScale`/`PeaceVetoCostScale`）；**读政体的文件有 27 个**
+（`DraftGenerator`/`WarObjectiveEngine`/`StrategicCulture`/`ResolutionCost`/`MobilizationPatches`…）⇒ 不是摆设。
+唯一空白：**AI 不生成"提案"**（该机制原只在玩家侧）—— 本轮补上。
+
+| 部件 | 改动 |
+|---|---|
+| **甲 `CouncilPlanEngine`** | ① **专制席位：２条 → 四条** —— 影响力前四的「**派系及家族**」（派系优先、每派一条取派内最高者；不足由**未入榜独立家族**按影响力补齐；**统治家族不进榜**＝君主是裁决者，不给自己提案）；② **联邦席位按派系份量（派内影响力之和）降序**；③ 新增常量 `AutocracySeats=4` ＋ 辅助 `FactionInfluence`；④ 新增 **`AiVerdict(kingdom, state, level)`**：**寡头＝三席之首之议／共和＝最大派系之议／联邦＝最强派系之议／专制＝`null`**（用户口径："专制如果是 AI 应该是君主视档位代价等自定，**复用老逻辑，不用动**"） |
+| **乙 `DraftGenerator`** | `PickAiTargets` / `ApplyAiNamedTargets` / `GenerateResolutionWithProposal` 各加**可选参数** `preferred`（被采纳之议的目标国）⇒ 传入且该国有本档候选据点时**优先它**；未传/不命中 ⇒ **逐字**走原逻辑（族性：就近／算计者取最肥）＝**零回归** |
+| **丙 `RoundtableEngine.Council`** | AI 分支接线：档位定下后先 `AiVerdict`，再把 `verdict?.Target` 传给决议生成；留痕 `[AI 裁决] 王国 采纳 某家之议 ⇒ 方向 …` |
+
+**设计约束（写进注释防漂移）**：`AiVerdict` 取 `plans[0]` 依赖"**席位按份量降序**"这一口径 ⇒
+联邦/专制的派系排序即为此设；专制 AI 返回 `null` ＝ 安全阀（旧自选目标逻辑逐字保留）。
+编译 0/0；部署后待**用户实机验证**（AI 世界的行为变化只在战局里看得见）。
+
 **同日追加（用户二次反馈 · `da4b48e`）**：
 - **君主不做游说**（用户口径："我都当君主了还游说什么游说"）⇒ 游说是**封臣**买票的工具，君主**一言九鼎、只做裁决** ⇒
   `OnPropose` 里君主**直进 `ShowCostConfirmation`**（与游说页的「不游说，直接提案」**同一去处**，不另开路径）；

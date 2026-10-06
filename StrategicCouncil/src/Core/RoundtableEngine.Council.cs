@@ -158,8 +158,23 @@ namespace CalradiaRoundtable.Core
                     ? DraftGenerator.GetClanProposal(kingdom, proposer)
                     : MobilizationLevel.Build;
 
+                // **各家之议 → AI 裁决**（**2026-10-07 用户口径 · 中型工程**："直接上你说的中型工程"）：
+                // AI 世界也跑提案机制 —— **档位**已由统治家族定下（上一步），**方向**则由各家提、君主裁。
+                // 与玩家侧**共用同一份** `CouncilPlanEngine.PlansFor`（单一数据源），并按政体分流：
+                //   寡头 ⇒ 三席之首之议；共和 ⇒ 最大派系之议；联邦 ⇒ 最强派系之议；
+                //   **专制 ⇒ null**（用户口径："专制如果是 AI 应该是君主视档位代价等自定，**复用老逻辑，不用动**"）。
+                // `null`（含和平期/无提案）⇒ 不传目标国 ⇒ `PickAiTargets` 逐字走原逻辑 ⇒ **零回归**。
+                var verdict = DraftGenerator.IsOffensive(proposal)
+                    ? CouncilPlanEngine.AiVerdict(kingdom, state, proposal)
+                    : null;
+
                 state.CurrentResolution =
-                    DraftGenerator.GenerateResolutionWithProposal(kingdom, state, proposer, proposal);
+                    DraftGenerator.GenerateResolutionWithProposal(
+                        kingdom, state, proposer, proposal, verdict?.Target);
+                if (verdict != null)
+                    RoundtableDiagnostics.LogError(
+                        $"[AI 裁决] {kingdom.Name} 采纳 {verdict.ClanName} 之议 ⇒ 方向 {verdict.Target?.Name}"
+                        + $"（档位 {DraftGenerator.NameOf(proposal)}｜席位随政体：寡头=三席之首／共和=最大派／联邦=最强派／专制=君主自定）");
                 RoundtableEvents.RaiseResolutionPassed(kingdom, state.CurrentResolution);
                 RoundtableDiagnostics.Log("[圆桌会议] " + BuildDiagnosticLine(kingdom, state));
 

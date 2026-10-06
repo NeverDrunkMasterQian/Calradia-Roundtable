@@ -51,13 +51,18 @@ namespace CalradiaRoundtable.Core
     ///   · **单国还是多国由战局决定**：有复数宣战国 ⇒ 一家的目标**可以跨多国**（主国不足 3 处时由次国补）；
     ///     只有一个宣战国 ⇒ 自然只出一国（用户口径："如果只有一个宣战国家，进攻方向自然也只能有一个国家"）。
     ///
-    /// **谁有席位**（按政体分流；**2026-10-07 订正**）：
-    ///   · 专制：**君主 ＋ 头号重臣**；
+    /// **谁有席位**（按政体分流；**2026-10-07 订正** —— "各个政体不同，这是玩家最容易感觉到差距的地方"）：
+    ///   · **专制：四条** —— 影响力前四的「**派系及家族**」（派系优先、每派一条；不足由独立家族补齐；
+    ///     **统治家族不进榜** ⇒ 君主是裁决者，不给自己提案）（用户口径："专制给四条建议，
+    ///     玩家是君主的时候看到排名一二三四名的**派系及家族**的提案"）；
     ///   · 寡头：**影响力 Top 3**（⚠️ 原为 Top 2 —— 用户口径："**二选一容易出现同分 BUG**" ⇒ 三选一）；
     ///   · 共和：Top 3；
     ///   · 联邦：**各派系各 1 条**（取派内影响力最高者）。
-    ///   （**AI 国家的档位决策不走本引擎** —— 那仍由既有逻辑按"君主视档位代价自定／大族三选一"处理，本引擎只负责
-    ///   **给玩家列方案**；用户 2026-10-07："专制如果是 AI 应该是君主视挡位代价等自定，复用老逻辑不用动"。）
+    ///
+    /// ⚠️ **2026-10-07（中型工程 · 用户口径"直接上"）**：本引擎**不再只服务玩家** ——
+    /// **AI 世界也跑"各家提案 → 君主裁决"**（见 `AiVerdict`：AI 决议的**方向**取自被采纳的那一家之议）；
+    /// 唯一例外是**专制 AI**（用户口径："专制如果是 AI 应该是君主视档位代价等自定，**复用老逻辑，不用动**"
+    /// ⇒ `AiVerdict` 对它返回 null）。**档位**决策两边都不走本引擎（档位先定、方向后议）。
     ///
     /// ⚠️ **缓存口径**：按 `王国 + 档位` 缓存（同一场会议反复翻看不重算）；**每次开会覆盖**
     /// （`Reset` 由 `TriggerCouncil` 调用）⇒ 天然新鲜；换局/读档 `ResetAll`（见 `RoundtableSessionReset`）。
@@ -67,6 +72,9 @@ namespace CalradiaRoundtable.Core
     {
         /// <summary>**上限三个目标**（用户 2026-10-07 口径：一家的建议最多列 3 个据点）。</summary>
         private const int MaxPoints = 3;
+
+        /// <summary>**专制席位数**（用户 2026-10-07 口径：专制给**四条**建议 —— 前四的「派系及家族」）。</summary>
+        private const int AutocracySeats = 4;
 
         /// <summary>缓存：王国 StringId → （档位 → 该档位下的各家预案）。</summary>
         private static readonly Dictionary<string, Dictionary<int, List<CouncilPlan>>> Cache
@@ -149,8 +157,13 @@ namespace CalradiaRoundtable.Core
                 case GovernmentType.Federation:
                 {
                     // 联邦：**各派系各 1 条**（取派内影响力最高者）；无派系时落回 Top 2。
+                    // ⚠️ 2026-10-07：**按派系份量（派内影响力之和）降序** —— 顺序即"谁的分量重"，
+                    //    这样 `plans[0]` 恒为**最强一家之议**（`AiVerdict` 依赖该口径；别改成原顺序）。
                     var seats = new List<Clan>();
-                    foreach (var f in state?.Factions ?? new List<ClanFaction>())
+                    var fedFactions = (state?.Factions ?? new List<ClanFaction>())
+                        .OrderByDescending(f => FactionInfluence(f, byInfluence))
+                        .ToList();
+                    foreach (var f in fedFactions)
                     {
                         var pick = byInfluence.FirstOrDefault(c =>
                             f.MemberClanIds != null && f.MemberClanIds.Contains(c.StringId));
@@ -167,17 +180,84 @@ namespace CalradiaRoundtable.Core
                     return byInfluence.Take(3).ToList();
                 default:
                 {
-                    // 专制：**君主 ＋ 头号重臣**（君主一言九鼎，重臣敲边鼓）。
+                    // **专制（2026-10-07 用户口径）**：给**四条建议** —— "玩家是君主的时候看到排名
+                    // 一二三四名的**派系及家族**的提案"。
+                    // 口径：**派系优先**（每派一条，代表＝派内影响力最高者，**跳过统治家族** ——
+                    // 君主是裁决者、不给自己提案），派系按**派内影响力之和**降序；
+                    // 不足四条 ⇒ 由**未入榜的独立家族**按影响力补齐（同样跳过统治家族）。
+                    // ⚠️ 旧实现是"君主 ＋ 头号重臣"两条 ⇒ 用户 2026-10-07 改为**四条**。
+                    // ⚠️ **AI 侧不走这里**（AI 专制君主自定方向：`AiVerdict` 返回 null ⇒ 旧逻辑）。
                     var seats = new List<Clan>();
-                    if (kingdom.RulingClan != null) seats.Add(kingdom.RulingClan);
+                    var autFactions = (state?.Factions ?? new List<ClanFaction>())
+                        .OrderByDescending(f => FactionInfluence(f, byInfluence))
+                        .ToList();
+                    foreach (var f in autFactions)
+                    {
+                        if (seats.Count >= AutocracySeats) break;
+                        var pick = byInfluence.FirstOrDefault(c =>
+                            c != kingdom.RulingClan
+                            && f.MemberClanIds != null && f.MemberClanIds.Contains(c.StringId));
+                        if (pick != null && !seats.Contains(pick)) seats.Add(pick);
+                    }
                     foreach (var c in byInfluence)
                     {
-                        if (seats.Count >= 2) break;
-                        if (c != kingdom.RulingClan) seats.Add(c);
+                        if (seats.Count >= AutocracySeats) break;
+                        if (c != kingdom.RulingClan && !seats.Contains(c)) seats.Add(c);
                     }
                     return seats;
                 }
             }
+        }
+
+        /// <summary>
+        /// **AI 君主的裁决**（**2026-10-07 用户口径 · 中型工程**："直接上你说的中型工程"）：
+        /// **AI 世界也跑"各家提案 → 君主裁决"** —— AI 决议的**方向**不再由 AI 自选，
+        /// 而是取自**被采纳的那一家之议**（`plans[0]`）。
+        ///
+        /// 与玩家侧**共用同一份** `PlansFor`（**单一数据源**：同一场会议、同一批席位、同一批提案），
+        /// 差别只在"谁拍板"，且**各政体的差别体现在席位构成上**（用户 2026-10-07：
+        /// "各个政体不同，这是玩家最容易感觉到差距的地方"）：
+        ///   · **专制** ⇒ **null**（**用户口径**："专制如果是 AI 应该是君主视档位代价等自定，
+        ///     **复用老逻辑，不用动**" ⇒ AI 专制君主自定方向，不裁决各家）；
+        ///   · **寡头** ⇒ 三席之首（份量最重那一席）之议 —— 三席共治下**权柄在首席**；
+        ///     "三席投入多者胜"另由 `OligarchyRule` 在**通过门槛**上把住，此处只定**方向**；
+        ///   · **共和** ⇒ **最大派系**之议（`FactionVoteDecides` 口径：派系表决）；无派系 ⇒
+        ///     席位落回 Top3，首条即最强家族之议（与皇室裁决同向）；
+        ///   · **联邦** ⇒ **最强派系**（派内影响力之和最大）之议；无派系 ⇒ 落回 Top2。
+        ///
+        /// ⚠️ **返回 null 是安全阀**：调用方（`RoundtableEngine.Council`）拿不到提案就不传目标国 ⇒
+        /// `DraftGenerator.PickAiTargets` 逐字走原逻辑（族性/就近）⇒ **零回归**。
+        /// ⚠️ 条件里的 `IsOffensive` 与 `PlansFor` 同源：非进攻档（建设/防御）本就没有方向可议。
+        /// </summary>
+        public static CouncilPlan AiVerdict(Kingdom kingdom, KingdomState state, MobilizationLevel level)
+        {
+            if (kingdom == null || state == null || !DraftGenerator.IsOffensive(level)) return null;
+
+            var gov = RoundtableEngine.GetGovernment(kingdom)?.Type ?? GovernmentType.Autocracy;
+            if (gov == GovernmentType.Autocracy) return null;   // 专制 ⇒ 君主自定（用户口径：复用老逻辑）
+
+            var plans = PlansFor(kingdom, state, level);
+            if (plans == null || plans.Count == 0) return null;
+
+            // **席位已按份量降序**（寡头/共和＝影响力；联邦/专制＝派系之和）⇒ 首条即"最强一家之议"。
+            return plans[0];
+        }
+
+        /// <summary>**派系份量** ＝ 派内成员**影响力之和**（取不到成员 ⇒ 0）。排序与"谁最强"共用一处口径。</summary>
+        private static float FactionInfluence(ClanFaction f, List<Clan> byInfluence)
+        {
+            if (f == null || byInfluence == null) return 0f;
+            float sum = 0f;
+            try
+            {
+                foreach (var c in byInfluence)
+                {
+                    if (c?.StringId == null) continue;
+                    if (f.MemberClanIds != null && f.MemberClanIds.Contains(c.StringId)) sum += c.Influence;
+                }
+            }
+            catch { /* 取影响力失败 ⇒ 0（排序退化，不影响正确性） */ }
+            return sum;
         }
 
         /// <summary>

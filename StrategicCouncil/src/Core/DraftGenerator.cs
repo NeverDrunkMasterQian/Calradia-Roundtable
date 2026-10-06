@@ -102,26 +102,34 @@ namespace CalradiaRoundtable.Core
         /// 其余家族仍按性格与国情推算。提案能否过关，取决于提案者的影响力够不够大。
         /// ⚠️ **2026-09-30**：AI 提案者的目标同样由"提议那一方"点名（AI 王国里即统治家族）。
         /// </summary>
+        /// <param name="preferredEnemy">
+        /// **被 AI 君主采纳的那一家之议的目标国**（**2026-10-07 中型工程** · 可选）：
+        /// 传入 ⇒ AI 点名目标时**优先**从该国挑（见 `PickAiTargets`）；未传 ⇒ **逐字同旧**（零回归）。
+        /// </param>
         public static StrategicResolution GenerateResolutionWithProposal(
-            Kingdom kingdom, KingdomState state, Clan proposer, MobilizationLevel proposal)
+            Kingdom kingdom, KingdomState state, Clan proposer, MobilizationLevel proposal,
+            Kingdom preferredEnemy = null)
         {
             var resolution = Adjudicate(kingdom, state,
                 proposer != null ? new Dictionary<Clan, MobilizationLevel> { [proposer] = proposal } : null);
             // 采纳的是提案者那一档 ⇒ 用**提案者**（AI = 统治家族）点的目标；
             // 未被采纳时同样由 AI 自选（仍是"AI 点名"，不再只塞一个"最弱敌国"）。
-            ApplyAiNamedTargets(kingdom, state, resolution);
+            // **2026-10-07**：AI 点名的**目标国**可被"被采纳的那一家之议"覆盖（`preferredEnemy`）。
+            ApplyAiNamedTargets(kingdom, state, resolution, preferredEnemy);
             return resolution;
         }
 
         /// <summary>
         /// AI 侧"点名目标"的统一出口（**2026-09-30**）：进攻性决议由 AI **自己**挑目标国与据点。
         /// 玩家路径不经过这里（玩家在界面上点名，两条路最终都汇入 `ApplyNamedTargets`）。
+        /// ⚠️ **2026-10-07**：新增 `preferred`（被采纳之议的目标国）⇒ 透传给 `PickAiTargets`。
         /// </summary>
         private static void ApplyAiNamedTargets(
-            Kingdom kingdom, KingdomState state, StrategicResolution resolution)
+            Kingdom kingdom, KingdomState state, StrategicResolution resolution,
+            Kingdom preferred = null)
         {
             if (resolution == null || kingdom == null || !IsOffensive(resolution.Level)) return;
-            var targets = PickAiTargets(kingdom, state, resolution.Level, out var targetKingdom);
+            var targets = PickAiTargets(kingdom, state, resolution.Level, out var targetKingdom, preferred);
             ApplyNamedTargets(resolution, kingdom, state, targets, targetKingdom);
         }
 
@@ -616,8 +624,14 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public const int MaxAiTargets = 3;
 
+        /// <param name="preferred">
+        /// **被 AI 君主采纳的那一家之议的目标国**（**2026-10-07 中型工程** · 可选）：
+        /// 传入且该国有本档候选据点 ⇒ **优先它**（各家的方向由此真正落到 AI 的行动上）；
+        /// 未传/不命中 ⇒ **逐字**走原逻辑（族性偏好：就近 / 算计者取最肥）⇒ **零回归**。
+        /// </param>
         public static List<Settlement> PickAiTargets(
-            Kingdom kingdom, KingdomState state, MobilizationLevel level, out Kingdom targetKingdom)
+            Kingdom kingdom, KingdomState state, MobilizationLevel level, out Kingdom targetKingdom,
+            Kingdom preferred = null)
         {
             targetKingdom = null;
             var picked = new List<Settlement>();
@@ -662,8 +676,15 @@ namespace CalradiaRoundtable.Core
 
             // 目标国：默认取**最近**的（候选首条 ＝ 玩家在界面看到的第一条）；
             // **算计者**改为取候选里**领地最多**（最肥）的那一国——同分时保持"近者优先"的既有顺序（稳定、无随机）。
+            // **2026-10-07（中型工程）**：若传入了"**被 AI 君主采纳的那一家之议的目标国**"（`preferred`）
+            // 且该国有本档候选据点 ⇒ **优先它** —— 这一步就是把"各家之议 → 君主裁决"的结论**落到 AI 的行动**上；
+            // 未传或不命中 ⇒ **逐字**走下面的族性偏好（零回归）。
             var nearest = candidates[0].MapFaction as Kingdom;
-            if (scheming)
+            if (preferred != null && candidates.Any(s => s.MapFaction == preferred))
+            {
+                nearest = preferred;
+            }
+            else if (scheming)
             {
                 var richest = candidates
                     .Select(s => s.MapFaction as Kingdom)
