@@ -724,7 +724,7 @@ namespace CalradiaRoundtable.Core
             ["politics_sta_advice_none"] = "Leader only",
             ["politics_sta_advice_none_hint"] = "(only leaders see this entry)",
             ["politics_sta_advice_none_detail"] = "Member proposals will appear here for your decision.",
-            ["politics_block_next_version"] = "本版暂未开放（下一版）",
+            ["politics_block_next_version"] = "Not available in this version (planned for a later one)",
             ["pact_kind_military_hint"] = "Defence priority, army influence x0.5",
             ["pact_kind_economic_hint"] = "Free withdrawal on the auction table",
             ["pact_kind_political_hint"] = "Support bonus in council votes",
