@@ -277,9 +277,18 @@ namespace CalradiaRoundtable.UI
             string resolveGate = RoundtableEngine.PlayerAdviceResolveBlockReason(kingdom, state);
             items.Add(new M2ChoiceItem(IdResolve, Localizer.Get("politics_act_resolve"), Localizer.Get("politics_act_resolve_hint"), resolveGate == null, resolveGate, Localizer.Get("politics_act_resolve_detail")));
             // **三入口收窄（2026-10-03 派系指挥案）**：有派系 ⇒ 只露这三项
-            items.Add(new M2ChoiceItem(IdControl, Localizer.Get("politics_ctl_title"), Localizer.Get("politics_ctl_head"), true, null, Localizer.Get("politics_ctl_detail")));
-            items.Add(new M2ChoiceItem(IdOrder, Localizer.Get("politics_ord_title"), Localizer.Get("politics_ord_head"), true, null, Localizer.Get("politics_ord_head")));
-            items.Add(new M2ChoiceItem(IdStatus, Localizer.Get("politics_sta_title"), Localizer.Get("politics_sta_head"), true, null, Localizer.Get("politics_sta_head")));
+            // **2026-10-07 用户**：右列说明**下移**到左下角详情框（"红框内框出的内容调整到左下角，做详细说明"）
+            // ⇒ `Hint` 置空（右列不再挤说明）、原说明并入 `Detail`（左下角一次讲清）。
+            items.Add(new M2ChoiceItem(IdControl, Localizer.Get("politics_ctl_title"), "", true, null,
+                Localizer.Get("politics_ctl_head") + "\n" + Localizer.Get("politics_ctl_detail")));
+            items.Add(new M2ChoiceItem(IdOrder, Localizer.Get("politics_ord_title"), "", true, null,
+                Localizer.Get("politics_ord_head")));
+            items.Add(new M2ChoiceItem(IdStatus, Localizer.Get("politics_sta_title"), "", true, null,
+                Localizer.Get("politics_sta_head")));
+        // **2026-10-07 用户**：私盟现状项**只留盟约页** —— 用户原话"不应该出现在盟约页面里"（笔误，指的是
+        // **派系页**；本家看板讲的是盟约，只该在盟约页）。项 id 不带 `act_` 前缀 ⇒ 原先两页都露。
+        if (_page != 0) items = items.Where(i => i == null || i.Id != "pactst").ToList();
+
         var myFactionNow = RoundtableEngine.FactionOf(state, playerClan);
         // 三入口拆分（2026-10-03）：私盟页只留私盟动作；派系页＝有派系只露三入口、无派系只露组建派系
         items = items.Where(i => i != null && (i.Id == null || !i.Id.StartsWith("act_")
@@ -328,40 +337,30 @@ namespace CalradiaRoundtable.UI
             // 表达很差，和派系一样整合一下搞个现状页面"）—— 与「③ 派系现状」同构：只讲**本家**的盟约，一屏看完。
             // ⚠️ 放在 `act_*` 白名单过滤**之后**（id 不带 act_ 前缀 ⇒ 私盟页与派系页都露）。
             items.Add(new M2ChoiceItem("pactst",
-                Localizer.Pick("私盟现状（本家看板）", "Pact status (my house)"),
+                Localizer.Pick("私盟现状", "Pact status"),   // **2026-10-07 用户**：删"（本家看板）"
                 Localizer.Pick($"本家盟约一览：对方 / 哪一轨 / 剩几天 / 给什么", "My pacts at a glance"),
                 true, null,
                 Localizer.Pick("与派系现状同构：只看你家的事，含容量读数（为什么签不了新的，一眼可查）。",
                                "Your own pacts only, with capacity read-out.")));
 
-            // —— 现状行（只读：置灰但可点，点开看成员，不提交）——
-            string readOnlyReason = Localizer.Get("politics_readonly_reason");
+            // ══ **他族私盟页入口**（**2026-10-07 用户**："其他家族的私盟状态加一个选项页面，套用私盟现状
+            // 本家看板的办法，专门列**本国内其他家族**的私盟状态"）──────────────────────────────
+            // 原先"他族私盟行"**直接铺在盟约页**（用户截图：四条混在动作项下面、太乱）⇒ 移入独立只读页。
+            items.Add(new M2ChoiceItem("pactall",
+                Localizer.Pick("他族私盟", "Pacts among others"),
+                Localizer.Pick("人脉全貌：本国其他家族之间谁跟谁、哪一轨、剩几天",
+                               "Who is bound to whom among other houses"),
+                true, null,
+                Localizer.Pick("只读一览：本页不做动作（结盟 / 解盟在盟约页前三项）。",
+                               "Read-only overview; actions live on the pact page.")));
 
-             // **2026-10-03 夜：派系页只读行整体移除**（用户："派系里面怎么还有私盟的内容"、"建立派系以后……这些没必要的东西，去掉"）
-             //   ⇒ 派系信息（立场/纪律/训示/待裁决）移入「③ 派系现状」；私盟行只留在**私盟页**（page 0）。
-             if (_page == 0)
-             {
+            // —— 现状行已移出本屏（2026-10-07：本家 ⇒ `pactst` 看板页；他族 ⇒ `pactall` 看板页）——
 
-            foreach (var p in RoundtableEngine.ActivePacts(state))
-            {
-                string a = RoundtableEngine.ClanNameById(p.ClanAId);
-                string b = RoundtableEngine.ClanNameById(p.ClanBId);
-                bool mine = playerClan != null
-                    && (p.ClanAId == playerClan.StringId || p.ClanBId == playerClan.StringId);
-                // **2026-10-05**：行标题补**哪一轨**、详注补**该轨给什么**（用户："在私盟页面里面列表，表达很差"）
-                // —— 类别与效果走同一数据源，联邦增强自动出现。
-                items.Add(new M2ChoiceItem(
-                    "pact_" + p.ClanAId + "_" + p.ClanBId,
-                    string.Format(Localizer.Get("politics_row_pact"), a, b)
-                        + Localizer.Pick($"｜{RoundtableEngine.PactKindName(p.Kind)}",
-                                         $" | {RoundtableEngine.PactKindName(p.Kind)}")
-                        + (mine ? Localizer.Get("politics_row_mine") : ""),
-                    string.Format(Localizer.Get("politics_row_pact_hint"), RoundtableEngine.PactRemainingDays(p)),
-                    false, readOnlyReason,
-                    string.Format(Localizer.Get("politics_row_pact_detail"), a, b)
-                        + "\n" + RoundtableEngine.PactKindEffectLine(kingdom, p.Kind)));
-            }
-            }
+             // **2026-10-07 用户**：盟约页**不再直接铺行** —— 原先"全部私盟行"（含他族）混在动作项下面
+             // （用户截图：四条他族私盟挤在"私盟现状"下方，太乱）⇒ 移入两个只读页：
+             //   · **本家**盟约 ⇒ 「私盟现状」（`pactst`，2026-10-05 建）；
+             //   · **他族**盟约 ⇒ 「他族私盟」（`pactall`，本次新建）。
+             // 盟约页自此只剩**动作项 + 两个看板入口**（"其他家族的私盟状态加一个选项页面"）。
 
             string headLine = string.Format(Localizer.Get("politics_head"),
                 RoundtableEngine.ActivePacts(state).Count, (state.Factions?.Count ?? 0));
@@ -411,6 +410,7 @@ namespace CalradiaRoundtable.UI
                 case IdDirective: PickDirectiveFaction(kingdom); return;
                 case "abd": PickAbdicationHeir(kingdom); return;          // 批三：君主主动退位
                 case "pactst": ShowPactStatus(kingdom); return;           // 2026-10-05：本家私盟现状页
+            case "pactall": ShowOtherPacts(kingdom); return;          // 2026-10-07：他族私盟页（人脉全貌）
                 case "chl": DoAbdicationChallenge(kingdom); return;       // 批三：封臣逼宫
         case IdAdvice: _adviceMode = true; PickDirectiveFaction(kingdom); return;
         case IdControl: PickFactionControl(kingdom); return;
@@ -864,7 +864,65 @@ namespace CalradiaRoundtable.UI
         }
 
         /// <summary>
-        /// **私盟现状页**（**2026-10-05 用户**："少了个本家族的私盟看板……和派系一样整合一下搞个现状页面"）。
+        /// <summary>
+    /// **他族私盟页**（**2026-10-07 用户**："其他家族的私盟状态加一个选项页面，套用私盟现状本家看板的办法，
+    /// 专门列**本国内其他家族**的私盟状态"）。
+    ///
+    /// 与「本家看板」的分工：**本家看板**讲你自己名下的盟约（含容量读数与撕毁代价）；
+    /// **本页**讲别人之间的盟约（人脉全貌：谁跟谁 / 哪一轨 / 剩几天 / 该轨给什么）。
+    /// 这些行原先**直接铺在盟约页**（用户截图 ⇒ 太乱）⇒ 移入本页；**只读**，不做任何动作。
+    /// ⚠️ 行格式与"本家看板"同源（`politics_row_pact*` 三键）——**一处改、两页同步**。
+    /// </summary>
+    private static void ShowOtherPacts(Kingdom kingdom)
+    {
+        var state = RoundtableEngine.GetOrCreateState(kingdom);
+        var me = Clan.PlayerClan;
+        string readOnly = Localizer.Get("politics_readonly_reason");
+        var items = new List<M2ChoiceItem>();
+
+        var others = RoundtableEngine.ActivePacts(state)
+            .Where(p => p != null
+                && (me == null || (p.ClanAId != me.StringId && p.ClanBId != me.StringId)))
+            .ToList();
+
+        foreach (var p in others)
+        {
+            string a = RoundtableEngine.ClanNameById(p.ClanAId);
+            string b = RoundtableEngine.ClanNameById(p.ClanBId);
+            items.Add(new M2ChoiceItem(
+                "oth:" + p.ClanAId + "_" + p.ClanBId,
+                string.Format(Localizer.Get("politics_row_pact"), a, b)
+                    + Localizer.Pick($"｜{RoundtableEngine.PactKindName(p.Kind)}",
+                                     $" | {RoundtableEngine.PactKindName(p.Kind)}"),
+                string.Format(Localizer.Get("politics_row_pact_hint"), RoundtableEngine.PactRemainingDays(p)),
+                false, readOnly,
+                string.Format(Localizer.Get("politics_row_pact_detail"), a, b)
+                    + "\n" + RoundtableEngine.PactKindEffectLine(kingdom, p.Kind)));
+        }
+
+        if (others.Count == 0)
+            items.Add(new M2ChoiceItem("oth:none",
+                Localizer.Pick("本国暂无他族私盟", "No pacts among other houses"),
+                "",
+                false, readOnly,
+                Localizer.Pick("本国眼下只有你自己的盟约（或一份都没有）——等他家互相结交后再来看。",
+                               "No pacts among other houses yet.")));
+
+        M2ChoiceScreen.Request(new M2ChoiceRequest
+        {
+            Title = Localizer.Pick("他族私盟 · 人脉全貌", "Pacts among other houses"),
+            HeadLine = Localizer.Pick(
+                $"本国他族盟约 {others.Count} 份（你自己的不在此页；动作请回盟约页）",
+                $"{others.Count} pact(s) among other houses."),
+            Items = items,
+            PrimaryLabel = Localizer.Get("politics_close"),
+            LogTag = "[政治生态·他族私盟]",
+            OnConfirm = ids => { },
+            OnCancel = () => { },
+        });
+    }
+
+    /// **私盟现状页**（**2026-10-05 用户**："少了个本家族的私盟看板……和派系一样整合一下搞个现状页面"）。
         /// 与「派系现状」同构：**只讲本家**的盟约 —— 对方 / 哪一轨 / 剩几天 / **该轨给什么**（读政体档案，联邦的
         /// 增强会自动出现在文案里）＋ **容量读数**（本家 N/上限、同类 N/上限 ⇒ "为什么签不了新的"一眼可查）。
         /// </summary>
@@ -1076,7 +1134,10 @@ namespace CalradiaRoundtable.UI
 
                 items.Add(new M2ChoiceItem(
                     faction.LeaderClanId,
-                    string.Format(Localizer.Get("politics_row_faction"), leaderName),
+                    // **2026-10-07 用户**：标题带**三标签**（政治·军事·经济）—— 与「定位调整」页同一把尺
+                    // （`AxisName` 就是那里用的同一个取值入口）。
+                    string.Format(Localizer.Get("politics_row_faction"), leaderName,
+                        AxisName(0, faction.StancePol), AxisName(1, faction.StanceMil), AxisName(2, faction.StanceEco)),
                     active == FactionDirective.None
                         ? Localizer.Get("politics_directive_hint_none")
                         : string.Format(Localizer.Get("politics_directive_hint_active"),

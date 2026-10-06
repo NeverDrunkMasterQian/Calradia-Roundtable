@@ -261,7 +261,8 @@ namespace CalradiaRoundtable.UI
                         string directiveGate = RoundtableEngine.PlayerDirectiveActionBlockReason(kingdom, directiveState);
                         items.Add(new M2ChoiceItem(IdDirective,
                         Localizer.Get("politics_act_directive"),
-                        string.Format(Localizer.Get("politics_act_directive_hint"), directiveState?.Factions?.Count ?? 0),
+                        // **2026-10-07 用户**：右列"本国 N 个派系"删掉（议程项不带读数；明细进界面再说）。
+                    "",
                         directiveGate == null, directiveGate,
                         string.Format(Localizer.Get("politics_act_directive_detail"),
                         RoundtableEngine.DirectiveObeyRelation, RoundtableEngine.DirectiveDurationDays)));

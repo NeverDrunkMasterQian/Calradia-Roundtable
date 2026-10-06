@@ -164,30 +164,32 @@ namespace CalradiaRoundtable.UI
             var items = new List<M2ChoiceItem>();
 
         // ① 私盟（家事，2026-10-03 由"私盟与派系"拆出）——只看与办私盟，动作行不再与派系混在一起
+        // **2026-10-07 用户**：右列说明**下移**到左下角详情框；原详情里的**家族成员表态**
+        // （`DescribeStances`）**已删**（用户："原文本框的内容是家族成员对条目的意见，现在没用了"）。
         items.Add(new M2ChoiceItem(
             ClanMeetingEngine.AgendaPact,
             Localizer.Get("clan_agenda_pact"),
-            Localizer.Get("clan_agenda_pact_hint"),
+            "",   // 右列清空（说明已在左下角）
             true, null,
-            Localizer.Get("clan_agenda_pact_detail") + "\n"
-            + ClanMeetingEngine.DescribeStances(clan, ClanMeetingEngine.AgendaPolitics)));
+            Localizer.Get("clan_agenda_pact_hint") + "\n"
+            + Localizer.Get("clan_agenda_pact_detail")));
 
         // ② 派系（家事）——看派系全貌；训示或建议
         items.Add(new M2ChoiceItem(
             ClanMeetingEngine.AgendaPolitics,
             Localizer.Get("clan_agenda_faction"),
-            Localizer.Get("clan_agenda_faction_hint"),
+            "",
             true, null,
-            Localizer.Get("clan_agenda_faction_detail") + "\n"
-            + ClanMeetingEngine.DescribeStances(clan, ClanMeetingEngine.AgendaPolitics)));
-            // ② 立族动议（家事）——P3a 接"选人 ＋ 御前审批"，本批只到"可见 ＋ 族长决断"
-            items.Add(new M2ChoiceItem(
-                ClanMeetingEngine.AgendaFound,
-                Localizer.Get("clan_agenda_found"),
-                Localizer.Get("clan_agenda_found_hint"),
-                true, null,
-                Localizer.Get("clan_agenda_found_detail") + "\n"
-                    + ClanMeetingEngine.DescribeStances(clan, ClanMeetingEngine.AgendaFound)));
+            Localizer.Get("clan_agenda_faction_hint") + "\n"
+            + Localizer.Get("clan_agenda_faction_detail")));
+        // ③ 立族动议（家事）——P3a 接"选人 ＋ 御前审批"，本批只到"可见 ＋ 族长决断"
+        items.Add(new M2ChoiceItem(
+            ClanMeetingEngine.AgendaFound,
+            Localizer.Get("clan_agenda_found"),
+            "",
+            true, null,
+            Localizer.Get("clan_agenda_found_hint") + "\n"
+            + Localizer.Get("clan_agenda_found_detail")));
 
             return items;
         }

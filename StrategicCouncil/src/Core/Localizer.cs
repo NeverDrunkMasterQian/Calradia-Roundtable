@@ -121,7 +121,8 @@ namespace CalradiaRoundtable.Core
             ["politics_next"] = "就这一项",
             ["politics_close"] = "离开",
             ["politics_readonly_reason"] = "此行为现状，仅供查看。",
-            ["politics_act_pact"] = "缔结私盟（亲自出手）",
+            // **2026-10-07 用户**：删"（亲自出手）"—— 项名不带注解（同批删了"（撕毁）""（本家看板）"）。
+        ["politics_act_pact"] = "缔结私盟",
             ["politics_act_pact_hint"] = "{0} 影响力 / {1} 第纳尔",
             ["politics_act_pact_detail"] = "自掏影响力与第纳尔，与本国某家缔结 90 天盟约。关系达 {0} 即可谈。"
                 + "代价：影响力 {1}、第纳尔 {2}。",
@@ -129,16 +130,20 @@ namespace CalradiaRoundtable.Core
             ["politics_act_faction_hint"] = "需关系 ≥{0}",
             ["politics_act_faction_detail"] = "与本国某家结为新派，或入伙它所在的派。需关系 ≥{0}，派内以影响力最高者为首领。"
                 + "不花分文，只看交情。",
-            ["politics_act_break"] = "解除盟约（撕毁）",
+            ["politics_act_break"] = "解除盟约",   // **2026-10-07 用户**：删"（撕毁）"
             ["politics_act_break_hint"] = "你名下 {0} 份",
             ["politics_act_break_none"] = "你名下暂无盟约可解。",
             ["politics_act_break_detail"] = "撕毁你名下的盟约；对方族长对你的观感下降 10 点。",
-            ["politics_row_faction"] = "【派系】以 {0} 为首",
+            // **2026-10-07 用户**：行标题改为"{0}派系，该派系为 {1}·{2}·{3}"（三个 XX ＝ **派系三标签**：
+        // 政治·军事·经济，与定位调整页同一口径）—— 原"【派系】以 {0} 为首"看不出这一派是什么路数。
+        ["politics_row_faction"] = "{0}派系，该派系为 {1}·{2}·{3}",
             ["politics_row_faction_detail"] = "派系（以 {0} 为首）成员：{1}。派内集体背书、角逐互相让位。",
             ["politics_row_pact"] = "【私盟】{0} 与 {1}",
             ["politics_row_pact_hint"] = "余 {0} 天",
             ["politics_row_pact_detail"] = "{0} 与 {1} 盟约在身：议会互相背书、角逐让位，到期失效。",
-            ["politics_row_mine"] = "（你）",
+            // ⚠️ **2026-10-07 删键**：原 `politics_row_mine` = "（你）"（盟约页铺行时标记本家）。
+        // 铺行块整体移入两个看板页（`pactst`/`pactall`）后，本家页本就只讲自家、他族页不讲自家
+        // ⇒ 标记失去场景、**零引用**（门禁 `code` 道 `dead-key=1` 当场拦下未提交）⇒ 按键纪律删除。
             ["politics_rel_hint"] = "关系 {0}",
             ["politics_pact_target_detail"] = "与 {0} 结盟（现关系 {1}）：付 {2} 影响力、{3} 第纳尔，得 90 天盟约。",
             ["politics_faction_target_detail"] = "与 {0} 结派（现关系 {1}，需 {2}）：派内集体背书、互相让位。",
@@ -178,7 +183,8 @@ namespace CalradiaRoundtable.Core
             ["politics_advice_reject"] = "驳回",
             ["politics_advice_reject_hint"] = "清位并留痕（未获通过）",
             ["politics_advice_ok"] = "裁决",
-            ["politics_act_directive"] = "训示派系（君主过问）",
+            // **2026-10-07 用户**：去掉"（君主过问）"（议程菜单里那个括号）—— 位置本身说明身份，无需再标。
+        ["politics_act_directive"] = "训示派系",
         // ⚠️ **两处训示，语义不同，文案必须分开**（**2026-10-07 用户裁决**）：
         //   · 议程里那条（`politics_act_directive`）＝**君主过问朝中派系**（他在国是层面对别人发话）；
         //   · 政治生态里那条（本键）＝**派系领袖号令本派**（家事层面、对本派成员说话）。

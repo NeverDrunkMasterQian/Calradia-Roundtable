@@ -108,22 +108,26 @@ namespace CalradiaRoundtable.Core
             ["politics_next"] = "That one",
             ["politics_close"] = "Leave",
             ["politics_readonly_reason"] = "This row shows the current web of allegiance; for reading only.",
-            ["politics_act_pact"] = "Forge a private pact (by your own hand)",
+            // 2026-10-07 user: item names carry no annotations.
+        ["politics_act_pact"] = "Forge a private pact",
             ["politics_act_pact_hint"] = "{0} influence / {1} denars",
             ["politics_act_pact_detail"] = "Spend your own influence and denars to bind a clan of this realm for 90 days. A relation of {0} will do. Cost: {1} influence, {2} denars.",
             ["politics_act_faction"] = "Form a faction",
             ["politics_act_faction_hint"] = "needs relation ≥{0}",
             ["politics_act_faction_detail"] = "Form a new faction with a clan of this realm, or join the one it belongs to. Needs relation ≥{0}; the highest-influence member leads. Costs nothing but goodwill.",
-            ["politics_act_break"] = "Break a pact (tear it up)",
+            ["politics_act_break"] = "Break a pact",   // 2026-10-07 user: no annotations
             ["politics_act_break_hint"] = "{0} under your name",
             ["politics_act_break_none"] = "You have no pact to break.",
             ["politics_act_break_detail"] = "Tear up a pact under your name; the other leader's opinion of you drops by 10.",
-            ["politics_row_faction"] = "[Faction] led by {0}",
+            // 2026-10-07 user: show the three faction tags right in the row title.
+        ["politics_row_faction"] = "{0}'s faction - {1} / {2} / {3}",
             ["politics_row_faction_detail"] = "Faction led by {0}, members: {1}. It endorses as one in votes and yields in contests.",
             ["politics_row_pact"] = "[Pact] {0} and {1}",
             ["politics_row_pact_hint"] = "{0} day(s) left",
             ["politics_row_pact_detail"] = "{0} and {1} are bound by pact: they endorse each other in council and yield in contests; it lapses on its own.",
-            ["politics_row_mine"] = " (you)",
+            // 2026-10-07: key removed (politics_row_mine) - the pact page no longer lists rows; the two
+        // board pages (pactst/pactall) cover own-house and other-house pacts separately, so the
+        // "(you)" marker has no scene and zero references (caught by the code gate: dead-key=1).
             ["politics_rel_hint"] = "relation {0}",
             ["politics_pact_target_detail"] = "Pact with {0} (relation now {1}): pay {2} influence and {3} denars for a 90-day pact.",
             ["politics_faction_target_detail"] = "Faction with {0} (relation now {1}, needs {2}): the faction endorses as one and yields to each other.",
@@ -162,7 +166,8 @@ namespace CalradiaRoundtable.Core
             ["politics_advice_reject"] = "Reject",
             ["politics_advice_reject_hint"] = "Clear it with a log",
             ["politics_advice_ok"] = "Decide",
-            ["politics_act_directive"] = "Direct a faction (ruler only)",
+            // 2026-10-07 user: drop the "(ruler only)" tail (same pass as the CN table).
+        ["politics_act_directive"] = "Direct a faction",
         // Two separate "directive" entries on purpose (2026-10-07): the agenda one is the **ruler's** say over
         // court factions; this one is a **faction leader commanding their own faction** (house-level).
         ["politics_act_directive_own"] = "Directive (command your faction)",
