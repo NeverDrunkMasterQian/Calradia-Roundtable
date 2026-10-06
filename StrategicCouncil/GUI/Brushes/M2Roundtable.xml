@@ -1,11 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 本 MOD 专用 brush 文件（放在 GUI/Brushes 下会被引擎在 UI 初始化时自动加载）。
-     用途：M2 圆桌会议界面的「清晰标题」。
-     背景：标题原先复用原生 Kingdom.DecisionTitleMedium.Text，该 brush 的 Default 样式带
-           TextBlur="0.5" + TextGlowRadius="0.1" + TextOutlineAmount="0.01"（描边+光晕+柔化）；
-           而简体中文字体被 NativeLanguages.xml 映射为楷体 simkai，笔画密，叠加后标题发糊。
-           此处沿用原生字体/字号，仅把三项特效置 0，得到清晰标题。 -->
+     用途：M2 自绘系列界面（M2Choice / M2CouncilSelect / M2Text）的**清晰文本档**。
+
+     背景：这些界面原先直接复用原生 brush，而原生文本样式普遍带
+     **TextBlur（柔化）＋ TextGlowRadius（光晕）＋ TextOutlineAmount（描边）＋ TextShadow（阴影）**；
+     简体中文字体又被 NativeLanguages.xml 映射为楷体 simkai —— 笔画本就密，叠加后**整屏发糊、费眼**
+     （2026-10-07 用户口径："去掉自绘页面的所有字体特殊效果，例如阴影、勾边"）。
+
+     做法：**每一项都只把四项特效置 0**，Font／字号／对齐照原生取值（或按既有档位），
+     颜色统一走本 MOD 两色（标题色 #FFF0DBFF ／ 正文色 #644644FF）—— 与既有两档同源。
+     清单（原生 → 本档）：
+       Kingdom.DecisionTitleMedium.Text → M2.Roundtable.TitleCrisp.Text      （Galahad 28 居中；与原生同规格）
+       Kingdom.DecisionParagraph.Text   → M2.Roundtable.ParagraphCrisp.Text  （原生 20 号居中）
+       Kingdom.Voter.Tuple              → M2.Roundtable.TupleCrisp.Text      （原生未声明字号 ⇒ 按 20 号档）
+       Popup.Button.Text                → M2.Roundtable.ButtonTextCrisp.Text （原生未声明字号 ⇒ 按 24 按钮档，
+                                                                             并保留 Disabled 半透明态）
+     ⚠️ `WideButton.Flat` **不含文字样式**（纯底图 sprite）⇒ 不动。
+     ⚠️ 改档口径：**只归零特效，不改字号/对齐**；若日后发现某处字号需要微调，改本文件一处即可。 -->
 <Brushes>
+  <!-- ── 标题档（原生 Kingdom.DecisionTitleMedium.Text 规格：Galahad 28 居中）──────────── -->
   <Brush Name="M2.Roundtable.TitleCrisp.Text" Font="Galahad" FontSize="28" TextHorizontalAlignment="Center">
     <Styles>
       <Style Name="Default" FontColor="#FFF0DBFF"
@@ -14,9 +27,10 @@
              TextShadowOffset="0" TextShadowAngle="0" />
     </Styles>
   </Brush>
-  <!-- **长文正文档（2026-10-03 加）**：纯文本页 `M2Text` 的正文。
+
+  <!-- ── 长文正文档（2026-10-03 加）：纯文本页 `M2Text` 的正文 ──────────────────────────────
        理由：原 20 档（Kingdom.DecisionParagraph.Text）在满屏长文里偏小（用户实测"字体太小"），
-       本档取 **26**（介于 24 按钮档与 28 标题档之间），**左对齐**、无描边/光晕（与标题档同源，只改字号与对齐），
+       本档取 **26**（介于 24 按钮档与 28 标题档之间），**左对齐**、无描边/光晕（与标题档同源），
        颜色走**次要色 #644644** —— 一切信息只用这一色（M2Choice.xml 头部 ②）。 -->
   <Brush Name="M2.Roundtable.BodyText.Text" Font="Galahad" FontSize="26" TextHorizontalAlignment="Left">
     <Styles>
@@ -24,6 +38,39 @@
              TextOutlineAmount="0" TextOutlineColor="#00000000"
              TextGlowRadius="0" TextBlur="0"
              TextShadowOffset="0" TextShadowAngle="0" />
+    </Styles>
+  </Brush>
+
+  <!-- ── 正文档（**2026-10-07 加**）：原 Kingdom.DecisionParagraph.Text（FiraSans 20 居中）─────────
+       它是三个 prefab 里用量最大的文本档（共 52 处），也是"整屏发糊"的主要来源。 -->
+  <Brush Name="M2.Roundtable.ParagraphCrisp.Text" Font="FiraSansExtraCondensed-Regular" FontSize="20" TextHorizontalAlignment="Center">
+    <Styles>
+      <Style Name="Default" FontColor="#644644FF"
+             TextOutlineAmount="0" TextOutlineColor="#00000000"
+             TextGlowRadius="0" TextBlur="0"
+             TextShadowOffset="0" TextShadowAngle="0" />
+    </Styles>
+  </Brush>
+
+  <!-- ── 两列档（**2026-10-07 加**）：原 Kingdom.Voter.Tuple（投票/两列行；原生未声明字号 ⇒ 按 20 档）── -->
+  <Brush Name="M2.Roundtable.TupleCrisp.Text" Font="Galahad" FontSize="20" TextHorizontalAlignment="Center">
+    <Styles>
+      <Style Name="Default" FontColor="#644644FF"
+             TextOutlineAmount="0" TextOutlineColor="#00000000"
+             TextGlowRadius="0" TextBlur="0"
+             TextShadowOffset="0" TextShadowAngle="0" />
+    </Styles>
+  </Brush>
+
+  <!-- ── 按钮文字档（**2026-10-07 加**）：原 Popup.Button.Text（原生未声明字号 ⇒ 按 24 按钮档）────
+       ⚠️ 保留 `Disabled` 半透明态（置灰按钮仍要能看出"不可点"）。 -->
+  <Brush Name="M2.Roundtable.ButtonTextCrisp.Text" Font="Galahad" FontSize="24" TextHorizontalAlignment="Center" TextVerticalAlignment="Center">
+    <Styles>
+      <Style Name="Default" FontColor="#FFF0DBFF"
+             TextOutlineAmount="0" TextOutlineColor="#00000000"
+             TextGlowRadius="0" TextBlur="0"
+             TextShadowOffset="0" TextShadowAngle="0" />
+      <Style Name="Disabled" TextAlphaFactor="0.5" />
     </Styles>
   </Brush>
 </Brushes>

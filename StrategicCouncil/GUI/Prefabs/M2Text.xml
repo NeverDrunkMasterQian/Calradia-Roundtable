@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!--
   M2 通用选择界面（2026-09-12，全套 UI 重建的主干控件）。
 
@@ -116,7 +116,7 @@
                  高度 48 容两行；受牌匾硬约束（牌匾底边 = 面板内 y=32）⇒ 不得小于 42。 -->
             <TextWidget Id="M2HeadLine"
                         Text="@HeadLine"
-                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                        Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                         Brush.TextHorizontalAlignment="Left"
                         WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="1280" SuggestedHeight="48"
@@ -138,13 +138,13 @@
                     DoNotAcceptEvents="true">
               <Children>
                 <TextWidget Id="M2SubLine" Text="@SubLine"
-                            Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                            Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                             Brush.TextHorizontalAlignment="Left"
                             WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="780" SuggestedHeight="26"
                             HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="60"
                             DoNotAcceptEvents="true" />
                 <TextWidget Id="M2SubRight" Text="@SubRight"
-                            Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                            Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                             Brush.TextHorizontalAlignment="Right"
                             WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="330" SuggestedHeight="26"
                             HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="1010"
@@ -171,7 +171,7 @@
                         DoNotAcceptEvents="true" />
             <TextWidget Id="M2Detail"
                         Text="@Detail"
-                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                        Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                         Brush.TextHorizontalAlignment="Left"
                         WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="1280" SuggestedHeight="118"
@@ -284,7 +284,7 @@
                             SuggestedWidth="172" SuggestedHeight="36"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
                             Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@CancelLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@CancelLabel" Brush="M2.Roundtable.ButtonTextCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="36"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
                                 DoNotAcceptEvents="true" />
@@ -310,7 +310,7 @@
                             SuggestedWidth="194" SuggestedHeight="32"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
                             Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@PrimaryLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@PrimaryLabel" Brush="M2.Roundtable.ButtonTextCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
                                 DoNotAcceptEvents="true" />
@@ -357,7 +357,7 @@
                             SuggestedWidth="122" SuggestedHeight="36"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
                             Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@PrevPageLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@PrevPageLabel" Brush="M2.Roundtable.ButtonTextCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="36"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
                                 DoNotAcceptEvents="true" />
@@ -379,7 +379,7 @@
                             SuggestedWidth="122" SuggestedHeight="36"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
                             Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@NextPageLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@NextPageLabel" Brush="M2.Roundtable.ButtonTextCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="36"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
                                 DoNotAcceptEvents="true" />

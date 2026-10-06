@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!--
   M2 原型 · 决议选择界面（2026-09-11）。设计稿：docs/design/M2-界面草稿.md（方案 B：六卡并排）。
 
@@ -263,7 +263,7 @@
                  ⚠ MarginTop 42 受牌匾约束（牌匾底边在面板内 y=32），见 M2TitlePlaque 处注释。 -->
             <TextWidget Id="M2GovLine"
                         Text="@GovLine"
-                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                        Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                         Brush.TextHorizontalAlignment="Left"
                         WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="1280" SuggestedHeight="48"
@@ -295,7 +295,7 @@
               <Children>
 
                 <!-- 本我 -->
-                <TextWidget Text="@BandIdLabel" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                <TextWidget Text="@BandIdLabel" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                             Brush.TextHorizontalAlignment="Left"
                             WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
                             HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="60"
@@ -329,14 +329,14 @@
                 <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="182" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                 <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="192" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                 <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="202" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                <TextWidget Text="@IdIndexText" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                <TextWidget Text="@IdIndexText" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                             Brush.TextHorizontalAlignment="Left"
                             WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
                             HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="220"
                             DoNotAcceptEvents="true" />
 
                 <!-- 自我 -->
-                <TextWidget Text="@BandEgoLabel" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                <TextWidget Text="@BandEgoLabel" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                             Brush.TextHorizontalAlignment="Left"
                             WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
                             HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="300"
@@ -370,14 +370,14 @@
                 <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="422" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                 <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="432" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                 <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="442" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                <TextWidget Text="@EgoIndexText" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                <TextWidget Text="@EgoIndexText" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                             Brush.TextHorizontalAlignment="Left"
                             WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
                             HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="460"
                             DoNotAcceptEvents="true" />
 
                 <!-- 超我 -->
-                <TextWidget Text="@BandSuperEgoLabel" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                <TextWidget Text="@BandSuperEgoLabel" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                             Brush.TextHorizontalAlignment="Left"
                             WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
                             HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="540"
@@ -411,20 +411,20 @@
                 <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="662" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                 <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="672" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                 <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="682" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                <TextWidget Text="@SuperEgoIndexText" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                <TextWidget Text="@SuperEgoIndexText" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                             Brush.TextHorizontalAlignment="Left"
                             WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="44" SuggestedHeight="26"
                             HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="700"
                             DoNotAcceptEvents="true" />
 
                 <!-- 国家精神 -->
-                <TextWidget Text="@SpiritText" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                <TextWidget Text="@SpiritText" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                             Brush.TextHorizontalAlignment="Left"
                             WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="180" SuggestedHeight="26"
                             HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="780"
                             DoNotAcceptEvents="true" />
                 <!-- 财力 -->
-                <TextWidget Text="@FortuneText" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                <TextWidget Text="@FortuneText" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                             Brush.TextHorizontalAlignment="Left"
                             WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="360" SuggestedHeight="26"
                             HorizontalAlignment="Left" VerticalAlignment="Center" MarginLeft="980"
@@ -436,7 +436,7 @@
             <!-- ③ 摘要行 -->
             <TextWidget Id="M2Summary"
                         Text="@Summary"
-                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                        Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                         WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="1280" SuggestedHeight="26"
                         HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="150"
@@ -459,14 +459,14 @@
 
                 <!-- 卡 1：建设 -->
                 <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
-                <ButtonWidget Id="M2Card0" Brush="Kingdom.Voter.Tuple"
+                <ButtonWidget Id="M2Card0" Brush="M2.Roundtable.TupleCrisp.Text"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="39"
                               DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
                               Command.Click="ExecuteSelect0">
                   <Children>
-                    <TextWidget Text="@Card0Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card0Name" Brush="M2.Roundtable.TitleCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="28"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="50"
                                 DoNotAcceptEvents="true" />
@@ -475,11 +475,11 @@
                             SuggestedWidth="140" SuggestedHeight="2"
                             HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="82"
                             Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card0Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card0Vector" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@CardRowHeader" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@CardRowHeader" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
@@ -520,12 +520,12 @@
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="142" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="160" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="178" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card0Labels" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card0Labels" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="178" MarginLeft="16"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card0Values" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card0Values" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Right"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
                                 HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="178" MarginRight="16"
@@ -539,7 +539,7 @@
                             SuggestedWidth="124" SuggestedHeight="30"
                             HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="32"
                             Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card0ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card0ButtonLabel" Brush="M2.Roundtable.ButtonTextCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
@@ -552,14 +552,14 @@
 
                 <!-- 卡 2：防御 -->
                 <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
-                <ButtonWidget Id="M2Card1" Brush="Kingdom.Voter.Tuple"
+                <ButtonWidget Id="M2Card1" Brush="M2.Roundtable.TupleCrisp.Text"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="261"
                               DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
                               Command.Click="ExecuteSelect1">
                   <Children>
-                    <TextWidget Text="@Card1Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card1Name" Brush="M2.Roundtable.TitleCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="28"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="50"
                                 DoNotAcceptEvents="true" />
@@ -568,11 +568,11 @@
                             SuggestedWidth="140" SuggestedHeight="2"
                             HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="82"
                             Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card1Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card1Vector" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@CardRowHeader" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@CardRowHeader" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
@@ -611,12 +611,12 @@
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="142" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="160" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="178" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card1Labels" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card1Labels" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="178" MarginLeft="16"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card1Values" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card1Values" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Right"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
                                 HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="178" MarginRight="16"
@@ -629,7 +629,7 @@
                             SuggestedWidth="124" SuggestedHeight="30"
                             HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="32"
                             Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card1ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card1ButtonLabel" Brush="M2.Roundtable.ButtonTextCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
@@ -642,14 +642,14 @@
 
                 <!-- 卡 3：骚扰 -->
                 <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
-                <ButtonWidget Id="M2Card2" Brush="Kingdom.Voter.Tuple"
+                <ButtonWidget Id="M2Card2" Brush="M2.Roundtable.TupleCrisp.Text"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="483"
                               DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
                               Command.Click="ExecuteSelect2">
                   <Children>
-                    <TextWidget Text="@Card2Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card2Name" Brush="M2.Roundtable.TitleCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="28"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="50"
                                 DoNotAcceptEvents="true" />
@@ -658,11 +658,11 @@
                             SuggestedWidth="140" SuggestedHeight="2"
                             HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="82"
                             Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card2Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card2Vector" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@CardRowHeader" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@CardRowHeader" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
@@ -701,12 +701,12 @@
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="142" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="160" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="178" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card2Labels" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card2Labels" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="178" MarginLeft="16"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card2Values" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card2Values" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Right"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
                                 HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="178" MarginRight="16"
@@ -719,7 +719,7 @@
                             SuggestedWidth="124" SuggestedHeight="30"
                             HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="32"
                             Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card2ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card2ButtonLabel" Brush="M2.Roundtable.ButtonTextCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
@@ -732,14 +732,14 @@
 
                 <!-- 卡 4：袭击 -->
                 <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
-                <ButtonWidget Id="M2Card3" Brush="Kingdom.Voter.Tuple"
+                <ButtonWidget Id="M2Card3" Brush="M2.Roundtable.TupleCrisp.Text"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="705"
                               DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
                               Command.Click="ExecuteSelect3">
                   <Children>
-                    <TextWidget Text="@Card3Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card3Name" Brush="M2.Roundtable.TitleCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="28"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="50"
                                 DoNotAcceptEvents="true" />
@@ -748,11 +748,11 @@
                             SuggestedWidth="140" SuggestedHeight="2"
                             HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="82"
                             Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card3Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card3Vector" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@CardRowHeader" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@CardRowHeader" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
@@ -791,12 +791,12 @@
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="142" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="160" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="178" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card3Labels" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card3Labels" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="178" MarginLeft="16"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card3Values" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card3Values" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Right"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
                                 HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="178" MarginRight="16"
@@ -809,7 +809,7 @@
                             SuggestedWidth="124" SuggestedHeight="30"
                             HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="32"
                             Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card3ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card3ButtonLabel" Brush="M2.Roundtable.ButtonTextCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
@@ -822,14 +822,14 @@
 
                 <!-- 卡 5：远征 -->
                 <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
-                <ButtonWidget Id="M2Card4" Brush="Kingdom.Voter.Tuple"
+                <ButtonWidget Id="M2Card4" Brush="M2.Roundtable.TupleCrisp.Text"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="927"
                               DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
                               Command.Click="ExecuteSelect4">
                   <Children>
-                    <TextWidget Text="@Card4Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card4Name" Brush="M2.Roundtable.TitleCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="28"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="50"
                                 DoNotAcceptEvents="true" />
@@ -838,11 +838,11 @@
                             SuggestedWidth="140" SuggestedHeight="2"
                             HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="82"
                             Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card4Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card4Vector" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@CardRowHeader" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@CardRowHeader" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
@@ -881,12 +881,12 @@
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="142" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="160" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="178" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card4Labels" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card4Labels" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="178" MarginLeft="16"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card4Values" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card4Values" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Right"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
                                 HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="178" MarginRight="16"
@@ -899,7 +899,7 @@
                             SuggestedWidth="124" SuggestedHeight="30"
                             HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="32"
                             Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card4ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card4ButtonLabel" Brush="M2.Roundtable.ButtonTextCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
@@ -912,14 +912,14 @@
 
                 <!-- 卡 6：大远征 -->
                 <!-- 羊皮纸卡片＝Brush(Kingdom.Voter.Tuple) 自绘卷轴底，不手垫暗底/金框（2026-09-11 复原定版） -->
-                <ButtonWidget Id="M2Card5" Brush="Kingdom.Voter.Tuple"
+                <ButtonWidget Id="M2Card5" Brush="M2.Roundtable.TupleCrisp.Text"
                               WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                               SuggestedWidth="212" SuggestedHeight="390"
                               HorizontalAlignment="Left" VerticalAlignment="Top" MarginLeft="1149"
                               DoNotPassEventsToChildren="true" UpdateChildrenStates="true"
                               Command.Click="ExecuteSelect5">
                   <Children>
-                    <TextWidget Text="@Card5Name" Brush="Kingdom.DecisionTitleMedium.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card5Name" Brush="M2.Roundtable.TitleCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="28"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="50"
                                 DoNotAcceptEvents="true" />
@@ -928,11 +928,11 @@
                             SuggestedWidth="140" SuggestedHeight="2"
                             HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="82"
                             Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card5Vector" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card5Vector" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="196" SuggestedHeight="40"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" MarginTop="88"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@CardRowHeader" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@CardRowHeader" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="22"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="134" MarginLeft="16"
@@ -971,12 +971,12 @@
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="142" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="160" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="2" SuggestedHeight="12" HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="158" MarginLeft="178" Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card5Labels" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card5Labels" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Left"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" MarginTop="178" MarginLeft="16"
                                 DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card5Values" Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card5Values" Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                                 Brush.TextHorizontalAlignment="Right"
                                 WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="90" SuggestedHeight="120"
                                 HorizontalAlignment="Right" VerticalAlignment="Top" MarginTop="178" MarginRight="16"
@@ -989,7 +989,7 @@
                             SuggestedWidth="124" SuggestedHeight="30"
                             HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="32"
                             Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@Card5ButtonLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@Card5ButtonLabel" Brush="M2.Roundtable.ButtonTextCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="31"
                                 DoNotAcceptEvents="true" />
@@ -1015,7 +1015,7 @@
                    本带是多行段落（最多 4 行），居中的段落右缘参差，按左对齐为准。 -->
             <TextWidget Id="M2Detail"
                         Text="@Detail"
-                        Brush="Kingdom.DecisionParagraph.Text" Brush.FontColor="#644644FF"
+                        Brush="M2.Roundtable.ParagraphCrisp.Text" Brush.FontColor="#644644FF"
                         Brush.TextHorizontalAlignment="Left"
                         WidthSizePolicy="Fixed" HeightSizePolicy="Fixed"
                         SuggestedWidth="1280" SuggestedHeight="118"
@@ -1172,7 +1172,7 @@
                             SuggestedWidth="172" SuggestedHeight="36"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
                             Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@AbstainLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@AbstainLabel" Brush="M2.Roundtable.ButtonTextCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="36"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
                                 DoNotAcceptEvents="true" />
@@ -1200,7 +1200,7 @@
                             SuggestedWidth="194" SuggestedHeight="32"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
                             Sprite="BlankWhiteSquare_9" Color="#FFF0DBFF" DoNotAcceptEvents="true" />
-                    <TextWidget Text="@PrimaryLabel" Brush="Popup.Button.Text" Brush.FontColor="#644644FF"
+                    <TextWidget Text="@PrimaryLabel" Brush="M2.Roundtable.ButtonTextCrisp.Text" Brush.FontColor="#644644FF"
                                 WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
                                 DoNotAcceptEvents="true" />
