@@ -54,6 +54,20 @@ namespace CalradiaRoundtable.UI
         /// </summary>
         private const string IdDirective = "directive";
 
+        // ── **议程二级的其余 ID**（**2026-10-07 批 1c**）──────────────────────────────────────
+        // 与 `Route` 的 `case` 标签**同源**：此前 items 与 case **各写一遍裸字符串**，
+        // 改一处漏一处＝"点了没反应，且不报错、不留痕"（本文件类注释里点名的坑）。
+        // ⚠️ 这些 ID **不落盘**（纯界面回传值）；与**存档键**（如 `GraceKinds.Pardon`）**同值不同域**，
+        //    故**刻意不共用常量**（共用会把两个域绑死，将来改一边会静默带动另一边）。
+        private const string IdStrategy = "strategy";
+        private const string IdFief = "fief";
+        private const string IdDefense = "defense";
+        private const string IdExpedite = "expedite";
+        private const string IdGovernment = "government";
+        private const string IdPolitics = "politics";
+        private const string IdMotion = "motion";
+        private const string IdM2Ui = "m2ui";
+
         /// <summary>由引擎（ProcessPendingManualCouncil）调用：登记一次御前会议，下一帧出示议事单。</summary>
         public static void Request(Kingdom kingdom)
         {
@@ -197,12 +211,12 @@ namespace CalradiaRoundtable.UI
             bool playerRuler = RoundtableEngine.IsPlayerRuler(kingdom);
             var items = new List<M2ChoiceItem>
             {
-                new M2ChoiceItem("strategy", Localizer.Pick("重议国是", "Strategy"),
+                new M2ChoiceItem(IdStrategy, Localizer.Pick("重议国是", "Strategy"),
                     "", true, null,
                     Localizer.Get("privy_agenda_strategy_detail")),
 
                 // 城池分配：君主是"处置「，封臣是」申领"——同一个议题，两种身份两种说法
-                new M2ChoiceItem("fief",
+                new M2ChoiceItem(IdFief,
                     playerRuler ? Localizer.Pick("分配领地", "Assign fiefs")
                                 : Localizer.Pick("申领领地", "Claim a fief"),
                     "",
@@ -215,18 +229,18 @@ namespace CalradiaRoundtable.UI
             // 以下三项只有统治者家族（君主）可议——都要动用国力，封臣无权发起
             if (playerRuler)
             {
-                items.Add(new M2ChoiceItem("defense", Localizer.Pick("议协防", "Defence"),
+                items.Add(new M2ChoiceItem(IdDefense, Localizer.Pick("议协防", "Defence"),
                     "", true, null,
                     Localizer.Get("privy_agenda_defense_detail")));
 
-                items.Add(new M2ChoiceItem("expedite", Localizer.Pick("催办分封", "Expedite"),
+                items.Add(new M2ChoiceItem(IdExpedite, Localizer.Pick("催办分封", "Expedite"),
                     "", true, null,
                     Localizer.Get("privy_agenda_expedite_detail")));
 
                 // 政体改革（2026-09-11 政体更新）：只有君主能改制度——
                 // 封臣的提案权本就是制度给的，谈不上改制度。
                 var gov = RoundtableEngine.GetGovernment(kingdom);
-                items.Add(new M2ChoiceItem("government", Localizer.Pick("议政体", "Government"),
+                items.Add(new M2ChoiceItem(IdGovernment, Localizer.Pick("议政体", "Government"),
                     "",
                     true, null,
                     string.Format(Localizer.Get("privy_agenda_gov_detail"),
@@ -273,7 +287,7 @@ namespace CalradiaRoundtable.UI
                 var pending = ClanMotionRegistry.PendingFor(kingdom);
                 if (pending.Count > 0)
                 {
-                    items.Add(new M2ChoiceItem("motion",
+                    items.Add(new M2ChoiceItem(IdMotion,
                         Localizer.Get("privy_agenda_motion"),
                         "",
                         true, null,
@@ -289,28 +303,28 @@ namespace CalradiaRoundtable.UI
         {
             switch (agenda)
             {
-                case "strategy":
+                case IdStrategy:
                     // 复用圆桌会议全套 UI，仅会议名显示为「御前会议」
                     RoundtableEngine.TriggerCouncil(kingdom, RoundtableReason.Manual, true, true);
                     return;
 
-                case "m2ui":
+                case IdM2Ui:
                     // 2026-09-12 已删除入口：自绘决议选择已**正式接入** RoundtableUI.ShowCouncil，
                     // 走「重议国是」（上面 case "strategy"）即可，原先的临时项与这条分支一并移除。
                     RoundtableDiagnostics.LogError("[御前会议] 收到已下线的议程 m2ui（自绘决议选择已正式接入，请走「重议国是」）");
                     return;
 
-                case "motion":
+                case IdMotion:
                     // 待批立族动议（2026-09-21 · P3a · 两级链的**第二级**）：三级递进——
                     // 选动议 → 批准 / 否决 → （批准时）指定封地。
                     ClanMotionUI.Request(kingdom);
                     return;
 
-                case "fief":
+                case IdFief:
                     FiefCouncilUI.Request(kingdom);   // 两级问询：先选城，再选处置/申领
                     return;
 
-                case "defense":
+                case IdDefense:
                     DefenseCouncilUI.Request(kingdom);   // 君主主动调拨守备
                     return;
 
@@ -334,7 +348,7 @@ namespace CalradiaRoundtable.UI
                      return;
 
 
-                case "expedite":
+                case IdExpedite:
                     FiefExpediteUI.Request(kingdom);    // 立刻推进某城的归属
                     return;
 
@@ -344,11 +358,11 @@ namespace CalradiaRoundtable.UI
                 PoliticalEcologyUI.OpenDirectiveChain(kingdom);
                 return;
 
-            case "government":
+            case IdGovernment:
                     GovernmentUI.Request(kingdom);      // 议政体：改制度（仅君主）
                     return;
 
-                case "politics":
+                case IdPolitics:
                     PoliticalEcologyUI.Request(kingdom);   // 政治生态：看人脉全貌 + 亲自出手
                     return;
 
