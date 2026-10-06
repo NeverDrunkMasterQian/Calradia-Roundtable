@@ -455,6 +455,9 @@ namespace CalradiaRoundtable.Core
                 list.Add(new KingdomSocialSnapshot
                 {
                     KingdomId = st.KingdomId,
+                    // **政体**（**2026-10-06 批 3**）：显式写"**有没有**" ＋ 取值；
+                    // `-1` 仍照写 —— 给**老版本读新档**留退路（老版本只认那个哨兵）。读侧的迁移判据见 `ApplySocialSnapshot`。
+                    HasGovernment = st.Government.HasValue,
                     Government = st.Government.HasValue ? (int)st.Government.Value : -1,
                     Pacts = st.Pacts != null ? new List<ClanPactRecord>(st.Pacts) : new List<ClanPactRecord>(),
                     Factions = st.Factions != null ? new List<ClanFaction>(st.Factions) : new List<ClanFaction>(),
@@ -472,8 +475,9 @@ namespace CalradiaRoundtable.Core
         /// <summary>
         /// 恢复政治生态。
         ///
-        /// 政体用 **-1 哨兵**表示"未改革"，与 `KingdomState.Government` 的可空语义一一对应：
-        /// "没改革过"（按固定表）与"改革成专制"必须可区分——专制既是初始值也可能是改革结果。
+        /// 政体：**显式 `HasGovernment` ＋ 取值**（**2026-10-06 批 3 起**；此前用 **-1 哨兵**）——
+        /// "没改革过"（按固定表）与"改革成专制（值 0）"必须可区分，而**哨兵把两者压进同一个 `int` 里**。
+        /// 迁移判据（老档不丢政体）：见下方 `hasGovernment` 那几行注释。
         /// 私盟/派系的**对象引用（Clan）不持久化**，只存 StringId，读档时由 ID 重新解析，
         /// 避免实体灭亡/易主后留下悬引用。
         /// </summary>
@@ -488,7 +492,15 @@ namespace CalradiaRoundtable.Core
                 if (kingdom == null) continue;   // 王国已覆灭：无对象可依附
 
                 var state = RoundtableEngine.GetOrCreateState(kingdom);
-                state.Government = snap.Government >= 0 && snap.Government <= 3
+
+                // **政体**（**2026-10-06 批 3**）：判据＝"**显式标记 或 值有效**"，三条理由缺一不可：
+                //   ① **新档**：`HasGovernment` 说了算（"从未改革"与"改革成专制〔值 0〕"从此可区分）；
+                //   ② **老档没有 `HasGovernment`**（读回默认 false），但它"有政体"的信息承载在 `Government >= 0` 里
+                //      ⇒ 只看新字段会让**老档政体静默丢失**（这正是 `|| snap.Government >= 0` 的作用）；
+                //   ③ 校验从写死的 `<= 3` 改成 **`Enum.IsDefined`**：原先那行在**新增一种政体时**（如 `= 4`）
+                //      会把**新旧档一律读成"无政体"**（静默降级，且查不出原因）—— 这是本次顺带修掉的真隐患。
+                bool hasGovernment = snap.HasGovernment || snap.Government >= 0;
+                state.Government = hasGovernment && Enum.IsDefined(typeof(GovernmentType), snap.Government)
                     ? (GovernmentType)snap.Government
                     : (GovernmentType?)null;
                 state.Pacts = snap.Pacts ?? new List<ClanPactRecord>();

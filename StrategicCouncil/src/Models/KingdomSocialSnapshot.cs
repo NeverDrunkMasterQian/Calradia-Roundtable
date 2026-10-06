@@ -19,8 +19,25 @@ namespace CalradiaRoundtable.Models
     {
         [SaveableProperty(1)] public string KingdomId { get; set; }
 
-        /// <summary>改革后的政体；**-1 表示"未改革"**（此时按王国固定表取，见 GovernmentTypes.FixedTable）。</summary>
+        /// <summary>
+        /// 改革后的政体**取值**（`GovernmentType` 的 `int`）；**无政体时写 -1**。
+        ///
+        /// ⚠️ **2026-10-06 批 3 起**：判"到底有没有政体"请用 <see cref="HasGovernment"/>，**不要**再看 `-1` ——
+        /// "取值"与"有没有"本是两件事，混用哨兵会让"**改革成专制（值 0）**"与"**从未改革**"难以区分。
+        /// 写出侧**仍写 -1**（给**老版本读新档**留退路：老版本只认这个哨兵）。
+        /// </summary>
         [SaveableProperty(2)] public int Government { get; set; } = -1;
+
+        /// <summary>
+        /// **是否已改革出政体**（**2026-10-06 批 3 新增 · 号段 10**）。
+        ///
+        /// 追加型字段的安全依据：编号**只追加、绝不复用**（本类 8/9 号段先例 ＋ `RoundtableSaveState` 22/23/24 先例），
+        /// 旧档里**没有这个 ID** ⇒ 读回 `bool` 默认 `false`。
+        /// ⚠️ 而**老档"有政体"的信息承载在 `Government >= 0` 里** ⇒ 读侧判据必须是
+        /// `HasGovernment || Government >= 0`（见 `RoundtableBehavior.ApplySocialSnapshot`）——
+        /// 只看本字段会让**老档的政体静默丢失**。
+        /// </summary>
+        [SaveableProperty(10)] public bool HasGovernment { get; set; }
 
         /// <summary>本国私盟记录（含到期日，过期自动失效）。</summary>
         [SaveableProperty(3)] public List<ClanPactRecord> Pacts { get; set; } = new List<ClanPactRecord>();
