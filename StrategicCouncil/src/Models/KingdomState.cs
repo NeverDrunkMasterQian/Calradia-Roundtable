@@ -43,6 +43,16 @@ namespace CalradiaRoundtable.Models
         /// </summary>
         public int CouncilTerm => Council?.Seq ?? 0;
 
+        /// <summary>
+        /// **该国累计开过多少届会**（**2026-10-07 用户反馈修正**）。
+        /// 运行期镜像，随存档走：`RoundtableSaveState.CouncilSeqTotal` ⇒ `[SaveableProperty(26)]`
+        /// （`RoundtableBehavior` 的 Build/Apply 两处同步）。
+        /// ⚠️ 替代原先的**静态** `RoundtableEngine._councilSeq` —— 那个读档后被 `ResetStatics` 归零，
+        /// 表现为"读档后届数又从 1 开始"（用户实测反馈）。
+        /// ⚠️ 只做显示，**不参与任何判定**（与旧注释同口径）。
+        /// </summary>
+        public int CouncilSeqTotal { get; set; }
+
         /// <summary>会期显示名（显示用；**派生**，无快照时为 null —— 与旧字段默认值同）。</summary>
         public string CouncilTermLabel => Council?.Label;
 

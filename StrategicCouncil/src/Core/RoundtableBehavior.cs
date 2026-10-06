@@ -319,6 +319,9 @@ namespace CalradiaRoundtable.Core
                 // ⇒ 那座城**事实上永久归了王室**（用户实测："新攻下的据点读档后自动定给君主"）。
                 // 只带跨会话必要的几项（见 `PendingFiefSnapshot`）；**已结算**（Finalized）的不必带 ——
                 // 那说明归属已定，重建它反而会把已分封的城变回"待分配"。
+                // **会议届数**（**2026-10-07**）：随国带出 —— 见 `RoundtableSaveState.CouncilSeqTotal`。
+                snap.CouncilSeqTotal = state.CouncilSeqTotal;
+
                 snap.PendingFiefs = new List<PendingFiefSnapshot>();
                 foreach (var auctionPair in state.ActiveAuctions ?? new Dictionary<string, FiefAuctionState>())
                 {
@@ -385,6 +388,9 @@ namespace CalradiaRoundtable.Core
 
                 // **待分封据点 · 重建排期**（**2026-10-06 用户口径**）：把存档里记着的"未分配"排期装回
                 // `ActiveAuctions`，让分封圆桌**从断点继续**（否则读档后永不再开 ⇒ 城事实上永久归王室）。
+                // **会议届数**（**2026-10-07**）：读回累计值 ⇒ 界面"第 N 届"跨读档连续。
+                state.CouncilSeqTotal = snap.CouncilSeqTotal;
+
                 state.ActiveAuctions ??= new Dictionary<string, FiefAuctionState>();
                 foreach (var pending in snap.PendingFiefs ?? new List<PendingFiefSnapshot>())
                 {

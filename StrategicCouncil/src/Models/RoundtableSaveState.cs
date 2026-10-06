@@ -101,6 +101,18 @@ namespace CalradiaRoundtable.Models
         /// 旧 v2 档缺本字段 ⇒ 读回空表 ⇒ 行为与本字段不存在时**一致**（历史竞标照旧丢失）✓
         /// </summary>
         [SaveableProperty(25)] public List<PendingFiefSnapshot> PendingFiefs { get; set; } = new List<PendingFiefSnapshot>();
+
+        // ══ 九、会议届数（26；**2026-10-07 用户反馈 · 追加**）══════════════════════════════════
+        /// <summary>
+        /// **该国累计开过多少届会**（用于界面"第 N 届"）。
+        ///
+        /// 为什么必须持久化：原先届数来自 `RoundtableEngine._councilSeq`（**静态内存**），换局/读档时
+        /// 被 `ResetStatics` 归零 ⇒ 读档后**又从第 1 届数起**（用户实测："总共开了几届会的计数也是不对的"）。
+        /// 届数**不参与任何判定**，纯粹是"让玩家看见历史"的显示量 —— 但正因为如此它更不能丢。
+        ///
+        /// ⚠️ 编号 **26 ＝ 追加**（本类用到 25）；旧存档缺本字段 ⇒ 读回 **0** ⇒ 效果与旧行为一致（从零起数）✓
+        /// </summary>
+        [SaveableProperty(26)] public int CouncilSeqTotal { get; set; }
     }
 
     /// <summary>

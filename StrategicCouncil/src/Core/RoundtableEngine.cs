@@ -85,7 +85,9 @@ namespace CalradiaRoundtable.Core
         /// 本次游戏进程内的召开序号（自增）。战况驱动后已无会期编号，
         /// 此值仅用于日志与界面的"第 N 届"显示，不参与任何判定。
         /// </summary>
-        private static int _councilSeq = 0;
+        // ⚠️ **2026-10-07 移除**：原 `private static int _councilSeq`（"第 N 届"的静态显示序号）——
+        // 换局/读档时被清零 ⇒ **届数又从 1 数起**（用户实测："总共开了几届会的计数也是不对的"）。
+        // 现改走 `KingdomState.CouncilSeqTotal`（随存档持久化于 `RoundtableSaveState[26]`）⇒ 跨读档连续。
 
         /// <summary>本场会议的去重标识：召开天数 + 原因 + 决议目标。</summary>
         private static string CouncilKey(KingdomState state)
@@ -124,11 +126,11 @@ namespace CalradiaRoundtable.Core
         /// ⚠️ **刻意不含 `_playerCouncilShownKey`**：它由 <see cref="ResetPlayerCouncilShown"/> 在**仅新开战役**时清，
         /// 读档**不清**（正是为了"反复读档不被反复弹窗"，见其注释）。本方法只清**跨局即失效**的两项：
         ///   · `_pendingManualCouncil` —— **握着上一局的 `Kingdom` 引用**（跨局对象已失效）；
-        ///   · `_councilSeq` —— "第 N 届"的显示序号，本局应从 1 重新数（不参与任何判定）。
+        ///   · **会议届数不再重置** —— 已改走 `KingdomState.CouncilSeqTotal`（**随存档连续**，2026-10-07 用户反馈修正）。
         /// </summary>
         public static void ResetSessionStatics()
         {
-            _councilSeq = 0;
+            // （原 `_councilSeq = 0` 已删：届数改随存档，见 `KingdomState.CouncilSeqTotal`）
             _pendingManualCouncil = null;
             // **2026-10-06 性能批 B1**：私盟计数缓存是按 `KingdomState.KingdomId` 存的**跨局内存态**
             // ⇒ 换局/读档必须清，否则旧局的份数会被套到新局同一王国上。

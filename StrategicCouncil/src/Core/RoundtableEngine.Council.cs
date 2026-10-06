@@ -97,7 +97,11 @@ namespace CalradiaRoundtable.Core
             // 现均为派生属性（见 `KingdomState`），故本处**只认这一个快照**。
             state.Council = new CouncilSession
             {
-                Seq = ++_councilSeq,                    // 召开序号：仅用于日志/界面显示
+                // **届数改为"每国累计、随存档"**（**2026-10-07 用户反馈**）：原 `++_councilSeq` 是**静态**的，
+                // 读档后被 `ResetStatics` 归零 ⇒ 届数又从 1 起（用户："总共开了几届会的计数也是不对的"）。
+                // 现在走 `KingdomState.CouncilSeqTotal`（持久化于 `RoundtableSaveState[26]`）⇒ 跨读档连续。
+                // ⚠️ 仍**只做显示**，不参与任何判定（与旧口径一致）。
+                Seq = ++state.CouncilSeqTotal,          // 召开序号：仅用于日志/界面显示
                 Label = BuildTermLabel(reason),
                 Year = CampaignTime.Now.GetYear,
             };
