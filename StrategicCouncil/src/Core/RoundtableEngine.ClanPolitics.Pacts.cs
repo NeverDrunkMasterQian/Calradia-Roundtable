@@ -761,7 +761,7 @@ namespace CalradiaRoundtable.Core
                 foreach (var p in state.Pacts)
                 {
                     // 只算**有效期内**的（判据与 `HasPact`／`ActivePacts` 同源）
-                    if (p == null || p.DurationDays <= 0 || today - p.StartDay >= p.DurationDays) continue;
+                    if (!PactIsActive(p, today)) continue;
                     Bump(c.Total, p.ClanAId);
                     Bump(c.Total, p.ClanBId);
                     Bump(c.ByKind, p.ClanAId + "#" + p.Kind);
@@ -816,7 +816,7 @@ namespace CalradiaRoundtable.Core
 
             int today = CurrentDay;
 
-            return state.Pacts.FirstOrDefault(p => p != null && today - p.StartDay < p.DurationDays
+            return state.Pacts.FirstOrDefault(p => PactIsActive(p, today)
 
                 && (p.ClanAId == clan.StringId || p.ClanBId == clan.StringId));
 
@@ -869,7 +869,7 @@ namespace CalradiaRoundtable.Core
         {
             if (state?.Pacts == null || clan == null) return 0;
             int today = CurrentDay;
-            return state.Pacts.Count(p => p != null && today - p.StartDay < p.DurationDays
+            return state.Pacts.Count(p => PactIsActive(p, today)
                 && (p.ClanAId == clan.StringId || p.ClanBId == clan.StringId));
         }
 
@@ -1021,14 +1021,21 @@ namespace CalradiaRoundtable.Core
         private static int CountInList(System.Collections.Generic.List<ClanPactRecord> list, string clanId)
             => list.Count(k => k != null && (k.ClanAId == clanId || k.ClanBId == clanId));
 
+        /// <summary>
+        /// **盟约是否仍在有效期内**（**2026-10-06 字段闭合批**：这条表达式此前**在 5 处各写一遍** ——
+        /// 缓存装载（`PactCache`）、`HasPact`、`PactKindCountOf`、`ActivePacts`、`TryBreakPacts` 的"到期自然消散"跳过；
+        /// 写法虽一致，但物理重复：任何一处漏改都会让"**界面看到的**"与"**AI 判据**"漂移）。
+        /// 口径（唯一处）：`DurationDays &gt; 0` 且 `today - StartDay &lt; DurationDays` ⇒ **有效**。
+        /// </summary>
+        public static bool PactIsActive(ClanPactRecord pact, int today)
+            => pact != null && pact.DurationDays > 0 && today - pact.StartDay < pact.DurationDays;
+
         /// <summary>本国**仍在有效期内**的私盟（界面展示用；过期条目一律不列，免得玩家看着一堆已失效的旧盟）。</summary>
         public static List<ClanPactRecord> ActivePacts(KingdomState state)
         {
             if (state?.Pacts == null) return new List<ClanPactRecord>();
             int today = CurrentDay;
-            return state.Pacts
-                .Where(p => p != null && p.DurationDays > 0 && today - p.StartDay < p.DurationDays)
-                .ToList();
+            return state.Pacts.Where(p => PactIsActive(p, today)).ToList();
         }
 
         /// <summary>某条盟约的剩余天数（已过期返回 0）。</summary>
@@ -1194,7 +1201,7 @@ namespace CalradiaRoundtable.Core
             {
                 var pact = state.Pacts[i];
                 if (pact == null) continue;
-                if (pact.DurationDays <= 0 || today - pact.StartDay >= pact.DurationDays) continue;   // 到期自然消散：**不记污点**
+                if (!PactIsActive(pact, today)) continue;   // 到期自然消散：**不记污点**
 
                 var a = Clan.All.FirstOrDefault(x => x?.StringId == pact.ClanAId);
                 var b = Clan.All.FirstOrDefault(x => x?.StringId == pact.ClanBId);

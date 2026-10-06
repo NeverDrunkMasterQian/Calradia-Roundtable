@@ -85,14 +85,12 @@ namespace CalradiaRoundtable.Models
         /// <summary>**专制招牌 · 褫夺与君恩的闭环强度**（1.0＝中性）：赏（君恩）⇒ 被赏之族在投票/协防/派系中更配合；罚（褫夺）⇒ 震慑同派与私盟。**批二接线**。</summary>
         public float GraceClosureScale { get; set; } = 1f;
 
-        /// <summary>**寡头招牌 · 门第（Tier）门槛乘子**（1.0＝中性）：&gt;1 ⇒ 门第差距更难跨越、同门第／上嫁收益更大（门阀政治）。**批二接线**。</summary>
-        public float MarriageTierPenaltyScale { get; set; } = 1f;
-
-        /// <summary>**共和招牌 · 立族是否须经表决**（默认 false ＝照旧由君主裁决）：true ⇒ 立族动议一律走**影响力加权表决**，君主不能独断。**批二接线**。</summary>
-        public bool FoundationVoteRequired { get; set; }
-
-        /// <summary>**联邦招牌 · 协防是否改向邻邦**（默认 false ＝照旧向君主请援）：true ⇒ 求援对象是同派／私盟／邻族，君主不负责中央军。**批二接线**。</summary>
-        public bool ReliefToNeighbors { get; set; }
+        // ⚠️ **2026-10-06 字段闭合批（删项登记）**：此处原有三个"**批二接线**"字段 ——
+        //   `MarriageTierPenaltyScale`（寡头·门第乘子）／`FoundationVoteRequired`（共和·立族须表决）／
+        //   `ReliefToNeighbors`（联邦·协防改向邻邦）。它们自 2026-10-04 落字段起**全仓零读取点**
+        //   （`search_content` 实证仅剩声明本身），而《代码规范》§二十六 第 4 条把"定义了却没人调用"列为
+        //   **比不定义更危险**的形状 ⇒ 本批**删除**。将来真要接线时按新变更案**重新加字段**，
+        //   而不是留一个看起来已实现的空壳（同口径见 `docs/design/变更案-2026-10-06-底层字段闭合与镜像自动化.md` §四）。
 
         /// <summary>
         /// **君主退位模式**（**批三** · 2026-10-04 用户八条裁决）：
@@ -147,7 +145,12 @@ namespace CalradiaRoundtable.Models
         public int ClanFoundRateLimitDays { get; set; } = 7;
 
         /// <summary>立族动议**时效**（天）：超期未裁 ⇒ 过期作废。现行 10；共和 14。</summary>
-        public int MotionExpiryDays { get; set; } = 10;
+        /// <summary>**动议时效的唯一默认值**（**2026-10-06 字段闭合批**：原先此处写字面量 `10`、
+        /// 而 `ClanFoundationEngine.Propose.cs` 又私藏一份 `const MotionExpiryDays = 10` 作回落 ⇒ **双源**：
+        /// 共和档改成 14 之后，"回落值"仍停在 10，谁都不知道该信哪个。现收敛到本常量一处。</summary>
+        public const int DefaultMotionExpiryDays = 10;
+
+        public int MotionExpiryDays { get; set; } = DefaultMotionExpiryDays;
 
         /// <summary>入派关系门槛（与派系领袖关系 ≥ 此值）。现行 25；**共和 15**（更容易做大 —— "派系壮大"）。</summary>
         public int FactionJoinRelation { get; set; } = 25;

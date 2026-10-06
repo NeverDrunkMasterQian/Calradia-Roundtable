@@ -194,8 +194,8 @@ namespace CalradiaRoundtable.Core
             contestant.BidAmount = amount;
             contestant.BidFromLoan = fromLoan;
 
-            auction.BidHistory = auction.BidHistory ?? new List<FiefBidEntry>();
-            auction.BidHistory.Add(new FiefBidEntry { ClanId = clan.StringId, BidAmount = amount });
+            // **2026-10-06 字段闭合批**：`auction.BidHistory`（只写不读的旧出价流水）与 `FiefBidEntry` 一并删除 ——
+            //   密封出价口径落地后，真源就是 `Contestants[].BidAmount`（本方法上一行），水面上的"历史明细"无人读。
 
             // CurrentBid 在 V2 里只作"当前最高有效出价"的展示与落槌依据；
             // **AI 不再读它**——故它不会像旧版那样把博弈牵回单线加价。

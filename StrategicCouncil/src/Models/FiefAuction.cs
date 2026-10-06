@@ -194,8 +194,9 @@ namespace CalradiaRoundtable.Models
         /// <summary>该出价是否动用了军功贷款（仅用于展示与日志）。</summary>
         public bool BidFromLoan { get; set; }
 
-        /// <summary>别人为我（让位者）开出的最高让位费。</summary>
-        public int YieldOffer { get; set; }
+        // ⚠️ **2026-10-06 字段闭合批（删项）**：`YieldOffer`（"别人为我开出的最高让位费"）只有一处写入
+        //   （`FiefAuctionEngine.Backroom.cs` 收买让位），**全仓零读取**；界面用的是引擎方法
+        //   `PlayerYieldOfferV2(auction)` 现算 ⇒ 字段是历史遗留，删除（写入点同批移除）。
     }
 
     /// <summary>
@@ -273,7 +274,8 @@ namespace CalradiaRoundtable.Models
         /// <summary>竞标结束日（开始后 3 天）。</summary>
         public int AuctionEndDay { get; set; }
 
-        public List<FiefBidEntry> BidHistory { get; set; } = new List<FiefBidEntry>();
+        // ⚠️ **2026-10-06 字段闭合批（删项）**：`BidHistory`（旧出价流水）只写不读 ——
+        // 密封出价口径（v1.4.0）落地后真源是 `Contestants[].BidAmount`；连同元素类 `FiefBidEntry` 一并删除。
 
         /// <summary>攻城战功第一名的家族（享有优先权）。</summary>
         public string TopContributorClanId { get; set; }
@@ -318,8 +320,9 @@ namespace CalradiaRoundtable.Models
         /// <summary>出价是否已公开写日志（避免每日重写 Reveal 日志）。</summary>
         public bool RevealLogged { get; set; }
 
-        /// <summary>呈递方案是否已生成（避免每日重算 Present）。</summary>
-        public bool ProposalBuilt { get; set; }
+        // **2026-10-06 字段闭合批（删项）**：`ProposalBuilt`（"呈递方案是否已生成"）**连写入点都没有** ——
+        // 全仓仅有声明本身（`search_content` 实证）⇒ 删除。Present 阶段的"只算一次"实际由
+        // `PhaseOf` 派生阶段 ＋ `BackroomDone`/`Finalized` 等既有守卫表达。
 
         /// <summary>
         /// 桌下交易是否已收口（Backroom 的一次性动作守卫）。
@@ -331,12 +334,8 @@ namespace CalradiaRoundtable.Models
         public bool BackroomDone { get; set; }
     }
 
-    /// <summary>一次出价记录。</summary>
-    public class FiefBidEntry
-    {
-        public string ClanId { get; set; }
-        public int BidAmount { get; set; }
-    }
+    // **2026-10-06 字段闭合批（删项）**：`FiefBidEntry`（一次出价记录）随 `FiefAuctionState.BidHistory` 一并删除 ——
+    // 密封出价口径落地后，出价明细的唯一真源是 `FiefContestant.BidAmount`，这份平行副本没有任何读者。
 
     /// <summary>
     /// 军功贷款记录（变更案 §2.1）：战功前三但财力不足的家族可贷款参与竞标。
@@ -361,7 +360,8 @@ namespace CalradiaRoundtable.Models
         /// <summary>年利率。</summary>
         public float InterestRate { get; set; }
 
-        /// <summary>剩余未还。</summary>
-        public int Remaining => LoanAmount - RepaidAmount;
+        // **2026-10-06 字段闭合批（删项）**：`Remaining => LoanAmount - RepaidAmount` 全仓零读取
+        // （`RoundtableSaveState` 的镜像类也刻意不带它）⇒ 删除；要用时现算（`LoanAmount - RepaidAmount`），
+        // 避免"派生属性被当成真源"。
     }
 }

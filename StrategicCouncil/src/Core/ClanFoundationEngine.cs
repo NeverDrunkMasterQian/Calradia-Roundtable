@@ -350,6 +350,9 @@ namespace CalradiaRoundtable.Core
 
                 // ———— 记账（只作事后追溯与验收读数，不参与任何判定）————
                 int day = (int)CampaignTime.Now.ToDays;
+                // **2026-10-06 字段闭合批**：`adults` 原先既进字段（`AdultCountAtFounding`，该字段零读取、已删）
+                // 又被下面的"立族·成立"日志读。**字段删了、日志要留**（它是"成立那一刻成年 ≥3"的当场读数，
+                // 红线 4：打印真正算出的值）⇒ 保留现算，但不再落字段。
                 int adults = CountAdults(newClan);
                 var record = new ClanFoundationRecord
                 {
@@ -359,12 +362,8 @@ namespace CalradiaRoundtable.Core
                     // 失去 28 天兜底）、自救/自愈/观测/分封认领全部作用在**僵尸壳**上，而僵尸壳还永久占 id。
                     NewClanId = newClan.StringId,
                     SourceClanId = source.StringId ?? "",
-                    LeaderHeroId = newClan.Leader?.StringId ?? "",
                     GrantedSettlementId = settlement.StringId ?? "",
                     FoundedDay = day,
-                    Tier = newClan.Tier,
-                    MotionId = motion.Id ?? "",
-                    AdultCountAtFounding = adults,
                     // **成立当时的王国**（2026-09-26 新增）：立族限速按它计数——不能拿 `newClan.Kingdom` 现算，
                     // 家族后来会退盟 / 转投，那样"同一份存档两次求值"就会不同（违反可复现口径）。
                     KingdomIdAtFounding = kingdom.StringId ?? "",
@@ -818,7 +817,10 @@ namespace CalradiaRoundtable.Core
             return pay;
         }
 
-        /// <summary>成年成员数（验收读数用：口径一要求成立那一刻 **≥ 3**）。</summary>
+        /// <summary>
+        /// 成年成员数 —— **2026-10-06 字段闭合批**：不再进字段（`AdultCountAtFounding` 已删：零读取），
+        /// **只供"立族·成立"日志**打印当场读数（口径一：成立那一刻成年 ≥3，可在日志里当场核）。
+        /// </summary>
         private static int CountAdults(Clan clan)
         {
             if (clan?.Heroes == null) return 0;

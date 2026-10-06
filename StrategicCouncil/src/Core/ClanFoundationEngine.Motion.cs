@@ -46,7 +46,7 @@ namespace CalradiaRoundtable.Core
         ///   · **每国每次至多裁决 <see cref="MaxMotionsPerSweep"/> 条**，其余顺延**次日**；
         ///   · **玩家家族的动议优先**——否则 AI 的历史积压会把玩家的请求一直挤在队尾；
         ///   · **地轨**：准其拆（主家出地、不出钱）；**钱轨**：君主划得出地才批，划不出**否决**；
-        ///   · **超时作废**（**兜底**）：<see cref="MotionExpiryDays"/> 内仍未被裁决 ⇒ 过期
+        ///   · **超时作废**（**兜底**）：<see cref="Models.GovernmentProfile.MotionExpiryDays"/> 内仍未被裁决 ⇒ 过期
         ///     （**不是"否决"**：没人裁与君主不准，责任方不同，故状态分开记）。
         ///
         /// ⚠️ **调用点**：`RoundtableBehavior.OnDailyTick`（**每日**、对所有王国）。
@@ -344,7 +344,8 @@ namespace CalradiaRoundtable.Core
                 int age = day - m.ProposedDay;
                 // **政体大修 · 批二（共和）**：时效按**档案**（默认 10 ＝ 现行；共和 **14** —— 立族门槛更高的配套）。
                 int expiryDays = RoundtableEngine.GetGovernment(kingdom).MotionExpiryDays;
-                if (expiryDays <= 0) expiryDays = MotionExpiryDays;
+                // 档案未填（≤0）时的回落：**取档案自己的默认常量**（2026-10-06 起不再有第二份字面量）
+                if (expiryDays <= 0) expiryDays = Models.GovernmentProfile.DefaultMotionExpiryDays;
                 if (age <= expiryDays) continue;
 
                 ClanMotionRegistry.Expire(m, day);
@@ -412,7 +413,7 @@ namespace CalradiaRoundtable.Core
                 ClanMotionRegistry.Revert(motion);
                 RoundtableDiagnostics.LogError(
                     $"[立族·成立] 动议 {motion.Id} 执行未成功 ⇒ **已退回待批**"
-                    + $"（下次会议重试；超过时效 {MotionExpiryDays} 天则作废）");
+                    + "（下次会议重试；超过时效则作废 —— 时效按政体档案，见 `GovernmentProfile.MotionExpiryDays`）");
             }
 
             // ★ **失败别无限重试**（2026-10-03 读日志揪出）：同一动议连续失败到线 ⇒ **当场作废**

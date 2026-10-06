@@ -297,7 +297,8 @@ namespace CalradiaRoundtable.Core
                     buyerClan.Leader.ChangeHeroGold(-offer);
                     sellerClan.Leader.ChangeHeroGold(offer);
                     seller.Withdrawn = true;
-                    seller.YieldOffer = offer;
+                    // **2026-10-06 字段闭合批**：原先这里还写 `seller.YieldOffer = offer`（字段已删）——
+                    // 让位费金额已在下一行的 `WithdrawReason` 文案里，界面要现算走 `PlayerYieldOfferV2`。
                     seller.WithdrawReason = Localizer.Get("fief_withdraw_buyout", buyerClan.Name, offer);
                     RoundtableDiagnostics.Log(
                         $"[分封·桌下] {buyerClan.Name} 提价至 {offer} 第纳尔收买 {sellerClan.Name}"

@@ -133,6 +133,9 @@ namespace CalradiaRoundtable.Core
             // **2026-10-06 性能批 B1**：私盟计数缓存是按 `KingdomState.KingdomId` 存的**跨局内存态**
             // ⇒ 换局/读档必须清，否则旧局的份数会被套到新局同一王国上。
             InvalidatePactCaches();
+            // **2026-10-06 字段闭合批 · 清理点补齐**：`PendingPactKind`（UI 选中、待签的私盟类别）
+            // 原先**不在任何重置里** ⇒ 跨局残留：新局里玩家若从"缔结私盟"中途退出，会带着上一局的类别直接进"选对象"页。
+            PendingPactKind = 0;
         }
 
         public static KingdomState GetOrCreateState(Kingdom kingdom)

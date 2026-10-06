@@ -30,12 +30,9 @@ namespace CalradiaRoundtable.HarmonyPatches
         /// <summary>Pact partners pay this fraction of the influence cost (draft: x0.5).</summary>
         public const float PactCostFactor = 0.5f;
 
-        private static readonly System.Collections.Generic.HashSet<string> LoggedPairs =
-            new System.Collections.Generic.HashSet<string>();
-
-        /// <summary>Each pair logs at most once per day: the model is called in UI loops, per-call logging would flood.</summary>
-        private static bool ShouldLogOnce(Clan a, Clan b)
-            => LoggedPairs.Add((a?.StringId ?? "") + "|" + (b?.StringId ?? "") + "|" + RoundtableEngine.CurrentDay);
+        // ⚠️ **2026-10-06 字段闭合批（清理点补齐）**：此处原有 `HashSet<string> LoggedPairs` 做"每对每天最多一条"，
+        // 但键里带当天日期、**却从不删除** ⇒ 跨天累积、结构上无界（本补丁在 UI 循环里跑）。
+        // 现改用**共享的每日节流器** `PatchHelpers.LogOncePerDay`（日切清表 ⇒ 有界），同时消掉这份私有去重表。
 
         [HarmonyPostfix]
         public static void Postfix(MobileParty armyLeaderParty, MobileParty party, ref int __result)
@@ -44,6 +41,8 @@ namespace CalradiaRoundtable.HarmonyPatches
             try
             {
                 if (RoundtableSettings.Instance?.PactFactionDepthEnabled != true) return;
+                // 总开关快路径（2026-10-06：所有"注数值"补丁都受 ModEnabled 管，判定口径见 `PatchHelpers.GetResolution`）
+                if (RoundtableSettings.Instance?.ModEnabled == false) return;
 
                 var a = armyLeaderParty?.LeaderHero?.Clan;
                 var b = party?.LeaderHero?.Clan;
@@ -62,8 +61,8 @@ namespace CalradiaRoundtable.HarmonyPatches
                 if (reduced > 0 && reduced < 1) reduced = 1;   // 非零折扣仍保底 1（防"四舍五入成免费"）
                 if (reduced >= __result) return;
 
-                if (ShouldLogOnce(a, b))
-                RoundtableDiagnostics.Log(
+                PatchHelpers.LogOncePerDay(
+                    "army_pact:" + (a.StringId ?? "") + "|" + (b.StringId ?? ""),
                     $"[军团协同] {b.Name} 加入盟友 {a.Name} 的军团 ⇒ 影响力 {__result} → {reduced}（盟约 x{PactCostFactor}）");
                 __result = reduced;
             }

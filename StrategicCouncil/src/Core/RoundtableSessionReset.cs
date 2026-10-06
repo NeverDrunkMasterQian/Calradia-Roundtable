@@ -57,8 +57,16 @@ namespace CalradiaRoundtable.Core
             try { ClanRankEngine.ResetSessionStatics(); done++; }
             catch (Exception ex) { Report("望族榜", ex); }
 
+            // **2026-10-06 字段闭合批（清理点补齐）**：作媒登记表（`PlannedPairs`，键里带 Hero id）
+            // 与派系距离缓存（`_distCache`，按派系对）此前**都不在会话重置里** ⇒ 换局后残留上一局的对象键。
+            try { MatchmakingEngine.ResetSessionStatics(); done++; }
+            catch (Exception ex) { Report("作媒登记", ex); }
+
+            try { FactionRelations.ResetSessionStatics(); done++; }
+            catch (Exception ex) { Report("派系距离缓存", ex); }
+
             RoundtableDiagnostics.LogError(
-                $"[会话] 换局/读档：已清理跨战局静态残留（{done}/9 项）——旧局的对象引用、界面挂起与诊断签名不再带入本局");
+                $"[会话] 换局/读档：已清理跨战局静态残留（{done}/11 项）——旧局的对象引用、界面挂起与诊断签名不再带入本局");
         }
 
         private static void Report(string what, Exception ex)

@@ -15,13 +15,10 @@ namespace CalradiaRoundtable.Core
         public const string SeizeFief = "seize_fief";
         public const string SeizeGear = "seize_gear";
 
-        /// <summary>载体归属：赏赐类的三个键（周限与"同对象同选项"判定用）。</summary>
-        public static bool IsReward(string kind)
-            => kind == RewardGold || kind == RewardFief || kind == RewardItem;
-
-        /// <summary>载体归属：褫夺类的三个键。</summary>
-        public static bool IsSeize(string kind)
-            => kind == SeizeFine || kind == SeizeFief || kind == SeizeGear;
+        // ⚠️ **2026-10-06 字段闭合批（删项）**：原有两个"载体归属"分类函数
+        //   `IsReward(kind)`／`IsSeize(kind)`（赏赐三键 / 褫夺三键）**全仓零调用点** ——
+        //   周限与"同对象同选项"的判据实际按**具体键**（`GraceKinds.RewardGold` 等）直接比较，未走分类。
+        //   留着会让"赦/赏/夺三档"看起来已经落地成结构，实际没有 ⇒ 删除（要分档时按枚举重做，见批 3 计划）。
     }
 
     /// <summary>

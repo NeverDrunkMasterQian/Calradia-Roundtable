@@ -301,7 +301,13 @@ namespace CalradiaRoundtable.Core
             }
         }
         // ── **作媒成婚的登记**（供原生 `MarriageAction` 钩子区分"作媒成婚 / 被抢先"）──────────
-        private static readonly System.Collections.Generic.HashSet<string> PlannedPairs = new System.Collections.Generic.HashSet<string>();
+        // ⚠️ **2026-10-06 字段闭合批（清理点补齐）**：原为 `HashSet<string>` 且**从不清理** ——
+        // 登记后既不结婚、也不触发"被抢亲"的条目会**永久留存**（结构上无界：一天最多几十条，长局累积；
+        // 这是本批清点里唯一被判"可能无界"的运行期集合）。现改为 `key → 登记日` 字典 ＋
+        // **惰性裁剪**（登记时顺手丢掉超过 `PlannedPairTtlDays` 的旧条目）＋ **换局清空**。
+        private const int PlannedPairTtlDays = 180;   // 作媒到成婚的正常跨度远小于此；超期即视为"这桩没成"
+        private static readonly System.Collections.Generic.Dictionary<string, int> PlannedPairs =
+            new System.Collections.Generic.Dictionary<string, int>();
 
         private static string PairKey(Hero a, Hero b)
         {
@@ -311,11 +317,28 @@ namespace CalradiaRoundtable.Core
             return string.CompareOrdinal(x, y) <= 0 ? x + "|" + y : y + "|" + x;
         }
 
+        /// <summary>惰性裁剪：丢掉登记超过 <see cref="PlannedPairTtlDays"/> 的条目（每次登记时跑一遍，成本 O(表长)）。</summary>
+        private static void PrunePlannedPairs(int today)
+        {
+            if (PlannedPairs.Count == 0 || today <= 0) return;
+            var doomed = new System.Collections.Generic.List<string>();
+            foreach (var kv in PlannedPairs)
+                if (kv.Value > 0 && today - kv.Value > PlannedPairTtlDays) doomed.Add(kv.Key);
+            foreach (var k in doomed) PlannedPairs.Remove(k);
+        }
+
+        /// <summary>换局/读档复位（由 <see cref="RoundtableSessionReset"/> 调用；防上一局的英雄对带进新局）。</summary>
+        public static void ResetSessionStatics() => PlannedPairs.Clear();
+
         /// <summary>登记"这一对是本府作媒"（成婚钩子据此销账；被抢先时也要认得出人）。</summary>
         public static void NotePlanned(Hero a, Hero b)
         {
             string k = PairKey(a, b);
-            if (!string.IsNullOrEmpty(k)) PlannedPairs.Add(k);
+            if (string.IsNullOrEmpty(k)) return;
+            int today = 0;
+            try { today = RoundtableEngine.CurrentDay; } catch { /* 无战役环境（单测）⇒ 记 0，不参与 TTL 裁剪 */ }
+            PrunePlannedPairs(today);
+            PlannedPairs[k] = today;
         }
 
         /// <summary>成婚钩子用：这一对**是**本府作媒 ⇒ 销账并返回 true。</summary>
@@ -331,7 +354,7 @@ namespace CalradiaRoundtable.Core
             if (h == null) return false;
             string id = h.StringId ?? h.Name?.ToString() ?? "";
             if (string.IsNullOrEmpty(id)) return false;
-            foreach (var k in PlannedPairs)
+            foreach (var k in PlannedPairs.Keys)
                 if (k != null && (k.StartsWith(id + "|") || k.EndsWith("|" + id))) return true;
             return false;
         }
@@ -342,7 +365,10 @@ namespace CalradiaRoundtable.Core
             if (h == null) return;
             string id = h.StringId ?? h.Name?.ToString() ?? "";
             if (string.IsNullOrEmpty(id)) return;
-            PlannedPairs.RemoveWhere(k => k != null && (k.StartsWith(id + "|") || k.EndsWith("|" + id)));
+            var doomed = new System.Collections.Generic.List<string>();
+            foreach (var k in PlannedPairs.Keys)
+                if (k != null && (k.StartsWith(id + "|") || k.EndsWith("|" + id))) doomed.Add(k);
+            foreach (var k in doomed) PlannedPairs.Remove(k);
         }
 
         // ── **AI 向玩家家族求配**（2026-10-03 补齐 · 案一 §六 · 红线 8：不代玩家决策）──────────

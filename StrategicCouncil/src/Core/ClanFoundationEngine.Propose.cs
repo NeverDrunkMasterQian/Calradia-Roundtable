@@ -94,15 +94,10 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public const int MotionApprovalDelayDays = 3;
 
-        /// <summary>
-        /// **动议时效**（2026-09-25 订正）：提出后超过本天数仍**未被裁决** ⇒ **超时作废**。
-        ///
-        /// ⚠️ 在"提出后 3 天即裁"（<see cref="MotionApprovalDelayDays"/>）之下，本条已**退化为兜底**：
-        /// 只对"排不上队"（<see cref="MaxMotionsPerSweep"/> 上限挤压）或**裁决不了**的动议生效。
-        /// 保留它是因为"没人裁的动议"必须有个终点，不该无限期挂在待批里。
-        /// 作废后族中可随时重提（不设冷却，同 §3.5）。
-        /// </summary>
-        private const int MotionExpiryDays = 10;
+        // **2026-10-06 字段闭合批（双源消除）**：此处原有 `private const int MotionExpiryDays = 10;`，
+        // 与 `GovernmentProfile.MotionExpiryDays`（档案，默认 10／共和 14）构成**双源** ——
+        // 现值只在**档案**一处：`GovernmentProfile.DefaultMotionExpiryDays`（默认）＋ 各档覆盖值。
+        // 语义（2026-09-25 订正）：提出后超过时效仍**未被裁决** ⇒ **超时作废**（兜底；作废后族中可随时重提、不设冷却）。
 
         /// <summary>
         /// **每次受理每国的裁决上限**（2026-09-25 订正）：一次受理最多裁决并执行这么多条动议。

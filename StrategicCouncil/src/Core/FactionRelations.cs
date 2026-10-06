@@ -66,5 +66,15 @@ namespace CalradiaRoundtable.Core
 
         public static bool AreClose(ClanFaction a, ClanFaction b)
             => a != null && b != null && Distance(a, b) <= CloseDistance;
+
+        /// <summary>
+        /// 换局/读档复位（**2026-10-06 字段闭合批**：本缓存此前**不在会话重置里** ⇒ 旧局的派系距离会带进新局）。
+        /// 缓存键是"两端**领袖家族 id**"：换局后这些 id 指向的派系已换人/换立场，清空与"日切"同效。
+        /// </summary>
+        public static void ResetSessionStatics()
+        {
+            _distCache = null;
+            _distCacheDay = -1;
+        }
     }
 }

@@ -2406,6 +2406,61 @@ eturn true ＋ 说明注释。
 
 ---
 
+## [Unreleased] - 2026-10-06（一〇九）（**重构批 1 · 底层字段闭合**：死代码清零 ＋ 双源消除 ＋ 清理点补齐）
+
+- **用户指令**：「我想要重构一下底层字段……有哪些可以闭合统一的，我们来做一下这个工作」→
+  「**按照收益最大的方法来做**……**之后的更新也不用考虑之前的存档问题**（mod 也就二十几个人在玩）……
+  这次重构正好**更新到 1.3.0 的版本号**」。方案与批次见
+  **`docs/design/变更案-2026-10-06-底层字段闭合与镜像自动化.md`**（三条前提 ＋ 四批计划 ＋ 刻意不做）。
+
+### 一、死代码清零（**11 个字段 ＋ 1 个类 ＋ 2 个方法**，全部经 `search_content` 实证"零引用/只写不读"）
+
+| 位置 | 删除项 | 实证 |
+|---|---|---|
+| `FiefContestant` | `YieldOffer` | 仅 1 处写入，零读取；界面用引擎的 `PlayerYieldOfferV2` 现算 |
+| `FiefAuctionState` | `ProposalBuilt` | **连写入点都没有**（仅声明） |
+| `FiefAuctionState` | `BidHistory` ＋ 类 `FiefBidEntry` | 只写不读；密封出价口径落地后真源＝`Contestants[].BidAmount` |
+| `FiefLoanRecord` | `Remaining`（派生属性） | 全仓零读取（镜像 DTO 也刻意不带它） |
+| `ClanFoundationRecord` | `LeaderHeroId`／`Tier`／`MotionId`／`AdultCountAtFounding`（号 3/8/9/10） | 只有写入点、**零读取**（"事后查回归"从未接线）⇒ 号段作废不重排（便于人眼确认删过） |
+| `GovernmentProfile` | `MarriageTierPenaltyScale`／`FoundationVoteRequired`／`ReliefToNeighbors` | 三个"批二接线"字段自落字段起零读取 ⇒ 删（要接线时按新变更案重新加） |
+| `GraceCooldown` | `IsReward`／`IsSeize` | 两个"载体归属"分类函数零调用 |
+
+⚠️ **`CountAdults` 保留**（后订正）：它是"立族·成立"日志的当场读数（成年 ≥3 的验收口径），**字段删了、日志不能删**；
+本轮先误删、由**编译器**当场抓回（`error CS0103`），已恢复并注明"只供日志"。
+
+### 二、双源与重复判据收口
+
+- **盟约有效性**：`today - StartDay < DurationDays` 这条表达式原在 **5 处各写一遍**
+  （缓存装载／`HasPact`／`PactKindCountOf`／`ActivePacts`／`TryBreakPacts` 的到期跳过）⇒ 收口为
+  **`RoundtableEngine.PactIsActive(pact, today)`**（唯一口径），5 处全部改调它。
+- **动议时效双源**：`ClanFoundationEngine.Propose.cs` 私藏 `const MotionExpiryDays = 10` 与
+  `GovernmentProfile.MotionExpiryDays`（档案，共和 14）构成**双源** ⇒ 现值只留档案一处
+  （新增 `GovernmentProfile.DefaultMotionExpiryDays` 常量作唯一默认；回落改读它；日志不再打印第二份数字）。
+
+### 三、静态清理点补齐（都是"存在但从不清理"）
+
+| 集合 | 原状 | 处置 |
+|---|---|---|
+| `MatchmakingEngine.PlannedPairs` | `HashSet`**从不清理**（登记后不成婚/不被抢亲即永留）—— 本批清点里唯一"可能无界"的运行期集合 | 改 `key → 登记日` 字典 ＋ **180 天惰性裁剪** ＋ **换局清空**（新增 `ResetSessionStatics`） |
+| `ArmyPactCostPatch.LoggedPairs` | 键含日期却从不删除 ⇒ 跨天累积 | 改走共享节流器 `PatchHelpers.LogOncePerDay`（日切清表 ⇒ 有界）；顺带补 **总开关快路径** |
+| `FactionRelations._distCache` | 3 日缓存，**不在会话重置** | 新增 `ResetSessionStatics()` 并由 `RoundtableSessionReset` 调用 |
+| `RoundtableEngine.PendingPactKind` | UI 待签类别，**不在任何重置** | 并入 `ResetSessionStatics`（防跨局带着上一局的类别进"选对象"页） |
+
+`RoundtableSessionReset` 的清理项计数 9 → **11**（新增作媒登记、派系距离缓存两项）。
+
+### 四、口径冲突登记（**不改行为**，待裁决）
+
+- **方针到期复核**：注释写"骚扰 42 天／袭击 84／远征 168"，而实现**只有大远征 252**、其余档 **0（无期限）**
+  （`RoundtableEngine.ResolutionTermDays`）⇒ 两处注释（`RoundtableReason.TargetExpired`、`RoundtableBehavior` 到期分支）
+  已改为"**写明冲突 ＋ 标注待裁决**"，不擅自补实现或删口径。
+
+- 验证：编译 **0/0**；测试 **160**；门禁 **7/7 PASS**；已部署 **838,656 B** / SHA256 `8C20035056F983784A5D96D58E83301927D8A2E2C8C5503F111451435FE3E4F8`；
+  标记验真：`PactIsActive`／`DefaultMotionExpiryDays`／`PlannedPairTtlDays` 全 True。
+  ⚠️ 仍未实机验证（前置退订中）；**批 1 剩余项**（私盟三轨元数据表／原因键常量类／会期四表示／玩家身份闸／`FiefAuctionState` 阶段化）
+  登记为 **批 1b**，随后进 **批 2 镜像自动化**。
+
+---
+
 ## [Unreleased] - 2026-10-06（一〇八）（**全量审核所出问题"一次全修"：性能 A/B ＋ 语义 6 条 ＋ 登记 4 条**）
 
 - **用户指令**：「反正都要改了……这次找出来的问题**都列个任务一次全修了**吧」⇒ 本批把（一〇七）审核报告里的

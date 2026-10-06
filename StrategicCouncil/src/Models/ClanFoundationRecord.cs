@@ -23,8 +23,11 @@ namespace CalradiaRoundtable.Models
         /// <summary>**来源**家族 `StringId`（A 路径 = 被分家的原家族；B 路径 = 玩家家族）。</summary>
         [SaveableProperty(2)] public string SourceClanId { get; set; } = "";
 
-        /// <summary>新家族的第一任族长（主候选）`Hero.StringId`。</summary>
-        [SaveableProperty(3)] public string LeaderHeroId { get; set; } = "";
+        // ⚠️ **2026-10-06 字段闭合批（删项登记）**：3/8/9/10 号字段
+        //   （`LeaderHeroId`／`Tier`／`MotionId`／`AdultCountAtFounding`）在此删除 ——
+        //   它们自 2026-09-2x 落字段起**只有写入点、全仓零读取点**（"事后查回归"的口径从未接线）。
+        //   现行真源：族长＝原生 `Clan.Leader`；等级＝原生 `Clan.Tier`；溯源＝`NewClanId` ＋ 动议表。
+        //   ⚠️ 号段不重排（保留 1/2/4/5/6/7/11/12 原号），只把 3/8/9/10 作废 —— 便于与人眼确认"哪个号被删过"。
 
         /// <summary>随迁成员 `Hero.StringId` 列表（§4.4.2 ⑧ 的执行结果）。</summary>
         [SaveableProperty(4)] public List<string> MigratedMemberIds { get; set; } = new List<string>();
@@ -38,14 +41,7 @@ namespace CalradiaRoundtable.Models
         /// <summary>成立日（绝对纪元天 `CampaignTime.Now.ToDays`）。</summary>
         [SaveableProperty(7)] public int FoundedDay { get; set; }
 
-        /// <summary>成立时设定的 `Clan.Tier`（口径 7 要求 **2**；记下来便于事后查回归）。</summary>
-        [SaveableProperty(8)] public int Tier { get; set; }
-
-        /// <summary>溯源：由哪条**动议**执行而来（与 `ClanMotionRecord.Id` 对应）。</summary>
-        [SaveableProperty(9)] public string MotionId { get; set; } = "";
-
-        /// <summary>成立时新家族的成年成员数（**验收读数**：口径一要求 ≥ 3，§8.2 要查它）。</summary>
-        [SaveableProperty(10)] public int AdultCountAtFounding { get; set; }
+        // （3/8/9/10 号字段已删，见本类顶部"删项登记"）
 
         /// <summary>
         /// 成立时**所属王国**的 `StringId`（**2026-09-26 新增**，`保存` 序号 11）。
