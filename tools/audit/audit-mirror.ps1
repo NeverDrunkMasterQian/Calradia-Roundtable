@@ -24,15 +24,56 @@
 #
 # 用法： pwsh -File tools/audit/audit-mirror.ps1 -Repo <StrategicCouncil 路径>
 param(
-    [string]$Repo
+    [string]$Repo,
+    [string]$Pair = 'ALL',      # ALL / roundtable / social（见下方登记表）
+    [switch]$AsChild            # 子调用（由 ALL 委托）：只印 PAIR-RESULT，不印 RESULT（避免上层抓到"第一个子结果"）
 )
 $ErrorActionPreference = 'Continue'
 if (-not $Repo) { $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\StrategicCouncil')).Path }
 
-$behaviorPath = Join-Path $Repo 'src\Core\RoundtableBehavior.cs'
-$dtoPath      = Join-Path $Repo 'src\Models\RoundtableSaveState.cs'
-foreach ($p in @($behaviorPath, $dtoPath)) {
-    if (-not (Test-Path $p)) { Write-Output ('ERROR: not found: ' + $p); exit 2 }
+# ── **镜像对登记表**（**新增镜像必须登记在这里**，否则不会被检查）────────────────────────────
+# 现状：① 主快照（`RoundtableSaveState ⇄ KingdomState`）② 政治生态快照（`KingdomSocialSnapshot`，social_v1 同容器同 key）。
+# ⚠️ **尚未纳入**（已登记为待办，见 CHANGELOG（一〇九）§八）：`ClanMotionRegistry.ApplySnapshot`／
+#    `ClanFoundationRegistry.ApplySnapshot`（Build 侧在 `RoundtableBehavior`，Apply 侧在各自 registry，**跨文件**）、
+#    `ApplySpiritSnapshot`（`Dictionary<string,float>`）。纳入方式：照抄本表加一行（跨文件的要另加一对路径参数）。
+$pairs = @{
+    'roundtable' = @{
+        Label = 'RoundtableSaveState ⇄ KingdomState'
+        File  = 'src\Core\RoundtableBehavior.cs'
+        Build = 'BuildSnapshot'; Apply = 'ApplySnapshot'
+        Model = 'src\Models\RoundtableSaveState.cs'
+    }
+    'social'     = @{
+        Label = 'KingdomSocialSnapshot ⇄ KingdomState（social_v1）'
+        File  = 'src\Core\RoundtableBehavior.cs'
+        Build = 'BuildSocialSnapshot'; Apply = 'ApplySocialSnapshot'
+        Model = 'src\Models\KingdomSocialSnapshot.cs'
+    }
+}
+
+if ($Pair -eq 'ALL') {
+    $bad = @()
+    foreach ($k in ($pairs.Keys | Sort-Object)) {
+        $sub = & $PSCommandPath -Repo $Repo -Pair $k -AsChild 2>&1
+        $sub | ForEach-Object { Write-Output $_.ToString() }
+        if (($sub | Out-String) -match 'PAIR-RESULT:\s*FAIL') { $bad += $k }
+    }
+    if ($bad.Count -gt 0) {
+        Write-Output ('RESULT: FAIL  (mirror pairs failed: ' + ($bad -join ', ') + ')')
+        exit 1
+    }
+    Write-Output ('RESULT: PASS  (all registered mirror pairs: ' + (($pairs.Keys | Sort-Object) -join ', ') + ')')
+    exit 0
+}
+if (-not $pairs.ContainsKey($Pair)) { Write-Output ('ERROR: unknown pair: ' + $Pair); exit 2 }
+$P = $pairs[$Pair]
+
+$behaviorPath = Join-Path $Repo $P.File
+$dtoPath      = Join-Path $Repo $P.Model
+# ⚠️ **别用 `$p` 当循环变量**：PowerShell 变量**大小写不敏感** ⇒ `$p` 与上面的 `$P`（镜像对配置）是**同一个变量**，
+#    循环一跑就把配置覆盖成"路径字符串"，症状是 `$P.Build` 取到空、报"找不到 ()/() 签名"（2026-10-06 实测踩到）。
+foreach ($probe in @($behaviorPath, $dtoPath)) {
+    if (-not (Test-Path $probe)) { Write-Output ('ERROR: not found: ' + $probe); exit 2 }
 }
 
 # ── 显式例外（每条都必须写明理由；加一条 ＝ 承认"这里故意不对称"）──────────────
@@ -48,17 +89,19 @@ $exceptions = @{
 $text = [System.IO.File]::ReadAllText($behaviorPath, [System.Text.Encoding]::UTF8)
 $dtoText = [System.IO.File]::ReadAllText($dtoPath, [System.Text.Encoding]::UTF8)
 
-$buildDef = [regex]::Match($text, '(?m)^\s*private\s+static\s+List<RoundtableSaveState>\s+BuildSnapshot\s*\(\s*\)')
-$applyDef = [regex]::Match($text, '(?m)^\s*private\s+static\s+int\s+ApplySnapshot\s*\(')
-if (-not $buildDef.Success -or -not $applyDef.Success) {
-    Write-Output 'ERROR: 找不到 BuildSnapshot()/ApplySnapshot() 签名 —— 本门禁的定位失效，请先修脚本'
-    Write-Output 'RESULT: FAIL  (mirror anchors not found)'
+$buildDef = [regex]::Match($text, '(?m)^\s*(?:private|public|internal)\s+static\s+[\w<>\[\],\.\?]+\s+' + [regex]::Escape($P.Build) + '\s*\(')
+$applyDef = [regex]::Match($text, '(?m)^\s*(?:private|public|internal)\s+static\s+[\w<>\[\],\.\?]+\s+' + [regex]::Escape($P.Apply) + '\s*\(')
+function Fail-Anchor([string]$msg) {
+    Write-Output ('ERROR: ' + $msg)
+    # 子调用时**也必须印 PAIR-RESULT**：否则上层聚合只认 PAIR-RESULT ⇒ 会把"子脚本报错"当通过（假绿）。
+    if ($AsChild) { Write-Output ('PAIR-RESULT: FAIL  [' + $P.Label + ']') } else { Write-Output ('RESULT: FAIL  (' + $msg + ')') }
     exit 1
 }
+if (-not $buildDef.Success -or -not $applyDef.Success) {
+    Fail-Anchor ('找不到 ' + $P.Build + '()/' + $P.Apply + '() 签名 —— 本门禁的定位失效，请先修脚本')
+}
 if ($buildDef.Index -gt $applyDef.Index) {
-    Write-Output 'ERROR: 两个方法先后顺序变了（Build 应在 Apply 之前）—— 请先修脚本'
-    Write-Output 'RESULT: FAIL  (mirror anchors out of order)'
-    exit 1
+    Fail-Anchor ('两个方法先后顺序变了（Build 应在 Apply 之前）—— 请先修脚本')
 }
 
 $buildBlock = $text.Substring($buildDef.Index, $applyDef.Index - $buildDef.Index)
@@ -153,7 +196,10 @@ if ($autoActive) {
 
 Write-Output ('--- [J] 类型级：同名同型、可自动往返的字段 {0} 个｜自动助手是否已在场：{1} ---' -f $autoSet.Count, $autoActive)
 Write-Output ('  ' + (($autoSet.Keys | Sort-Object) -join ', '))
-if ($noMirror.Count -gt 0) { Write-Output ('  助手 NoMirror 排除（不参与自动，必须手写）：' + (($noMirror.Keys | Sort-Object) -join ', ')) }
+# 只列**本对 DTO 里真实存在**的 NoMirror 名字：`NoMirror` 是全局名单，换对以后可能一个都不沾
+# （否则会印出"与本节无关的字段"，让人以为它们在这一对里也被排除了 —— 2026-10-06 修）。
+$noMirrorHere = @($noMirror.Keys | Where-Object { $dtoNames.ContainsKey($_) } | Sort-Object)
+if ($noMirrorHere.Count -gt 0) { Write-Output ('  助手 NoMirror 排除（不参与自动，必须手写）：' + ($noMirrorHere -join ', ')) }
 if ($autoActive) { Write-Output ('  **豁免生效**：{0} 个字段并入例外表 ⇒ 它们不再要求"文本级镜像"（由助手搬）—— 故 SUMMARY 的 exceptions 含它们' -f $autoExempt) }
 if ($typeMismatch.Count -gt 0) { Write-Output ('  同名但类型不同（**不能**自动，必须手工）：' + (($typeMismatch | Sort-Object) -join '；')) }
 Write-Output ''
@@ -219,10 +265,15 @@ Write-Output ('--- 仅供参考：Apply 里被写、Build 里从不读的运行�
 if ($infoOnly.Count -gt 0) { Write-Output ('  ' + (($infoOnly | Sort-Object) -join ', ')) }
 
 Write-Output ''
-Write-Output ('SUMMARY: dtoProps={0} exceptions={1} failed={2} infoOnly={3}' -f $dtoNames.Count, $exceptions.Count, $fail, $infoOnly.Count)
+Write-Output ('SUMMARY: pair={0} dtoProps={1} exceptions={2} failed={3} infoOnly={4}' -f $Pair, $dtoNames.Count, $exceptions.Count, $fail, $infoOnly.Count)
+if ($AsChild) {
+    # 子调用（ALL 委托）：只印 PAIR-RESULT，避免上层抓到"第一个子结果"造成假绿/假红
+    Write-Output ('PAIR-RESULT: ' + $(if ($fail -gt 0) { 'FAIL' } else { 'PASS' }) + '  [' + $P.Label + ']')
+    if ($fail -gt 0) { exit 1 } else { exit 0 }
+}
 if ($fail -gt 0) {
-    Write-Output ('RESULT: FAIL  (mirror asymmetries=' + $fail + ')')
+    Write-Output ('RESULT: FAIL  ([' + $P.Label + '] mirror asymmetries=' + $fail + ')')
     exit 1
 }
-Write-Output 'RESULT: PASS  (镜像两侧逐字段对称：存档字段全部有来源、也全部被还原)'
+Write-Output ('RESULT: PASS  ([' + $P.Label + '] 镜像两侧逐字段对称：存档字段全部有来源、也全部被还原)')
 exit 0
