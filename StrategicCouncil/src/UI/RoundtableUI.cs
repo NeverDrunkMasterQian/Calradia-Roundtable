@@ -582,12 +582,118 @@ namespace CalradiaRoundtable.UI
             // "**裁定是否采纳玩家那一档**"决定；若采纳的是君主/议会主张，目标仍由 AI 按类型自选（原行为）。
             if (DraftGenerator.IsOffensive(level))
             {
-                ShowInquiryNextFrame(
-                    () => ShowTargetSelection(kingdom, state, playerClan, level, isRuler, influenceCost, goldCost));
+                // **2026-10-07 批 4b（用户口径）**：**君主**在这一步先**裁决各家之议**——
+                // "档位已定 ⇒ 各家给方向 ⇒ 采纳其一 or 自行决定 ⇒ 盖棺定论"。
+                // 封臣**逐字保持原路径**（他们无权定方向；点名目标是否生效由裁定决定）⇒ 零回归。
+                ShowInquiryNextFrame(isRuler
+                    ? (Action)(() => ShowPlanAdjudication(kingdom, state, playerClan, level, isRuler, influenceCost, goldCost))
+                    : (Action)(() => ShowTargetSelection(kingdom, state, playerClan, level, isRuler, influenceCost, goldCost)));
                 return;
             }
 
             FinalizeResolution(kingdom, state, playerClan, level, null, isRuler, influenceCost, goldCost);
+        }
+
+        /// <summary>
+        /// **批 4b · 各家之议（势力裁决屏）**（**2026-10-07 用户口径**）。
+        ///
+        /// 流程位置：**档位已定、代价已付**之后，**目标选择之前**（原先这里直接弹"选择进攻目标"，
+        /// 玩家看不到任何家族的意向 —— 用户报为"逻辑不太对"）。
+        ///
+        /// 内容与选项（口径＝用户原话"确认是使用已有提案或自己决定一个方向"）：
+        ///   · **各家一条**：谁提的 ＋ 该家自家主张的档位 ＋ 它主张打**哪个国家** ＋ 一句理由
+        ///     （数据来自 `CouncilPlanEngine`，**会前**就预算好了：各家方向按"封地就近 ＋ 胆略"分化）；
+        ///   · **采纳其一** ⇒ 以该国为方向**直接盖棺定论**（目标＝该国**全部**符合本档矛头的据点，
+        ///     骚扰档的城/堡仍由账本层展开为属村）；
+        ///   · **自行决定** ⇒ 照旧进目标选择屏，自己点（含多选）。
+        ///
+        /// ⚠️ **无提案时不卡流程**：和平期（各家 `Target` 为 null）或本国无家族 ⇒ 直接退回目标选择屏
+        /// （与 `ShowTargetSelection` 里"候选为空就落地交给 AI 自选"同一条安全原则）。
+        /// ⚠️ 采纳时若该国**一个符合矛头的据点都没有**（如和平期假想敌）⇒ 同样退回目标选择屏。
+        /// </summary>
+        private static void ShowPlanAdjudication(
+            Kingdom kingdom, KingdomState state, Clan playerClan, MobilizationLevel level, bool isRuler,
+            int influenceCost, int goldCost)
+        {
+            const string SelfId = "self";
+
+            var plans = (CouncilPlanEngine.PlansFor(kingdom, state, level) ?? new List<CouncilPlan>())
+                .Where(p => p != null && p.Target != null)
+                .ToList();
+
+            if (plans.Count == 0)
+            {
+                ShowTargetSelection(kingdom, state, playerClan, level, isRuler, influenceCost, goldCost);
+                return;
+            }
+
+            var items = plans.Select((p, i) => new M2ChoiceItem(
+                i.ToString(),
+                $"{p.ClanName} 之议 · 主张{DraftGenerator.NameOf(p.PreferredLevel)}",
+                p.Target.Name?.ToString() ?? "",
+                true, null,
+                p.Reason)).ToList();
+
+            items.Add(new M2ChoiceItem(SelfId,
+                Localizer.Pick("自行决定方向", "Decide the direction myself"),
+                "",
+                true, null,
+                Localizer.Pick("不看各家之议，下一步自己点目标（可多选）。",
+                               "Skip the proposals and pick target(s) yourself next.")));
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Pick("各家之议 · 定进攻方向", "Councillors' proposals - pick a direction"),
+                HeadLine = Localizer.Pick(
+                    $"「{DraftGenerator.NameOf(level)}」已定。听谁的？（采纳即以其方向盖棺定论）",
+                    $"``{DraftGenerator.NameOf(level)}`` is settled. Whose direction?"),
+                SubLine = Localizer.Pick("采纳：以该国为进攻方向（据点由本档矛头定）／自行决定：下一步自己点。",
+                                         "Adopt: strike that realm (targets follow the spearhead). Myself: pick next."),
+                FootNote = Localizer.Pick("各家的方向不重复：按「封地就近 ＋ 胆略」分化（会前已备好）。",
+                                          "Each house differs by proximity and boldness."),
+                Items = items,
+                MultiSelect = false,
+                PrimaryLabel = Localizer.Pick("就此定夺", "Decide"),
+                CancelLabel = Localizer.Pick("返回重选战略", "Back"),
+                LogTag = "[裁决定向]",
+                OnConfirm = ids =>
+                {
+                    string id = (ids != null && ids.Count > 0) ? ids[0] : null;
+                    if (string.IsNullOrEmpty(id)) return;
+
+                    if (id == SelfId)
+                    {
+                        ShowInquiryNextFrame(() => ShowTargetSelection(kingdom, state, playerClan, level, isRuler, influenceCost, goldCost));
+                        return;
+                    }
+
+                    if (!int.TryParse(id, out int idx) || idx < 0 || idx >= plans.Count) return;
+                    var chosen = plans[idx];
+
+                    // 采纳 ⇒ 目标＝该国**全部**符合本档矛头的据点（`IsSettlementMatchingKind` 是候选层判据，
+                    // 骚扰档给城/堡、账本层再展开为属村；袭击给城堡、远征给城市）⇒ 一次盖棺定论。
+                    var targets = Settlement.All
+                        .Where(s => s != null && s.MapFaction == chosen.Target
+                               && DraftGenerator.IsSettlementMatchingKind(s, level))
+                        .ToList();
+
+                    if (targets.Count == 0)
+                    {
+                        // 该国没有本档矛头类的据点（如和平期假想敌）⇒ 退回自己点，绝不落一个空目标
+                        RoundtableDiagnostics.Notify(Localizer.Pick(
+                            $"「{chosen.Target.Name}」没有本档可打的据点 ⇒ 请自行点名目标。",
+                            $"No matching targets in {chosen.Target.Name} - pick manually."));
+                        ShowInquiryNextFrame(() => ShowTargetSelection(kingdom, state, playerClan, level, isRuler, influenceCost, goldCost));
+                        return;
+                    }
+
+                    RoundtableDiagnostics.LogError(
+                        $"[裁决定向] 君主采纳 {chosen.ClanName} 之议 ⇒ 方向 {chosen.Target.Name}"
+                        + $"（据点 {targets.Count} 处，档位 {DraftGenerator.NameOf(level)}）｜盖棺定论");
+                    FinalizeResolution(kingdom, state, playerClan, level, targets, isRuler, influenceCost, goldCost);
+                },
+                OnCancel = () => ShowInquiryNextFrame(() => ReturnToProposalSelection(kingdom, state)),
+            });
         }
 
         /// <summary>
