@@ -21,20 +21,33 @@ namespace CalradiaRoundtable.Models
         public float NationalSpirit { get; set; }
         public StrategicResolution CurrentResolution { get; set; }
 
-        /// <summary>召开年份，仅用于界面/日志显示（判定是否需要再开请用 CouncilDay）。</summary>
-        public int CouncilYear { get; set; }
+        /// <summary>
+        /// **本届会议的快照**（年份／第几届／会期名三项**合而为一**；**2026-10-06 批 1b-4**）。
+        ///
+        /// 原先这里摊着三个独立字段（`CouncilYear`／`CouncilTerm`／`CouncilTermLabel`），但它们
+        /// **永远一起写、一起读**（唯一赋值点＝`RoundtableEngine.TriggerCouncil`）、且全是**纯显示** ⇒
+        /// 拆开只会让"加一项显示就要改多处"。现只留这一个快照；下面三个**只读属性**是为历史调用点
+        /// （`RoundtableEngine.Council` 的日志/通知/显示名 ×4、`UI/M2CouncilSelectScreen` ×1）保留的兼容读法，
+        /// 值全来自本快照 ⇒ **存储只有一份，读取零改动**。
+        /// ⚠️ **不落盘**（运行期）；判定用的那一个是 `CouncilDay`（进存档）。
+        /// </summary>
+        public CouncilSession Council { get; set; }
+
+        /// <summary>召开年份（显示用；**派生自 <see cref="Council"/>**，无快照时为 0 —— 与旧字段默认值同）。</summary>
+        public int CouncilYear => Council?.Year ?? 0;
 
         /// <summary>
-        /// 本届圆桌会议的召开序号（进程内递增，运行期内存，不进存档）。
-        /// 战况驱动后已无"会期"概念，此值仅用于日志与界面的"第 N 届"显示，不参与任何判定。
+        /// 第几届（显示用；**派生**）。⚠️ 它同时是"**同日去重**"的**伴随判据**
+        /// （`CouncilDay == 今天` 且本届存在 ⇒ 不再重复召开），**不是**纯显示值 —— 旧注释写"不参与任何判定"，
+        /// 已于 2026-10-06 订正（口径见 <see cref="CouncilSession"/>）。
         /// </summary>
-        public int CouncilTerm { get; set; }
+        public int CouncilTerm => Council?.Seq ?? 0;
+
+        /// <summary>会期显示名（显示用；**派生**，无快照时为 null —— 与旧字段默认值同）。</summary>
+        public string CouncilTermLabel => Council?.Label;
 
         /// <summary>本届会议的原因（新战线/目标失效/和平兜底/读档补齐）。</summary>
         public RoundtableReason RoundtableReason { get; set; }
-
-        /// <summary>本届会议的显示名（"战时会议"/"常设会议"等），供界面与日志使用。</summary>
-        public string CouncilTermLabel { get; set; }
         public List<ClanObedienceRecord> ObedienceRecords { get; set; } = new List<ClanObedienceRecord>();
 
         /// <summary>

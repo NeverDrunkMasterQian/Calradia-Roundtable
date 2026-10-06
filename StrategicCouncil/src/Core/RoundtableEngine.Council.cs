@@ -92,10 +92,16 @@ namespace CalradiaRoundtable.Core
                 return;
             }
 
-            state.CouncilTerm = ++_councilSeq;              // 召开序号：仅用于日志/界面显示，不参与任何判定
+            // **会期快照**（**2026-10-06 批 1b-4**）：三样显示信息**一次写好**（原先三个字段分别赋值，
+            // 加一项就要在这里多写一行）。`CouncilTerm`／`CouncilYear`／`CouncilTermLabel` 三个历史读法
+            // 现均为派生属性（见 `KingdomState`），故本处**只认这一个快照**。
+            state.Council = new CouncilSession
+            {
+                Seq = ++_councilSeq,                    // 召开序号：仅用于日志/界面显示
+                Label = BuildTermLabel(reason),
+                Year = CampaignTime.Now.GetYear,
+            };
             state.RoundtableReason = reason;
-            state.CouncilTermLabel = BuildTermLabel(reason);
-            state.CouncilYear = CampaignTime.Now.GetYear;
             state.PlayerCouncilPending = false;
             state.CouncilDay = CurrentDay;      // 兜底会议与目标失效重开的共同计时起点
 
