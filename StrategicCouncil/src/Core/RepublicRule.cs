@@ -109,9 +109,31 @@ namespace CalradiaRoundtable.Core
             {
                 if (royalUnallied && c == monarch) continue;   // **裁决位**：不投普通票
                 if (res.ClanSupport == null) continue;
-                if (res.ClanSupport.TryGetValue(c.StringId, out float v) && v >= unit - 0.01f)
+                if (!res.ClanSupport.TryGetValue(c.StringId, out float v) || v < unit - 0.01f) continue;
+
+                float w = c.Influence > 0f ? c.Influence : 1f;
+
+                // **站队**（**2026-10-07 用户口径 · 第 3 步 3.2**：*"其他的无派系家族**正常提出自己的意见，
+                // 或者加入自己中意的派系提案**"*）：押满的散户先看**有没有派可站** ——
+                // 找**支持本案**的派里**影响力之和最大**的那一支（"中意"落在**离赢最近的那一支**上，符合政治直觉）；
+                // 站上 ⇒ 其影响力按 `AlignBonusScale` **合流加成**计入（抱团比单干划算）；站不上 ⇒ 走原独立票口径。
+                // ⚠️ **只算一次**：并入与独立**二者取一**（不会重复计入）。
+                string alignedTo = null;
+                float bestFactionPower = 0f;
+                foreach (var f in factions)
                 {
-                    float w = c.Influence > 0f ? c.Influence : 1f;
+                    if (FactionSideOn(kingdom, state, f, res.Level) <= 0) continue;   // 只有**支持本案**的派可站
+                    float p = RoundtableEngine.FactionInfluenceSum(f);
+                    if (p > bestFactionPower) { bestFactionPower = p; alignedTo = FactionName(f); }
+                }
+
+                if (alignedTo != null)
+                {
+                    with += w * AlignBonusScale;
+                    withNames.Add($"{c.Name}(并入 {alignedTo}·×{AlignBonusScale:0.##})");
+                }
+                else
+                {
                     with += w;
                     withNames.Add($"{c.Name}(散户附议)");
                 }
@@ -153,6 +175,18 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>游说时允许的最大**派系间距离**（三轴曼哈顿距离，0~3；共和口径：只谈得动"近派"）。</summary>
         public const int LobbyMaxFactionDistance = 1;
+
+        /// <summary>
+        /// **散户"站队"的合流加成**（**2026-10-07 用户口径 · 第 3 步 3.2**）。
+        ///
+        /// **为什么需要它**（先讲清数学）：派系票裁按"**影响力之和**"计 ⇒ 散户**并入某派**与
+        /// 散户**自己单干**在算式上**完全等价**（都只是往支持侧加同一笔影响力）—— 若不加成，
+        /// 用户口径里的"**加入自己中意的派系提案**"就是一句**没有手感**的话。
+        /// ⇒ 给"抱团"一点红利：**并入派系的散户影响力按本倍率计入**。
+        ///
+        /// ⚠️ **数值待用户拍板**（当前先按 **1.25** 起 —— 一处即改；0 风险，因为它只影响"站队者"的权重）。
+        /// </summary>
+        public const float AlignBonusScale = 1.25f;
 
         /// <summary>
         /// **共和 · 游说某派能否成功**（用户口径："需要游说的时候就要看**派系之间的相互关系**及
