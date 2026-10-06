@@ -23,13 +23,19 @@ namespace CalradiaRoundtable.UI
     /// </summary>
     public static class GraceUI
     {
-        private const string KindPardon = "pardon";
-        private const string KindReward = "reward";
-        private const string KindSeize = "seize";
+        // ── **本界面的"选择 ID"**（`M2ChoiceScreen` 的 `ids[0]` 回传用：**不落盘、不进日志**）──
+        // 取值见下方各处字面量（`give` / `dowry` / `broker` / `intake`）。
+        // ⚠️ **同名多义登记（2026-10-06 批 1b-3）**：其中 `"dowry"` 与**存档键** `AiActionLedger.Dowry`
+        //    **同值不同域** —— 界面 ID 改了只影响本文件；存档键改了会让老档读回错位。
+        //    ⇒ **刻意不共用常量**（共用会把两个域绑死，将来改一边会静默带动另一边）。
+        // 恩典**键**（7 个具体键 ＋ 2 个组前缀）的唯一来源是 `GraceKinds` —— 本文件**不再**自带一份
+        // （原 `GraceKinds.Pardon / GraceKinds.RewardGroup / KindSeize` 三个私有常量已删：`GraceKinds.Pardon` 是与 `GraceKinds.Pardon`
+        //   的**重复定义**；`GraceKinds.RewardGroup / KindSeize` 是**组前缀**、本非合法 `Kind` 值 ⇒ 归位为
+        //   `GraceKinds.RewardGroup / SeizeGroup`）。
 
         // ══ 三个入口（御前会议一级四项之三）═════════════════════════════════
-        public static void ShowPardon(Kingdom kingdom) => ShowTargets(kingdom, KindPardon);
-        public static void ShowSeize(Kingdom kingdom) => ShowTargets(kingdom, KindSeize);
+        public static void ShowPardon(Kingdom kingdom) => ShowTargets(kingdom, GraceKinds.Pardon);
+        public static void ShowSeize(Kingdom kingdom) => ShowTargets(kingdom, GraceKinds.SeizeGroup);
 
         // ══ 恩典（皇家私恩）：L2 恒三行 ═══════════════════════════════════
         public static void ShowReward(Kingdom kingdom)
@@ -103,7 +109,7 @@ namespace CalradiaRoundtable.UI
                 OnConfirm = ids =>
                 {
                     if (ids == null || ids.Count == 0) return;
-                    if (ids[0] == "give") ShowTargets(kingdom, KindReward);
+                    if (ids[0] == "give") ShowTargets(kingdom, GraceKinds.RewardGroup);
                     else if (ids[0] == "dowry") ShowDowryBride(kingdom);
                     else if (ids[0] == "broker") ShowBrokerClanA(kingdom);
                     else if (ids[0] == "intake") ShowIntakeDirection(kingdom);
@@ -267,14 +273,14 @@ namespace CalradiaRoundtable.UI
                 string title, hint, why = null;
                 bool ok;
 
-                if (kind == KindPardon)
+                if (kind == GraceKinds.Pardon)
                 {
                     title = Localizer.Pick($"赦免 · {clan.Name}", $"Pardon - {clan.Name}");
                     hint = Localizer.Pick($"不忠 {dis:F1}｜君恩 {favor}", $"Disloyalty {dis:F1} | favour {favor}");
                     ok = GraceEngine.CanPardon(kingdom, state, clan, out why);
                     if (ok) { var cd = GraceEngine.CooldownReason(state, clan, GraceKinds.Pardon); if (cd != null) { ok = false; why = cd; } }
                 }
-                else if (kind == KindReward)
+                else if (kind == GraceKinds.RewardGroup)
                 {
                     title = Localizer.Pick($"恩典 · {clan.Name}", $"Reward - {clan.Name}");
                     hint = Localizer.Pick($"关系 {kingdom.RulingClan.Leader?.GetRelation(clan.Leader) ?? 0}｜君恩 {favor}",
@@ -302,14 +308,14 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = kind == KindPardon ? Localizer.Pick("赦免 · 选对象", "Pardon - pick a house")
-                      : kind == KindReward ? Localizer.Pick("恩典 · 选对象", "Reward - pick a house")
+                Title = kind == GraceKinds.Pardon ? Localizer.Pick("赦免 · 选对象", "Pardon - pick a house")
+                      : kind == GraceKinds.RewardGroup ? Localizer.Pick("恩典 · 选对象", "Reward - pick a house")
                                            : Localizer.Pick("褫夺 · 选对象", "Seize - pick a house"),
                 HeadLine = Localizer.Pick("选一家。", "Pick one house."),
                 FootNote = Localizer.Pick("灰行写明原因（含频控）；ESC ＝ 退出。", "Greyed rows explain why; ESC = leave."),
                 Items = items,
                 PrimaryLabel = Localizer.Pick("选方式", "Choose the way"),
-                LogTag = kind == KindPardon ? "[赦免]" : kind == KindReward ? "[恩典]" : "[褫夺]",
+                LogTag = kind == GraceKinds.Pardon ? "[赦免]" : kind == GraceKinds.RewardGroup ? "[恩典]" : "[褫夺]",
                 OnConfirm = ids => { if (ids != null && ids.Count > 0 && ids[0].Length > 2) ShowWays(kingdom, kind, ids[0].Substring(2)); },
                 OnCancel = () => { },
             });
@@ -325,7 +331,7 @@ namespace CalradiaRoundtable.UI
 
             var items = new List<M2ChoiceItem>();
 
-            if (kind == KindPardon)
+            if (kind == GraceKinds.Pardon)
             {
                 float dis = GraceEngine.DisloyaltyOf(state, clan);
                 bool ok = GraceEngine.CanPardon(kingdom, state, clan, out var why);
@@ -337,7 +343,7 @@ namespace CalradiaRoundtable.UI
                     ok, why,
                     Localizer.Pick("赦：不忠清零、关系 +10、君恩 +1。", "Pardon: clears disloyalty, relation +10, favour +1.")));
             }
-            else if (kind == KindReward)
+            else if (kind == GraceKinds.RewardGroup)
             {
                 bool okGold = GraceEngine.CanRewardGold(kingdom, clan, GraceEngine.RewardGoldMin, out var whyGold);
                 if (okGold) { var cd = GraceEngine.CooldownReason(state, clan, GraceKinds.RewardGold); if (cd != null) { okGold = false; whyGold = cd; } }
@@ -396,14 +402,14 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = kind == KindPardon ? Localizer.Pick("赦免 · 选方式", "Pardon - the way")
-                      : kind == KindReward ? Localizer.Pick("恩典 · 选方式", "Reward - the way")
+                Title = kind == GraceKinds.Pardon ? Localizer.Pick("赦免 · 选方式", "Pardon - the way")
+                      : kind == GraceKinds.RewardGroup ? Localizer.Pick("恩典 · 选方式", "Reward - the way")
                                            : Localizer.Pick("褫夺 · 选方式", "Seize - the way"),
                 HeadLine = Localizer.Pick("选一种方式，选中即执行。", "Pick the way; it applies at once."),
                 FootNote = Localizer.Pick("ESC ＝ 退出（不执行）。", "ESC = leave without applying."),
                 Items = items,
                 PrimaryLabel = Localizer.Pick("就这样办", "Do it"),
-                LogTag = kind == KindPardon ? "[赦免]" : kind == KindReward ? "[恩典]" : "[褫夺]",
+                LogTag = kind == GraceKinds.Pardon ? "[赦免]" : kind == GraceKinds.RewardGroup ? "[恩典]" : "[褫夺]",
                 OnConfirm = ids => ApplyWay(kingdom, state, kind, clan, ids),
                 OnCancel = () => { },
             });
@@ -484,7 +490,7 @@ namespace CalradiaRoundtable.UI
             if (ids == null || ids.Count == 0) return;
             string id = ids[0];
 
-            if (kind == KindPardon)
+            if (kind == GraceKinds.Pardon)
             {
                 if (id != "go" || !GraceEngine.Pardon(kingdom, state, clan)) return;
                 GraceEngine.NoteExecuted(state, clan, GraceKinds.Pardon, 0);
@@ -493,7 +499,7 @@ namespace CalradiaRoundtable.UI
                 return;
             }
 
-            if (kind == KindReward)
+            if (kind == GraceKinds.RewardGroup)
             {
                 if (id == "gold") { ShowGoldInput(kingdom, state, clan); return; }
                 if (id == "item") { ShowItemPicker(kingdom, state, clan); return; }

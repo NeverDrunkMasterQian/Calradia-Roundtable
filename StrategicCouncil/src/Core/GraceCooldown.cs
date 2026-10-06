@@ -15,6 +15,22 @@ namespace CalradiaRoundtable.Core
         public const string SeizeFief = "seize_fief";
         public const string SeizeGear = "seize_gear";
 
+        /// <summary>
+        /// **赏赐组的"组前缀"**（＝三个具体键 `reward_gold / reward_fief / reward_item` 的公共前缀）。
+        ///
+        /// ⚠️ **它不是合法的 `GraceRecord.Kind` 值** —— 只是"指代三键一组"的记号：界面
+        /// （`GraceUI.ShowTargets(kingdom, kind)`）用它展开成三行；"同对象同选项"冷却仍**按具体键逐一比较**。
+        /// **2026-10-06 批 1b-3**：原先这是 `GraceUI` 里的一份私有常量（`KindReward`），与 `Seize` 那份同形散在两处；
+        /// 现把**整个键空间**（7 个具体键 ＋ 2 个组前缀）收在本类 ⇒ "加一个恩典选项要改哪几处"有唯一答案。
+        /// </summary>
+        public const string RewardGroup = "reward";
+
+        /// <summary>
+        /// **褫夺组的"组前缀"**（＝三个具体键 `seize_fine / seize_fief / seize_gear` 的公共前缀）。
+        /// ⚠️ 同上：**不是合法 `Kind` 值**，只是组记号（勿写进 `GraceRecord.Kind`）。
+        /// </summary>
+        public const string SeizeGroup = "seize";
+
         // ⚠️ **2026-10-06 字段闭合批（删项）**：原有两个"载体归属"分类函数
         //   `IsReward(kind)`／`IsSeize(kind)`（赏赐三键 / 褫夺三键）**全仓零调用点** ——
         //   周限与"同对象同选项"的判据实际按**具体键**（`GraceKinds.RewardGold` 等）直接比较，未走分类。
