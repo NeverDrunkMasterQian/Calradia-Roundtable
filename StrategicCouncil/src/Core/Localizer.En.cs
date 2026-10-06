@@ -160,7 +160,7 @@ namespace CalradiaRoundtable.Core
             ["politics_act_resolve"] = "Decide advice (leader)",
             ["politics_act_resolve_hint"] = "Approve = policy; reject = cleared",
             ["politics_act_resolve_detail"] = "Only the faction leader or the ruler may decide.",
-            ["politics_advice_title"] = "Faction - decide advice",
+            ["politics_advice_title"] = "Decide advice",
             ["politics_advice_head"] = "Approve = issued as a directive; reject = cleared with a log.",
             ["politics_advice_accept"] = "Approve",
             ["politics_advice_accept_hint"] = "Becomes faction policy",

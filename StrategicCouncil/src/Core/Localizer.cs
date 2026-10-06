@@ -177,7 +177,8 @@ namespace CalradiaRoundtable.Core
             ["politics_act_resolve"] = "裁决建议（领袖）",
             ["politics_act_resolve_hint"] = "通过 ⇒ 成为正式方针；驳回 ⇒ 清位留痕",
             ["politics_act_resolve_detail"] = "只有派系领袖或本国君主能裁决。",
-            ["politics_advice_title"] = "派系 · 裁决建议",
+            // **2026-10-07 标题规范**：只留子项名（"派系"由调用处拼，避免 `家族会议 · 派系 · 派系 · 裁决建议`）。
+        ["politics_advice_title"] = "裁决建议",
             ["politics_advice_head"] = "通过 ⇒ 按正式训示执行；驳回 ⇒ 清位并留痕。",
             ["politics_advice_accept"] = "通过",
             ["politics_advice_accept_hint"] = "该建议成为派系正式方针",

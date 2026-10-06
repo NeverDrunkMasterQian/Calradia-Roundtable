@@ -536,7 +536,8 @@ namespace CalradiaRoundtable.UI
                 new M2ChoiceItem("adv:1", Localizer.Get("politics_advice_accept"), Localizer.Get("politics_advice_accept_hint"), true, null, null),
                 new M2ChoiceItem("adv:0", Localizer.Get("politics_advice_reject"), Localizer.Get("politics_advice_reject_hint"), true, null, null),
             };
-            ShowPicker(Localizer.Get("politics_advice_title"), Localizer.Get("politics_advice_head"), items, Localizer.Get("politics_advice_ok"), id =>
+            // **2026-10-07 标题规范**：派系页族全部子页带入口首段（`{一级} · 派系 · 子项`）。
+            ShowPicker($"{_top} · 派系 · " + Localizer.Get("politics_advice_title"), Localizer.Get("politics_advice_head"), items, Localizer.Get("politics_advice_ok"), id =>
             {
                 RoundtableEngine.PlayerResolveAdvice(kingdom, state, id == "adv:1");
                 return true;
@@ -560,7 +561,7 @@ namespace CalradiaRoundtable.UI
                 new M2ChoiceItem("ctl:align", Localizer.Get("politics_ctl_align"), Localizer.Get("politics_ctl_align_hint"),
                     mine != null, mine != null ? null : Localizer.Get("politics_ctl_align_none"), Localizer.Get("politics_ctl_align_detail")),
             };
-            ShowPicker(Localizer.Get("politics_ctl_title"), Localizer.Get("politics_ctl_head"), items, Localizer.Get("politics_ctl_ok"), id =>
+            ShowPicker($"{_top} · " + Localizer.Get("politics_ctl_title"), Localizer.Get("politics_ctl_head"), items, Localizer.Get("politics_ctl_ok"), id =>
             {
                 if (id == "ctl:grow") { PickAbsorbTarget(kingdom); return true; }   // **吸收页**（不是"与谁结派"：那页在"我已入派"时全灰 ✗）
                 if (id == "ctl:shrink") { PickShrinkTarget(kingdom); return true; }
@@ -588,7 +589,7 @@ namespace CalradiaRoundtable.UI
                     true, null, Localizer.Get("politics_ctl_shrink_detail")));
             }
             if (items.Count == 0) { Reset(); return; }
-            ShowPicker(Localizer.Get("politics_ctl_shrink"), Localizer.Get("politics_ctl_shrink_head"), items, Localizer.Get("politics_ctl_ok"), id =>
+            ShowPicker($"{_top} · 派系 · " + Localizer.Get("politics_ctl_shrink"), Localizer.Get("politics_ctl_shrink_head"), items, Localizer.Get("politics_ctl_ok"), id =>
             {
                 var c = Clan.All.FirstOrDefault(x => x != null && x.StringId == id.Substring(4));
                 if (c != null) RoundtableEngine.ExpelFromFaction(kingdom, state, mine, c);
@@ -616,7 +617,7 @@ namespace CalradiaRoundtable.UI
                 new M2ChoiceItem("ax:3", Localizer.Get("politics_align_disc"),
                     string.Format(Localizer.Get("politics_align_now"), RoundtableEngine.DisciplineName(mine.Cohesion)), true, null, Localizer.Get("politics_align_disc_note")),
             };
-            ShowPicker(Localizer.Get("politics_ctl_align"), Localizer.Get("politics_ctl_align_head"), items, Localizer.Get("politics_align_ok"), id =>
+            ShowPicker($"{_top} · 派系 · " + Localizer.Get("politics_ctl_align"), Localizer.Get("politics_ctl_align_head"), items, Localizer.Get("politics_align_ok"), id =>
             {
                 if (id != null && id.StartsWith("ax:") && int.TryParse(id.Substring(3), out int axis)) { PickAlignValue(kingdom, axis); return true; }
                 return false;
@@ -664,7 +665,7 @@ namespace CalradiaRoundtable.UI
                         Localizer.Get("politics_align_disc_eff_free"), true, null,
                         Localizer.Get("politics_align_disc_eff_free") + " " + Localizer.Get("politics_align_disc_floor_free")),
                 };
-                ShowPicker(Localizer.Get("politics_align_disc"), Localizer.Get("politics_align_disc_note"), tiers,
+                ShowPicker($"{_top} · 派系 · " + Localizer.Get("politics_align_disc"), Localizer.Get("politics_align_disc_note"), tiers,
                     Localizer.Get("politics_align_ok"), id =>
                     {
                         if (id != null && id.StartsWith("d:")) RoundtableEngine.SetFactionDiscipline(kingdom, state, mine, id[2] - '0');
@@ -682,7 +683,7 @@ namespace CalradiaRoundtable.UI
                     AxisName(axis, v) + (v == cur ? Localizer.Get("politics_align_cur") : ""),
                     AxisEffect(axis, v), true, null, AxisEffect(axis, v)));
             }
-            ShowPicker(Localizer.Get(tag), Localizer.Get("politics_ctl_align_head"), items, Localizer.Get("politics_align_ok"), id =>
+            ShowPicker($"{_top} · 派系 · " + Localizer.Get(tag), Localizer.Get("politics_ctl_align_head"), items, Localizer.Get("politics_align_ok"), id =>
             {
                 if (id != null && id.StartsWith("v:") && int.TryParse(id.Substring(2), out int v))
                 {
