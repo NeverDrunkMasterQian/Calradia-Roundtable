@@ -2525,11 +2525,21 @@ eturn true ＋ 说明注释。
 | 反射助手 | `af4e4d1` | `Core/Save/SnapshotMirror.cs` ＋ **5 个单测**（**只加不接线**） | 测试 **160 → 165**；三条边界进类注释（只认同名同型／列表永不为 null／不新增注册不碰编号）；单字段取写失败只跳过该字段 |
 | 接线（并行搬运） | `f0d8d53` | `BuildSnapshot` 插 `CopyToDto`／`ApplySnapshot` 插 `CopyToState`，**手写行暂留**（值相同 ⇒ **零行为变化**） | 自检"两个接线点命中＝**2**"；**关键安全点**：`AbdicationDay`／`AbdicationSucceeded` 因**零值二义**登记进 `NoMirror`，**不参与自动** |
 | 豁免接线 | `081a85c` | [J] 的 `autoActive` 接进四个文本检查；门禁**直接读助手的 `NoMirror` 名单**（单一来源，不各维护一份） | [J] **13** 个／NoMirror **2** 个／豁免 **12** 个（`KingdomId` 原已在例外）⇒ `exceptions 1→13`；`[H-a][H-b][H-c][I]` 仍全 `(none)` |
+| 摘手写 · 第一批 | `4f31e67` | `BuildSnapshot` 初始化器里 **7 行**摘除（`KingdomId`／`WarFatigue`／`DiplomaticEnmity`／`FiscalOverdraft`／`PublicWeariness`／`CouncilDay`／`ObedienceRecords`） | 自检：这 7 个模式命中**全 0**；`Loans` **保留**（运行期叫 `ActiveLoans` ＝ 改名映射） |
+| 摘手写 · 第二批 | `e68088e` | `BuildSnapshot` 后段 **6 行**（账本／和平三槽／游说／`DominanceDays`）＋ `ApplySnapshot` **11 行**摘除 | 自检：自动字段的手写行**只剩 4 处** ＝ `AbdicationDay`／`AbdicationSucceeded` 的**双向守卫**（**必须保留**）；口径注释强化为"**账本/停战复核/表态窗口必须在 `if (!snap.HasResolution) continue;` 之前恢复**"（助手在循环体开头调用 ⇒ 位置更靠前，约束保持成立） |
+
+> **批 2 核心至此完成**：13 个"同名同型"字段由 `SnapshotMirror` 自动往返（**双向**），2 个"零值二义"字段保留手写守卫，
+> 门禁按**类型级**判据盯着（改 Build 忘 Apply 会当场红）。摘手写分两批、且**都在接线之后**做 —— 所以**每一步的中间状态都是正确的**。
 
 **批 2 剩余（下一步清单，防断档）**：
 
-1. **摘手写行**（13 个字段：`BuildSnapshot` 初始化器里 6 行 ＋ 后段若干 `snap.X = state.X`；`ApplySnapshot` 里对应的 `state.X = snap.X`）
-   —— **`AbdicationDay`／`AbdicationSucceeded` 的手写守卫行必须保留**（它们不在自动范围内，见 `SnapshotMirror.NoMirror`）；
+1. ✅ **摘手写行** —— **已完成**（`4f31e67` 第一批 7 行、`e68088e` 第二批 17 行）；**保留**的只有
+   `AbdicationDay`／`AbdicationSucceeded` 的**四行双向守卫**（`SnapshotMirror.NoMirror` 在案，门禁**不豁免**它们）；
+1b. ⚠️ **DTO 编号重排（`[SaveableProperty(n)]`）同样识别为"兼容性破坏"动作 ⇒ 与下面第 2 项一起移到批 4**：
+    **编号就是存档契约本身** —— `RoundtableSaveDefiner` 的原话是"编号**只追加、绝不复用**：复用会让旧档里的数字
+    指向另一个类型（静默错读）"。重排编号 ＝ 让**所有老档**的字段对位错乱（**静默错读，比报错更难查**）。
+    ⇒ 必须与"公开宣布不兼容老档"**同批**，而且**同批只做一次**：编号重排 ＋ 删 legacy 注册 ＋ `<Version>` 落 `v1.3.0.0`
+    ＋ README／项目介绍／工坊正文口径同步（一次说清，不让玩家撞两次）；
 2. **删死注册**（⚠️ **已识别为"兼容性破坏"动作 ⇒ 改期到批 4**）：`Dictionary<string, KingdomState>`（`RoundtableSaveDefiner.cs:67`）
    ＋ legacy 类定义 `KingdomState`（:32）／`StrategicResolution`（:33）—— 依据见本卷 §七。
    **为什么不能现在删**：这两类"legacy"是给 **P4 之前的老档**留的读档入口（`RoundtableSaveDefiner` 头部原话：
