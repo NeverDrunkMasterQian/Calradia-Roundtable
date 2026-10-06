@@ -855,8 +855,25 @@
                     SuggestedWidth="2" SuggestedHeight="32"
                     HorizontalAlignment="Right" VerticalAlignment="Center" MarginRight="27"
                     Sprite="BlankWhiteSquare_9" Color="#C9A063FF" DoNotAcceptEvents="true" />
+            <!-- 标题三档字号（**2026-10-07 用户裁决：方案 A**）——
+                 牌匾固定宽 720 ⇒ 三段式标题会顶出文本框。三个控件**叠放同位置**、`IsVisible` 互斥，
+                 由 `M2ChoiceViewModel.ApplyTitleSize` 按标题字数切档（≤14 / ≤20 / 更长）。
+                 ⚠️ 字号在 xml 里写**字面值**（不动共享 Brush —— 写回会污染别处用的同一 Brush）。 -->
             <TextWidget Text="@Title"
                         Brush="M2.Roundtable.TitleCrisp.Text"
+                        IsVisible="@TitleSizeL"
+                        WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="40"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        DoNotAcceptEvents="true" />
+            <TextWidget Text="@Title"
+                        Brush="M2.Roundtable.TitleCrisp.Text" Brush.FontSize="22"
+                        IsVisible="@TitleSizeM"
+                        WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="40"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        DoNotAcceptEvents="true" />
+            <TextWidget Text="@Title"
+                        Brush="M2.Roundtable.TitleCrisp.Text" Brush.FontSize="18"
+                        IsVisible="@TitleSizeS"
                         WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="40"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         DoNotAcceptEvents="true" />

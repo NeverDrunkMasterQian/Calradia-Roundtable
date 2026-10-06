@@ -49,7 +49,39 @@ namespace CalradiaRoundtable.UI.Gauntlet
         public string Title
         {
             get => _title;
-            set { if (value == _title) return; _title = value; OnPropertyChangedWithValue(value, nameof(Title)); }
+            set
+            {
+                if (value == _title) return;
+                _title = value;
+                OnPropertyChangedWithValue(value, nameof(Title));
+                ApplyTitleSize();
+            }
+        }
+
+        /// <summary>标题字号档位（**互斥**）：大 28 号 ／ 中 22 号 ／ 小 18 号。口径见 <see cref="ApplyTitleSize"/>。</summary>
+        public bool TitleSizeL { get; private set; } = true;
+        public bool TitleSizeM { get; private set; }
+        public bool TitleSizeS { get; private set; }
+
+        /// <summary>
+        /// **标题三档字号自动切换**（**2026-10-07 用户裁决：走方案 A**）。
+        ///
+        /// 问题：牌匾**固定宽 720**、标题 Brush 固定 **28 号** ⇒ 三段式标题（如"御前会议 · 私盟 · 他族全貌"）
+        /// 会**顶出文本框**（用户实机所见）。
+        /// 口径：**≤14 字 ⇒ 28 号**（大）；**≤20 字 ⇒ 22 号**（中）；**更长 ⇒ 18 号**（小）。
+        ///
+        /// ⚠️ **为什么用"三个控件 + 可见性"而不是绑定 `Brush.FontSize`**：Gauntlet 的 Brush 是**共享对象**，
+        /// 一旦写回就会污染其它用同一 Brush 的控件（项目里只敢用**字面色值**覆盖，如 `Brush.FontColor="#…"`）。
+        /// 故字号在 xml 里写**字面值**，由本类决定**显示哪一个**（prefab 里三个 TextWidget 叠放、`IsVisible` 互斥）。
+        /// ⚠️ 计数按**字符数**（中英同尺），" · " 与空格也计入 —— 与肉眼"看起来多长"一致。
+        /// </summary>
+        private void ApplyTitleSize()
+        {
+            int len = _title?.Length ?? 0;
+            bool l = len <= 14, m = len > 14 && len <= 20, s = len > 20;
+            if (l != TitleSizeL) { TitleSizeL = l; OnPropertyChangedWithValue(l, nameof(TitleSizeL)); }
+            if (m != TitleSizeM) { TitleSizeM = m; OnPropertyChangedWithValue(m, nameof(TitleSizeM)); }
+            if (s != TitleSizeS) { TitleSizeS = s; OnPropertyChangedWithValue(s, nameof(TitleSizeS)); }
         }
 
         [DataSourceProperty]
