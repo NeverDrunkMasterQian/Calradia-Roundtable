@@ -28,10 +28,11 @@ namespace CalradiaRoundtable.UI
         // ⚠️ **同名多义登记（2026-10-06 批 1b-3）**：其中 `"dowry"` 与**存档键** `AiActionLedger.Dowry`
         //    **同值不同域** —— 界面 ID 改了只影响本文件；存档键改了会让老档读回错位。
         //    ⇒ **刻意不共用常量**（共用会把两个域绑死，将来改一边会静默带动另一边）。
-        // 恩典**键**（7 个具体键 ＋ 2 个组前缀）的唯一来源是 `GraceKinds` —— 本文件**不再**自带一份
-        // （原 `GraceKinds.Pardon / GraceKinds.RewardGroup / KindSeize` 三个私有常量已删：`GraceKinds.Pardon` 是与 `GraceKinds.Pardon`
-        //   的**重复定义**；`GraceKinds.RewardGroup / KindSeize` 是**组前缀**、本非合法 `Kind` 值 ⇒ 归位为
-        //   `GraceKinds.RewardGroup / SeizeGroup`）。
+        // 恩典**键**（7 个具体键 ＋ 2 个组前缀）的唯一来源是 `GraceKinds` —— 本文件**不再**自带一份。
+        // 已删的三个私有常量：**赦免键的重复定义**（值与 `GraceKinds.Pardon` 相同），以及两个**组前缀**
+        // （"reward" 与 "seize"：本非合法 `Kind` 值 ⇒ 已归位为 `GraceKinds.RewardGroup` / `GraceKinds.SeizeGroup`）。
+        // ⚠️ **操作教训（2026-10-06）**：本次用"裸标识符"做全局替换清理旧名，**连这段注释自己也被换掉**
+        //    （注释里写着旧名 ⇒ 被替换 ⇒ 变成自我指涉的乱码：代码没错、注释坏了）。规矩见《代码规范》§二十八第 5 条。
 
         // ══ 三个入口（御前会议一级四项之三）═════════════════════════════════
         public static void ShowPardon(Kingdom kingdom) => ShowTargets(kingdom, GraceKinds.Pardon);
