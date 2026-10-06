@@ -267,21 +267,21 @@ namespace CalradiaRoundtable.Core
                     });
                 }
 
-                // **战争目标账本**（2026-09-28）：与决议无关的**跨会议**状态，单独存
-                // （"保留每次开会的既定目标，直到停战才一次性清空"）。
-                snap.WarObjectives = state.WarObjectives ?? new List<WarObjective>();
-                snap.PendingPeaceEnemyId = state.PendingPeaceEnemyId;
-                snap.PeaceDeclinedDay = state.PeaceDeclinedDay;
-                // **2026-09-30**：表态窗口计时起点 ＋ 玩家游说表态（同上，必须随档——
-                // 不存窗口起点 ⇒ 读档后窗口判据立刻成立，玩家再也拿不到表态机会）
-                snap.PendingPeaceDay = state.PendingPeaceDay;
-                snap.PlayerPeaceLobby = state.PlayerPeaceLobby;
+                // **以下"同名同型"字段已交给本方法开头的 `SnapshotMirror.CopyToDto` ⇒ 不再手写**
+                // （**2026-10-06 批 2 · 摘手写第二批**）：
+                //   · **战争目标账本**（2026-09-28）`WarObjectives` —— 与决议无关的跨会议状态，
+                //     "保留每次开会的既定目标，直到停战才一次性清空"；
+                //   · **和平三槽** `PendingPeaceEnemyId`／`PeaceDeclinedDay`／`PendingPeaceDay`
+                //     （2026-09-30 口径：不存窗口起点 ⇒ 读档后窗口判据立刻成立，玩家再也拿不到表态机会）；
+                //   · **玩家游说表态** `PlayerPeaceLobby`；· **连续碾压天数** `DominanceDays`。
+                //   ⇒ 它们的"随档"约束**没有变**，只是搬运方式从手写改为助手（值相同）。
 
                 // **逼宫/退位状态**（**2026-10-06 全量审核 P0-4**）：冷却与"连续碾压天数"必须随档，
                 // 否则读档即复位 ⇒ 反复读档可刷穿 420/90 天冷却与 30 天连续闸。
+                // ⚠️ 前两槽**刻意保留手写**（`SnapshotMirror.NoMirror` 登记在案）：**零值二义** ——
+                //    自动搬运会替它们做决定，而这里需要"只在非 0 时覆盖"的判断（读档侧）。
                 snap.AbdicationDay = state.AbdicationDay;
                 snap.AbdicationSucceeded = state.AbdicationSucceeded;
-                snap.DominanceDays = state.DominanceDays;
 
                 var res = state.CurrentResolution;
                 if (res != null)
@@ -326,31 +326,27 @@ namespace CalradiaRoundtable.Core
                 var state = RoundtableEngine.GetOrCreateState(kingdom);
                 n++;
 
-                // **同名同型字段 · 自动搬运（读档方向）**（**2026-10-06 批 2 第 1b-b 步**）：
+                // **同名同型字段 · 自动搬运（读档方向）**（**2026-10-06 批 2**）：
                 // 与 `BuildSnapshot` 里的 `CopyToDto` **成对**（同一套"同名同型"判据）。
+                // **手写行已按批摘除**：第一批＝Build 初始化器 7 行；**第二批＝此处 6 行**
+                // （`WarFatigue`／`DiplomaticEnmity`／`FiscalOverdraft`／`PublicWeariness`／`CouncilDay`／
+                //  `ObedienceRecords`）＋ 下面的 `DominanceDays`；Build 侧对应的和平三槽与战争目标账本同理。
                 // ⚠️ 两个"**零值二义**"字段（`AbdicationDay`／`AbdicationSucceeded`）**不在自动范围内**
                 //    （见 `SnapshotMirror.NoMirror` 与下面那段 `if (snap.AbdicationDay != 0)` 守卫）——
                 //    自动搬运**绝不能**替它们做决定：老档读回 **0** 会把 -9999 的"从未"哨兵冲掉，
                 //    于是 420 天冷却被错算成早已过期（P0-4 修的就是这个洞）。
-                // ⚠️ 本步同 Build：**并行搬运**（手写行暂留，值相同 ⇒ 零行为变化），摘除手写另开一批。
                 CalradiaRoundtable.Core.Save.SnapshotMirror.CopyToState(snap, state);
-
-                state.WarFatigue = snap.WarFatigue;
-                state.DiplomaticEnmity = snap.DiplomaticEnmity;
-                state.FiscalOverdraft = snap.FiscalOverdraft;
-                state.PublicWeariness = snap.PublicWeariness;
-                state.CouncilDay = snap.CouncilDay;
-                state.ObedienceRecords = snap.ObedienceRecords ?? new List<ClanObedienceRecord>();
 
                 // **逼宫/退位状态**（**2026-10-06 全量审核 P0-4**）：与 `BuildSnapshot` 成对。
                 // ⚠️ **零值二义**：`AbdicationDay` 以 -9999 ＝ 从未为哨兵，而老档读出 **0**（字段缺省）；
                 //    若照抄 0 会变成"第 0 天刚换过君" ⇒ 冷却被错算成早已过期。故**只在非 0 时覆盖**。
+                //    这两槽在 `SnapshotMirror.NoMirror` 登记 ⇒ **自动搬运绝不碰**，由本守卫负责；
+                //    而 `DominanceDays`（无哨兵）已交给上面的助手。
                 if (snap.AbdicationDay != 0)
                 {
                     state.AbdicationDay = snap.AbdicationDay;
                     state.AbdicationSucceeded = snap.AbdicationSucceeded;
                 }
-                state.DominanceDays = snap.DominanceDays;
 
                 state.ActiveLoans = new List<FiefLoanRecord>();
                 foreach (var loan in snap.Loans ?? new List<RoundtableLoanSnapshot>())
@@ -368,16 +364,13 @@ namespace CalradiaRoundtable.Core
                     });
                 }
 
-                // **战争目标账本**（2026-09-28）：与决议无关的跨会议状态，**先于**决议恢复
-                // （否则"没决议但有账本"的情形会被下面的 continue 跳过而丢账）。
-                state.WarObjectives = snap.WarObjectives ?? new List<WarObjective>();
-                // **停战复核**（2026-09-28）：与账本同理，必须随档（否则读档后问询消失 / 同一天反复弹）
-                state.PendingPeaceEnemyId = snap.PendingPeaceEnemyId;
-                state.PeaceDeclinedDay = snap.PeaceDeclinedDay;
-                // **2026-09-30**：表态窗口计时起点 ＋ 玩家游说表态（读档后"窗口/已问过"必须原样恢复，
-                // 否则要么窗口被读档白送（反复弹）、要么表态凭空消失）
-                state.PendingPeaceDay = snap.PendingPeaceDay;
-                state.PlayerPeaceLobby = snap.PlayerPeaceLobby;
+                // **战争目标账本**（2026-09-28）／**停战复核**（2026-09-28）／**表态窗口与玩家游说**（2026-09-30）
+                // 这三组"同名同型"字段**已由本方法开头的 `SnapshotMirror.CopyToState` 统一恢复**
+                // （**2026-10-06 批 2 · 摘手写第二批**），故不再手写。
+                // ⚠️ **口径没变，别把它们挪到那个 `continue` 之后**：它们必须在
+                //    `if (!snap.HasResolution) continue;` **之前**恢复，否则"没决议但有账本"的情形会被
+                //    跳过而丢账。助手在**循环体开头**调用 ⇒ 位置只会更靠前，该约束**保持成立**
+                //    （这正是"先接线、后摘手写"这个顺序换来的保证）。
 
                 if (!snap.HasResolution) continue;
 
