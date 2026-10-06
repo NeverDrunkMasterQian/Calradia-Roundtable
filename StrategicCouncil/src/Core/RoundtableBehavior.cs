@@ -282,6 +282,11 @@ namespace CalradiaRoundtable.Core
                 //    自动搬运会替它们做决定，而这里需要"只在非 0 时覆盖"的判断（读档侧）。
                 snap.AbdicationDay = state.AbdicationDay;
                 snap.AbdicationSucceeded = state.AbdicationSucceeded;
+                // **逼宫结果三态**（**2026-10-06 批 3**）：**由结果直说**，不再让读档侧从 `-9999` 哨兵去猜。
+                // 0 ＝ 从未（含哨兵 -9999 与缺省 0）／1 ＝ 失败／2 ＝ 成功。旧两字段照写（老版本读新档的退路）。
+                snap.AbdicationOutcome = state.AbdicationDay <= 0
+                    ? 0
+                    : (state.AbdicationSucceeded ? 2 : 1);
 
                 var res = state.CurrentResolution;
                 if (res != null)
@@ -337,12 +342,21 @@ namespace CalradiaRoundtable.Core
                 //    于是 420 天冷却被错算成早已过期（P0-4 修的就是这个洞）。
                 CalradiaRoundtable.Core.Save.SnapshotMirror.CopyToState(snap, state);
 
-                // **逼宫/退位状态**（**2026-10-06 全量审核 P0-4**）：与 `BuildSnapshot` 成对。
-                // ⚠️ **零值二义**：`AbdicationDay` 以 -9999 ＝ 从未为哨兵，而老档读出 **0**（字段缺省）；
-                //    若照抄 0 会变成"第 0 天刚换过君" ⇒ 冷却被错算成早已过期。故**只在非 0 时覆盖**。
-                //    这两槽在 `SnapshotMirror.NoMirror` 登记 ⇒ **自动搬运绝不碰**，由本守卫负责；
-                //    而 `DominanceDays`（无哨兵）已交给上面的助手。
-                if (snap.AbdicationDay != 0)
+                // **逼宫/退位状态**（P0-4 立；**2026-10-06 批 3 起改为"三态优先 ＋ 旧双字段双读"**）：
+                //   ① **新档**：`AbdicationOutcome` **直说结果**（0＝从未／1＝失败／2＝成功），`AbdicationDay` 只报"哪天"；
+                //   ② **老档**：没有该字段（读回 0）⇒ 退回**旧判据**（`AbdicationDay != 0` ＋ `AbdicationSucceeded`），
+                //      **不这样做老档的逼宫记录会静默丢失**（冷却被当"从未"⇒ 可立即再逼宫）。
+                // ⚠️ 旧路径的**零值二义**仍在：老档 `AbdicationDay` 缺省 **0** 而哨兵是 **-9999** ⇒ 照抄 0 会变成
+                //    "第 0 天刚换过君"（冷却被算成早已过期），故旧路径**只在非 0 时覆盖**。
+                //    这三槽在 `SnapshotMirror.NoMirror` 登记 ⇒ **自动搬运绝不碰**，由本守卫负责；
+                //    `DominanceDays`（无哨兵）已交给上面的助手。
+                if (snap.AbdicationOutcome != 0)
+                {
+                    // 结果非零却拿不到日期（脏档）：按"今天"起算 —— 宁可冷却从今天开始，也不放行"立即再逼宫"。
+                    state.AbdicationDay = snap.AbdicationDay > 0 ? snap.AbdicationDay : RoundtableEngine.CurrentDay;
+                    state.AbdicationSucceeded = snap.AbdicationOutcome == 2;
+                }
+                else if (snap.AbdicationDay != 0)
                 {
                     state.AbdicationDay = snap.AbdicationDay;
                     state.AbdicationSucceeded = snap.AbdicationSucceeded;

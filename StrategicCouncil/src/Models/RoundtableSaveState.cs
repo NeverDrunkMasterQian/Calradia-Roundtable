@@ -80,9 +80,23 @@ namespace CalradiaRoundtable.Models
         // 冷却（成功 420 天／失败 90 天）与"实力碾压连续 30 天"都能靠反复读档刷穿 —— 与"逼宫要付代价"的设计直接冲突。
         // ⚠️ **零值二义**：`AbdicationDay` 的哨兵是 **-9999 ＝ 从未**，而老档读回缺省 **0**；
         //    故读档侧只在 `!= 0` 时覆盖（见 `RoundtableBehavior.ApplySnapshot`），保住 -9999 语义。
+        //    （**2026-10-06 批 3 起**：新档的"结果"改用下面的 `AbdicationOutcome` 三态直说，
+        //      本字段退为"只报哪天"；旧判据保留作**老档双读**路径。）
         [SaveableProperty(22)] public int AbdicationDay { get; set; }
         [SaveableProperty(23)] public bool AbdicationSucceeded { get; set; }
         [SaveableProperty(24)] public int DominanceDays { get; set; }
+
+        /// <summary>
+        /// **逼宫结果 · 三态**（**2026-10-06 批 3 新增 · 号段 25**）：`0 = 从未`／`1 = 失败`／`2 = 成功`。
+        ///
+        /// 为什么加它：原先"逼宫过没有、成没成"只能从 `AbdicationDay`（-9999 哨兵）＋ `AbdicationSucceeded`（bool）
+        /// **推断**，而哨兵与缺省值 0 **撞车**（零值二义，P0-4 时就为它写过 `!= 0` 守卫）。
+        /// 现在**结果由本字段直说**，`AbdicationDay` 只负责"哪天"。
+        /// ⚠️ **老档没有本字段**（读回 0 ＝ 从未）⇒ 读档侧**必须**退回"旧双字段"判据，否则**老档的逼宫记录静默丢失**
+        /// （冷却被当"从未"⇒ 可立即再逼宫）。
+        /// 写出侧**三样都写**：旧两字段是给**老版本读新档**留的退路。
+        /// </summary>
+        [SaveableProperty(25)] public int AbdicationOutcome { get; set; }
     }
 
     /// <summary>
