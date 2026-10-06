@@ -76,12 +76,56 @@ function Has-Pattern([string]$body, [string]$name, [string]$shape) {
     return [regex]::IsMatch($body, 'state\.' + [regex]::Escape($name) + '(?![\w])')
 }
 
+# DTO 字段：**记名字也记类型**（类型级分析要用）
 $dtoNames = @{}
-foreach ($m in [regex]::Matches($dtoText, '\[SaveableProperty\(\s*\d+\s*\)\]\s*public\s+[^\r\n;{]*?([A-Za-z_]\w*)\s*\{\s*get;\s*set;\s*\}')) {
-    $dtoNames[$m.Groups[1].Value] = $true
+foreach ($m in [regex]::Matches($dtoText, '\[SaveableProperty\(\s*\d+\s*\)\]\s*public\s+([\w<>\[\],\.\?]+)\s+([A-Za-z_]\w*)\s*\{\s*get;\s*set;\s*\}')) {
+    $dtoNames[$m.Groups[2].Value] = ($m.Groups[1].Value -replace '\s', '')
 }
 
 Write-Output ('== audit-mirror ==  Build/Apply 逐字段对称  |  DTO 存档字段 {0} 个  |  例外登记 {1} 条' -f $dtoNames.Count, $exceptions.Count)
+Write-Output ''
+
+# ── [J] 类型级分析：哪些 DTO 字段可以交给"同名 ＋ 同型"的自动往返（批 2 的适用面）────────
+# WHY：批 2 要把 A 类（同名同型）交给反射助手；一旦改成那样，**文本级**判据会把那些字段全报成
+#      "没人写"（假红）⇒ 先把"按类型能覆盖哪些"算出来：① 现在就验"蓝图里的 A 类 14 个"是否真的同型；
+#      ② 助手落地后（两方法里出现 `SnapshotMirror.` 调用＝$autoActive），这些字段直接豁免文本检查。
+$stateTypes = @{}
+$statePath = Join-Path $Repo 'src\Models\KingdomState.cs'
+if (Test-Path $statePath) {
+    $stateText = [System.IO.File]::ReadAllText($statePath, [System.Text.Encoding]::UTF8)
+    # 只认**可写**属性（`{ get; set; }`）；`=>` 形式的派生只读属性**不算**（写了也没地方存）
+    foreach ($m in [regex]::Matches($stateText, 'public\s+([\w<>\[\],\.\?]+)\s+([A-Za-z_]\w*)\s*\{\s*get;\s*set;\s*\}')) {
+        $stateTypes[$m.Groups[2].Value] = ($m.Groups[1].Value -replace '\s', '')
+    }
+}
+$regTypes = @{}
+$definerPath = Join-Path $Repo 'src\Core\Save\RoundtableSaveDefiner.cs'
+if (Test-Path $definerPath) {
+    $definerText = [System.IO.File]::ReadAllText($definerPath, [System.Text.Encoding]::UTF8)
+    foreach ($m in [regex]::Matches($definerText, 'AddClassDefinition\(typeof\(([\w\.]+)\)')) {
+        $regTypes[($m.Groups[1].Value -split '\.')[-1]] = $true     # 取末段（`Models.WarObjective` → `WarObjective`）
+    }
+}
+function Test-AutoType([string]$t) {
+    if ($t -match '^(int|bool|float|double|long|string)$') { return $true }
+    $m = [regex]::Match($t, '^List<([^>]+)>$')
+    if (-not $m.Success) { return $false }
+    $inner = $m.Groups[1].Value
+    if ($inner -match '^(int|bool|float|double|long|string)$') { return $true }
+    return $regTypes.ContainsKey($inner)      # 我们自己的模型类（其容器必须已注册 —— 由 audit-save 管）
+}
+$autoSet = @{}
+$typeMismatch = New-Object System.Collections.Generic.List[string]
+foreach ($name in $dtoNames.Keys) {
+    if (-not $stateTypes.ContainsKey($name)) { continue }
+    $dt = $dtoNames[$name]; $st = $stateTypes[$name]
+    if ($dt -ne $st) { $typeMismatch.Add($name + ' [DTO ' + $dt + ' ⇄ state ' + $st + ']') | Out-Null; continue }
+    if (Test-AutoType $dt) { $autoSet[$name] = $true }
+}
+$autoActive = ((Has-Pattern $buildBlock 'SnapshotMirror' 'assign') -or ([regex]::IsMatch($buildBlock, 'SnapshotMirror\.')) -or ([regex]::IsMatch($applyBlock, 'SnapshotMirror\.')))
+Write-Output ('--- [J] 类型级：同名同型、可自动往返的字段 {0} 个｜自动助手是否已在场：{1} ---' -f $autoSet.Count, $autoActive)
+Write-Output ('  ' + (($autoSet.Keys | Sort-Object) -join ', '))
+if ($typeMismatch.Count -gt 0) { Write-Output ('  同名但类型不同（**不能**自动，必须手工）：' + (($typeMismatch | Sort-Object) -join '；')) }
 Write-Output ''
 
 $fail = 0
