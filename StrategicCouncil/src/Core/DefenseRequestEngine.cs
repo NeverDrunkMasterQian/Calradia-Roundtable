@@ -237,7 +237,7 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public static string ThreatText(Settlement s, Kingdom k)
         {
-            if (s == null || k == null) return Localizer.Get("dr_threat_unknown");
+            if (s == null || k == null) return Localizer.Get("defense_threat_unknown");
 
             var sp = s.GetPosition2D;
             MobileParty nearest = null;
@@ -255,10 +255,10 @@ namespace CalradiaRoundtable.Core
                 if (d <= ThreatRadius && d < best) { best = d; nearest = party; }
             }
 
-            if (nearest == null) return Localizer.Get("dr_no_enemy_army");
-            string who = nearest.LeaderHero?.Name?.ToString() ?? Localizer.Get("dr_some_lord");
-            string faction = nearest.MapFaction?.Name?.ToString() ?? Localizer.Get("dr_enemy_realm");
-            return Localizer.Get("dr_threat_desc", faction, who, best);
+            if (nearest == null) return Localizer.Get("defense_no_enemy_army");
+            string who = nearest.LeaderHero?.Name?.ToString() ?? Localizer.Get("defense_some_lord");
+            string faction = nearest.MapFaction?.Name?.ToString() ?? Localizer.Get("defense_enemy_realm");
+            return Localizer.Get("defense_threat_desc", faction, who, best);
         }
 
         /// <summary>
@@ -505,9 +505,9 @@ namespace CalradiaRoundtable.Core
             var settlement = FindSettlement(req.SettlementId);
             var clan = FindClan(req.RequestingClanId);
             var provider = FindClan(req.ProviderClanId);   // 被请求出兵的家族（非王室专属）
-            string sName = settlement?.Name?.ToString() ?? Localizer.Get("dr_fallback_settlement");
-            string cName = clan?.Name?.ToString() ?? Localizer.Get("dr_fallback_clan");
-            string pName = provider?.Name?.ToString() ?? Localizer.Get("dr_fallback_provider");
+            string sName = settlement?.Name?.ToString() ?? Localizer.Get("defense_fallback_settlement");
+            string cName = clan?.Name?.ToString() ?? Localizer.Get("defense_fallback_clan");
+            string pName = provider?.Name?.ToString() ?? Localizer.Get("defense_fallback_provider");
 
             if (approve)
             {
@@ -517,7 +517,7 @@ namespace CalradiaRoundtable.Core
                 int sent = 0;
                 bool hostileRefusal = false;   // 第 1 批：敌对派系直拒（免道义账）
                 int sources = 0;
-                string costText = Localizer.Get("dr_cost_no_royal_militia");
+                string costText = Localizer.Get("defense_cost_no_royal_militia");
                 string willText = string.Empty;   // 决策模块轨的意愿信息；关开关时为空，日志逐字同旧
 
                 if (settlement != null)
@@ -543,7 +543,7 @@ namespace CalradiaRoundtable.Core
                             // **第 1 批（案二 §四 第四档）**：敌对派系 ⇒ 直拒（意愿 ×0）。
                             // "道不同"是公开立场、**不是背信** ⇒ 免道义账（拒绝侧的罚则在下方 else 分支同步免除）。
                             goal = 0;
-                            willText = Localizer.Get("dr_will_hostile_refusal");
+                            willText = Localizer.Get("defense_will_hostile_refusal");
                             hostileRefusal = true;
                         }
                         else if (willingness != 1f)
@@ -558,7 +558,7 @@ namespace CalradiaRoundtable.Core
 
                     if (goal <= 0)
                     {
-                        costText = hostileRefusal ? Localizer.Get("dr_cost_hostile_refusal") : Localizer.Get("dr_cost_requester_cannot_pay");
+                        costText = hostileRefusal ? Localizer.Get("defense_cost_hostile_refusal") : Localizer.Get("defense_cost_requester_cannot_pay");
                     }
                     else
                     {
@@ -587,7 +587,7 @@ namespace CalradiaRoundtable.Core
                             sent += take;
                             sources += n;
                             missing -= take;
-                            parts.Add(Localizer.Get("dr_part_line", c.Name, PayMixed(clan, c, take)));
+                            parts.Add(Localizer.Get("defense_part_line", c.Name, PayMixed(clan, c, take)));
 
                             if (manual) break;   // 指定兵源只此一家（玩家自己的领地）
                         }
@@ -596,8 +596,8 @@ namespace CalradiaRoundtable.Core
                         {
                             settlement.Militia += sent;
                             costText = parts.Count > 0
-                                ? string.Join(Localizer.Get("dr_part_sep"), parts)
-                                : Localizer.Get("dr_cost_none_sent");
+                                ? string.Join(Localizer.Get("defense_part_sep"), parts)
+                                : Localizer.Get("defense_cost_none_sent");
                         }
                     }
                 }
@@ -625,7 +625,7 @@ namespace CalradiaRoundtable.Core
                 // AI 之间只在玩家所属王国里给一行提示（否则全球几千条会淹没对话栏）
                 if (provider != Clan.PlayerClan && kingdom == Clan.PlayerClan?.Kingdom)
                     RoundtableDiagnostics.Notify(
-                        Localizer.Get("dr_notify_reinforce", pName, sent, cName, sName, costText));
+                        Localizer.Get("defense_notify_reinforce", pName, sent, cName, sName, costText));
             }
             else
             {
@@ -674,7 +674,7 @@ namespace CalradiaRoundtable.Core
 
                 if (provider == Clan.PlayerClan)
                     RoundtableDiagnostics.Notify(
-                        Localizer.Get("dr_notify_deny_player", cName, sName, DenyRelationPenalty));
+                        Localizer.Get("defense_notify_deny_player", cName, sName, DenyRelationPenalty));
             }
         }
 
@@ -728,13 +728,13 @@ namespace CalradiaRoundtable.Core
             var owner = settlement.OwnerClan;
             string costText = (owner != null && owner != provider)
                 ? PayMixed(owner, provider, sent)
-                : Localizer.Get("dr_cost_own_land");
+                : Localizer.Get("defense_cost_own_land");
 
             RoundtableDiagnostics.Log(
                 $"[协防] {kingdom.Name} 主动为「{settlement.Name}」调拨守备"
                 + $"（自 {sources} 座王室城池征调民兵 {sent} 名；{costText}）");
             RoundtableDiagnostics.Notify(
-                Localizer.Get("dr_notify_proactive", settlement.Name, sources, sent, costText));
+                Localizer.Get("defense_notify_proactive", settlement.Name, sources, sent, costText));
         }
 
         /// <summary>
@@ -778,7 +778,7 @@ namespace CalradiaRoundtable.Core
         private static string PayMixed(Clan payer, Clan payee, int militia)
         {
             int totalDenars = militia * DenarsPerMilitia;
-            if (payer?.Leader == null || totalDenars <= 0) return Localizer.Get("dr_pay_unpayable");
+            if (payer?.Leader == null || totalDenars <= 0) return Localizer.Get("defense_pay_unpayable");
 
             int gold = (int)Math.Min(totalDenars, Math.Max(0, payer.Gold));
             if (gold > 0)
@@ -808,7 +808,7 @@ namespace CalradiaRoundtable.Core
                 try { payee.Leader.ChangeHeroGold(gold); } catch { }
             }
 
-            return Localizer.Get("dr_cost_pay_mixed", gold, influence);
+            return Localizer.Get("defense_cost_pay_mixed", gold, influence);
         }
 
         /// <summary>某家族名下城镇/城堡当前可调出的民兵总数（**只读**，不改动任何数值）。</summary>
