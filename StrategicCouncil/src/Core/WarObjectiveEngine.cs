@@ -292,10 +292,18 @@ namespace CalradiaRoundtable.Core
             return false;
         }
 
-        /// <summary>该王国是否由**玩家**当家（决定"要不要停战"由界面问、还是 AI 票决）。</summary>
-        public static bool IsPlayerRulerOf(Kingdom kingdom)
-            => kingdom != null && Clan.PlayerClan != null
-               && Clan.PlayerClan.Kingdom == kingdom && Clan.PlayerClan == kingdom.RulingClan;
+        /// <summary>
+        /// 该王国是否由**玩家**当家（决定"要不要停战"由界面问、还是 AI 票决）。
+        ///
+        /// ⚠️ **2026-10-06 字段闭合批（批 1b）· 判据收口**：本方法原有一份**自己的实现**
+        /// （`PlayerClan.Kingdom == kingdom &amp;&amp; PlayerClan == RulingClan`），而 `RoundtableEngine.IsPlayerRuler`
+        /// （`RulingClan == PlayerClan || Leader == MainHero`）是**同一语义的第二套实现** —— 在
+        /// "**玩家本人就是王国领袖（`Leader == MainHero`）而统治家族另有其人**"的过渡态上，两者会给出**相反答案**
+        /// （这份说"不是"，那份说"是"）⇒ 正是本次重构要清掉的"同名两义"。
+        /// 现**统一委派**给更完整的那一份（两个条件都覆盖）；本名保留为**兼容别名**
+        /// （历史调用点：本类 ×4、`UI/RoundtableUI` ×1），新代码请直接用 `RoundtableEngine.IsPlayerRuler`。
+        /// </summary>
+        public static bool IsPlayerRulerOf(Kingdom kingdom) => RoundtableEngine.IsPlayerRuler(kingdom);
 
         /// <summary>
         /// **"会议结果"**（AI 王国）：按**派系立场**票决 —— **主战派**（军事轴 +1）按**影响力加权** vs 其余。
