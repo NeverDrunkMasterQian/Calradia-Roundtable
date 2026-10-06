@@ -65,8 +65,14 @@ namespace CalradiaRoundtable.Core
             try { FactionRelations.ResetSessionStatics(); done++; }
             catch (Exception ex) { Report("派系距离缓存", ex); }
 
+            // **2026-10-06 批 4a（会前预案）**：预案缓存的**键与值里都是 `Kingdom` 引用** ——
+            // 跨局不清会同时踩上面列的两类坑：① 握着上一局的王国对象；② 新局同名 StringId
+            // 直接命中旧预案（表现为"新局的家族在提上一局的方向"）。
+            try { CouncilPlanEngine.ResetAll(); done++; }
+            catch (Exception ex) { Report("会前预案", ex); }
+
             RoundtableDiagnostics.LogError(
-                $"[会话] 换局/读档：已清理跨战局静态残留（{done}/11 项）——旧局的对象引用、界面挂起与诊断签名不再带入本局");
+                $"[会话] 换局/读档：已清理跨战局静态残留（{done}/12 项）——旧局的对象引用、界面挂起与诊断签名不再带入本局");
         }
 
         private static void Report(string what, Exception ex)

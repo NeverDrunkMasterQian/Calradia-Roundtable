@@ -102,6 +102,10 @@ namespace CalradiaRoundtable.Core
                 Year = CampaignTime.Now.GetYear,
             };
             state.RoundtableReason = reason;
+            // **会前预案**（**2026-10-06 批 4a · 用户口径"预算会前预案"**）：每次开会**清一次缓存** ⇒
+            // 下次查询即按**当下国情**重算 —— 各家在**档位定下来之前**就备好自己的方向，
+            // 君主定完档位**立刻**能列出来裁决（原状是"定完档位当场才想"，中间没有时间间隔）。
+            CouncilPlanEngine.Reset(kingdom);
             state.PlayerCouncilPending = false;
             state.CouncilDay = CurrentDay;      // 兜底会议与目标失效重开的共同计时起点
 
