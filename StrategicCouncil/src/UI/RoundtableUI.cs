@@ -437,8 +437,22 @@ namespace CalradiaRoundtable.UI
             //    有派系者一律归派系组（上方判据），此处**不重复列**（用户口径："有派系游说派系、无派系游说家族"）。
             foreach (var c in kingdom.Clans)
             {
-                if (c == playerClan || c == monarch || c.Leader == null) continue;
+                if (c == playerClan || c.Leader == null) continue;
                 if (RoundtableEngine.FactionOf(state, c) != null) continue;   // **有派系 ⇒ 归派系组**
+
+                // ── **王室位置表**（**2026-10-07 用户口径 · 第 2 步**）────────────────────────────
+                // 四政体下王室在会议里的**位置不同** ⇒ 能否被游说也不同：
+                //   · **专制＝定调者**（一言九鼎）⇒ **不可**游说（封臣的出口是派系内**建议**流）；
+                //   · **寡头＝首族**（他就在投票里）⇒ **可**（且**费用更高** —— 计费倍率随 2b 落地）；
+                //   · **共和＝议长／裁决人**（中立）⇒ **可**（一定可 ✓ 用户原话）；
+                //   · **联邦＝首席城邦**（中央最弱）⇒ **可**；"须经其派系"是**自然结果**：
+                //     王室若属某派 ⇒ 上面已被**派系组**覆盖，此处不会再单独出现；不属任何派 ⇒ 按独立家族单谈 ✓
+                // ⚠️ 实现口径：本行**按政体类型**判定（`Autocracy` 除外均可）。若日后要**逐政体调参**，
+                //    把本行换成读 `GovernmentProfile.RoyalLobbyable` / `RoyalLobbyCostScale`
+                //    （档案参数化留后续批 —— 届时计费与名单必须**同批**改，否则界面与实际收费会漂）。
+                if (c == monarch && (RoundtableEngine.GetGovernment(kingdom)?.Type ?? GovernmentType.Autocracy)
+                                   == GovernmentType.Autocracy) continue;
+
                 float support = DraftGenerator.CalculateClanSupportForDraft(state, c, level);
                 if (support >= SupportThreshold) continue;   // 已支持：无需游说
 
