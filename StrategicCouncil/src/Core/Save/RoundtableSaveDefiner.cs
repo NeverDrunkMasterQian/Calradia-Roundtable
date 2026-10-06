@@ -16,8 +16,14 @@ namespace CalradiaRoundtable.Core.Save
     /// 为什么不让 KingdomState 整体进存档：它挂着 List&lt;Kingdom&gt;、Dictionary&lt;string, FiefAuctionState&gt;
     /// 这类成员，容器定义稍有遗漏，反序列化就陷入死循环（非异常，try-catch 拦不住）——
     /// v1.1.2「模组不匹配」弹窗后点"是"即卡死正是这么来的。
-    /// 扁平 DTO 只含 float/int/string 与两个简单 List，所需容器可枚举、可全量注册，风险可控。
-    /// 下方 KingdomState / StrategicResolution 的类定义仅保留以备旧档消费式读取，新链路不再触碰。
+    /// 扁平 DTO 只含 float/int/string 与几个简单 List，所需容器可枚举、可全量注册，风险可控。
+    ///
+    /// ⚠️⚠️ **2026-10-06 批 4「硬切」**：`KingdomState`（原号 **1**）与 `StrategicResolution`（原号 **2**）的
+    /// **类定义**、以及 `Dictionary&lt;string, KingdomState&gt;` 的**容器定义**，已**全部删除**——
+    /// 它们当年只是"给 P4 之前的老档留的**消费式读取入口**"，而 v1.3.0 起**不兼容老档**
+    /// （换存 key，见 `RoundtableBehavior.SaveKey` 注释与 `CHANGELOG [1.3.0]`）⇒ 留着等于给
+    /// "某次不小心把 `KingdomState` 卷进对象图"（＝ v1.1.2 那种**读档死循环**）**留着入口**，纯负债。
+    /// 🚫 **编号 1／2 就此作废，绝不复用**（复用会让老档里的数字指向另一个类型 ⇒ **静默错读**）。
     /// </summary>
     public class RoundtableSaveDefiner : SaveableTypeDefiner
     {
@@ -29,8 +35,8 @@ namespace CalradiaRoundtable.Core.Save
         protected override void DefineClassTypes()
         {
             base.DefineClassTypes();
-            AddClassDefinition(typeof(KingdomState), 1, null);
-            AddClassDefinition(typeof(StrategicResolution), 2, null);
+            // ⚠️ **编号 1／2 已作废**（2026-10-06 硬切删除 `KingdomState`／`StrategicResolution`），
+            //    按"只追加、绝不复用"的纪律，**新类型一律用未占用的号**（现从 3 起连续到 17）。
             AddClassDefinition(typeof(ClanObedienceRecord), 3, null);
             AddClassDefinition(typeof(ViolationEntry), 4, null);
             // P4 新增：扁平持久化快照及其内嵌贷款记录
@@ -64,7 +70,8 @@ namespace CalradiaRoundtable.Core.Save
             ConstructContainerDefinition(typeof(List<ClanObedienceRecord>));
             ConstructContainerDefinition(typeof(List<ViolationEntry>));
             ConstructContainerDefinition(typeof(Dictionary<string, float>));
-            ConstructContainerDefinition(typeof(Dictionary<string, KingdomState>));
+            // ⚠️ **2026-10-06 硬切**：`Dictionary<string, KingdomState>` 的容器定义**已删**（见类注释）——
+            //    它是当年那套"KingdomState 进存档"方案的残余，随两个 legacy 类定义一起退役。
             // P4 新增：快照列表，以及快照内部的贷款列表——二者缺一都会让反序列化找不到容器定义
             ConstructContainerDefinition(typeof(List<RoundtableSaveState>));
             ConstructContainerDefinition(typeof(List<RoundtableLoanSnapshot>));
@@ -83,7 +90,7 @@ namespace CalradiaRoundtable.Core.Save
             // ⚠️ 教训（与本节开头那条注释同源）：**加一个新的 saveable 类时，"注册类"和"注册它的容器"是两件事**——
             //   上面的 `AddClassDefinition(typeof(WarObjective), 12, null)` 只保证"类型认识"，
             //   真正进存档的是**容器的实例**（`List<WarObjective>`），漏了它一样存不了。
-            //   ⇒ 本批顺带加了 `_audit_save.ps1`：**机械核对"每个 SaveableProperty 属性用到的容器都已注册"**，
+            //   ⇒ 本批顺带加了 `audit-save.ps1`：**机械核对"每个 SaveableProperty 属性用到的容器都已注册"**，
             //     把这类漏项从"靠人记"改成"靠脚本查"。
             ConstructContainerDefinition(typeof(List<WarObjective>));            // 人情经济账本的容器（⚠️ 上面那条 2026-09-28 的教训：**注册类 ≠ 注册容器**，缺一都存不了）
             ConstructContainerDefinition(typeof(List<PactFavorRecord>));
