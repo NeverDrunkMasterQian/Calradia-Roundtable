@@ -96,11 +96,18 @@ namespace CalradiaRoundtable.Core
                 else abstain += w;
             }
 
-            // ③ 散户：押满才计入（投入按其家族影响力）
+            // ③ 散户：押满才计入（投入按其家族影响力）。
+            // ⚠️ **共和 · 无派系皇室的裁决位**（**2026-10-07 用户口径 · 第 3 步**）：
+            //    "如果皇室没有派系 ⇒ **不投票、只裁决**；这个裁决是**平票的时候投票拍板**。"
+            //    ⇒ 皇室**不进散户票**（对它关掉"押满计入"这条路），它的作用见下方「平票 ⇒ 拍板」。
+            //    ⚠️ 皇室**有**派系时**不适用** —— 它的票已在 ①② 的派系那条路上（正是用户口径"只皇室没有派系的时候"）。
+            var monarch = kingdom.RulingClan;
+            bool royalUnallied = monarch != null && !RoundtableEngine.HasFaction(state, monarch);
             var unaligned = kingdom.Clans?.Where(c => c != null && !RoundtableEngine.HasFaction(state, c)).ToList()
                             ?? new List<Clan>();
             foreach (var c in unaligned)
             {
+                if (royalUnallied && c == monarch) continue;   // **裁决位**：不投普通票
                 if (res.ClanSupport == null) continue;
                 if (res.ClanSupport.TryGetValue(c.StringId, out float v) && v >= unit - 0.01f)
                 {
@@ -114,6 +121,20 @@ namespace CalradiaRoundtable.Core
             {
                 why = $"共和 · 派系表决：**无人附议**（反对派影响力 {against:F0}）⇒ 搁置";
                 pass = false;
+                return true;
+            }
+
+            // **平票 ⇒ 无派系皇室拍板**（**2026-10-07 用户口径**）：平票不搁置、也不按"≤"判死，
+            // 而由**皇室那一票**定夺 —— 它押满／被游说（态度够）⇒ 判过；否则判不过（僵局落在它身上，留痕写清）。
+            if (Math.Abs(with - against) < 0.01f && royalUnallied)
+            {
+                bool royalBacks = res.ClanSupport != null
+                    && res.ClanSupport.TryGetValue(monarch.StringId, out float rv) && rv >= unit - 0.01f;
+                pass = royalBacks;
+                why = $"共和 · 派系表决：**平票**（{with:F0} ＝ {against:F0}）⇒ **无派系皇室裁决**："
+                      + (royalBacks ? "**支持本档 ⇒ 通过**" : "**未支持本档 ⇒ 不通过**")
+                      + $"｜支持：{string.Join("／", withNames)}"
+                      + (againstNames.Count > 0 ? $"｜反对：{string.Join("／", againstNames)}" : "");
                 return true;
             }
 
