@@ -28,9 +28,19 @@ namespace CalradiaRoundtable.Core.Save
     {
         /// <summary>
         /// **刻意不自动搬运**的字段名（**两处都要登记**：这里一份，`audit-mirror` 的 `$exceptions` 一份）——
-        /// 只写一处就会出现"以为它是自动的"这类误解。当前为空：所有"同名同型"字段都该自动往返。
+        /// 只写一处就会出现"以为它是自动的"这类误解。
         /// </summary>
-        private static readonly HashSet<string> NoMirror = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly HashSet<string> NoMirror = new HashSet<string>(StringComparer.Ordinal)
+        {
+            // ── 逼宫/退位三槽里的**前两槽**（2026-10-06 接线时登记，理由＝**零值二义**）──────────────
+            // `AbdicationDay` 以 **-9999 ＝ 从未**为哨兵，而**老档读回是 0**（字段缺省）；
+            // `ApplySnapshot` 里那段 **`if (snap.AbdicationDay != 0)`** 的守卫就是为它写的
+            // （照抄 0 会变成"第 0 天刚换过君" ⇒ 420 天冷却被错算成早已过期）。
+            // `AbdicationSucceeded` 的写回**也在同一个 if 里**（与 `AbdicationDay` 同生共死）⇒ 一并排除。
+            // ⇒ 这两个字段**必须继续手写**；自动搬运只负责 `DominanceDays`（无哨兵、可直拷）。
+            "AbdicationDay",
+            "AbdicationSucceeded",
+        };
 
         /// <summary>
         /// **状态 → DTO**（存档方向）。返回**实际搬运的字段数**（供日志/自检与测试断言）。

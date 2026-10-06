@@ -244,6 +244,14 @@ namespace CalradiaRoundtable.Core
                     Loans = new List<RoundtableLoanSnapshot>(),
                 };
 
+                // **同名同型字段 · 自动搬运**（**2026-10-06 批 2 第 1b-b 步**）：
+                // 上面初始化器里那 7 行、以及本方法后段的若干行，都属于"同名同型直拷"（`audit-mirror` 的 [J] 段，
+                // 当前 13 个字段）⇒ 交给 `SnapshotMirror` 统一搬，省得"加一个字段要记得改两处、漏一处不报错"。
+                // ⚠️ **本步是"并行搬运"，不是"接管"**：手写行**暂时原样保留**（值相同 ⇒ 零行为变化）；
+                //    等门禁的 `[J] 自动助手是否已在场` 转真、豁免接线完成后，再单独一批把手写行摘掉。
+                //    （顺序刻意如此：任何中间状态都必须**正确**，而不是"先删后接"式的中途半成品。）
+                CalradiaRoundtable.Core.Save.SnapshotMirror.CopyToDto(state, snap);
+
                 foreach (var loan in state.ActiveLoans ?? new List<FiefLoanRecord>())
                 {
                     if (loan == null) continue;
@@ -317,6 +325,16 @@ namespace CalradiaRoundtable.Core
 
                 var state = RoundtableEngine.GetOrCreateState(kingdom);
                 n++;
+
+                // **同名同型字段 · 自动搬运（读档方向）**（**2026-10-06 批 2 第 1b-b 步**）：
+                // 与 `BuildSnapshot` 里的 `CopyToDto` **成对**（同一套"同名同型"判据）。
+                // ⚠️ 两个"**零值二义**"字段（`AbdicationDay`／`AbdicationSucceeded`）**不在自动范围内**
+                //    （见 `SnapshotMirror.NoMirror` 与下面那段 `if (snap.AbdicationDay != 0)` 守卫）——
+                //    自动搬运**绝不能**替它们做决定：老档读回 **0** 会把 -9999 的"从未"哨兵冲掉，
+                //    于是 420 天冷却被错算成早已过期（P0-4 修的就是这个洞）。
+                // ⚠️ 本步同 Build：**并行搬运**（手写行暂留，值相同 ⇒ 零行为变化），摘除手写另开一批。
+                CalradiaRoundtable.Core.Save.SnapshotMirror.CopyToState(snap, state);
+
                 state.WarFatigue = snap.WarFatigue;
                 state.DiplomaticEnmity = snap.DiplomaticEnmity;
                 state.FiscalOverdraft = snap.FiscalOverdraft;
