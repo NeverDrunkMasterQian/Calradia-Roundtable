@@ -62,6 +62,9 @@ namespace CalradiaRoundtable.Core.Save
             AddClassDefinition(typeof(RoyalFavorRecord), 15, null);
             AddClassDefinition(typeof(GraceRecord), 16, null);   // 恩典流水（2026-10-03 · 案一 §四.3 频控）
             AddClassDefinition(typeof(AiActionRecord), 17, null);   // AI 动作频控（2026-10-03 持久化）
+            // **待分封据点**（2026-10-06 用户口径：新攻下的据点读档后仍要记着"未分配"）。
+            // 编号 **18**（延续"只追加、绝不复用"）。只含 string/int/List<string> ⇒ 容器零新增类型。
+            AddClassDefinition(typeof(PendingFiefSnapshot), 18, null);
         }
 
         protected override void DefineContainerDefinitions()
@@ -98,6 +101,9 @@ namespace CalradiaRoundtable.Core.Save
             ConstructContainerDefinition(typeof(List<RoyalFavorRecord>));
             ConstructContainerDefinition(typeof(List<GraceRecord>));
             ConstructContainerDefinition(typeof(List<AiActionRecord>));
+            // **待分封据点**（2026-10-06）：⚠️ 与 2026-09-28 那次教训同源 ——
+            // **注册类 ≠ 注册容器**，缺这一行 ⇒ 保存时直接失败（"无法创建存档数据"）。
+            ConstructContainerDefinition(typeof(List<PendingFiefSnapshot>));
         }
     }
 }

@@ -314,6 +314,29 @@ namespace CalradiaRoundtable.Core
                     snap.ResolutionTargetWasEnemy = res.TargetWasEnemy;
                 }
 
+                // **待分封据点**（**2026-10-06 用户口径**）：把 `ActiveAuctions` 里**尚未结算**的排期导出。
+                // WHY：`ActiveAuctions` **刻意不进存档** ⇒ 读档后**排期丢失 ⇒ 分封圆桌再也不会开**
+                // ⇒ 那座城**事实上永久归了王室**（用户实测："新攻下的据点读档后自动定给君主"）。
+                // 只带跨会话必要的几项（见 `PendingFiefSnapshot`）；**已结算**（Finalized）的不必带 ——
+                // 那说明归属已定，重建它反而会把已分封的城变回"待分配"。
+                snap.PendingFiefs = new List<PendingFiefSnapshot>();
+                foreach (var auctionPair in state.ActiveAuctions ?? new Dictionary<string, FiefAuctionState>())
+                {
+                    var a = auctionPair.Value;
+                    if (a == null || a.Finalized || string.IsNullOrEmpty(a.SettlementId)) continue;
+                    snap.PendingFiefs.Add(new PendingFiefSnapshot
+                    {
+                        SettlementId = a.SettlementId,
+                        StartDay = a.AuctionStartDay,
+                        EndDay = a.AuctionEndDay,
+                        BasePrice = a.BasePrice,
+                        GrantMode = (int)a.GrantMode,
+                        GrantDecided = a.GrantDecided,
+                        TopContributorClanId = a.TopContributorClanId,
+                        TopContributors = a.TopContributors != null ? new List<string>(a.TopContributors) : new List<string>(),
+                    });
+                }
+
                 list.Add(snap);
             }
 
@@ -359,6 +382,35 @@ namespace CalradiaRoundtable.Core
                 state.AbdicationSucceeded = snap.AbdicationOutcome == 2;
                 if (snap.AbdicationOutcome != 0 && snap.AbdicationDay <= 0)
                     state.AbdicationDay = RoundtableEngine.CurrentDay;
+
+                // **待分封据点 · 重建排期**（**2026-10-06 用户口径**）：把存档里记着的"未分配"排期装回
+                // `ActiveAuctions`，让分封圆桌**从断点继续**（否则读档后永不再开 ⇒ 城事实上永久归王室）。
+                state.ActiveAuctions ??= new Dictionary<string, FiefAuctionState>();
+                foreach (var pending in snap.PendingFiefs ?? new List<PendingFiefSnapshot>())
+                {
+                    if (pending == null || string.IsNullOrEmpty(pending.SettlementId)) continue;
+                    if (state.ActiveAuctions.ContainsKey(pending.SettlementId)) continue;   // 本局已有排期 ⇒ 不动
+
+                    var fief = FindSettlement(pending.SettlementId);
+                    if (fief == null || (!fief.IsTown && !fief.IsCastle)) continue;         // 据点没了/换了类型 ⇒ 丢
+                    // ⚠️ **必须校验"仍归王室持有"**：若它已被分封、或易主别家 ⇒ 这条排期**已过期**；
+                    //    重建它会把**已分封的城重新变成"待分配"**（那比"丢掉这条记录"糟得多）。
+                    if (kingdom.RulingClan == null || fief.OwnerClan != kingdom.RulingClan) continue;
+
+                    state.ActiveAuctions[pending.SettlementId] = new FiefAuctionState
+                    {
+                        SettlementId = pending.SettlementId,
+                        SettlementName = fief.Name.ToString(),
+                        BasePrice = pending.BasePrice,
+                        GrantMode = (FiefGrantMode)pending.GrantMode,
+                        GrantDecided = pending.GrantDecided,
+                        AuctionStartDay = pending.StartDay,
+                        AuctionEndDay = pending.EndDay,
+                        TopContributorClanId = pending.TopContributorClanId,
+                        TopContributors = pending.TopContributors != null
+                            ? new List<string>(pending.TopContributors) : new List<string>(),
+                    };
+                }
 
                 state.ActiveLoans = new List<FiefLoanRecord>();
                 foreach (var loan in snap.Loans ?? new List<RoundtableLoanSnapshot>())

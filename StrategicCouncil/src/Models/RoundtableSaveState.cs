@@ -87,6 +87,20 @@ namespace CalradiaRoundtable.Models
         [SaveableProperty(23)] public List<RoundtableLoanSnapshot> Loans { get; set; } = new List<RoundtableLoanSnapshot>();
         /// <summary>家族不忠记录（原设计即随存档，SaveDefiner 早已为其注册容器）。</summary>
         [SaveableProperty(24)] public List<ClanObedienceRecord> ObedienceRecords { get; set; } = new List<ClanObedienceRecord>();
+
+        // ══ 八、待分封据点（25；**2026-10-06 用户口径 · 追加**）══════════════════════════════
+        /// <summary>
+        /// **尚未结算的待分封据点**（攻下当天由 `ScheduleFiefDistribution` 排期，城已收归王室）。
+        ///
+        /// 为什么必须有它：`KingdomState.ActiveAuctions` **刻意不进存档**（变更案 §7.1）⇒
+        /// 读档后**排期丢失 ⇒ 分封圆桌再也不会开** ⇒ 那座城**事实上永久归了王室**。
+        /// 本字段只带**跨会话必要**的几项（见 <see cref="PendingFiefSnapshot"/>），读档时**重建** active auction，
+        /// 让分封流程从断点继续（**并校验"仍归王室"**，避免把已分封的城重新变成待分配）。
+        ///
+        /// ⚠️ 编号 **25 ＝ 追加**（本类重排后用到 24；旧 `_v1` 时代的 25 与此**无关**：换 key 后两套互不相干）。
+        /// 旧 v2 档缺本字段 ⇒ 读回空表 ⇒ 行为与本字段不存在时**一致**（历史竞标照旧丢失）✓
+        /// </summary>
+        [SaveableProperty(25)] public List<PendingFiefSnapshot> PendingFiefs { get; set; } = new List<PendingFiefSnapshot>();
     }
 
     /// <summary>
