@@ -270,10 +270,37 @@ namespace CalradiaRoundtable.Core
             }
         }
 
-        // 需求次序（首选在前；首选谈不拢/满员时依序补位）——静态只读，避免 n² 循环里反复分配数组。
-        private static readonly int[] NeedOrderWeak = { PactKinds.Military, PactKinds.Economic, PactKinds.Political };
-        private static readonly int[] NeedOrderPolitical = { PactKinds.Political, PactKinds.Economic, PactKinds.Military };
-        private static readonly int[] NeedOrderDefault = { PactKinds.Economic, PactKinds.Political, PactKinds.Military };
+        // ══════════════════════════════════════════════════════════════════
+        //  **候选顺序的唯一来源**（**2026-10-06 重构批 1b-2**）
+        //
+        //  原状＝三张写死的表（`NeedOrderWeak/Political/Default`）＋ 三个赋值点；但实证它们其实是
+        //  **同一份基准次序 ＋ 一个不同的"首选轨"**（逐项可推）：
+        //    · 弱势求庇护（首选军事）＝ Mil + {Eco, Pol} ✓ 与旧 `NeedOrderWeak` 逐项相同
+        //    · 议会求势（首选政治）＝ Pol + {Eco, Mil} ✓ 与旧 `NeedOrderPolitical` 逐项相同
+        //    · 图实惠（首选经济）  ＝ Eco + {Pol, Mil} ✓ 与旧 `NeedOrderDefault` 逐项相同
+        //  ⇒ 现只留**一份基准次序**，首选轨由"需求"决定、其余按基准补位（`PreferFirst`）。
+        //     加一条轨道只需登记进基准表**一处**（原先要改三处；漏改不报错，只会静默少一条候选轨）。
+        // ⚠️ **声明顺序即静态字段初始化顺序**：`PactKindBaseOrder` 必须留在这三个 `NeedOrder*` **之上**，
+        //    否则 `PreferFirst` 读到 null ⇒ 类型初始化异常（MOD 直接加载失败，且报错指向别处，极难查）。
+        //    同理 `PactKindTable` 必须在 `MetaOf` 之前（见下方效果表）。
+        // ══════════════════════════════════════════════════════════════════
+
+        /// <summary>基准次序（"图实惠"那一档的原样；也是另两档的补位次序）。</summary>
+        private static readonly int[] PactKindBaseOrder = { PactKinds.Economic, PactKinds.Political, PactKinds.Military };
+
+        /// <summary>「首选轨在前，其余按基准次序补位」；静态只读，避免 n² 循环里反复分配数组。</summary>
+        private static int[] PreferFirst(int firstKind)
+        {
+            var list = new List<int>(PactKindBaseOrder.Length) { firstKind };
+            foreach (int k in PactKindBaseOrder)
+                if (k != firstKind) list.Add(k);
+            return list.ToArray();
+        }
+
+        // 三个需求场景（**名字沿用历史调用点**，括号内＝旧表名与"首选轨"）：
+        private static readonly int[] NeedOrderWeak = PreferFirst(PactKinds.Military);        // 弱势求庇护（旧 NeedOrderWeak：军事优先）
+        private static readonly int[] NeedOrderPolitical = PreferFirst(PactKinds.Political);   // 议会求势（旧 NeedOrderPolitical：政治优先）
+        private static readonly int[] NeedOrderDefault = PreferFirst(PactKinds.Economic);      // 寻常人家（旧 NeedOrderDefault：经济优先）
 
         /// <summary>
         /// **该家在某轨还有余量吗**（按类型排他的正向判据；**三处创建点共用** ——
@@ -282,28 +309,74 @@ namespace CalradiaRoundtable.Core
         public static bool PactKindHasRoom(KingdomState state, Clan clan, int kind)
             => clan != null && PactKindCountOf(state, clan, kind) < PactKindCapOf(clan);
 
+        // ══════════════════════════════════════════════════════════════════
+        //  **私盟三轨的元数据单一来源**（**2026-10-06 重构批 1b-2**）
+        //
+        //  原状：一条轨道的信息散在**两处 switch** —— 显示名（`PactKindName` 的三元表达式）与
+        //  效果文案（`PactKindEffectLine` 的三元链）；顺序表另有一份（见上）。加一轨要改三处。
+        //  ⇒ 现"**一轨一行**"：`PactKindTable` 同时持有"显示名键"与"效果文案生成器"，
+        //     `PactKindName` / `PactKindEffectLine` **保留原签名**（调用点零改动）改为查表。
+        // ⚠️ **只增不改号**：`Kind` 值即存档契约（`ClanPactRecord.Kind` 已落盘）。
+        // ⚠️ 数值仍一律读**政体档案**（联邦增强在此生效，其余档为 0/基准 ⇒ 文案自动跟着变），
+        //    故效果文案做成 `Func<GovernmentProfile, string>` 且**不缓存** —— 政体可变（改制／读档后不同）。
+        // ══════════════════════════════════════════════════════════════════
+
+        /// <summary>一条轨道（私盟类型）的全部元数据：显示名键 ＋ 效果文案生成器。</summary>
+        private sealed class PactKindMeta
+        {
+            public int Kind;
+            public string NameKey;
+            public Func<GovernmentProfile, string> EffectLine;
+        }
+
+        private static readonly PactKindMeta[] PactKindTable =
+        {
+            new PactKindMeta
+            {
+                Kind = PactKinds.Military,
+                NameKey = "pact_kind_military",
+                EffectLine = gov => Localizer.Pick(
+                    $"军事：拉军团时影响力 ×{gov.PactArmyCostFactor:0.##}（联邦为 0＝免费）"
+                    + (gov.PactMilitarySizeBonus > 0f ? $"、双方部队规模 +{gov.PactMilitarySizeBonus:P0}/份" : ""),
+                    $"Military: army influence x{gov.PactArmyCostFactor:0.##}"),
+            },
+            new PactKindMeta
+            {
+                Kind = PactKinds.Economic,
+                NameKey = "pact_kind_economic",
+                EffectLine = gov => Localizer.Pick(
+                    "经济：角逐桌上倾向让位"
+                    + (gov.PactProsperityPerDay > 0f ? $"、双方封地繁荣 +{gov.PactProsperityPerDay:F0}/日/份" : ""),
+                    "Economic: yields in auctions"),
+            },
+            new PactKindMeta
+            {
+                Kind = PactKinds.Political,
+                NameKey = "pact_kind_political",
+                EffectLine = gov => Localizer.Pick(
+                    "政治：议会上互相背书、提高提案支持度"
+                    + (gov.PactLoyaltyPerDay > 0f ? $"、封地忠诚 +{gov.PactLoyaltyPerDay:F1}/日/份（签约即 +{gov.PactLoyaltySigningBonus:F0}）" : ""),
+                    "Political: mutual backing in council"),
+            },
+        };
+
+        /// <summary>
+        /// 按 `Kind` 查轨道元数据；**未知值 ⇒ 落"政治"**（与原三元链的 `else` 分支**逐字一致**，勿改成"军事"：
+        /// 老档脏值与"尚未登记的新轨"都走这里，改口径会让界面显示与实际效果错位）。
+        /// </summary>
+        private static PactKindMeta MetaOf(int kind)
+        {
+            var hit = Array.Find(PactKindTable, m => m.Kind == kind);
+            if (hit != null) return hit;
+            return Array.Find(PactKindTable, m => m.Kind == PactKinds.Political) ?? PactKindTable[0];
+        }
+
         /// <summary>
         /// **该轨给什么**（**单一数据源**：界面（求盟确认页／私盟现状页）与日志共用这一份，
         /// 数值一律读**政体档案**（联邦的增强就在这里生效，其余档为 0/基准 ⇒ 文案自动跟着变）。
         /// </summary>
         public static string PactKindEffectLine(Kingdom kingdom, int kind)
-        {
-            var gov = RoundtableEngine.GetGovernment(kingdom);
-            return kind == PactKinds.Military
-                ? Localizer.Pick(
-                    $"军事：拉军团时影响力 ×{gov.PactArmyCostFactor:0.##}（联邦为 0＝免费）"
-                    + (gov.PactMilitarySizeBonus > 0f ? $"、双方部队规模 +{gov.PactMilitarySizeBonus:P0}/份" : ""),
-                    $"Military: army influence x{gov.PactArmyCostFactor:0.##}")
-                : kind == PactKinds.Economic
-                    ? Localizer.Pick(
-                        "经济：角逐桌上倾向让位"
-                        + (gov.PactProsperityPerDay > 0f ? $"、双方封地繁荣 +{gov.PactProsperityPerDay:F0}/日/份" : ""),
-                        "Economic: yields in auctions")
-                    : Localizer.Pick(
-                        "政治：议会上互相背书、提高提案支持度"
-                        + (gov.PactLoyaltyPerDay > 0f ? $"、封地忠诚 +{gov.PactLoyaltyPerDay:F1}/日/份（签约即 +{gov.PactLoyaltySigningBonus:F0}）" : ""),
-                        "Political: mutual backing in council");
-        }
+            => MetaOf(kind).EffectLine(RoundtableEngine.GetGovernment(kingdom));
 
         /// <summary>
         /// 每日检视派系：关系紧密的家族抱团成派；成员散尽的派系自动消散。
@@ -907,13 +980,11 @@ namespace CalradiaRoundtable.Core
 
 
 
-        /// <summary>类别名（本地化）。</summary>
-
-        public static string PactKindName(int kind)
-
-            => Localizer.Get(kind == PactKinds.Military ? "pact_kind_military"
-
-                          : kind == PactKinds.Economic ? "pact_kind_economic" : "pact_kind_political");
+        /// <summary>
+        /// 类别名（本地化）。**2026-10-06 批 1b-2**：改为读 `PactKindTable` 的 `NameKey`
+        /// ⇒ 显示名与效果文案**在同一行登记**（原先各写一份 switch，加一轨要改两处）。
+        /// </summary>
+        public static string PactKindName(int kind) => Localizer.Get(MetaOf(kind).NameKey);
 
 
 
