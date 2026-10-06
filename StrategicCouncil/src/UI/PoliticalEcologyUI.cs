@@ -73,6 +73,21 @@ namespace CalradiaRoundtable.UI
         // `M2ChoiceScreen.ProcessPending`，所以二级其实没被丢弃——但日志会骗人，状态机也会乱）。
         /// <summary>本页入口：0＝私盟页 / 1＝派系页（2026-10-03 三入口拆分）。</summary>
         private static int _page = 0;
+
+        // ── **动作 ID 常量**（**2026-10-07 批 1c**）─────────────────────────────────────────────
+        // 本屏的动作项（`act_*`）在**三处**出现同一串 ID：① items 首参 ② `Route` 的 `case` 标签
+        // ③ 分页过滤里的 `i.Id == "act_x"` 比较 —— 此前**各写一遍裸串**，改一处漏一处＝
+        // "点了没反应/该页少一项"，而且**不报错、不留痕**。现统一走常量。
+        // ⚠️ 这些 ID **不落盘**（纯界面回传值）⇒ 与任何存档键无关，**不为省事与别处共用**。
+        private const string IdPact = "act_pact";
+        private const string IdFaction = "act_faction";
+        private const string IdBreak = "act_break";
+        private const string IdDirective = "act_directive";
+        private const string IdAdvice = "act_advice";
+        private const string IdResolve = "act_resolve";
+        private const string IdControl = "act_control";
+        private const string IdOrder = "act_order";
+        private const string IdStatus = "act_status";
     private static bool _adviceMode = false;   // true＝本次三级选择链的落点写成"建议"（成员建议流，2026-10-03）
 
         public static void Request(Kingdom kingdom, int page = 0) { _pending = kingdom; _page = page; _showingSinceMs = Environment.TickCount; }
@@ -219,7 +234,7 @@ namespace CalradiaRoundtable.UI
                 + $"结盟闸={pactGate ?? "通"}，结派闸={factionGate ?? "通"}，训示闸={directiveGate ?? "通"}");
 
             // —— 动作行（固定在前四条，保证在第一页）——
-            items.Add(new M2ChoiceItem("act_pact",
+            items.Add(new M2ChoiceItem(IdPact,
                 Localizer.Get("politics_act_pact"),
                 string.Format(Localizer.Get("politics_act_pact_hint"),
                     RoundtableEngine.PlayerPactInfluenceCost, RoundtableEngine.PlayerPactGoldCost),
@@ -228,7 +243,7 @@ namespace CalradiaRoundtable.UI
                     RoundtableEngine.PlayerPactMinRelation,
                     RoundtableEngine.PlayerPactInfluenceCost, RoundtableEngine.PlayerPactGoldCost)));
 
-            items.Add(new M2ChoiceItem("act_faction",
+            items.Add(new M2ChoiceItem(IdFaction,
                 Localizer.Get("politics_act_faction"),
                 string.Format(Localizer.Get("politics_act_faction_hint"), RoundtableEngine.PlayerFactionRelation),
                 factionGate == null, factionGate,
@@ -240,7 +255,7 @@ namespace CalradiaRoundtable.UI
                     .ToList()
                 : new List<ClanPactRecord>();
 
-            items.Add(new M2ChoiceItem("act_break",
+            items.Add(new M2ChoiceItem(IdBreak,
                 Localizer.Get("politics_act_break"),
                 string.Format(Localizer.Get("politics_act_break_hint"), myPacts.Count),
                 myPacts.Count > 0,
@@ -249,7 +264,7 @@ namespace CalradiaRoundtable.UI
 
             // 君主专属（2026-09-13）：君主自己不结党，但可以过问朝中已有的派系。
             // 非君主、或本国尚无派系时，在这一级就置灰写明原因。
-            items.Add(new M2ChoiceItem("act_directive",
+            items.Add(new M2ChoiceItem(IdDirective,
                 Localizer.Get("politics_act_directive"),
                 string.Format(Localizer.Get("politics_act_directive_hint"), state.Factions?.Count ?? 0),
                 directiveGate == null, directiveGate,
@@ -258,18 +273,18 @@ namespace CalradiaRoundtable.UI
 
             // **成员建议流（2026-10-03）**：成员提建议（走训示同一条三级选择链，落点改为"建议"）；领袖/君主裁决
             string adviceGate = RoundtableEngine.PlayerAdviceActionBlockReason(kingdom, state);
-            items.Add(new M2ChoiceItem("act_advice", Localizer.Get("politics_act_advice"), Localizer.Get("politics_act_advice_hint"), adviceGate == null, adviceGate, Localizer.Get("politics_act_advice_detail")));
+            items.Add(new M2ChoiceItem(IdAdvice, Localizer.Get("politics_act_advice"), Localizer.Get("politics_act_advice_hint"), adviceGate == null, adviceGate, Localizer.Get("politics_act_advice_detail")));
             string resolveGate = RoundtableEngine.PlayerAdviceResolveBlockReason(kingdom, state);
-            items.Add(new M2ChoiceItem("act_resolve", Localizer.Get("politics_act_resolve"), Localizer.Get("politics_act_resolve_hint"), resolveGate == null, resolveGate, Localizer.Get("politics_act_resolve_detail")));
+            items.Add(new M2ChoiceItem(IdResolve, Localizer.Get("politics_act_resolve"), Localizer.Get("politics_act_resolve_hint"), resolveGate == null, resolveGate, Localizer.Get("politics_act_resolve_detail")));
             // **三入口收窄（2026-10-03 派系指挥案）**：有派系 ⇒ 只露这三项
-            items.Add(new M2ChoiceItem("act_control", Localizer.Get("politics_ctl_title"), Localizer.Get("politics_ctl_head"), true, null, Localizer.Get("politics_ctl_detail")));
-            items.Add(new M2ChoiceItem("act_order", Localizer.Get("politics_ord_title"), Localizer.Get("politics_ord_head"), true, null, Localizer.Get("politics_ord_head")));
-            items.Add(new M2ChoiceItem("act_status", Localizer.Get("politics_sta_title"), Localizer.Get("politics_sta_head"), true, null, Localizer.Get("politics_sta_head")));
+            items.Add(new M2ChoiceItem(IdControl, Localizer.Get("politics_ctl_title"), Localizer.Get("politics_ctl_head"), true, null, Localizer.Get("politics_ctl_detail")));
+            items.Add(new M2ChoiceItem(IdOrder, Localizer.Get("politics_ord_title"), Localizer.Get("politics_ord_head"), true, null, Localizer.Get("politics_ord_head")));
+            items.Add(new M2ChoiceItem(IdStatus, Localizer.Get("politics_sta_title"), Localizer.Get("politics_sta_head"), true, null, Localizer.Get("politics_sta_head")));
         var myFactionNow = RoundtableEngine.FactionOf(state, playerClan);
         // 三入口拆分（2026-10-03）：私盟页只留私盟动作；派系页＝有派系只露三入口、无派系只露组建派系
         items = items.Where(i => i != null && (i.Id == null || !i.Id.StartsWith("act_")
-                    || (_page == 0 ? (i.Id == "act_pact" || i.Id == "act_break")
-                                   : (myFactionNow == null ? (i.Id == "act_faction" || i.Id == "act_directive") : (i.Id == "act_control" || i.Id == "act_order" || i.Id == "act_status"))))).ToList();
+                    || (_page == 0 ? (i.Id == IdPact || i.Id == IdBreak)
+                                   : (myFactionNow == null ? (i.Id == IdFaction || i.Id == IdDirective) : (i.Id == IdControl || i.Id == IdOrder || i.Id == IdStatus))))).ToList();
 
             // ══ **批三 · 君主退位**（2026-10-04 用户八条裁决）══════════════════════
             // 君主 ⇒ 「退位」（选继任族确认）；封臣 ⇒ 「逼宫」（显示模式与代价；发起即走同日判定）。
@@ -379,18 +394,18 @@ namespace CalradiaRoundtable.UI
         {
             switch (action)
             {
-                case "act_pact": PickPactKind(kingdom); return;
-                case "act_faction": PickFactionTarget(kingdom); return;
-                case "act_break": PickBreakPact(kingdom); return;
-                case "act_directive": PickDirectiveFaction(kingdom); return;
+                case IdPact: PickPactKind(kingdom); return;
+                case IdFaction: PickFactionTarget(kingdom); return;
+                case IdBreak: PickBreakPact(kingdom); return;
+                case IdDirective: PickDirectiveFaction(kingdom); return;
                 case "abd": PickAbdicationHeir(kingdom); return;          // 批三：君主主动退位
                 case "pactst": ShowPactStatus(kingdom); return;           // 2026-10-05：本家私盟现状页
                 case "chl": DoAbdicationChallenge(kingdom); return;       // 批三：封臣逼宫
-        case "act_advice": _adviceMode = true; PickDirectiveFaction(kingdom); return;
-        case "act_control": PickFactionControl(kingdom); return;
-        case "act_order": PickFactionOrder(kingdom); return;
-        case "act_status": ShowFactionStatus(kingdom); return;
-        case "act_resolve": PickAdviceDecision(kingdom); return;
+        case IdAdvice: _adviceMode = true; PickDirectiveFaction(kingdom); return;
+        case IdControl: PickFactionControl(kingdom); return;
+        case IdOrder: PickFactionOrder(kingdom); return;
+        case IdStatus: ShowFactionStatus(kingdom); return;
+        case IdResolve: PickAdviceDecision(kingdom); return;
                 default:
                     // 只读行被提交（理论上置灰后不可选中，这里是第二道闸）
                     Reset();
