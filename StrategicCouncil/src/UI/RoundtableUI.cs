@@ -389,13 +389,20 @@ namespace CalradiaRoundtable.UI
             var lobbyable = new List<M2ChoiceItem>();
             int perVote = ResolutionCost.LobbyGoldCost(1);   // 单价一次算出，循环内共用
 
-            // ══ **政体大修 · 批二（共和 · 派系游说）** ══════════════════════════════════
-            // 用户口径（原话）："共和政体下的表决……包括**游说也不用家族**，直接用派系"；
-            // 成败＝"看**派系之间的相互关系**及**目标一致性**"。谈不拢的派系**根本不可选**
-            // （避免"付了钱没效果"这种最坏体验；判定与留痕同源 = `RepublicRule.CanLobbyFaction`）。
-            if (RepublicRule.Applies(kingdom) && state?.Factions != null && state.Factions.Count > 0)
+            // ══ **政治格局 · 两类参政者**（**2026-10-07 用户口径 · 四政体通用**）══════════════
+            // 用户口径（原话）："把参政人员分成两类：**有派系与无派系** —— 有派系直接**游说派系**，
+            // 无派系**游说家族**，这样就能看明白国内的政治格局、派系多少、谁是少数派。"
+            //
+            // ⇒ 本屏**同时列两组**：① **派系组**（谈领袖、整派跟票、按成员数计费、显示成员数与合力影响力）
+            //   ② **独立家族组**（无派系者单谈）。"几个派、谁少数派"一眼可见 ✓
+            // ⚠️ **两组不重叠**：家族组排除一切有派系者（下方 `FactionOf` 判据）。
+            // ⚠️ 判据复用 `RepublicRule.CanLobbyFaction`（**目标一致性 ＋ 派系三维距离 ≤ 1**）——
+            //    它原为共和专属（2026-10-04 政体大修批二），**现按用户口径升为四政体通用**：
+            //    **只改"启用面"，判定逻辑一字未动**（暂寄 `RepublicRule`，纯粹搬家留后续批）。
+            // ⚠️ 谈不拢的派系**根本不可选、并摊开原因**（"付了钱没效果"是最坏体验）。
+            // ⚠️ **两组共用同一个列表**（`lobbyable`，本方法开头已声明）⇒ 一道屏、一次多选、一次付费。
+            if (state?.Factions != null && state.Factions.Count > 0)
             {
-                var facItems = new List<M2ChoiceItem>();
                 foreach (var f in state.Factions)
                 {
                     if (f?.MemberClanIds == null || f.MemberClanIds.Count == 0) continue;
@@ -412,7 +419,7 @@ namespace CalradiaRoundtable.UI
                     string why = null;                                       // ⚠️ 必须先赋值：短路时不进 CanLobby 的 out
                     bool ok = !alreadyBacks && RepublicRule.CanLobbyFaction(kingdom, state, f, level, out why);
                     int cost = perVote * fMembers.Count;   // 游说一个派系 = 拉它**全体成员**的票
-                    facItems.Add(new M2ChoiceItem("f:" + f.LeaderClanId,
+                    lobbyable.Add(new M2ChoiceItem("f:" + f.LeaderClanId,
                         RoundtableEngine.FactionMembersLine(f) ?? "派系",
                         Localizer.Pick($"{fMembers.Count} 家｜合力 {RoundtableEngine.FactionInfluenceSum(f):F0}",
                                        $"{fMembers.Count} houses"),
@@ -424,39 +431,14 @@ namespace CalradiaRoundtable.UI
                         Localizer.Pick($"游说该派 ＝ 其 {fMembers.Count} 家一起押上影响力附议｜花费 {cost} 第纳尔",
                                        $"Lobby the whole faction: {cost} denars")));
                 }
-                if (facItems.Count == 0)
-                {
-                    ShowCostConfirmation(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler);
-                    return;
-                }
-                M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Pick($"游说 · 派系 · {DraftGenerator.NameOf(level)}",
-                                           $"Lobby factions - {DraftGenerator.NameOf(level)}"),
-                    HeadLine = Localizer.Pick("共和：游说以**派系**为单位 —— 谈得动才可选（关系近 ＋ 目标一致），拉就拉整派。",
-                                              "Republic: lobbying is by faction; only workable factions are selectable."),
-                    Items = facItems,
-                    LogTag = "[游说]",
-                    OnConfirm = ids =>
-                    {
-                        var expanded = new List<string>();
-                        if (ids != null)
-                            foreach (var id in ids)
-                            {
-                                if (string.IsNullOrEmpty(id) || !id.StartsWith("f:")) continue;
-                                var ff = state.Factions.FirstOrDefault(x => x != null && x.LeaderClanId == id.Substring(2));
-                                if (ff?.MemberClanIds != null) expanded.AddRange(ff.MemberClanIds);
-                            }
-                        ConfirmLobby(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler, expanded);
-                    },
-                    OnCancel = () => ShowCostConfirmation(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler),
-                });
-                return;
             }
 
+            // ② **独立家族组**（无派系者）——与派系组**同屏同列表**（`lobbyable`）；
+            //    有派系者一律归派系组（上方判据），此处**不重复列**（用户口径："有派系游说派系、无派系游说家族"）。
             foreach (var c in kingdom.Clans)
             {
                 if (c == playerClan || c == monarch || c.Leader == null) continue;
+                if (RoundtableEngine.FactionOf(state, c) != null) continue;   // **有派系 ⇒ 归派系组**
                 float support = DraftGenerator.CalculateClanSupportForDraft(state, c, level);
                 if (support >= SupportThreshold) continue;   // 已支持：无需游说
 
@@ -486,8 +468,25 @@ namespace CalradiaRoundtable.UI
                 PrimaryLabel = Localizer.Get("lobby_confirm"),
                 CancelLabel = Localizer.Get("lobby_skip"),
                 LogTag = "[游说]",
-                OnConfirm = ids => ConfirmLobby(kingdom, state, playerClan, level,
-                    influenceCost, goldCost, opponents, isRuler, ids),
+                OnConfirm = ids =>
+                {
+                    // **2026-10-07**：勾选项可能是**派系**（id 形如 `f:<族长家族id>`）或**独立家族**（id 即 StringId）——
+                    // **派系先展开为其全体成员**（"整派一起押上影响力附议"），再由 `ConfirmLobby` 统一计费与记录
+                    // （`ConfirmLobby` 内部按"能解析到的家族"计费 ⇒ 传脏 id 只会让玩家"付了钱却少票"）。
+                    var expanded = new List<string>();
+                    if (ids != null)
+                        foreach (var id in ids)
+                        {
+                            if (string.IsNullOrEmpty(id)) continue;
+                            if (id.StartsWith("f:"))
+                            {
+                                var ff = state?.Factions?.FirstOrDefault(x => x != null && x.LeaderClanId == id.Substring(2));
+                                if (ff?.MemberClanIds != null) expanded.AddRange(ff.MemberClanIds);
+                            }
+                            else expanded.Add(id);
+                        }
+                    ConfirmLobby(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler, expanded);
+                },
                 // 「不游说，直接提案」：跳过游说、直接进入代价确认（ShowCostConfirmation 内部已挂到下一帧）。
                 // 这里若退回第一阶段重选档位，就与按钮文案不符了——属最伤信任的文案/行为漂移。
                 OnCancel = () => ShowCostConfirmation(kingdom, state, playerClan, level,
