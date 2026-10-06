@@ -728,8 +728,10 @@ namespace CalradiaRoundtable.Core
             ["politics_ord_raid_hint"] = "骚扰：以劫掠目标下属村落为主",
             ["politics_ord_raid_detail"] = "以交战国的城市与城堡为参照，转入对其下属村落的劫掠。",
             ["politics_ord_tgt_hint"] = "现属 {0}",
-            ["politics_ord_tgt_attack_title"] = "主动出击 · 选目标（交战国城市/城堡）",
-            ["politics_ord_tgt_defend_title"] = "领土防御 · 选目标（我方城市/城堡）",
+            // **2026-10-07 标题规范**：这两个键**只留"命令类型"**（首段与"派系命令"由调用处拼接，
+            // 保证 `一级 · 派系命令 · 类型` 三段且不重复）—— 原先自带" · 选目标（…）"，直接拼会变四段。
+            ["politics_ord_tgt_attack_title"] = "主动出击",
+            ["politics_ord_tgt_defend_title"] = "领土防御",
             ["politics_ord_tgt_attack_detail"] = "选定即下达：军团向该据点集结进攻。",
             ["politics_ord_tgt_defend_detail"] = "选定即下达：部队向该据点集结防守。",
             ["politics_sta_title"] = "派系现状",

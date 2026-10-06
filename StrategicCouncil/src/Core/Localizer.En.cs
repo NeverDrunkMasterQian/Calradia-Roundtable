@@ -700,8 +700,10 @@ namespace CalradiaRoundtable.Core
             ["politics_ord_raid_hint"] = "Harass: raid the villages of the target",
             ["politics_ord_raid_detail"] = "Use enemy towns/castles as reference and raid their villages.",
             ["politics_ord_tgt_hint"] = "Held by {0}",
-            ["politics_ord_tgt_attack_title"] = "Offensive push - pick target",
-            ["politics_ord_tgt_defend_title"] = "Territorial defence - pick target",
+            // 2026-10-07 title convention: keep only the order kind here; the caller builds
+            // "<entry> · Faction orders · <kind>" so it never exceeds three segments.
+            ["politics_ord_tgt_attack_title"] = "Offensive push",
+            ["politics_ord_tgt_defend_title"] = "Territorial defence",
             ["politics_ord_tgt_attack_detail"] = "Confirm to order the march on this stronghold.",
             ["politics_ord_tgt_defend_detail"] = "Confirm to rally defenders to this stronghold.",
             ["politics_sta_title"] = "Faction status",

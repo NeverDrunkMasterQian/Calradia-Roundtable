@@ -722,7 +722,8 @@ namespace CalradiaRoundtable.UI
                 new M2ChoiceItem("ord:raid", Localizer.Get("politics_ord_raid"), Localizer.Get("politics_ord_raid_hint"),
                     enemy > 0, enemy > 0 ? memberOnly : Localizer.Get("politics_ord_no_enemy"), Localizer.Get("politics_ord_raid_detail")),
             };
-            ShowPicker(Localizer.Get("politics_ord_title"), Localizer.Get("politics_ord_head"), items, Localizer.Get("politics_ord_ok"), id =>
+            // **2026-10-07 标题规范**：带入口首段 ⇒ `{一级} · 派系命令`（用户："这个标题怎么变成单层了"）。
+            ShowPicker($"{_top} · 派系命令", Localizer.Get("politics_ord_head"), items, Localizer.Get("politics_ord_ok"), id =>
             {
                 if (id == "ord:attack") { PickOrderTarget(kingdom, true); return true; }
                 if (id == "ord:defend") { PickOrderTarget(kingdom, false); return true; }
@@ -757,7 +758,8 @@ namespace CalradiaRoundtable.UI
                     Localizer.Get(attack ? "politics_ord_tgt_attack_detail" : "politics_ord_tgt_defend_detail")));
             if (items.Count == 0) return;
 
-            ShowPicker(Localizer.Get(attack ? "politics_ord_tgt_attack_title" : "politics_ord_tgt_defend_title"),
+            // **2026-10-07 标题规范**：三段 —— `{一级} · 派系命令 · 类型`（类型键已只留"主动出击/领土防御"）。
+            ShowPicker($"{_top} · 派系命令 · " + Localizer.Get(attack ? "politics_ord_tgt_attack_title" : "politics_ord_tgt_defend_title"),
                 Localizer.Get(leader ? "politics_ord_head" : "politics_ord_head_member"),
                 items, Localizer.Get("politics_ord_ok"), id =>
                 {
@@ -1107,7 +1109,8 @@ namespace CalradiaRoundtable.UI
                     Localizer.Pick("尚不可用", "Not available"), false, recallBlock, null));
             }
 
-            ShowPicker(Localizer.Get("politics_sta_title"), Localizer.Get("politics_sta_head"), items, Localizer.Get("politics_sta_ok"), id =>
+            // **2026-10-07 标题规范**：`{一级} · 派系 · 现状`（三段；不再只用"派系现状"这个单层名）。
+            ShowPicker($"{_top} · 派系 · 现状", Localizer.Get("politics_sta_head"), items, Localizer.Get("politics_sta_ok"), id =>
             {
                 if (id == "sta:read") { ShowFactionReport(kingdom); return false; }   // 正文走**自绘文本页**（非选项）⇒ 本层正常收尾，文本页顶上来
                 if (id == "sta:advice") { PickAdviceDecision(kingdom); return true; }
