@@ -2448,11 +2448,15 @@ eturn true ＋ 说明注释。
 
 `RoundtableSessionReset` 的清理项计数 9 → **11**（新增作媒登记、派系距离缓存两项）。
 
-### 四、口径冲突登记（**不改行为**，待裁决）
+### 四、口径冲突登记 → **已裁决（删口径）**
 
 - **方针到期复核**：注释写"骚扰 42 天／袭击 84／远征 168"，而实现**只有大远征 252**、其余档 **0（无期限）**
-  （`RoundtableEngine.ResolutionTermDays`）⇒ 两处注释（`RoundtableReason.TargetExpired`、`RoundtableBehavior` 到期分支）
-  已改为"**写明冲突 ＋ 标注待裁决**"，不擅自补实现或删口径。
+  （`RoundtableEngine.ResolutionTermDays`，该处 2026-09-28 已写明"42/84/168 **已按用户口径撤回**"）。
+  ✅ **2026-10-06 用户拍板「删口径」**：原话「**就按照现在的大远征（252），其他无限期来**」⇒
+  两处过时注释（`RoundtableReason.TargetExpired`、`RoundtableBehavior` 到期分支）已改为**与实现同源的口径**，
+  冲突**关闭**；并把 `GreatExpeditionMaxDurationYears`（3 年＝252 天）**纳入 `audit-tables` 门禁**（值域 1~10），
+  防"改一处漏一处"漂回 42/84/168。
+  （旁注：用户原话把天数写作 "525"，实现与历史口径均为 **252 ＝ 84×3**，按"照现在的来"处理。）
 
 - 验证：编译 **0/0**；测试 **160**；门禁 **7/7 PASS**；已部署 **838,656 B** / SHA256 `8C20035056F983784A5D96D58E83301927D8A2E2C8C5503F111451435FE3E4F8`；
   标记验真：`PactIsActive`／`DefaultMotionExpiryDays`／`PlannedPairTtlDays` 全 True。

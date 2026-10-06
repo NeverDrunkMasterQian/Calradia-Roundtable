@@ -671,10 +671,10 @@ namespace CalradiaRoundtable.Core
                     }
                     else if (RoundtableEngine.IsResolutionExpired(state))
                     {
-                        // **决议到期复核**（**2026-09-28** 接入；**2026-10-06 审核订正注释**）：
-                        // **实现现状 ＝ 只有大远征有期限（252 天）**，其余档 `ResolutionTermDays` 一律返回 0（无期限），
-                        // 由"战况变化／和平期兜底"负责重议。原注释写的"骚扰 42／袭击 84／远征 168"是**用户口径**、
-                        // 尚未实现 ⇒ 冲突登记在 `RoundtableReason.TargetExpired` 处，**待裁决**（补实现 or 删口径）。
+                        // **决议到期复核**（**2026-09-28** 接入；**2026-10-06 用户拍板"删口径"** 后口径唯一）：
+                        // **只有大远征有期限（现行 252 天）**，其余档 `ResolutionTermDays` 返回 0（无期限）——
+                        // 它们的出口是**目标达成**（`WarObjectiveEngine`），不是时间。
+                        // 原注释的"骚扰 42／袭击 84／远征 168"已作废（用户 2026-10-06 裁决：照现行为准）。
                         // 到期**不是停战**，而是"这一仗打到什么程度"的**定期复核** ⇒ 强制重开圆桌会议重定方针。
                         // （原先该位置只处理大远征 ⇒ 其余档位落定后永不复核，王国长期挂着旧档位的国耗。）
                         RoundtableEngine.TriggerCouncil(kingdom, RoundtableReason.TargetExpired, true, true);

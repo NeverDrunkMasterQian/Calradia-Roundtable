@@ -347,6 +347,9 @@ $favorConstants = @(
     # 撮合门槛（**2026-10-06 立**）：曾出现"注释写 −10、代码是 −30"的口径漂移（全量审核 P2-3）
     # ⇒ 纳入本门禁（单一数据源 ＋ 值域），防再次改一处漏一处。
     @{ Name = 'BrokerMinRelation'; File = 'src\Core\MatchmakingEngine.cs'; Min = -50; Max = 0 },
+    # 大远征期限（**2026-10-06 用户拍板"删口径"**：**只有大远征有期限、其余档无期限**；值＝DaysPerYear(84)×本值）。
+    # 纳入门禁的理由与 BrokerMinRelation 同：口径一旦拍板，就不允许"改一处漏一处"地漂回 42/84/168。
+    @{ Name = 'GreatExpeditionMaxDurationYears'; File = 'src\Core\RoundtableEngine.cs'; Min = 1; Max = 10 },
     @{ Name = 'HostileDistance';  File = 'src\Core\FactionRelations.cs';  Min = 1;  Max = 6 },
     @{ Name = 'CloseDistance';    File = 'src\Core\FactionRelations.cs';  Min = 0;  Max = 5 },
     @{ Name = 'PactReliefBonus';                 File = 'src\Core\ReliefRelationLayer.cs'; Min = 1; Max = 3 },
