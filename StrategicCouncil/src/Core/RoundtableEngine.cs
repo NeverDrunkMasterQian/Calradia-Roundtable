@@ -293,8 +293,15 @@ namespace CalradiaRoundtable.Core
         /// <summary>
         /// 把本次会议定下的目标**并入**该敌国的既定账本（**只增不改**）。
         /// ⚠️ 这就是"**保留每次开会的既定目标**"的落点：新会议只会**加**，不会覆盖旧目标。
+        ///
+        /// **2026-10-06 用户口径 · 骚扰档展开**：`targets` 里装的是**选择层**的据点
+        /// （玩家/引擎点的是什么）；**骚扰档点的是"城堡/城市"**（见 `DraftGenerator.IsSettlementMatchingKind`），
+        /// 而部队实际要打的是它们**下辖的村庄** ⇒ 本方法在此做**展开**（执行层）。
+        /// 这样"玩家选的是城/堡、部队掠的是村庄"两件事分开，而"骚扰的搞定＝**预定村镇全被掠夺**"
+        /// 这条判定（`WarObjectiveEngine`）**一个字都不用改**。
         /// </summary>
-        public static void MergeWarObjective(KingdomState state, Kingdom enemy, IEnumerable<Settlement> targets, int day)
+        /// <param name="level">本次决议的动员档位（**必须传**：骚扰档靠它决定是否展开为属村）。</param>
+        public static void MergeWarObjective(KingdomState state, Kingdom enemy, IEnumerable<Settlement> targets, int day, MobilizationLevel level)
         {
             if (state == null || enemy?.StringId == null || targets == null) return;
 
@@ -307,9 +314,32 @@ namespace CalradiaRoundtable.Core
             }
 
             int added = 0;
+            int expandedToVillages = 0;
             foreach (var s in targets)
             {
                 if (s?.StringId == null) continue;
+
+                // ── **骚扰档：城/堡 ⇒ 展开为其下辖村庄**（用户 2026-10-06）────────────────────
+                if (level == MobilizationLevel.Harass)
+                {
+                    int vAdded = 0;
+                    foreach (var v in BoundVillageSettlements(s))
+                    {
+                        if (v?.StringId == null || obj.TargetSettlementIds.Contains(v.StringId)) continue;
+                        obj.TargetSettlementIds.Add(v.StringId);
+                        vAdded++; added++;
+                    }
+                    expandedToVillages += vAdded;
+                    // 兜底：该城/堡**没有属村**（或取属村失败）⇒ 记账仍落在**它自己**身上 ——
+                    // 否则"玩家点了目标、账本却没记"会让这场战争的目标**凭空消失**（比多记一个据点糟得多）。
+                    if (vAdded == 0 && !obj.TargetSettlementIds.Contains(s.StringId))
+                    {
+                        obj.TargetSettlementIds.Add(s.StringId);
+                        added++;
+                    }
+                    continue;
+                }
+
                 if (obj.TargetSettlementIds.Contains(s.StringId)) continue;
 
                 obj.TargetSettlementIds.Add(s.StringId);
@@ -322,8 +352,29 @@ namespace CalradiaRoundtable.Core
             if (added > 0)
                 RoundtableDiagnostics.LogError(
                     $"[战争目标] {enemy.Name} 的目标账本**并入 {added} 个**（共 {obj.TargetSettlementIds.Count} 个"
+                    + (expandedToVillages > 0 ? $"｜其中**由城/堡展开的属村 {expandedToVillages} 个**（骚扰档）" : "")
                     + $"｜首定于第 {obj.AgreedDay} 天｜第 {day} 天并入）"
                     + "｜口径：既定目标**只增不改**，与该敌**停战**时才一次性清空");
+        }
+
+        /// <summary>
+        /// 取据点**下辖村庄的据点对象**（供骚扰档展开用）。
+        /// 原版 `Settlement.BoundVillages` 在据点被毁/易主时可能抛 ⇒ **失败按空处理**，
+        /// 由调用方兜底（口径与 `DefenseRequestEngine` 取属村处一致：**宁少勿崩**）。
+        /// </summary>
+        private static List<Settlement> BoundVillageSettlements(Settlement s)
+        {
+            var list = new List<Settlement>();
+            try
+            {
+                foreach (var v in s.BoundVillages)
+                {
+                    var vs = v?.Settlement;
+                    if (vs != null) list.Add(vs);
+                }
+            }
+            catch { /* 取属村失败 ⇒ 空表（调用方兜底：记账落回据点自身） */ }
+            return list;
         }
 
         /// <summary>与该敌**停战** ⇒ **一次性清空**它的目标账本（不论达成与否）。</summary>
@@ -366,7 +417,8 @@ namespace CalradiaRoundtable.Core
                && res.TargetSettlements != null
                && res.TargetSettlements.Count > 0)
             {
-               MergeWarObjective(state, res.TargetKingdom, res.TargetSettlements, state.CouncilDay);
+               // **2026-10-06**：把档位一并传下去 —— 骚扰档要在账本层**展开为下辖村庄**（见该方法）。
+               MergeWarObjective(state, res.TargetKingdom, res.TargetSettlements, state.CouncilDay, res.Level);
             }
 
             // ③ 死战档（大远征）的议和封锁留痕（封锁期即本决议有效期：战争结束即自动解除）

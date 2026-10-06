@@ -390,7 +390,10 @@ namespace CalradiaRoundtable.Core
             ["support_prefix"] = "支持：",
             ["oppose_prefix"] = "反对：",
             ["lobbied_mark"] = "已游说✓",
-            ["target_kind_village"] = "村镇",
+            // ⚠️ 键名 `target_kind_village` **刻意不改**（本地化契约：改名会让语言包失配）；
+        //    值随 2026-10-06 用户口径改为**选择层**的说法 —— 骚扰档玩家点选的是"城堡与城市"，
+        //    选中后由账本层展开为其下辖村庄（`RoundtableEngine.MergeWarObjective`）。
+        ["target_kind_village"] = "城堡与城市",
             ["target_kind_castle"] = "城堡",
             ["target_kind_city"] = "城市",
             ["target_kind_kingdom"] = "国家",

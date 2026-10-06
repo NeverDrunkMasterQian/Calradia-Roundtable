@@ -254,13 +254,22 @@ namespace CalradiaRoundtable.Core
             return enemies.OrderBy(k => k.Fiefs != null ? k.Fiefs.Count : 0).ToList();
         }
 
-        /// <summary>据点是否属于该等级所指的矛头类型。</summary>
+        /// <summary>
+        /// 据点是否属于该等级所指的**候选矛头类型**（供 `:213` 的候选筛选使用；**只有一个调用点**）。
+        ///
+        /// ⚠️ **2026-10-06 用户口径订正（骚扰档）**：骚扰的**选择层**改用 **城堡与城市** ——
+        /// 原先是 `IsVillage`（直接把村庄当候选）⇒ 一屏几十个村、**太乱**，且与"以交战国的城市与城堡为参照"
+        /// 的既有口径（`politics_ord_raid_detail`）自相矛盾。
+        /// 选中后的**展开在下游**：账本层把城/堡**展开为其下辖村庄**（见 `RoundtableEngine.MergeWarObjective`）
+        /// ⇒ "玩家点的是城/堡、部队掠的是村庄"两件事分开，**判定口径不变**（骚扰的"搞定"仍是
+        /// **预定村镇全被掠夺**，`WarObjectiveEngine`）。
+        /// </summary>
         public static bool IsSettlementMatchingKind(Settlement settlement, MobilizationLevel level)
         {
             if (settlement == null) return false;
             switch (level)
             {
-                case MobilizationLevel.Harass: return settlement.IsVillage;
+                case MobilizationLevel.Harass: return settlement.IsCastle || settlement.IsTown;
                 case MobilizationLevel.Raid: return settlement.IsCastle;
                 case MobilizationLevel.Expedition: return settlement.IsTown;
                 // **P3 §6.2（2026-10-01 交叉审核）**：大远征的矛头是**整个国家**，据点层面**任何据点都算匹配**
@@ -359,8 +368,16 @@ namespace CalradiaRoundtable.Core
             _ => ""
         };
 
-        /// <summary>各进攻挡位对应的用兵矛头类型**显示名**（随语言切换，用于界面与播报）。
-        /// 骚扰→村镇、袭击→城堡、远征→城市、大远征→国家；非进攻挡位返回空串。</summary>
+        /// <summary>
+        /// 各进攻挡位对应的**显示名**（随语言切换，用于界面与播报）。
+        ///
+        /// ⚠️ **两层语义，别混（2026-10-06 用户口径订正后）**：
+        ///   · **选择层**（玩家在界面上点什么）＝ `IsSettlementMatchingKind` 的候选：骚扰＝**城堡与城市**；
+        ///   · **执行层**（部队实际去打什么）＝ 账本层把选中的城/堡**展开为其下辖村庄**（`MergeWarObjective`）。
+        /// ⇒ 骚扰档的显示名现为"**城堡与城市**"（文案键 `target_kind_village` 的**值**已按此更新；
+        ///   **键名刻意不改** —— 它是本地化契约，改名会让语言包失配）。
+        /// 袭击→城堡、远征→城市、大远征→国家；非进攻挡位返回空串。
+        /// </summary>
         public static string TargetKindOf(MobilizationLevel level) => level switch
         {
             MobilizationLevel.Harass => Localizer.Get("target_kind_village"),

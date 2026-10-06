@@ -372,7 +372,10 @@ namespace CalradiaRoundtable.Core
             ["support_prefix"] = "Support: ",
             ["oppose_prefix"] = "Against: ",
             ["lobbied_mark"] = "lobbied✓",
-            ["target_kind_village"] = "villages",
+            // ⚠️ Key name stays `target_kind_village` on purpose (localization contract — renaming breaks packs).
+        //    Only the **value** changed (2026-10-06 user decision): this is the **selection layer** label —
+        //    Harass now picks castles/towns, and the ledger expands them into their bound villages.
+        ["target_kind_village"] = "castles & towns",
             ["target_kind_castle"] = "castles",
             ["target_kind_city"] = "cities",
             ["target_kind_kingdom"] = "kingdom",
