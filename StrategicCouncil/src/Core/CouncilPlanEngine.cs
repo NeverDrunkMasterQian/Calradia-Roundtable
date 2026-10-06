@@ -2,56 +2,72 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
-using TaleWorlds.CampaignSystem.Settlements;   // Town（`Clan.Fiefs` 的元素类型）
+using TaleWorlds.CampaignSystem.Settlements;   // Town / Settlement
 using CalradiaRoundtable.Models;
 
 namespace CalradiaRoundtable.Core
 {
-    /// <summary>**一条会前预案**（一家一份：这家若掌舵，会往哪个方向打）。</summary>
+    /// <summary>**一条会前预案**（一家一份：这家建议往哪里打）。</summary>
     public sealed class CouncilPlan
     {
         /// <summary>提案家族的 StringId。</summary>
         public string ClanId;
 
-        /// <summary>提案家族名（显示用，取即时名）。</summary>
+        /// <summary>家族名（标题左半："家族名 · 族长名"）。</summary>
         public string ClanName;
 
-        /// <summary>该家**自家主张的档位**（来自 `DraftGenerator.GetClanProposal`；只作参考显示）。</summary>
+        /// <summary>族长名（标题右半；取不到时标题只显示家族名）。</summary>
+        public string LeaderName;
+
+        /// <summary>该家**自家主张的档位**（来自 `DraftGenerator.GetClanProposal`；**仅供引擎参考，不上屏**——
+        /// 档位已定，屏上再出现"主张建设"会与已定档位打架，用户 2026-10-07 口径）。</summary>
         public MobilizationLevel PreferredLevel;
 
-        /// <summary>**方向**：该家主张的用兵对象（进攻档才有；防御/建设与和平期为 null）。</summary>
+        /// <summary>**建议的具体进攻点**（≤ `MaxPoints` 个，**可跨宣战国**；类型严格随档位）。</summary>
+        public List<Settlement> Suggested = new List<Settlement>();
+
+        /// <summary>主目标国（＝首个建议据点的所属国；日志用）。</summary>
         public Kingdom Target;
 
-        /// <summary>一句话理由（已本地化；解释"为什么打它"）。</summary>
-        public string Reason;
+        /// <summary>右列文本："国 · 地1 · 地2 ｜ 国2 · 地3"（按国分组）。</summary>
+        public string TargetLine = "";
+
+        /// <summary>底部详情：**为什么**打这几处。</summary>
+        public string Reason = "";
     }
 
     /// <summary>
-    /// **会前预案引擎**（**2026-10-06 用户口径 · 批 4a**）。
+    /// **会前预案引擎**（**2026-10-06 立 · 2026-10-07 按用户口径重写**）。
     ///
-    /// **它解决什么**：玩家是君主时，决议流程是"**先定档位 → 再定方向**"，而"定完档位立刻要选方向"
-    /// 中间**没有时间间隔** —— 各家总不能等君主一点档位就瞬间想好方向。故**开会即预算**：
-    /// 每家**会前**就备好自己的预案（本引擎预生成并缓存），君主定档位后**直接列出来**供其裁决。
+    /// **它解决什么**：玩家是君主时，决议流程是"**先定档位 → 再定方向**"，而定完档位**立刻要选方向**
+    /// —— 各家总不能等君主一点档位就瞬间想好。故**开会即预算**：每家**会前**备好自己的方案，
+    /// 君主定档位后**直接列出来**裁决。
     ///
-    /// **为什么要"各家给不同意见"**（用户口径）：原状是**所有家族共用同一个** `FindWeakestEnemy`
-    /// ⇒ 三家的"方向"逐字相同，裁决毫无意义。现按两条轴造差异：
-    ///   · **地理**：以该家**封地重心**为准，取**最近的敌国**（"我的领地在北边，我主张打北边"）；
-    ///   · **胆略**（用**档位主张**反推，不另造一把尺）：主张的档位比当前更进攻 ⇒ **敢打强者**
-    ///     （在最近的两个敌国里取封地多的那个）；更保守 ⇒ **挑软的捏**。
+    /// **每家给什么**（2026-10-07 用户口径）：
+    ///   · 标题＝**家族名 · 族长名**；右列＝**具体进攻的目标国 · 目标领地（≤3 个，若有多个可多列）**；
+    ///     详情＝**为什么打这几处**；
+    ///   · **目标类型严格跟档位**（袭击→城堡、远征→城市、骚扰→城/堡；判据用
+    ///     `DraftGenerator.IsSettlementMatchingKind`，**只有这一处尺子**）；
+    ///   · **单国还是多国由战局决定**：有复数宣战国 ⇒ 一家的目标**可以跨多国**（主国不足 3 处时由次国补）；
+    ///     只有一个宣战国 ⇒ 自然只出一国（用户口径："如果只有一个宣战国家，进攻方向自然也只能有一个国家"）。
     ///
-    /// **谁有席位**（= 谁提案，按**政体**分流；用户口径："根据政体不同也可以是不同派系"）：
-    ///   · 专制：**君主 ＋ 头号重臣**（各 1 条）；
-    ///   · 寡头：**影响力 Top 2 家族**（大族政治的实质）；
-    ///   · 共和：**Top 3**（元老院，人多话杂）；
-    ///   · 联邦：**各派系各 1 条**（取派内影响力最高者）—— 联邦本就多派，按派分意见。
+    /// **谁有席位**（按政体分流；**2026-10-07 订正**）：
+    ///   · 专制：**君主 ＋ 头号重臣**；
+    ///   · 寡头：**影响力 Top 3**（⚠️ 原为 Top 2 —— 用户口径："**二选一容易出现同分 BUG**" ⇒ 三选一）；
+    ///   · 共和：Top 3；
+    ///   · 联邦：**各派系各 1 条**（取派内影响力最高者）。
+    ///   （**AI 国家的档位决策不走本引擎** —— 那仍由既有逻辑按"君主视档位代价自定／大族三选一"处理，本引擎只负责
+    ///   **给玩家列方案**；用户 2026-10-07："专制如果是 AI 应该是君主视挡位代价等自定，复用老逻辑不用动"。）
     ///
-    /// ⚠️ **缓存口径**：按 `王国 + 档位` 缓存（同一场会议反复翻看不再重算）；**每次开会覆盖**
-    /// （见 `Reset`，由 `TriggerCouncil` 调用）⇒ 天然新鲜，无需手动失效。
-    /// ⚠️ **和平期无方向**（`Target == null`）：与 `FindWeakestEnemy` 的第三遍同理 ——
-    /// 不开战就不指定对外目标（否则会被 `IsResolutionTargetLost` 误判成"战线失效"而反复重开会）。
+    /// ⚠️ **缓存口径**：按 `王国 + 档位` 缓存（同一场会议反复翻看不重算）；**每次开会覆盖**
+    /// （`Reset` 由 `TriggerCouncil` 调用）⇒ 天然新鲜；换局/读档 `ResetAll`（见 `RoundtableSessionReset`）。
+    /// ⚠️ **和平期无方向**（`Suggested` 空）：与 `FindWeakestEnemy` 第三遍同口径 —— 不开战就不指定对外目标。
     /// </summary>
     public static class CouncilPlanEngine
     {
+        /// <summary>**上限三个目标**（用户 2026-10-07 口径：一家的建议最多列 3 个据点）。</summary>
+        private const int MaxPoints = 3;
+
         /// <summary>缓存：王国 StringId → （档位 → 该档位下的各家预案）。</summary>
         private static readonly Dictionary<string, Dictionary<int, List<CouncilPlan>>> Cache
             = new Dictionary<string, Dictionary<int, List<CouncilPlan>>>();
@@ -68,7 +84,7 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>
         /// **取某档位下的各家预案**（首次调用即"预算"，之后命中缓存）。
-        /// 界面在"档位已定、待选方向"那一刻调它。
+        /// 界面在"档位已定、待定方向"那一刻调它。
         /// </summary>
         public static List<CouncilPlan> PlansFor(Kingdom kingdom, KingdomState state, MobilizationLevel level)
         {
@@ -88,7 +104,7 @@ namespace CalradiaRoundtable.Core
             return plans;
         }
 
-        /// <summary>真正算一遍：谁有席位 × 各自的方向。</summary>
+        /// <summary>真正算一遍：谁有席位 × 各自的建议进攻点。</summary>
         private static List<CouncilPlan> Build(Kingdom kingdom, KingdomState state, MobilizationLevel level)
         {
             var plans = new List<CouncilPlan>();
@@ -99,15 +115,18 @@ namespace CalradiaRoundtable.Core
                 if (clan == null) continue;
                 var preferred = DraftGenerator.GetClanProposal(kingdom, clan);
                 bool bold = (int)preferred > (int)level;   // 主张比当前更进攻 ⇒ 敢打硬的
-                var target = offensive ? PickDirection(kingdom, clan, bold) : null;
+                var points = offensive ? PickPoints(kingdom, clan, level, bold) : new List<Settlement>();
 
                 plans.Add(new CouncilPlan
                 {
                     ClanId = clan.StringId,
                     ClanName = clan.Name?.ToString() ?? "",
+                    LeaderName = clan.Leader?.Name?.ToString() ?? "",
                     PreferredLevel = preferred,
-                    Target = target,
-                    Reason = ReasonOf(clan, target, level),
+                    Suggested = points,
+                    Target = points.Count > 0 ? points[0].MapFaction as Kingdom : null,
+                    TargetLine = BuildTargetLine(points),
+                    Reason = ReasonOf(points, level, bold),
                 });
             }
             return plans;
@@ -115,7 +134,7 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>
         /// **谁有席位**（按政体分流）。取不到政体时按专制（最保守的退化）。
-        /// ⚠️ 顺序即显示顺序；**首条通常是君主/统治者家族**（若它在名单里）。
+        /// ⚠️ 寡头是 **Top 3**（**2026-10-07 用户口径**：二选一容易出现**同分 BUG**）。
         /// </summary>
         private static List<Clan> Seats(Kingdom kingdom, KingdomState state)
         {
@@ -141,10 +160,10 @@ namespace CalradiaRoundtable.Core
                     return seats;
                 }
                 case GovernmentType.Oligarchy:
-                    // 寡头：大族政治的实质 ⇒ 影响力 Top 2。
-                    return byInfluence.Take(2).ToList();
+                    // 寡头：**Top 3**（原 Top 2 ⇒ 用户 2026-10-07：二选一易同分，改三选一）。
+                    return byInfluence.Take(3).ToList();
                 case GovernmentType.Senate:
-                    // 共和：元老院人多话杂 ⇒ Top 3。
+                    // 共和：一人一票的元老院 ⇒ Top 3（用户 2026-10-07 确认"没问题"）。
                     return byInfluence.Take(3).ToList();
                 default:
                 {
@@ -162,122 +181,124 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
-        /// **方向**：以该家**封地重心**为准取最近的敌国；`bold` ⇒ 在最近的两个里取**更强**（封地多）的那个，
-        /// 否则取**更弱**的。无封地 / 无交战敌国 ⇒ null（和平期不指定对外目标，口径见类注释）。
+        /// **建议的具体进攻点**（**2026-10-07 用户口径**）：在所有**宣战国**里取**符合本档矛头**的据点，
+        /// 按"**国就近 → 组内就近**"排，最多 `MaxPoints` 个；**主国不足则由次国补** ⇒
+        /// 有复数宣战国时"多国目标"自然出现，只有一个宣战国时自然只出一国。
+        /// `bold`（胆略：用该家自家主张档位反推）⇒ 在**最近的两国**之间取**强国（封地多）优先**。
+        /// 和平期（无宣战国）⇒ 空表（不指定对外目标，与既有口径一致）。
         /// </summary>
-        private static Kingdom PickDirection(Kingdom kingdom, Clan clan, bool bold)
+        private static List<Settlement> PickPoints(Kingdom kingdom, Clan clan, MobilizationLevel level, bool bold)
         {
+            var result = new List<Settlement>();
             var enemies = Kingdom.All?
                 .Where(k => k != null && k != kingdom && kingdom.IsAtWarWith(k))
                 .ToList() ?? new List<Kingdom>();
-            if (enemies.Count == 0) return null;
+            if (enemies.Count == 0) return result;
 
-            // 该家封地重心（`Clan.Fiefs` 的元素是 **Town**，含城市与城堡 —— 见 `ClanFoundationEngine` 的订正注释）。
-            var homes = new List<CampaignVec2>();
-            try
+            var homes = HomesOf(clan);
+
+            // 每国的候选据点（**类型严格随档位**：袭击=城堡、远征=城市、骚扰=城/堡）
+            var perEnemy = new List<(Kingdom Enemy, List<Settlement> Points, float Dist)>();
+            foreach (var e in enemies)
             {
-                var fiefs = clan.Fiefs;   // `MBReadOnlyList<Town>`（元素是 **Town**，含城市与城堡）—— 不能与 `?? Enumerable.Empty` 混用
-                if (fiefs != null)
+                var pts = new List<Settlement>();
+                try
                 {
-                    foreach (var t in fiefs)
+                    var all = Settlement.All;
+                    if (all != null)
                     {
-                        var s = t?.Settlement;
-                        if (s != null) homes.Add(s.Position);
+                        foreach (var s in all)
+                        {
+                            if (s == null || s.MapFaction != e) continue;
+                            if (!DraftGenerator.IsSettlementMatchingKind(s, level)) continue;
+                            pts.Add(s);
+                        }
                     }
                 }
+                catch { /* 取据点失败 ⇒ 该国按"无候选"跳过 */ }
+
+                if (pts.Count == 0) continue;   // 该国没有本档可打的据点 ⇒ 不进候选
+                pts.Sort((a, b) => NearestHomeDistance(a, homes).CompareTo(NearestHomeDistance(b, homes)));
+                perEnemy.Add((e, pts, NearestHomeDistance(pts[0], homes)));
             }
-            catch { /* 取封地失败 ⇒ 退化为"无封地"，下面走最弱者兜底 */ }
+            if (perEnemy.Count == 0) return result;
 
-            // 每国到该家的最近距离（无封地时统一给 0 ⇒ 退化为按强弱排序）
-            var ranked = enemies
-                .Select(e => new { Kingdom = e, Dist = homes.Count == 0 ? 0f : DistanceTo(e, homes) })
-                .OrderBy(x => x.Dist)
-                .ToList();
+            // 国排序：就近升序；`bold` ⇒ 在最近两国间**强国优先**（敢打硬骨头）
+            perEnemy.Sort((a, b) => a.Dist.CompareTo(b.Dist));
+            if (bold && perEnemy.Count >= 2)
+            {
+                if (FiefCount(perEnemy[0].Enemy) < FiefCount(perEnemy[1].Enemy))
+                {
+                    var t = perEnemy[0];
+                    perEnemy[0] = perEnemy[1];
+                    perEnemy[1] = t;
+                }
+            }
 
-            if (ranked.Count == 1) return ranked[0].Kingdom;
-
-            // **最近的两个**里按胆略挑：bold ⇒ 封地多者（硬骨头），否则封地少者（挑软的捏）。
-            var a = ranked[0].Kingdom;
-            var b = ranked[1].Kingdom;
-            int fa = FiefCount(a), fb = FiefCount(b);
-            bool aIsStronger = fa >= fb;
-            return bold
-                ? (aIsStronger ? a : b)
-                : (aIsStronger ? b : a);
+            // 依次取（主国取满则由次国补），最多 MaxPoints 个
+            foreach (var g in perEnemy)
+            {
+                foreach (var s in g.Points)
+                {
+                    if (result.Count >= MaxPoints) break;
+                    result.Add(s);
+                }
+                if (result.Count >= MaxPoints) break;
+            }
+            return result;
         }
 
-        /// <summary>该家到某王国的**最近据点距离**（取不到位置 ⇒ 返回极大值，排到最后）。</summary>
-        private static float DistanceTo(Kingdom enemy, List<CampaignVec2> homes)
+        /// <summary>
+        /// 右列文本：按国分组 —— `国 · 地1 · 地2 ｜ 国2 · 地3`（多国时用 `｜` 分隔；单国时无分隔符）。
+        /// </summary>
+        private static string BuildTargetLine(List<Settlement> points)
         {
-            float best = float.MaxValue;
-            try
+            if (points == null || points.Count == 0) return "";
+
+            var groups = new List<string>();
+            Kingdom current = null;
+            var parts = new List<string>();
+            foreach (var s in points)
             {
-                var fiefs = enemy?.Fiefs;
-                if (fiefs == null) return best;
-                foreach (var t in fiefs)
+                var k = s.MapFaction as Kingdom;
+                if (k != current)
                 {
-                    var s = t?.Settlement;
-                    if (s == null) continue;
-                    foreach (var h in homes)
-                    {
-                        float d = s.Position.Distance(h);
-                        if (d < best) best = d;
-                    }
+                    if (current != null) groups.Add(string.Join(" · ", parts));
+                    parts.Clear();
+                    parts.Add(k?.Name?.ToString() ?? "");
+                    current = k;
                 }
+                parts.Add(s.Name?.ToString() ?? "");
             }
-            catch { /* 取敌方据点失败 ⇒ 落极大值（不阻碍其余国排序） */ }
-            return best;
+            groups.Add(string.Join(" · ", parts));
+            return string.Join(" ｜ ", groups);
+        }
+
+        /// <summary>
+        /// 底部详情：**为什么**打这几处（**2026-10-07 用户口径**）。
+        /// 口径：以"与我封地相接／就近"为地理依据，按该家的胆略给两种措辞，并**明写本档矛头**
+        /// （让"目标类型随档位"这件事在界面上自证）。
+        /// </summary>
+        private static string ReasonOf(List<Settlement> points, MobilizationLevel level, bool bold)
+        {
+            if (points == null || points.Count == 0)
+                return Localizer.Pick("和平期不设对外方向（与既有口径一致）",
+                                      "No direction set in peacetime (existing rule)");
+
+            string kind = DraftGenerator.TargetKindOf(level);
+            string why = bold
+                ? Localizer.Pick("其势不弱，但与我封地相接 —— 愿为前锋，先拔这几处",
+                                 "A strong foe, yet it borders us - we would lead the strike here")
+                : Localizer.Pick("其势较弱，宜趁虚先取这几处以固我境",
+                                 "The weaker foe - take these first to secure our march");
+
+            return Localizer.Pick($"{why}。（矛头：{kind}）", $"{why}. (Spearhead: {kind})");
         }
 
         private static int FiefCount(Kingdom k)
         {
             try { return k?.Fiefs?.Count() ?? 0; }
             catch { return 0; }
-        }
-
-        /// <summary>
-        /// 一句话理由 ＝ **具体进攻方向**（**2026-10-07 用户口径**：只报国名"都不说明白怎么选"）——
-        /// 列出目标国里**符合本档矛头**、且**离该家封地最近**的前 3 处据点（带类型：城市／城堡）。
-        ///
-        /// ⚠️ 刻意**不再提"该家主张的档位"**：档位是**已经定下来**的，裁决屏上再出现"主张建设"只会打架
-        /// （用户 2026-10-07 实测反馈："袭击已定，这里怎么还能有建设的"）。
-        /// 无方向（和平期）⇒ 明说；取不到据点 ⇒ 回落"只有国名"的短理由（**不留空**）。
-        /// </summary>
-        private static string ReasonOf(Clan clan, Kingdom target, MobilizationLevel level)
-        {
-            if (target == null)
-                return Localizer.Pick("和平期不设对外方向（与既有口径一致）",
-                                      "No direction set in peacetime (existing rule)");
-
-            var homes = HomesOf(clan);
-            var points = new List<Settlement>();
-            try
-            {
-                var all = Settlement.All;
-                if (all != null)
-                {
-                    foreach (var s in all)
-                    {
-                        if (s == null || s.MapFaction != target) continue;
-                        if (!DraftGenerator.IsSettlementMatchingKind(s, level)) continue;
-                        points.Add(s);
-                    }
-                }
-            }
-            catch { /* 取据点失败 ⇒ 走下面"只有国名"的短理由 */ }
-
-            if (points.Count == 0)
-                return Localizer.Pick($"方向：{target.Name}", $"Direction: {target.Name}");
-
-            var picked = points
-                .OrderBy(s => NearestHomeDistance(s, homes))
-                .Take(3)
-                .Select(s => $"{s.Name}（{DraftGenerator.KindLabelOf(s)}）")
-                .ToList();
-
-            return Localizer.Pick(
-                $"建议先取：{string.Join("、", picked)}",
-                $"Suggested first: {string.Join(", ", picked)}");
         }
 
         /// <summary>该家封地重心（`Clan.Fiefs` 的元素是 **Town**）；取不到 ⇒ 空表（距离退化为 0）。</summary>

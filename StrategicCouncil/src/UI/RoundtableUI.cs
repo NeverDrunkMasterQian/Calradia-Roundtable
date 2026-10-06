@@ -627,7 +627,7 @@ namespace CalradiaRoundtable.UI
             const string SelfId = "self";
 
             var plans = (CouncilPlanEngine.PlansFor(kingdom, state, level) ?? new List<CouncilPlan>())
-                .Where(p => p != null && p.Target != null)
+                .Where(p => p != null && p.Suggested != null && p.Suggested.Count > 0)
                 .ToList();
 
             if (plans.Count == 0)
@@ -636,13 +636,12 @@ namespace CalradiaRoundtable.UI
                 return;
             }
 
-            // ⚠️ **标题不再带"主张X 档位"**（**2026-10-07 用户口径**）：档位是**已经定下**的，
-            // 裁决屏上再出现"主张建设"只会与"袭击已定"打架（用户实测："这里怎么还能有建设的"）。
-            // 该讲的是**具体进攻哪里** ⇒ 右列＝目标国、详情（`Reason`）＝**建议先取的据点（带城/堡类型）**。
+            // ⚠️ **标题＝家族名 · 族长名**、**右列＝目标国 · 目标领地（≤3，可跨多国）**、**详情＝为什么**
+            // （**2026-10-07 用户口径**）。标题不再带"主张X 档位"：档位已定，再出现"主张建设"只会打架。
             var items = plans.Select((p, i) => new M2ChoiceItem(
                 i.ToString(),
-                $"{p.ClanName} 之议",
-                p.Target.Name?.ToString() ?? "",
+                string.IsNullOrEmpty(p.LeaderName) ? p.ClanName : $"{p.ClanName} · {p.LeaderName}",
+                p.TargetLine,
                 true, null,
                 p.Reason)).ToList();
 
@@ -682,12 +681,14 @@ namespace CalradiaRoundtable.UI
                     if (!int.TryParse(id, out int idx) || idx < 0 || idx >= plans.Count) return;
                     var chosen = plans[idx];
 
-                    // 采纳 ⇒ 目标＝该国**全部**符合本档矛头的据点（`IsSettlementMatchingKind` 是候选层判据，
-                    // 骚扰档给城/堡、账本层再展开为属村；袭击给城堡、远征给城市）⇒ 一次盖棺定论。
-                    var targets = Settlement.All
-                        .Where(s => s != null && s.MapFaction == chosen.Target
-                               && DraftGenerator.IsSettlementMatchingKind(s, level))
-                        .ToList();
+                    // 采纳 ⇒ **就用他提议的那几处**（≤3 个；**2026-10-07 用户口径**："提议具体进攻哪里"，
+                    // 采纳自然就是打他说的这几处）。若为空（理论上不会）⇒ 退回"该国全部符合本档矛头的据点"。
+                    var targets = (chosen.Suggested != null && chosen.Suggested.Count > 0)
+                        ? new List<Settlement>(chosen.Suggested)
+                        : Settlement.All
+                            .Where(s => s != null && s.MapFaction == chosen.Target
+                                   && DraftGenerator.IsSettlementMatchingKind(s, level))
+                            .ToList();
 
                     if (targets.Count == 0)
                     {
