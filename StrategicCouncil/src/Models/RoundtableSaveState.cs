@@ -16,87 +16,77 @@ namespace CalradiaRoundtable.Models
     ///
     /// 对象图引用（Kingdom / Settlement）一律降级为 StringId，读档时再解析：
     /// 存档里只放 ID，热拔插与跨版本都不会留下悬引用。
+    ///
+    /// ⚠️ **2026-10-06 批 4「硬切」**：本类编号**已按"域"重排**
+    /// （1 标识｜2-5 国民度｜6-13 决议｜14 会期｜15-18 停战复核｜19-21 逼宫｜22-24 账本与记录），
+    /// 并**删掉一个字段**（`AbdicationSucceeded` —— 结果已由 `AbdicationOutcome` 三态直说）。
+    /// **编号重排与"换存 key"必须同批**（`RoundtableBehavior.SaveKey` → `..._states_v2`）：
+    /// 编号就是字段在存档里的**身份**，重排后若还读旧 key 的数据，就是**静默错读**（比报错难查得多）。
+    /// ⇒ 本版起**不兼容老档**（旧 key 的数据不被读入），对外口径见 `CHANGELOG` `[1.3.0]`。
     /// </summary>
     public class RoundtableSaveState
     {
+        // ══ 一、标识（1）══════════════════════════════════════════════════════
         [SaveableProperty(1)] public string KingdomId { get; set; }
 
-        // —— 国民度（变更案 §四）——
+        // ══ 二、国民度（2-5；变更案 §四）════════════════════════════════════════
         [SaveableProperty(2)] public float WarFatigue { get; set; }
         [SaveableProperty(3)] public float DiplomaticEnmity { get; set; }
         [SaveableProperty(4)] public float FiscalOverdraft { get; set; }
         [SaveableProperty(5)] public float PublicWeariness { get; set; }
 
-        // —— 当前决议（变更案 §7.1）——
+        // ══ 三、当前决议（6-13；变更案 §7.1）════════════════════════════════════
         [SaveableProperty(6)] public bool HasResolution { get; set; }
-        [SaveableProperty(7)] public int ResolutionLevel { get; set; }       // (int)MobilizationLevel
-        [SaveableProperty(8)] public string TargetKingdomId { get; set; }
-        [SaveableProperty(9)] public string TargetSettlementId { get; set; }
-        [SaveableProperty(10)] public int ResolutionStartDay { get; set; }    // 大远征三年上限的计时起点
-        [SaveableProperty(11)] public float ResolutionPassedScore { get; set; }
-
-        // —— 开会计时（变更案 §7.1 未列，但同理需要连续，否则计时基准丢失）——
-        // 重开冷却与和平兜底间隔都以 CouncilDay 为计时起点；不持久化会让读档后
-        // 「today - 0 >= 冷却」恒成立，导致一读档就立刻重开会（或立刻触发和平兜底会议）。
-        [SaveableProperty(12)] public int CouncilDay { get; set; }
-
-        // —— 军功贷款（变更案 §2、§7.1）——
-        [SaveableProperty(13)] public List<RoundtableLoanSnapshot> Loans { get; set; } = new List<RoundtableLoanSnapshot>();
-
-        // —— 家族不忠记录（原设计即随存档，SaveDefiner 早已为其注册容器）——
-        [SaveableProperty(14)] public List<ClanObedienceRecord> ObedienceRecords { get; set; } = new List<ClanObedienceRecord>();
-
-        // —— **战争目标账本**（**2026-09-28** · 用户口径：既定目标要跨会议保留，**停战才一次性清空**）——
-        // 只含 string / List<string> / int ⇒ 容器可枚举、可注册；对象引用一律降级为 StringId。
-        [SaveableProperty(15)] public List<WarObjective> WarObjectives { get; set; } = new List<WarObjective>();
-
-        // —— 决议点名的目标（**2026-09-28 由"单个"扩为"多个"**）——
-        // ⚠️ `TargetSettlementId`（单个）**保留不动**（老档读回要用它，且写档时同步写首个），
-        //    新增本列表承载多选；读档时若列表为空而单值非空 ⇒ 由单值回填（老档平滑）。
-        [SaveableProperty(16)] public List<string> TargetSettlementIds { get; set; } = new List<string>();
-
-        // —— **停战复核**（**2026-09-28**）：目标全部搞定 ⇒ 开一次会问"要不要停战" ——
-        // 两者都必须持久化：不存 `PendingPeaceEnemyId` ⇒ 读档后玩家再也看不到那次问询（问题凭空消失）；
-        // 不存 `PeaceDeclinedDay` ⇒ 读档后同一天反复弹同一个问题（否决形同没否决）。
-        [SaveableProperty(17)] public string PendingPeaceEnemyId { get; set; }
-        [SaveableProperty(18)] public int PeaceDeclinedDay { get; set; }
-
-        // —— **停战复核 · 参与感加固**（**2026-09-30** · 变更案《停战复核参与感》）——
-        // 19＝举手日（给玩家封臣表态窗口的计时起点）；20＝玩家游说表态（"peace"/"war"/"none"/空）。
-        // ⚠️ **只增不改号**（编号落盘后不可改）：18 号已被 `PeaceDeclinedDay` 占用，故从 19 起。
-        //    老档读回取默认值（0 / null）⇒ 判据在 `CurrentDay - 0 >= 窗口` 下自然成立，不会卡住不决。
-        [SaveableProperty(19)] public int PendingPeaceDay { get; set; }
-        [SaveableProperty(20)] public string PlayerPeaceLobby { get; set; }
-
-        // —— **当前决议"采用时矛头是否已是敌国"**（**2026-09-30** 起持久化）——
-        // 由来（用户口径）：「和占多且君主停战 ⇒ 议会可以不开，但**议和之后的和平期政策决定会还是得有**」。
-        // 该标记是"**战后重整会议**"（`RoundtableEngine.IsResolutionTargetLost`）的**前提**：
-        // 原先**刻意不持久化**（怕动已注册类型），代价是——**读档后**它变回 false ⇒ 战后重开被推迟到
-        // 一年一度的和平期常设会议，等于"仗打完了却不议事"。现按编号纪律追加（**只增不改号**）。
-        [SaveableProperty(21)] public bool ResolutionTargetWasEnemy { get; set; }
-
-        // —— **逼宫/退位状态三槽**（**2026-10-06 全量审核 P0-4**）——
-        // 原先只在内存（`KingdomState.AbdicationDay/AbdicationSucceeded/DominanceDays`）⇒ **读档即复位**：
-        // 冷却（成功 420 天／失败 90 天）与"实力碾压连续 30 天"都能靠反复读档刷穿 —— 与"逼宫要付代价"的设计直接冲突。
-        // ⚠️ **零值二义**：`AbdicationDay` 的哨兵是 **-9999 ＝ 从未**，而老档读回缺省 **0**；
-        //    故读档侧只在 `!= 0` 时覆盖（见 `RoundtableBehavior.ApplySnapshot`），保住 -9999 语义。
-        //    （**2026-10-06 批 3 起**：新档的"结果"改用下面的 `AbdicationOutcome` 三态直说，
-        //      本字段退为"只报哪天"；旧判据保留作**老档双读**路径。）
-        [SaveableProperty(22)] public int AbdicationDay { get; set; }
-        [SaveableProperty(23)] public bool AbdicationSucceeded { get; set; }
-        [SaveableProperty(24)] public int DominanceDays { get; set; }
-
+        [SaveableProperty(7)] public int ResolutionLevel { get; set; }          // (int)MobilizationLevel（读侧按 Enum.IsDefined 校验）
+        [SaveableProperty(8)] public int ResolutionStartDay { get; set; }       // 大远征三年上限的计时起点（跨读档连续，否则上限形同虚设）
+        [SaveableProperty(9)] public float ResolutionPassedScore { get; set; }
+        [SaveableProperty(10)] public string TargetKingdomId { get; set; }
+        /// <summary>点名目标（**单个**）：保留 —— 界面仍读它，且写档时同步写首个（与下面的列表并存）。</summary>
+        [SaveableProperty(11)] public string TargetSettlementId { get; set; }
+        /// <summary>点名目标（**多个**；2026-09-28 由"单个"扩为"多个"）：写档时写全部；读档时若本列表为空而单值非空 ⇒ 由单值回填。</summary>
+        [SaveableProperty(12)] public List<string> TargetSettlementIds { get; set; } = new List<string>();
         /// <summary>
-        /// **逼宫结果 · 三态**（**2026-10-06 批 3 新增 · 号段 25**）：`0 = 从未`／`1 = 失败`／`2 = 成功`。
-        ///
-        /// 为什么加它：原先"逼宫过没有、成没成"只能从 `AbdicationDay`（-9999 哨兵）＋ `AbdicationSucceeded`（bool）
-        /// **推断**，而哨兵与缺省值 0 **撞车**（零值二义，P0-4 时就为它写过 `!= 0` 守卫）。
-        /// 现在**结果由本字段直说**，`AbdicationDay` 只负责"哪天"。
-        /// ⚠️ **老档没有本字段**（读回 0 ＝ 从未）⇒ 读档侧**必须**退回"旧双字段"判据，否则**老档的逼宫记录静默丢失**
-        /// （冷却被当"从未"⇒ 可立即再逼宫）。
-        /// 写出侧**三样都写**：旧两字段是给**老版本读新档**留的退路。
+        /// 采用决议时"矛头是否已是敌国"（2026-09-30 起持久化）：它是"**战后重整会议**"
+        /// （`RoundtableEngine.IsResolutionTargetLost`）的**前提**；不存 ⇒ 读档后变 false ⇒ 仗打完了却不议事。
         /// </summary>
-        [SaveableProperty(25)] public int AbdicationOutcome { get; set; }
+        [SaveableProperty(13)] public bool ResolutionTargetWasEnemy { get; set; }
+
+        // ══ 四、开会计时（14；变更案 §7.1 未列，但同理需要连续）════════════════════
+        // 重开冷却与和平兜底间隔都以 CouncilDay 为计时起点；不持久化会让读档后
+        // 「today - 0 >= 冷却」恒成立 ⇒ 一读档就立刻重开会（或立刻触发和平兜底会议）。
+        [SaveableProperty(14)] public int CouncilDay { get; set; }
+
+        // ══ 五、停战复核（15-18；2026-09-28 立、09-30 加固参与感）══════════════════
+        // 前两项都必须持久化：不存 `PendingPeaceEnemyId` ⇒ 读档后玩家再也看不到那次问询（问题凭空消失）；
+        // 不存 `PeaceDeclinedDay` ⇒ 读档后同一天反复弹同一个问题（否决形同没否决）。
+        [SaveableProperty(15)] public string PendingPeaceEnemyId { get; set; }
+        [SaveableProperty(16)] public int PeaceDeclinedDay { get; set; }
+        /// <summary>举手日：给玩家封臣表态窗口的计时起点（不存 ⇒ 读档后窗口判据立刻成立，玩家再也拿不到表态机会）。</summary>
+        [SaveableProperty(17)] public int PendingPeaceDay { get; set; }
+        /// <summary>玩家游说表态："peace"／"war"／"none"／空（**运行期仍是字符串**；若要改枚举须再换一次 key）。</summary>
+        [SaveableProperty(18)] public string PlayerPeaceLobby { get; set; }
+
+        // ══ 六、逼宫/退位（19-21；P0-4 立 · 批 3 加三态 · 批 4 删布尔）════════════════
+        /// <summary>逼宫的"**哪天**"（运行期以 -9999 ＝ 从未；**只看日期无意义 —— 结果看下一项**）。</summary>
+        [SaveableProperty(19)] public int AbdicationDay { get; set; }
+        /// <summary>
+        /// **逼宫结果 · 三态**：`0 ＝ 从未`／`1 ＝ 失败`／`2 ＝ 成功`。
+        /// 由来：原先"逼宫过没有、成没成"只能从 `AbdicationDay` 的 **-9999 哨兵** ＋ 一个 bool **推断**，
+        /// 而哨兵与缺省值 0 **撞车**（零值二义，P0-4 时就为它写过 `!= 0` 守卫）。
+        /// **批 4「硬切」后它是唯一的结果来源**（那个 bool 字段已删）：旧 key 的数据不再读入 ⇒
+        /// 哨兵语义退役，`AbdicationDay` 退为普通 `int`（由镜像助手同名同型直拷）。
+        /// </summary>
+        [SaveableProperty(20)] public int AbdicationOutcome { get; set; }
+        /// <summary>实力碾压**连续**天数（"逼宫要连续 30 天"那道闸）。</summary>
+        [SaveableProperty(21)] public int DominanceDays { get; set; }
+
+        // ══ 七、账本与记录（22-24）══════════════════════════════════════════════
+        /// <summary>**战争目标账本**（2026-09-28 · 既定目标要跨会议保留，**停战才一次性清空**）：只含 string／List&lt;string&gt;／int，容器可枚举可注册。</summary>
+        [SaveableProperty(22)] public List<WarObjective> WarObjectives { get; set; } = new List<WarObjective>();
+        /// <summary>军功贷款（变更案 §2、§7.1）。</summary>
+        [SaveableProperty(23)] public List<RoundtableLoanSnapshot> Loans { get; set; } = new List<RoundtableLoanSnapshot>();
+        /// <summary>家族不忠记录（原设计即随存档，SaveDefiner 早已为其注册容器）。</summary>
+        [SaveableProperty(24)] public List<ClanObedienceRecord> ObedienceRecords { get; set; } = new List<ClanObedienceRecord>();
     }
 
     /// <summary>

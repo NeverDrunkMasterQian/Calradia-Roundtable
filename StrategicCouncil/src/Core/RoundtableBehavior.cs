@@ -35,7 +35,13 @@ namespace CalradiaRoundtable.Core
         /// 旧 key 下可能残留着 List&lt;Kingdom&gt; 那颗雷的载体数据，任何对它的读取都可能触发卡死；
         /// 换名字即彻底切断与旧数据的关联，旧残留交由引擎自行忽略（见 RoundtableSaveDefiner 注释）。
         /// </summary>
-        private const string SaveKey = "calradia_roundtable_states_v1";
+        // ⚠️ **2026-10-06 批 4「硬切」**：`_v1` → `_v2`（**故意换 key**）。
+        //    原因：本批给 `RoundtableSaveState` **重排了 `[SaveableProperty]` 编号**（按域分组）——
+        //    编号就是字段在存档里的身份，重排后若仍读旧 key 的数据，会**静默错读**（比报错难查得多）。
+        //    换 key ⇒ 旧数据**不被读入**（＝本版"不兼容老档"的落地方式），新数据写在新 key 下。
+        //    ⚠️ **只有这一个 key 换**：`SpiritKey`／`SocialKey`／`ClanMotionKey`／`ClanFoundKey` 的类型布局
+        //    **没动** ⇒ 保持原 key，**玩家的私盟/派系/账本/立族记录照旧保留**（硬切 ≠ 无谓多丢）。
+        private const string SaveKey = "calradia_roundtable_states_v2";
 
         /// <summary>
         /// 国家精神的存档 key（2026-09-11 新增）。**刻意与 <see cref="SaveKey"/> 分开**：
@@ -281,9 +287,11 @@ namespace CalradiaRoundtable.Core
                 // ⚠️ 前两槽**刻意保留手写**（`SnapshotMirror.NoMirror` 登记在案）：**零值二义** ——
                 //    自动搬运会替它们做决定，而这里需要"只在非 0 时覆盖"的判断（读档侧）。
                 snap.AbdicationDay = state.AbdicationDay;
-                snap.AbdicationSucceeded = state.AbdicationSucceeded;
-                // **逼宫结果三态**（**2026-10-06 批 3**）：**由结果直说**，不再让读档侧从 `-9999` 哨兵去猜。
-                // 0 ＝ 从未（含哨兵 -9999 与缺省 0）／1 ＝ 失败／2 ＝ 成功。旧两字段照写（老版本读新档的退路）。
+                // **逼宫结果三态**（**2026-10-06 批 4「硬切」**）：**由结果直说**；`AbdicationDay`（"哪天"）
+                // 已由助手按同名同型**自动搬**（它已移出 `NoMirror`），本处只写"结果"这一项。
+                // 取值：0 ＝ 从未（运行时以 `AbdicationDay <= 0` 表达，含 -9999 哨兵与缺省 0）／1 ＝ 失败／2 ＝ 成功。
+                // ⚠️ `AbdicationSucceeded` 这个 **DTO 字段已删除**（结果由本字段直说，不再需要布尔转述）；
+                //    运行期的 `state.AbdicationSucceeded` 仍在（读档侧由 outcome 反推）。
                 snap.AbdicationOutcome = state.AbdicationDay <= 0
                     ? 0
                     : (state.AbdicationSucceeded ? 2 : 1);
@@ -342,25 +350,15 @@ namespace CalradiaRoundtable.Core
                 //    于是 420 天冷却被错算成早已过期（P0-4 修的就是这个洞）。
                 CalradiaRoundtable.Core.Save.SnapshotMirror.CopyToState(snap, state);
 
-                // **逼宫/退位状态**（P0-4 立；**2026-10-06 批 3 起改为"三态优先 ＋ 旧双字段双读"**）：
-                //   ① **新档**：`AbdicationOutcome` **直说结果**（0＝从未／1＝失败／2＝成功），`AbdicationDay` 只报"哪天"；
-                //   ② **老档**：没有该字段（读回 0）⇒ 退回**旧判据**（`AbdicationDay != 0` ＋ `AbdicationSucceeded`），
-                //      **不这样做老档的逼宫记录会静默丢失**（冷却被当"从未"⇒ 可立即再逼宫）。
-                // ⚠️ 旧路径的**零值二义**仍在：老档 `AbdicationDay` 缺省 **0** 而哨兵是 **-9999** ⇒ 照抄 0 会变成
-                //    "第 0 天刚换过君"（冷却被算成早已过期），故旧路径**只在非 0 时覆盖**。
-                //    这三槽在 `SnapshotMirror.NoMirror` 登记 ⇒ **自动搬运绝不碰**，由本守卫负责；
-                //    `DominanceDays`（无哨兵）已交给上面的助手。
-                if (snap.AbdicationOutcome != 0)
-                {
-                    // 结果非零却拿不到日期（脏档）：按"今天"起算 —— 宁可冷却从今天开始，也不放行"立即再逼宫"。
-                    state.AbdicationDay = snap.AbdicationDay > 0 ? snap.AbdicationDay : RoundtableEngine.CurrentDay;
-                    state.AbdicationSucceeded = snap.AbdicationOutcome == 2;
-                }
-                else if (snap.AbdicationDay != 0)
-                {
-                    state.AbdicationDay = snap.AbdicationDay;
-                    state.AbdicationSucceeded = snap.AbdicationSucceeded;
-                }
+                // **逼宫/退位状态**（P0-4 立；**2026-10-06 批 4「硬切」后只剩三态一条路**）：
+                // 换 key 之后**不存在老档双读**（旧 key 的数据根本不会被读入）⇒ 只看 `AbdicationOutcome`：
+                //   0 ＝ **从未**（`AbdicationDay` 无意义 ⇒ **`-9999` 哨兵语义随之退役**）／1 ＝ 失败／2 ＝ 成功。
+                // ⚠️ `AbdicationDay`（"哪天"）已由上面的 `CopyToState` **按同名同型自动搬** —— 不再手写、
+                //    也**不在 `NoMirror` 里**；本处只补一条**脏档兜底**：结果非零却拿不到日期 ⇒ 按"**今天**"起算
+                //    （宁可冷却从今天开始，也不放行"立即再逼宫"）。
+                state.AbdicationSucceeded = snap.AbdicationOutcome == 2;
+                if (snap.AbdicationOutcome != 0 && snap.AbdicationDay <= 0)
+                    state.AbdicationDay = RoundtableEngine.CurrentDay;
 
                 state.ActiveLoans = new List<FiefLoanRecord>();
                 foreach (var loan in snap.Loans ?? new List<RoundtableLoanSnapshot>())

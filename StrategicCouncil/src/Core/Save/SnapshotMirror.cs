@@ -32,14 +32,15 @@ namespace CalradiaRoundtable.Core.Save
         /// </summary>
         private static readonly HashSet<string> NoMirror = new HashSet<string>(StringComparer.Ordinal)
         {
-            // ── 逼宫/退位三槽里的**前两槽**（2026-10-06 接线时登记，理由＝**零值二义**）──────────────
-            // `AbdicationDay` 以 **-9999 ＝ 从未**为哨兵，而**老档读回是 0**（字段缺省）；
-            // `ApplySnapshot` 里那段 **`if (snap.AbdicationDay != 0)`** 的守卫就是为它写的
-            // （照抄 0 会变成"第 0 天刚换过君" ⇒ 420 天冷却被错算成早已过期）。
-            // `AbdicationSucceeded` 的写回**也在同一个 if 里**（与 `AbdicationDay` 同生共死）⇒ 一并排除。
-            // ⇒ 这两个字段**必须继续手写**；自动搬运只负责 `DominanceDays`（无哨兵、可直拷）。
-            "AbdicationDay",
-            "AbdicationSucceeded",
+            // ── **2026-10-06 批 4「硬切」后：清空** ──────────────────────────────────────────────
+            // 原先这里排除两个"零值二义"字段（`AbdicationDay` 的 **-9999 = 从未** 哨兵 ＋ `AbdicationSucceeded`），
+            // 因为它们需要"只在非 0 时覆盖"的判断，不能交给自动搬运。
+            // 硬切（换存 key）之后**旧档数据不再读入** ⇒ **哨兵语义退役**：
+            //   · `AbdicationDay` 变成普通 `int`（"哪天"），**同名同型可直拷** ⇒ 移出名单；
+            //   · `AbdicationSucceeded` 这个 DTO 字段**已删除**（结果由 `AbdicationOutcome` 直说）⇒ 无从排除。
+            // ⇒ 本名单**当前为空**是"设计上不再需要例外"，不是"忘了登记"。真有例外时**照下面格式加，
+            //    并在 `audit-mirror` 的 `$exceptions` 里同步登记理由**（门禁会自动读本名单，两边不会各说各话）。
+            // 例：  "SomeRuntimeOnlyFlag",   // 理由：……
         };
 
         /// <summary>
