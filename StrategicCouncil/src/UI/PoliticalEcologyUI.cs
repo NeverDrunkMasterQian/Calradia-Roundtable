@@ -1023,6 +1023,19 @@ namespace CalradiaRoundtable.UI
         private static string FactionOrderKindKey(int kind)
             => kind == 3 ? "politics_ord_k_raid" : kind == 2 ? "politics_ord_k_defend" : "politics_ord_k_attack";
 
+        /// <summary>
+        /// **训示链的对外入口**（**2026-10-06 用户口径**：训示要能从**议程菜单**点得到）。
+        ///
+        /// 为什么单开一个 public 包装、而不把 `PickDirectiveFaction` 直接改 public：
+        /// 这条链的内部节奏（一级选派系 → 二级选训示 → 三级确认／收回）以后可能调整，
+        /// 对外只需保证"**从哪个门进来**"稳定 —— 门是门、路是路。
+        ///
+        /// ⚠️ **口径并存（刻意，不是重复入口）**：家族会议（本类）里那条"政治生态 → 训示派系"**保留不动** ——
+        /// 2026-09-28 你定过"私盟／派系属**家事**、整项只留家族会议"；而**训示**是君主对朝中派系的
+        /// **公开过问（国是）**，故在**议程**里再给一个门，两处进的是**同一条链、同一份执行逻辑**。
+        /// </summary>
+        public static void OpenDirectiveChain(Kingdom kingdom) => PickDirectiveFaction(kingdom);
+
         private static void PickDirectiveFaction(Kingdom kingdom)
         {
             var state = RoundtableEngine.GetOrCreateState(kingdom);

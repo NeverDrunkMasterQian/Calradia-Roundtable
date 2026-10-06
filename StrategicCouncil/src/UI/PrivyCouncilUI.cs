@@ -45,6 +45,15 @@ namespace CalradiaRoundtable.UI
         private const string IdSeize = "seize";
         private const string IdAgenda = "agenda";
 
+        /// <summary>
+        /// **议程二级的"训示派系"**（**2026-10-06 用户口径**）：与 `Route` 的 `case IdDirective` **同源**。
+        /// 它进的是**政治生态里那条现成的训示链**（`PoliticalEcologyUI.OpenDirectiveChain`）——
+        /// 训示的执行逻辑（`PlayerIssueDirective`）与关系门槛／90 日有效期一处都没改，只是**多开一个门**。
+        /// ⚠️ 议程二级其余 ID（`strategy`／`fief`／`defense`／`expedite`／`government`／`politics`／`motion`／`m2ui`）
+        ///    仍是裸字符串 —— 与本常量的口径**并存**，统一登记留后续批次（本轮只保证新 ID 不再裸写）。
+        /// </summary>
+        private const string IdDirective = "directive";
+
         /// <summary>由引擎（ProcessPendingManualCouncil）调用：登记一次御前会议，下一帧出示议事单。</summary>
         public static void Request(Kingdom kingdom)
         {
@@ -226,6 +235,23 @@ namespace CalradiaRoundtable.UI
                         GovernmentUI.ReformInfluenceCost,
                         GovernmentUI.ReformGoldCost)));
 
+                        // ── **训示派系**（**2026-10-06 用户口径**：训示要能从议程菜单点得到）────────────────────
+                        // **为什么它属"国是"而不属"家事"**：训示是君主对**朝中派系**的**公开过问**
+                        // （令其一派「主动出击」或「固守本土」，落到具体部队身上）——
+                        // 与"私盟／结派／解盟"（桌下的家事，2026-09-28 起整项留在家族会议）分属两个域。
+                        // ⚠️ **刻意两处并存**：家族会议里那条入口**保留不动**（那份口径没被推翻），
+                        //    这里只是**多开一个门**；两个门进的是**同一条链**（`PoliticalEcologyUI.OpenDirectiveChain`）。
+                        // ⚠️ **不限政体**：置灰依据取引擎同名方法（与二级逐行判据**同源**：君主 或 派系领袖 ＋ 本国至少有派系），
+                        //    其中**没有任何政体条件** ⇒ 各政体一律可用（用户口径："所有的政体都要有"）。
+                        var directiveState = RoundtableEngine.GetOrCreateState(kingdom);
+                        string directiveGate = RoundtableEngine.PlayerDirectiveActionBlockReason(kingdom, directiveState);
+                        items.Add(new M2ChoiceItem(IdDirective,
+                        Localizer.Get("politics_act_directive"),
+                        string.Format(Localizer.Get("politics_act_directive_hint"), directiveState?.Factions?.Count ?? 0),
+                        directiveGate == null, directiveGate,
+                        string.Format(Localizer.Get("politics_act_directive_detail"),
+                        RoundtableEngine.DirectiveObeyRelation, RoundtableEngine.DirectiveDurationDays)));
+
 
             }
 
@@ -312,7 +338,13 @@ namespace CalradiaRoundtable.UI
                     FiefExpediteUI.Request(kingdom);    // 立刻推进某城的归属
                     return;
 
-                case "government":
+                // **训示派系**（**2026-10-06 用户口径**）：进的是政治生态里**那条现成的训示链**
+            // （选派系 → 选训示 → 确认／收回），执行逻辑与关系门槛／90 日有效期一处未改。
+            case IdDirective:
+                PoliticalEcologyUI.OpenDirectiveChain(kingdom);
+                return;
+
+            case "government":
                     GovernmentUI.Request(kingdom);      // 议政体：改制度（仅君主）
                     return;
 
