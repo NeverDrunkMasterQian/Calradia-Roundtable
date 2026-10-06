@@ -2563,6 +2563,20 @@ eturn true ＋ 说明注释。
   封臣 ⇒ `ShowLobby`），两条入口共用；并在注释里写明教训：
   **凡"玩家可见的流程分叉"，先找齐入口、再抽共用**，勿在单条路径上就地加判断。
 
+**同日 · 自绘页面**全量去字体特效**（用户口径："阴影、勾边之类…看起来比较模糊费眼" · `84c3bd6`）**：
+- **病根**：M2 三个自绘界面原先直接复用**原生文本 brush**，而原生样式普遍带
+  `TextBlur`（柔化）＋`TextGlowRadius`（光晕）＋`TextOutlineAmount`（描边）＋`TextShadow`（阴影）；
+  简体中文字体又被 `NativeLanguages.xml` 映射为**楷体 simkai**（笔画密）⇒ 叠加后**整屏发糊**。
+- **做法**（`GUI/Brushes/M2Roundtable.xml`）：新建"**只归零四项特效、Font/字号/对齐照原生**"的档 ——
+  `ParagraphCrisp`（FiraSans 20 居中 ← `Kingdom.DecisionParagraph.Text`，用量最大 52 处）、
+  `TupleCrisp`（20 ← `Kingdom.Voter.Tuple`）、`ButtonTextCrisp`（24 ＋ 保留 `Disabled` 半透明 ← `Popup.Button.Text`）；
+  次级标题**直接复用既有** `TitleCrisp`（与 `Kingdom.DecisionTitleMedium.Text` 规格完全一致：Galahad 28 居中）。
+- **替换面**：三个 prefab 共 **104 处** `Brush` 引用（41＋55＋8）；**残留仅 `WideButton.Flat`**
+  （纯底图 sprite、**无文字样式** ⇒ 不动）。
+- **验证**：三份 XML `XmlDocument` 解析全过；GUI 已部署到游戏模块且**与源 hash 一致**；
+  ⚠️ **此类改动需重启游戏**（brush/prefab 在 UI 初始化时加载，不是读档）。
+- 口径：**只归零特效、不改字号/对齐**；日后要微调某处字号 ⇒ 改 `M2Roundtable.xml` **一处**即可。
+
 ### 八、批 2 推进（**镜像自动化：蓝图 → 助手 → 接线 → 豁免**，2026-10-06 同日）
 
 | 步 | 提交 | 做了什么 | 关键读数 / 安全点 |
