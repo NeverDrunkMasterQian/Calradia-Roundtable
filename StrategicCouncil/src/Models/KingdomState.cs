@@ -80,6 +80,14 @@ namespace CalradiaRoundtable.Models
         public int DominanceDays { get; set; }
 
         /// <summary>
+        /// **最后一次停战日**（**2026-10-06 全量审核 P2-10** · 案一 §四.4"战后赏功臣"的判据起点）；
+        /// **运行期字段、刻意不进存档**（-9999 ＝ 本局还没停过战）：读档后清零的代价只是"这一次不再判为战后"，
+        /// 而**不重复赏**由随档的 `AiActionLedger.RewardMerit` 把关（那才是防刷穿的那道闸）。
+        /// 维护点：`RoundtableBehavior.OnDailyTick` 取战况 diff 时，`ended` 里的每国记当天。
+        /// </summary>
+        public int LastWarEndDay { get; set; } = -9999;
+
+        /// <summary>
         /// **战争目标账本**（**2026-09-28** · 用户口径：「**保留每次开会的既定目标，
         /// 直到停战以后一次性清空——不论达成还是没达成**，以防多次宣战/被宣战造成的目标覆盖」）。
         ///

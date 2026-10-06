@@ -130,6 +130,9 @@ namespace CalradiaRoundtable.Core
         {
             _councilSeq = 0;
             _pendingManualCouncil = null;
+            // **2026-10-06 性能批 B1**：私盟计数缓存是按 `KingdomState.KingdomId` 存的**跨局内存态**
+            // ⇒ 换局/读档必须清，否则旧局的份数会被套到新局同一王国上。
+            InvalidatePactCaches();
         }
 
         public static KingdomState GetOrCreateState(Kingdom kingdom)

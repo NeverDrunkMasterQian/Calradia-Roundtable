@@ -34,7 +34,10 @@ namespace CalradiaRoundtable.Core
         public const int BrokerRelationGain = 15;     // 撮合：两家关系 +15
         public const int BrokerRulerRelationGain = 5; // 撮合：君主与两家各 +5
         public const float BrokerRoyalFavor = 1f;     // 撮合：各记君恩 +1（做媒之情）
-        public const int BrokerMinRelation = -30;     // 撮合门槛：两家关系 ≥ −10（仇家不硬凑）
+        // 撮合门槛：两家关系 ≥ −10（仇家不硬凑，仇越深越不撮）。
+        // ⚠️ **2026-10-06 全量审核 P2-3 订正**：本值原为 **-30**，与变更案 §六 的 **≥ −10** 及本行注释都不符
+        //   （实测核对时"注释说 −10、代码是 −30"）。按案文（用户批准的规格）**改回 −10**，注释与实现同源。
+        public const int BrokerMinRelation = -10;
 
         public static bool Enabled => Settings.RoundtableSettings.Instance?.PactFactionDepthEnabled == true
             || Settings.RoundtableSettings.Instance?.RoyalFavorEnabled == true;   // 案一独立开关（2026-10-03）

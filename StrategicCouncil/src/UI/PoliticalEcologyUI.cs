@@ -132,6 +132,29 @@ namespace CalradiaRoundtable.UI
                 int favor = FavorLedger.RoyalFavorOf(state.RoyalFavors, me.StringId, today);
                 sb.Append("\n").Append(Localizer.Pick($"君恩（我受）：{favor}", $"Royal favour (mine): {favor}"));
 
+                // **2026-10-06 全量审核 P2-4（案一 §九）**：**君主视角**的君恩明细 —— "我给谁施过恩、与谁结过怨"。
+                // 原实现只有"我受"一侧（受恩方视角）⇒ 玩家当君主时看不到自己施出去的账。
+                // 口径与"我受"**同源**（同一 `RoyalFavorOf`／同一窗口），只是把主语换成**本国其他家族**。
+                if (me.Kingdom != null && me.Kingdom.RulingClan == me)
+                {
+                    var favored = new List<string>();
+                    var estranged = new List<string>();
+                    foreach (var c in me.Kingdom.Clans)
+                    {
+                        if (c == null || c == me) continue;
+                        int amt = FavorLedger.RoyalFavorOf(state.RoyalFavors, c.StringId, today);
+                        if (amt > 0) favored.Add($"{c.Name}×{amt}");
+                        else if (amt < 0) estranged.Add($"{c.Name}×{-amt}");
+                    }
+                    sb.Append("\n").Append(Localizer.Pick(
+                        "君恩（我施）：" + (favored.Count > 0 ? string.Join("、", favored) : "无"),
+                        "Royal favour (granted by me): " + (favored.Count > 0 ? string.Join(", ", favored) : "none")));
+                    if (estranged.Count > 0)
+                        sb.Append("\n").Append(Localizer.Pick(
+                            "结怨（我夺）：" + string.Join("、", estranged),
+                            "Estranged (seized by me): " + string.Join(", ", estranged)));
+                }
+
                 var owedToMe = new List<string>();
                 var iOwe = new List<string>();
                 var clanList = me.Kingdom != null ? me.Kingdom.Clans : null;

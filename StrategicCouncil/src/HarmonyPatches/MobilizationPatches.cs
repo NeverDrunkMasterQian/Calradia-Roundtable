@@ -59,7 +59,9 @@ namespace CalradiaRoundtable.HarmonyPatches
 
                 // ExplainedNumber 用绝对增量缩放：在现有结果上叠加 (total-1) 倍，即整体乘以 total
                 float current = __result.ResultNumber;
-                __result.Add(current * (total - 1f), new TextObject(RoundtableConstants.ModName));
+                // **2026-10-06 性能批 A2**：标签改**单例**（`PatchHelpers.ExplanationSource`）——
+                // 本方法在 UI 循环里被反复调用，原先每次命中都 `new TextObject(...)`。
+                __result.Add(current * (total - 1f), PatchHelpers.ExplanationSource);
             }
             catch { /* 任一异常退回原版上限 */ }
         }

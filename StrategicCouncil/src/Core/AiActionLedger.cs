@@ -25,6 +25,10 @@ namespace CalradiaRoundtable.Core
         /// <summary>政体大修 · **专制皇室吸纳**（84 天 ≤1 次 ＝ 一年一次；**玩家君主与 AI 君主共用同一个国级冷却**）。</summary>
         public const string RoyalIntake = "royalintake";
 
+        /// <summary>**战后赏功臣**（**2026-10-06 全量审核 P2-10** · 案一 §四.4）：同一国两次"战后赏功"的最小间隔
+        /// （窗口口径见 `GraceEngine.TryAutoGrace`：停战 ≤30 天内、军功榜首优先）。</summary>
+        public const string RewardMerit = "reward_merit";
+
         /// <summary>取最后一次执行日；**无记录 ⇒ −1**（只用于日志/显示，判定请用 <see cref="IsDue"/>）。</summary>
         public static int LastDay(List<AiActionRecord> rows, string kingdomId, string action)
             => Row(rows, kingdomId, action)?.Day ?? -1;

@@ -74,30 +74,95 @@ namespace CalradiaRoundtable.Core
              + tier * TierWeight
              + influence / InfluencePerPoint;
 
-        /// <summary>望族分（用户公式；权重是上面的常量）。</summary>
+        /// <summary>望族分（用户公式；权重是上面的常量）。**纯函数、不缓存** —— 缓存版见 <see cref="PowerScoreCached"/>。</summary>
         public static float PowerScore(Clan clan)
             => clan == null ? 0f
                : PowerScore(MemberCountOf(clan), CallableCountOf(clan), clan.Tier, clan.Influence);
 
-        /// <summary>望族三席（降序；不足三家 ⇒ 有几家算几家；同分按 StringId 定序 **防每日抖动**）。</summary>
-        public static List<Clan> TopClans(Kingdom kingdom, int seats = Seats)
-            => kingdom?.Clans == null
-                ? new List<Clan>()
-                : kingdom.Clans.Where(c => c != null)
-                               .OrderByDescending(PowerScore)
-                               .ThenBy(c => c.StringId, StringComparer.Ordinal)
-                               .Take(Math.Max(1, seats))
-                               .ToList();
+        // ══ **每日缓存**（**2026-10-06 全量审核 · 性能批 B1**）══════════════════════════
+        // 为什么：`PowerScore` 每次都要遍历家族的**全部英雄 ＋ 全部封地**；`TopClans`/`RankOf` 每次都要**全排序**。
+        // 而调用点全落在每日循环与界面刷新里 —— `TryFormPacts` 的 n² 对里每对要 2 次 `RankOf`，
+        // 政治生态页一次打开要 ≥3 次全排序 ⇒ 同一天反复算同一份榜纯属浪费。
+        // **失效判据 ＝ 日切**（`RoundtableEngine.CurrentDay` 变化）或显式清表（换局见 `ResetSessionStatics`）。
+        // ⚠️ 有意取舍：一天内的成员/封地变动**不**触发重算 —— 望族榜本就是**日榜**
+        //    （与 `NoteReshuffle` 的"每日一次留痕"同频）；日频机制不需要实时性，换来的是"一天只算一次"。
+        // ⚠️ 无战役环境（单测）取不到 `CurrentDay` ⇒ 自动退化为不缓存（走纯函数），不影响可测性。
+        private static int _cacheDay = int.MinValue;
+        private static readonly Dictionary<string, float> _scoreCache = new Dictionary<string, float>();
+        private static readonly Dictionary<string, List<Clan>> _topCache = new Dictionary<string, List<Clan>>();
+        private static readonly Dictionary<string, Dictionary<string, int>> _rankCache = new Dictionary<string, Dictionary<string, int>>();
 
-        /// <summary>该国第 N 席（1 起；不在国中 ⇒ 0）。</summary>
+        /// <summary>缓存可否使用（能取到"当日"且已按日清表 ⇒ true；无战役环境 ⇒ false）。</summary>
+        private static bool EnsureCache()
+        {
+            int day;
+            try { day = RoundtableEngine.CurrentDay; } catch { return false; }
+            if (day != _cacheDay)
+            {
+                _cacheDay = day;
+                _scoreCache.Clear();
+                _topCache.Clear();
+                _rankCache.Clear();
+            }
+            return true;
+        }
+
+        /// <summary>缓存版望族分（**同一天内同值**；判据见上方缓存段注释）。</summary>
+        public static float PowerScoreCached(Clan clan)
+        {
+            if (clan == null) return 0f;
+            if (!EnsureCache()) return PowerScore(clan);
+            if (_scoreCache.TryGetValue(clan.StringId, out float hit)) return hit;
+            float v = PowerScore(clan);
+            _scoreCache[clan.StringId] = v;
+            return v;
+        }
+
+        private static string TopKey(Kingdom kingdom, int seats) => kingdom.StringId + "#" + seats;
+
+        /// <summary>望族三席（降序；不足三家 ⇒ 有几家算几家；同分按 StringId 定序 **防每日抖动**）。**返回副本**（调用方改动不会污染缓存）。</summary>
+        public static List<Clan> TopClans(Kingdom kingdom, int seats = Seats)
+        {
+            if (kingdom?.Clans == null) return new List<Clan>();
+
+            bool cached = EnsureCache();
+            if (cached && _topCache.TryGetValue(TopKey(kingdom, seats), out var hit))
+                return new List<Clan>(hit);
+
+            var list = kingdom.Clans.Where(c => c != null)
+                                    .OrderByDescending(PowerScoreCached)
+                                    .ThenBy(c => c.StringId, StringComparer.Ordinal)
+                                    .Take(Math.Max(1, seats))
+                                    .ToList();
+            if (cached) _topCache[TopKey(kingdom, seats)] = list;   // 存原始表，返回时再拷一份
+            return new List<Clan>(list);
+        }
+
+        /// <summary>该国第 N 席（1 起；不在国中 ⇒ 0）。走缓存（同国当天只排一次序）。</summary>
         public static int RankOf(Kingdom kingdom, Clan clan)
         {
             if (kingdom?.Clans == null || clan == null) return 0;
-            var ordered = kingdom.Clans.Where(c => c != null)
-                                       .OrderByDescending(PowerScore)
-                                       .ThenBy(c => c.StringId, StringComparer.Ordinal)
-                                       .ToList();
-            int idx = ordered.FindIndex(c => c == clan);
+
+            if (EnsureCache())
+            {
+                if (!_rankCache.TryGetValue(kingdom.StringId, out var map))
+                {
+                    map = new Dictionary<string, int>();
+                    var ordered = kingdom.Clans.Where(c => c != null)
+                                               .OrderByDescending(PowerScoreCached)
+                                               .ThenBy(c => c.StringId, StringComparer.Ordinal)
+                                               .ToList();
+                    for (int i = 0; i < ordered.Count; i++) map[ordered[i].StringId] = i + 1;
+                    _rankCache[kingdom.StringId] = map;
+                }
+                return map.TryGetValue(clan.StringId, out int r) ? r : 0;
+            }
+
+            var full = kingdom.Clans.Where(c => c != null)
+                                    .OrderByDescending(PowerScore)
+                                    .ThenBy(c => c.StringId, StringComparer.Ordinal)
+                                    .ToList();
+            int idx = full.FindIndex(c => c == clan);
             return idx < 0 ? 0 : idx + 1;
         }
 
@@ -107,7 +172,7 @@ namespace CalradiaRoundtable.Core
             var top = TopClans(kingdom);
             if (clan == null || top.Count == 0) return 0f;
             if (top.Contains(clan)) return 0f;
-            return Math.Max(0f, PowerScore(top[top.Count - 1]) - PowerScore(clan));
+            return Math.Max(0f, PowerScoreCached(top[top.Count - 1]) - PowerScoreCached(clan));
         }
 
         /// <summary>榜文（会议头/日志）：`A(34.2)／B(28.9)／C(25.0)｜你家第 4`。</summary>
@@ -115,7 +180,7 @@ namespace CalradiaRoundtable.Core
         {
             var top = TopClans(kingdom, seats);
             if (top.Count == 0) return Localizer.Pick("无", "none");
-            string list = string.Join("／", top.Select(c => $"{c.Name}({PowerScore(c):F1})"));
+            string list = string.Join("／", top.Select(c => $"{c.Name}({PowerScoreCached(c):F1})"));
             var me = Clan.PlayerClan;
             string mine = me != null && me.Kingdom == kingdom
                 ? Localizer.Pick($"｜你家第 {RankOf(kingdom, me)}", $" | yours #{RankOf(kingdom, me)}")
@@ -138,12 +203,12 @@ namespace CalradiaRoundtable.Core
 
             int rank = RankOf(kingdom, me);
             bool seated = rank >= 1 && rank <= top.Count;
-            string seats = string.Join("／", top.Select((c, i) => $"{i + 1}.{c.Name}({PowerScore(c):F1})"));
+            string seats = string.Join("／", top.Select((c, i) => $"{i + 1}.{c.Name}({PowerScoreCached(c):F1})"));
             string delta = seated
                 ? Localizer.Pick("（在席）", " (seated)")
                 : Localizer.Pick($"（差 {ScoreGapToSeat(kingdom, me):F1} 分进三席）", $" ({ScoreGapToSeat(kingdom, me):F1} behind the 3rd)");
-            return Localizer.Pick($"\n\n【望族三席】{seats}｜你家第 {rank}（{PowerScore(me):F1}）{delta}",
-                                  $"\n\n[Oligarchy seats] {seats} | yours #{rank} ({PowerScore(me):F1}){delta}");
+            return Localizer.Pick($"\n\n【望族三席】{seats}｜你家第 {rank}（{PowerScoreCached(me):F1}）{delta}",
+                                  $"\n\n[Oligarchy seats] {seats} | yours #{rank} ({PowerScoreCached(me):F1}){delta}");
         }
 
         // ── 易席留痕（每日；**内存态基线** ⇒ 不新增存档字段）────────────────────
@@ -173,9 +238,9 @@ namespace CalradiaRoundtable.Core
                 if (inClans.Count > 0 || outClans.Count > 0)
                 {
                     RoundtableDiagnostics.Log(
-                        $"[寡头] 望族易席：进 {string.Join("／", inClans.Select(c => $"{c.Name}({PowerScore(c):F1})"))}"
-                        + $"｜出 {string.Join("／", outClans.Select(c => $"{c.Name}({PowerScore(c):F1})"))}"
-                        + $"｜新三席 {string.Join("／", top.Select(c => $"{c.Name}({PowerScore(c):F1})"))}");
+                        $"[寡头] 望族易席：进 {string.Join("／", inClans.Select(c => $"{c.Name}({PowerScoreCached(c):F1})"))}"
+                        + $"｜出 {string.Join("／", outClans.Select(c => $"{c.Name}({PowerScoreCached(c):F1})"))}"
+                        + $"｜新三席 {string.Join("／", top.Select(c => $"{c.Name}({PowerScoreCached(c):F1})"))}");
                     if (kingdom == Clan.PlayerClan?.Kingdom)
                     {
                         RoundtableDiagnostics.Notify(Localizer.Pick(
@@ -187,7 +252,14 @@ namespace CalradiaRoundtable.Core
             LastTop[kingdom.StringId] = now;
         }
 
-        /// <summary>换局/读档复位（由 `RoundtableSessionReset` 调用；防旧局基线带进本局）。</summary>
-        public static void ResetSessionStatics() => LastTop.Clear();
+        /// <summary>换局/读档复位（由 `RoundtableSessionReset` 调用；防旧局基线带进本局）。**每日缓存一并清空。**</summary>
+        public static void ResetSessionStatics()
+        {
+            LastTop.Clear();
+            _cacheDay = int.MinValue;
+            _scoreCache.Clear();
+            _topCache.Clear();
+            _rankCache.Clear();
+        }
     }
 }

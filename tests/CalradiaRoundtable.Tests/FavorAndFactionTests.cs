@@ -64,11 +64,11 @@ namespace CalradiaRoundtable.Tests
         public void Prune_caps_the_ledger_size()
         {
             var ledger = new List<PactFavorRecord>();
-            for (int i = 0; i < FavorLedger.MaxRecordsPerClan + 50; i++)
+            for (int i = 0; i < FavorLedger.MaxRecordsPerLedger + 50; i++)
                 FavorLedger.RecordFavor(ledger, "A", "B", 1, 10);
 
             FavorLedger.PruneExpired(ledger, 10);
-            Assert.True(ledger.Count <= FavorLedger.MaxRecordsPerClan, "惰性清理必须给账本设上限（防无限增长）");
+            Assert.True(ledger.Count <= FavorLedger.MaxRecordsPerLedger, "惰性清理必须给账本设上限（防无限增长）");
         }
 
         [Fact]

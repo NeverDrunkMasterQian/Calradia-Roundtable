@@ -173,7 +173,7 @@ namespace CalradiaRoundtable.Core
                 if (pruned > 0)
                     RoundtableDiagnostics.Log(
                         $"[人情账] {kingdom.Name} 每日清理：清掉窗口外/超限记录 {pruned} 条"
-                        + $"（窗口 {FavorLedger.FavorWindowDays} 天，单账上限 {FavorLedger.MaxRecordsPerClan}）");
+                        + $"（窗口 {FavorLedger.FavorWindowDays} 天，单账上限 {FavorLedger.MaxRecordsPerLedger}）");
 
                 MatchmakingEngine.TryAutoMatchmake(kingdom, state);
                 MatchmakingEngine.TryAutoDowry(kingdom, state);   // 案一 §六 ＋ 用户 2026-10-03：AI 皇室嫁女（先老后小／约2年一次／30岁前必嫁／40以上不参与）

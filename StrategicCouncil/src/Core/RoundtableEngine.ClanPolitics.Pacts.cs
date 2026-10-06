@@ -40,6 +40,10 @@ namespace CalradiaRoundtable.Core
             state.Pacts ??= new List<ClanPactRecord>();
             int skippedByCap = 0;   // 本日因"任一方盟约已满"而跳过的组数（循环后一次性留痕，避免 n² 行刷屏）
             int skippedByKind = 0;  // 本日因"三轨皆满"而跳过的组数（2026-10-05；同类排他纳入 AI 选轨后新增）
+            // **2026-10-06 性能批 A1**：背盟污点两处原先**逐对打印**（n² 循环内）⇒ 改计数，收口进本日小结
+            //   （治的是 2026-10-03 同一类噪音：单条内容恒定却按对数刷行）。
+            int skippedByTaint = 0;  // 本日因"污点门槛抬高"而跳过的组数
+            int refusedByHonor = 0;  // 本日因"名节之士拒签背信者"而跳过的组数
 
             var gov = GetGovernment(kingdom);
             int threshold = gov.Type == GovernmentType.Federation
@@ -80,9 +84,7 @@ namespace CalradiaRoundtable.Core
                                 PactTaint.ThresholdBonusFor(taintA), PactTaint.ThresholdBonusFor(taintB));
                             if (rel < needRel)
                             {
-                                RoundtableDiagnostics.Log(
-                                    $"[背盟] {a.Name}×{b.Name} 关系 {rel} 未达污点门槛 {needRel}"
-                                    + $"（污点 {taintA}/{taintB}，门槛 +{PactTaint.ThresholdBonus}）⇒ 本日不结盟");
+                                skippedByTaint++;   // **2026-10-06 性能批 A1**：逐对打印 ⇒ 改计数（收口进本日小结）
                                 continue;
                             }
 
@@ -93,9 +95,7 @@ namespace CalradiaRoundtable.Core
                                 || (taintA > 0 && PactTaint.IsHonorDominant(pb.Valor, pb.Calculating, pb.Honor, pb.Mercy, pb.Generosity));
                             if (honorRefuse)
                             {
-                                RoundtableDiagnostics.Log(
-                                    $"[背盟] {(taintA > 0 ? a.Name : b.Name)} 背盟污点在身 ⇒"
-                                    + $" 名节之士 {(taintA > 0 ? b.Name : a.Name)} **拒签**盟约（荣誉主导画像，案二 §六）");
+                                refusedByHonor++;   // 同上：改计数
                                 continue;
                             }
                         }
@@ -132,6 +132,12 @@ namespace CalradiaRoundtable.Core
                     $"[私盟] {kingdom.Name}：{skippedByKind} 组家族因**无共同可结之轨**本日未结盟"
                     + "（三轨皆满员，或处境所需之轨**两家脾性谈不拢** —— 判据见 `PickPactKind`；"
                     + "按类型排他：基准 1 份/轨，联邦 2 份/轨，与玩家侧同一判据）");
+            // **2026-10-06 性能批 A1**：污点两类的本日小结（原先逐对打印 ⇒ n² 行；现在一天一行、内容不减）。
+            if (skippedByTaint > 0 || refusedByHonor > 0)
+                RoundtableDiagnostics.Log(
+                    $"[背盟] {kingdom.Name}：本日因污点门槛跳过 {skippedByTaint} 组、"
+                    + $"名节之士拒签 {refusedByHonor} 组（门槛 +{PactTaint.ThresholdBonus}；"
+                    + "判据：任一方有污点 ⇒ 关系门槛抬高，另一侧荣誉主导则直接拒签 —— 案二 §六）");
         }
 
         /// <summary>
@@ -717,34 +723,85 @@ namespace CalradiaRoundtable.Core
             return c != null ? c.Name.ToString() : Localizer.Get("clan_name_unknown");
         }
 
-        /// <summary>两族之间是否有**仍在有效期内**的私盟。</summary>
+        // ══ **私盟计数的每日缓存**（**2026-10-06 全量审核 · 性能批 B1**）══════════════════
+        // `HasPact` / `PactCountOf` / `PactKindCountOf` 在 `TryFormPacts` 的 **n² 循环**里被反复调用
+        // （每对至少 3 次；过门槛的对经 `PickPactKind` 再加最多 6 次），每次都是 **O(P) 全表扫**；
+        // 联邦档下 `PartySizeLimitPatch` 还会在 UI 循环里按队伍读它。这里把"一次遍历算全表"的结果缓存起来。
+        // **失效判据**：① **日切**（`CurrentDay` 变）② **`state.Pacts.Count` 变**
+        // （本项目所有落账／撕约／旧君清零／读档归一都走 add/remove ⇒ Count 必变）
+        // ③ 显式 `InvalidatePactCaches()`（换局/读档）。
+        // ⚠️ 已知边界（登记）：若将来出现"**不改变条数的原地改写**"（如只改某条的 `Kind`），缓存不会失效 ——
+        //    真出现那种路径时，请在改写处调用 `InvalidatePactCaches()`。
+        private sealed class PactCountCache
+        {
+            public int Day = int.MinValue;              // 计算时的当日
+            public int Count = -1;                      // 计算时的 pacts.Count
+            public readonly Dictionary<string, int> Total = new Dictionary<string, int>();    // clanId → 有效份数
+            public readonly Dictionary<string, int> ByKind = new Dictionary<string, int>();   // clanId#kind → 份数
+            public readonly HashSet<string> Pairs = new HashSet<string>();                    // "idA|idB"（字典序）→ 有盟
+            public readonly HashSet<string> PairKinds = new HashSet<string>();                // "idA|idB#kind" → 该对**该轨**有盟
+        }
+
+        private static readonly Dictionary<string, PactCountCache> _pactCountCaches = new Dictionary<string, PactCountCache>();
+
+        /// <summary>取/建该国私盟计数缓存；任一失效判据不成立 ⇒ 重建（见上方注释）。</summary>
+        private static PactCountCache PactCache(KingdomState state)
+        {
+            if (state?.Pacts == null && state == null) return null;
+            string key = string.IsNullOrEmpty(state.KingdomId) ? "?" : state.KingdomId;
+            int today = CurrentDay;
+            int count = state.Pacts?.Count ?? 0;
+
+            if (_pactCountCaches.TryGetValue(key, out var cached)
+                && cached.Day == today && cached.Count == count) return cached;
+
+            var c = new PactCountCache { Day = today, Count = count };
+            if (state.Pacts != null)
+            {
+                foreach (var p in state.Pacts)
+                {
+                    // 只算**有效期内**的（判据与 `HasPact`／`ActivePacts` 同源）
+                    if (p == null || p.DurationDays <= 0 || today - p.StartDay >= p.DurationDays) continue;
+                    Bump(c.Total, p.ClanAId);
+                    Bump(c.Total, p.ClanBId);
+                    Bump(c.ByKind, p.ClanAId + "#" + p.Kind);
+                    Bump(c.ByKind, p.ClanBId + "#" + p.Kind);
+                    c.Pairs.Add(PairKey(p.ClanAId, p.ClanBId));
+                    c.PairKinds.Add(PairKey(p.ClanAId, p.ClanBId) + "#" + p.Kind);
+                }
+            }
+            _pactCountCaches[key] = c;
+            return c;
+        }
+
+        private static void Bump(Dictionary<string, int> d, string k)
+        {
+            if (string.IsNullOrEmpty(k)) return;
+            d.TryGetValue(k, out int v);
+            d[k] = v + 1;
+        }
+
+        private static string PairKey(string a, string b)
+            => string.CompareOrdinal(a, b) <= 0 ? a + "|" + b : b + "|" + a;
+
+        /// <summary>换局/读档时清空计数缓存（避免旧局数据带进本局）。</summary>
+        public static void InvalidatePactCaches() => _pactCountCaches.Clear();
+
+        /// <summary>两族之间是否有**仍在有效期内**的私盟（走每日缓存，判据不变）。</summary>
         public static bool HasPact(KingdomState state, Clan a, Clan b)
         {
             if (state?.Pacts == null || a == null || b == null || a == b) return false;
-            int today = CurrentDay;
-            return state.Pacts.Any(p => p != null
-                && today - p.StartDay < p.DurationDays
-                && ((p.ClanAId == a.StringId && p.ClanBId == b.StringId)
-                 || (p.ClanAId == b.StringId && p.ClanBId == a.StringId)));
+            var c = PactCache(state);
+            return c != null && c.Pairs.Contains(PairKey(a.StringId, b.StringId));
         }
         /// <summary>**按类查询**（三类私盟）；kind 取 `PactKinds`。</summary>
 
         public static bool HasPactOfKind(KingdomState state, Clan a, Clan b, int kind)
-
         {
-
             if (state?.Pacts == null || a == null || b == null || a == b) return false;
-
-            int today = CurrentDay;
-
-            return state.Pacts.Any(p => p != null && p.Kind == kind
-
-                && today - p.StartDay < p.DurationDays
-
-                && ((p.ClanAId == a.StringId && p.ClanBId == b.StringId)
-
-                 || (p.ClanAId == b.StringId && p.ClanBId == a.StringId)));
-
+            // **2026-10-06 性能批 B1**：改走每日缓存（本方法在联邦档会被 `ArmyPactCostPatch` 按 UI 循环读）
+            var c = PactCache(state);
+            return c != null && c.PairKinds.Contains(PairKey(a.StringId, b.StringId) + "#" + kind);
         }
 
 
@@ -1031,25 +1088,24 @@ namespace CalradiaRoundtable.Core
             return cap > 0 ? cap : MaxPactsPerKind;
         }
 
-        /// <summary>该家**在有效期内**、**某类型**的私盟份数（按类型排他的判据；口径与 `PactCountOfClan` 同源）。</summary>
+        /// <summary>该家**在有效期内**、**某类型**的私盟份数（按类型排他的判据；口径与 `PactCountOf` 同源）。**走每日缓存。**</summary>
         public static int PactKindCountOf(KingdomState state, Clan clan, int kind)
         {
             if (state?.Pacts == null || clan == null) return 0;
-            int today = CurrentDay;
-            return state.Pacts.Count(p => p != null && p.Kind == kind
-                && today - p.StartDay < p.DurationDays
-                && (p.ClanAId == clan.StringId || p.ClanBId == clan.StringId));
+            var c = PactCache(state);
+            return c != null && c.ByKind.TryGetValue(clan.StringId + "#" + kind, out int v) ? v : 0;
         }
 
         /// <summary>
         /// 该家族**当前仍在有效期内**的盟约份数（过期条目不计数——判据与 <see cref="HasPact"/> /
         /// <see cref="ActivePacts"/> **同源**，都用 `today - StartDay &lt; DurationDays`）。
+        /// **走每日缓存**（2026-10-06 性能批 B1：本方法是 n² 循环里的热点，原先每次 `ActivePacts()` 全表扫）。
         /// </summary>
         public static int PactCountOf(KingdomState state, Clan clan)
         {
             if (state == null || clan == null || string.IsNullOrEmpty(clan.StringId)) return 0;
-            return ActivePacts(state)
-                .Count(p => p.ClanAId == clan.StringId || p.ClanBId == clan.StringId);
+            var c = PactCache(state);
+            return c != null && c.Total.TryGetValue(clan.StringId, out int v) ? v : 0;
         }
 
         /// <summary>
@@ -1147,12 +1203,18 @@ namespace CalradiaRoundtable.Core
                 int age = today - pact.StartDay;
                 float rel = a.GetRelationWithClan(b);
 
+                // **2026-10-06 全量审核 P2-8**：维护"关系连续为负"的起始日（案二 §六"持续 ≥30 天"的**唯一维护点**）。
+                // 转负 ⇒ 记今天；转正 ⇒ 清零。老档字段为 0 ⇒ **当日起算**（当天不撕，"读档不会立刻撕盟友"）。
+                if (rel < 0f) { if (pact.NegativeSinceDay <= 0) pact.NegativeSinceDay = today; }
+                else if (pact.NegativeSinceDay != 0) pact.NegativeSinceDay = 0;
+                int negativeDays = pact.NegativeSinceDay > 0 ? today - pact.NegativeSinceDay : 0;
+
                 // 方向口径（与第 1 批的记账方向一致）：FavorBetween(creditor, debtor) ⇒ 请求方记债权、拒绝方欠。
                 int aOwed = FavorLedger.FavorBetween(state.PactFavors, a.StringId, b.StringId, today);   // b 欠 a
                 int bOwed = FavorLedger.FavorBetween(state.PactFavors, b.StringId, a.StringId, today);   // a 欠 b
                 int debt = Math.Max(aOwed, bOwed);
 
-                if (!PactTaint.ShouldAiBreak(age, rel, debt)) continue;
+                if (!PactTaint.ShouldAiBreak(age, rel, debt, negativeDays)) continue;
 
 
 
@@ -1196,7 +1258,7 @@ namespace CalradiaRoundtable.Core
                              : bOwed >= PactTaint.DebtBreakThreshold ? a
 
                              : (a.Influence >= b.Influence ? a : b);                     // 关系恶化：强势方先动手
-                string reason = PactTaint.BreakReason(age, rel, debt) ?? "盟约已无意义";
+                string reason = PactTaint.BreakReason(age, rel, debt, negativeDays) ?? "盟约已无意义";
 
                 state.Pacts.RemoveAt(i);
                 FavorLedger.RecordBetrayal(state.PactBetrayals, breaker.StringId, today);

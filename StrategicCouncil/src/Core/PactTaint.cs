@@ -28,11 +28,12 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>
         /// AI **对称破盟**的门槛（案二 §六 明写"必须做，否则本机制就是玩家歧视条款"）：
-        /// 与盟友**关系 &lt; 0** 且**盟龄 ≥ 本值**（天）⇒ AI 可主动撕约。
+        /// 与盟友**关系 &lt; 0** 且**持续 ≥ 本值**（天）⇒ AI 可主动撕约。
         ///
-        /// ⚠️ **口径近似登记**：案二原话是"关系 &lt; 0 且**持续** ≥30 天"；"持续天数"需要**新存档字段**逐日计数，
-        /// 本批用"**盟龄 ≥30 天 ∧ 当前关系 &lt; 0**"近似（不新增存档字段、不改号段）——语义上略宽（不要求连续 30 天都为负），
-        /// 已登记在 CHANGELOG（二十八）。若要严格"持续"，下一批加一个 `PactRelationSinceDay` 字段即可（号段还有空号）。
+        /// ⚠️ **2026-10-06 全量审核 P2-8：近似改真实现** —— 原实现是"**盟龄 ≥30 天 ∧ 当前关系 &lt; 0**"的近似
+        /// （语义略宽：不要求连续为负）。现由 `ClanPactRecord.NegativeSinceDay`（新增 6 号字段）逐日计数，
+        /// 判据取**连续天数**；三参重载保留给旧调用点与单测（行为与旧口径一致）。老档读出 0 ⇒ **当日起算**，
+        /// 即老档第一次读入时不会立刻触发关系型破盟（不会"读档即撕盟友"）。
         /// </summary>
         public const int AiBreakMinPactAgeDays = 30;
 
@@ -55,20 +56,32 @@ namespace CalradiaRoundtable.Core
         /// <summary>
         /// AI 是否应当主动撕约（对称破盟）：
         /// ① **负账触发**：`debtCount ≥ 2` ⇒ 立即破裂（案二 §四 表，**不看盟龄**）；
-        /// ② **关系恶化**：`relation &lt; 0` 且 `pactAgeDays ≥ 30` ⇒ 可撕（案二 §六）。
+        /// ② **关系恶化**：`relation &lt; 0` 且**持续** ≥ 30 天 ⇒ 可撕（案二 §六；**2026-10-06 起为真实现**）。
+        ///
+        /// **持续天数**由 `ClanPactRecord.NegativeSinceDay` 每日维护（唯一维护点：`TryBreakPacts`）。
+        /// 三参重载**保留**（单测与旧调用点）：等价于"负了多久 ＝ 盟龄"——用于"已知为负且盟龄够"的场景，
+        /// 与旧口径**逐字一致**（审核前的实现就是拿盟龄当持续天数）。
         /// </summary>
         public static bool ShouldAiBreak(int pactAgeDays, float relation, int debtCount)
+            => ShouldAiBreak(pactAgeDays, relation, debtCount, relation < 0f ? pactAgeDays : 0);
+
+        /// <param name="negativeDays">关系**连续**为负的天数（0 ＝ 当前不为负）。</param>
+        public static bool ShouldAiBreak(int pactAgeDays, float relation, int debtCount, int negativeDays)
         {
             if (debtCount >= DebtBreakThreshold) return true;
-            return relation < 0f && pactAgeDays >= AiBreakMinPactAgeDays;
+            return relation < 0f && negativeDays >= AiBreakMinPactAgeDays;
         }
 
         /// <summary>破裂的**原因串**（写日志/播报；两档与 <see cref="ShouldAiBreak"/> 一一对应）。</summary>
         public static string BreakReason(int pactAgeDays, float relation, int debtCount)
+            => BreakReason(pactAgeDays, relation, debtCount, relation < 0f ? pactAgeDays : 0);
+
+        /// <param name="negativeDays">关系**连续**为负的天数（0 ＝ 当前不为负）。</param>
+        public static string BreakReason(int pactAgeDays, float relation, int debtCount, int negativeDays)
         {
             if (debtCount >= DebtBreakThreshold) return $"人情负账 {debtCount} 笔（≥{DebtBreakThreshold}）";
-            if (relation < 0f && pactAgeDays >= AiBreakMinPactAgeDays)
-                return $"关系 {relation:F0} < 0 且盟龄 {pactAgeDays} 天（≥{AiBreakMinPactAgeDays}）";
+            if (relation < 0f && negativeDays >= AiBreakMinPactAgeDays)
+                return $"关系 {relation:F0} < 0 且**持续** {negativeDays} 天（≥{AiBreakMinPactAgeDays}）";
             return null;
         }
     }

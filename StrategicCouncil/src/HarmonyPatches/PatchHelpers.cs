@@ -1,5 +1,8 @@
-﻿using TaleWorlds.CampaignSystem;
+﻿using System.Collections.Generic;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.Localization;
 using CalradiaRoundtable.Core;
+using CalradiaRoundtable.Core.Settings;
 using CalradiaRoundtable.Models;
 
 namespace CalradiaRoundtable.HarmonyPatches
@@ -10,14 +13,56 @@ namespace CalradiaRoundtable.HarmonyPatches
     /// </summary>
     internal static class PatchHelpers
     {
-        /// <summary>取某阵营（须为王国）的当前战略决议；非王国或无决议返回 null。</summary>
+        /// <summary>
+        /// ExplainedNumber 的"来源标签"**单一实例**（**2026-10-06 全量审核 · 性能批 A2**）：
+        /// 原先每个补丁每次命中都 `new TextObject(ModName)` —— 这些方法（队伍规模、招募费用、伤兵恢复、刷新概率）
+        /// 在 UI 循环与每日遍历里被反复调用，一个**常量标签**每次分配一次纯属浪费；标签只读，全局复用一个即可。
+        /// </summary>
+        internal static readonly TextObject ExplanationSource = new TextObject(RoundtableConstants.ModName);
+
+        /// <summary>
+        /// 取某阵营（须为王国）的当前战略决议；非王国、无决议、**或 MOD 总开关关闭**时返回 null。
+        ///
+        /// ⚠️ **2026-10-06 全量审核（登记项 5）**：这里现在是**全补丁唯一的开关快路径** ——
+        /// `ModEnabled == false` 时返回 null ⇒ 所有"注数值"的补丁（AI 接战/回避、外交打分、决策阈值、
+        /// 队伍规模、募兵与补员速率）**整体退回原版数值**；不再出现旧行为里那种
+        /// "开关关了、每日行为停了，**补丁却仍在按旧决议改写 AI 与经济**"的割裂。
+        /// 判定只放在这一处（单一数据源），各补丁体不再各写一份，避免漂移。
+        /// 注意：**加固类**补丁（TextObject 判空、百科、家族退盟、布阵 Transpiler）**不经此处**、仍常开 ——
+        /// 它们修的是原生 NRE，与 MOD 数值无关，关掉只会把原版崩溃放回来。
+        /// </summary>
         internal static StrategicResolution GetResolution(IFaction faction)
         {
+            if (RoundtableSettings.Instance?.ModEnabled == false) return null;   // 总开关：关 ⇒ 全补丁无效果
             var kingdom = faction as Kingdom;
             if (kingdom == null) return null;
             var state = RoundtableEngine.GetState(kingdom);
             return state?.CurrentResolution;
         }
+
+        /// <summary>
+        /// **每国每日只写一次**的日志节流（**2026-10-06 性能批 A2**）：用于"否决/拒绝"这类
+        /// **随评估次数重复命中**的打印点（如议和否决：一天可命中几十次，把日志刷成噪声）。
+        /// 判据 ＝ `(key, 当日)` 只放行一次；跨日自动清表（下表在日切时 `Clear()` ⇒ **严格有界**）。
+        /// 仍走受控 `Log` ⇒ 关「详细日志」时一行不写（不引入新的"不受控出口"）。
+        /// </summary>
+        internal static void LogOncePerDay(string key, string message)
+        {
+            try
+            {
+                int day = RoundtableEngine.CurrentDay;
+                if (_logDay != day) { _logDay = day; _loggedKeys.Clear(); }
+                if (_loggedKeys.Contains(key)) return;
+                _loggedKeys.Add(key);
+                RoundtableDiagnostics.Log(message);
+            }
+            catch { /* 节流器自身绝不影响游戏 */ }
+        }
+
+        private static int _logDay = int.MinValue;
+        private static readonly HashSet<string> _loggedKeys = new HashSet<string>();
+
+        // 反射拿不到（目标方法缺失）时也留痕一次，避免"以为在跑、其实没挂上"的静默失效。
 
         /// <summary>
         /// 进攻性档位：骚扰(2)及以上为对外用兵档，建设(0)/防御(1)不主动出兵。

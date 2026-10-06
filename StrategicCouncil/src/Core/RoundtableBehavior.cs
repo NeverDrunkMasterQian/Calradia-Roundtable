@@ -489,6 +489,10 @@ namespace CalradiaRoundtable.Core
                 state.RoyalFavors = snap.RoyalFavors ?? new List<RoyalFavorRecord>();
             state.Graces = snap.Graces ?? new List<GraceRecord>();
             state.AiActions = snap.AiActions != null ? new List<AiActionRecord>(snap.AiActions) : new List<AiActionRecord>();   // 读档不清频控（老档为空 ⇒ 首个动作即刻可办）
+            // **2026-10-06 全量审核（登记项 3）**：`AiActionLedger.Prune` 此前**零调用点** ——
+            // 它是"清掉空行"的收口（正常表不会有空行；老档/异常写坏的行会让 `IsDue` 恒真 ⇒ 频控失效）。
+            // 现在**读档即清一次**（幂等、无副作用），与其他"读档自愈"同一节拍。
+            AiActionLedger.Prune(state.AiActions);
                 ledgerRecords += state.PactFavors.Count + state.PactBetrayals.Count + state.RoyalFavors.Count;
 
                 // **启动/读档自检（2026-10-02 加固）**：一行写明"开关状态 ＋ 三个账本读回多少条"，
@@ -525,6 +529,19 @@ namespace CalradiaRoundtable.Core
                 // 战况 diff —— 圆桌会议唯一的触发源（详见 RoundtableWarTracker 注释）
                 RoundtableWarTracker.TakeDiff(out var opened, out var ended);
                 LogWarChanges(opened, ended);
+
+                // **2026-10-06 全量审核 P2-10**：把"停战"落成**可判据的时间点**（案一 §四.4"战后赏功臣"要用）。
+                // 运行期字段（不落盘，见 `KingdomState.LastWarEndDay` 注释）；不重复赏由随档的 AiActionLedger 把关。
+                if (ended != null)
+                {
+                    foreach (var pair in ended)
+                    {
+                        var k = DraftGenerator.FindKingdom(pair.Key);
+                        if (k == null) continue;
+                        var st = RoundtableEngine.GetOrCreateState(k);
+                        if (st != null) st.LastWarEndDay = RoundtableEngine.CurrentDay;
+                    }
+                }
 
                 // **我们建的族 · 每日观测 diff**（2026-09-26 新增）——追"家族莫名被灭族"的因果：
                 // 只在"王国 / 族长 / 封地数 / 成员数"发生变化时记一条（首帧只建基线）。

@@ -494,8 +494,17 @@ namespace CalradiaRoundtable.Core
                 var t = vassals.Where(x => DisloyaltyOf(state, x) >= FineMinDisloyalty)
                                .OrderByDescending(x => DisloyaltyOf(state, x)).FirstOrDefault();
                 if (t != null && SeizeFine(kingdom, state, t))
+                {
                     Announce(Localizer.Pick($"[王恩] {kingdom.Name}：{ruler.Name} 罚 {t.Name} 金库（AI·褫夺·罚金）",
                                             $"[Royal grace] {kingdom.Name}: {ruler.Name} fines {t.Name} (AI)"));
+                    // **2026-10-06 全量审核 P2-11（案一 §四.5 红线 8）**：目标若是**玩家家族**，额外走一次
+                    // **游戏内强提示**（既有播报机制，不新造专用通道）——"**不豁免玩家**"与"**玩家看得见**"
+                    // 这两件事必须同时成立；旧实现只发一条普通 `Announce`，玩家在自己被褫夺时很可能错过。
+                    if (t == Clan.PlayerClan)
+                        RoundtableDiagnostics.StrongNotify(Localizer.Pick(
+                            $"[王恩] {kingdom.Name}：{ruler.Name} **褫夺了你家金库**（不忠值过高）",
+                            $"[Royal grace] {kingdom.Name}: {ruler.Name} seizes your clan's treasury"));
+                }
             }
             else if (soft - harsh > FactionVote.RulerTierBand)
             {
@@ -510,14 +519,34 @@ namespace CalradiaRoundtable.Core
             }
             else
             {
-                var t = vassals.OrderByDescending(x => x.Influence)
-                               .ThenBy(x => RoyalFavorOf(state, x)).FirstOrDefault();
+                // **2026-10-06 全量审核 P2-10（案一 §四.4）**：**战后赏功臣** —— 旧实现只按"影响力最高"赏，
+                // 与案文"战后赏功臣（资金档）"不符。现规则：**停战 ≤30 天内**且这一国本次"战后赏功"还没用过
+                // （`AiActionLedger.RewardMerit`，**随档** ⇒ 读档不刷穿）⇒ 优先赏**军功榜首**；
+                // 其余情形**沿用旧口径**（影响力最高、再按君恩）——关态／非战后期逐字同旧。
+                const int WarEndWindowDays = 30;      // "战后"窗口（案一文没给天数 ⇒ 本条由实现拍板，已登记）
+                const int WarEndCooldownDays = 720;   // 同一国两次"战后赏功"的最小间隔（≈两个游戏年）
+                var ids = WarMeritTracker.RankMeritClans(kingdom);
+                Clan meritTop = null;
+                if (state.LastWarEndDay > 0 && today - state.LastWarEndDay <= WarEndWindowDays
+                    && ids != null && ids.Count > 0
+                    && AiActionLedger.IsDue(state.AiActions, kingdom.StringId, AiActionLedger.RewardMerit, today, WarEndCooldownDays))
+                {
+                    meritTop = vassals.FirstOrDefault(c => c.StringId == ids[0]);   // 榜首可能是皇室/已离国 ⇒ 取不到就退回旧口径
+                }
+
+                var t = meritTop ?? vassals.OrderByDescending(x => x.Influence)
+                                           .ThenBy(x => RoyalFavorOf(state, x)).FirstOrDefault();
                 int amount = RewardGoldTier;
                 if (t != null && CooldownReason(state, t, GraceKinds.RewardGold) == null && RewardGold(kingdom, state, t, amount))
                 {
                     NoteExecuted(state, t, GraceKinds.RewardGold, amount);
-                    Announce(Localizer.Pick($"[王恩] {kingdom.Name}：{ruler.Name} 赏 {t.Name} {amount} 第纳尔（AI·赏赐）",
-                                            $"[Royal grace] {kingdom.Name}: {ruler.Name} rewards {t.Name} {amount} denars (AI)"));
+                    if (meritTop != null)
+                        AiActionLedger.Note(state.AiActions, kingdom.StringId, AiActionLedger.RewardMerit, today);
+                    Announce(meritTop != null
+                        ? Localizer.Pick($"[王恩] {kingdom.Name}：{ruler.Name} 赏**功臣** {t.Name} {amount} 第纳尔（AI·战后赏功）",
+                                         $"[Royal grace] {kingdom.Name}: {ruler.Name} rewards war-hero {t.Name} {amount} denars (AI)")
+                        : Localizer.Pick($"[王恩] {kingdom.Name}：{ruler.Name} 赏 {t.Name} {amount} 第纳尔（AI·赏赐）",
+                                         $"[Royal grace] {kingdom.Name}: {ruler.Name} rewards {t.Name} {amount} denars (AI)"));
                 }
             }
         }

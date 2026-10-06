@@ -120,14 +120,25 @@ $badB = 0
 foreach ($c in $usedContainers) { if (-not $regContainers.ContainsKey($c)) { Write-Output ("  MISSING: " + $c); $badB++ } }
 if ($badB -eq 0) { Write-Output '  (none)' }
 
-Write-Output '--- [C] registered class type not found in source (INFO ONLY, not a failure) ---'
-# INFO ONLY: legacy registrations kept for OLD saves must never be removed.
-# e.g. StrategicResolution / KingdomState are registered "so old saves can still be read"
-# (see the definer header comment) even though the new flat snapshot no longer writes them.
-# Removing such a registration would break loading old saves -- so this is a reminder, not an error.
+Write-Output '--- [C] registered class type with NO saveable member (must be a KNOWN legacy type) ---'
+# WHY the allowlist (2026-10-06 P0-2): a registered class with zero [Saveable...] members is either
+#   (1) a LEGACY registration kept so old saves still load (KingdomState / StrategicResolution -- the
+#       new flat snapshot projects them and never writes them back), or
+#   (2) a BUG -- a class that is actually written but silently round-trips as empty shells.
+# The old version printed both as "legacy/unused (keep it)" INFO, so case (2) hid inside green text
+# (that is exactly how GraceRecord / AiActionRecord shipped broken). Now case (2) FAILS the gate.
+$legacyAllow = @{ 'KingdomState' = $true; 'StrategicResolution' = $true }
 $badC = 0
-foreach ($t in $regClasses.Keys) { if (-not $saveableTypes.Contains($t)) { Write-Output ("  legacy/unused: " + $t + "   (keep it -- old saves may reference it)"); $badC++ } }
-if ($badC -eq 0) { Write-Output '  (none)' }
+foreach ($t in $regClasses.Keys) {
+    if ($saveableTypes.Contains($t)) { continue }
+    if ($legacyAllow.ContainsKey($t)) {
+        Write-Output ('  legacy/known: ' + $t + '   (keep it -- old saves may reference it)')
+    } else {
+        Write-Output ('  UNKNOWN-EMPTY: ' + $t + '   (registered but has ZERO saveable members and is not on the legacy allowlist)')
+        $badC++
+    }
+}
+if ($badC -eq 0) { Write-Output '  (none unknown)' }
 
 Write-Output '--- [D] nested containers (unsupported) ---'
 if ($nested.Count -eq 0) { Write-Output '  (none)' } else { $nested | ForEach-Object { Write-Output ('  NESTED: ' + $_) } }
@@ -199,9 +210,9 @@ foreach ($f in $csFiles) {
 if ($badG -eq 0) { Write-Output '  (none)' }
 Write-Output ''
 
-if ($badA + $badB + $nested.Count + $dupNums.Count + $badF + $badG -gt 0) {
-    Write-Output ("RESULT: FAIL  (A=$badA B=$badB D=$($nested.Count) E=$($dupNums.Count) F=$badF G=$badG | info: legacy=$badC)")
+if ($badA + $badB + $badC + $nested.Count + $dupNums.Count + $badF + $badG -gt 0) {
+    Write-Output ("RESULT: FAIL  (A=$badA B=$badB C=$badC D=$($nested.Count) E=$($dupNums.Count) F=$badF G=$badG)")
     exit 1
 }
-Write-Output ("RESULT: PASS  (types+containers registered | numbering unique | no empty-shell element types | no bare public members | info: legacy=$badC)")
+Write-Output ("RESULT: PASS  (types+containers registered | numbering unique | no empty-shell element types | no bare public members | only known legacy registrations)")
 exit 0

@@ -183,8 +183,15 @@ namespace CalradiaRoundtable.Core
 
             // ② 私盟：一纸盟约换一次让位（§4.4 新增，修病灶 4 的私盟部分）
             if (RoundtableEngine.HasPactOfKind(state, sellerClan, buyerClan, PactKinds.Economic))
-                return WithdrawV2(auction, seller, sellerClan,
+            {
+                // **2026-10-06 全量审核 P2-2**：私盟让位**也要记人情** —— 案二 §七"记账事件①"写的是
+                // "**桌下私盟让位** ⇒ 让位者记账"，而旧实现只置 `Withdrawn`、**漏了这一笔**（人情账因此少记一类）。
+                // 与同派系／关系型让位**走同一个入口**（`NoteYield`），不另造第二套口径。
+                bool withdrew = WithdrawV2(auction, seller, sellerClan,
                     Localizer.Get("fief_withdraw_pact", buyerClan.Name), $"与 {buyerClan.Name} 有私盟");
+                if (withdrew) RoundtableEngine.NoteYield(state, buyerClan, seller);
+                return withdrew;
+            }
 
             // ③ 死对头：给多少钱都不让——私人恩怨高于利益
             if (RoundtableEngine.AreRivals(sellerClan, buyerClan)) return false;

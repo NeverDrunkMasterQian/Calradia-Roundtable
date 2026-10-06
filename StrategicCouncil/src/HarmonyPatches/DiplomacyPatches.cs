@@ -69,7 +69,10 @@ namespace CalradiaRoundtable.HarmonyPatches
                 // 因此「锁休战」取决于对方王国的决议档位——你自己的档位只决定你方对这场战争的态度。
                 if (RoundtableEngine.IsPeaceBlocked(__0 as Kingdom, __1))
                 {
-                    RoundtableDiagnostics.Log(
+                    // **2026-10-06 性能批 A2**：议和评分会被反复评估 ⇒ 本行原先一天可刷几十行；
+                    // 改"每国每日一行"（判据与清表逻辑在 `PatchHelpers.LogOncePerDay` ⇒ 有界、日切自动重置）。
+                    PatchHelpers.LogOncePerDay(
+                        "peace_veto:" + (__0 as Kingdom)?.StringId,
                         $"[议和否决] {(__0 as Kingdom)?.Name} 处于「{DraftGenerator.NameOf(res.Level)}」，"
                         + $"拒绝对 {(__1?.Name)?.ToString()} 议和（死战档，决议变更或战争结束后即解除）。");
                     __result = RoundtableEngine.PeaceVetoScore;

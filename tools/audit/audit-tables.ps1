@@ -335,13 +335,18 @@ foreach ($name in $rhythm) {
 # behaviour; a fallback drifting from its declared default). So: one definition each, plus a sanity range
 # and the ordering invariant (close < hostile).
 #
-#   [M] FavorWindowDays / MaxRecordsPerClan / HostileDistance / CloseDistance: defined exactly once,
+#   [M] FavorWindowDays / MaxRecordsPerLedger / HostileDistance / CloseDistance: defined exactly once,
 #       inside their sane range, and close < hostile.
+#       (2026-10-06: MaxRecordsPerClan -> MaxRecordsPerLedger -- the constant caps the WHOLE ledger list,
+#        not a per-clan count; the old name stated semantics the implementation never had.)
 Write-Output ''
 Write-Output '--- [M] favour-ledger & faction-distance constants ---'
 $favorConstants = @(
     @{ Name = 'FavorWindowDays';  File = 'src\Core\FavorLedger.cs';       Min = 30; Max = 7200 },
-    @{ Name = 'MaxRecordsPerClan'; File = 'src\Core\FavorLedger.cs';      Min = 20; Max = 5000 },
+    @{ Name = 'MaxRecordsPerLedger'; File = 'src\Core\FavorLedger.cs';    Min = 20; Max = 5000 },
+    # 撮合门槛（**2026-10-06 立**）：曾出现"注释写 −10、代码是 −30"的口径漂移（全量审核 P2-3）
+    # ⇒ 纳入本门禁（单一数据源 ＋ 值域），防再次改一处漏一处。
+    @{ Name = 'BrokerMinRelation'; File = 'src\Core\MatchmakingEngine.cs'; Min = -50; Max = 0 },
     @{ Name = 'HostileDistance';  File = 'src\Core\FactionRelations.cs';  Min = 1;  Max = 6 },
     @{ Name = 'CloseDistance';    File = 'src\Core\FactionRelations.cs';  Min = 0;  Max = 5 },
     @{ Name = 'PactReliefBonus';                 File = 'src\Core\ReliefRelationLayer.cs'; Min = 1; Max = 3 },
@@ -415,7 +420,9 @@ $favorValues = @{}
 foreach ($c in $favorConstants) {
     $defs = @()
     foreach ($k in $srcAll.Keys) {
-        foreach ($m in [regex]::Matches($srcAll[$k], 'const\s+(?:int|float)\s+' + $c.Name + '\s*=\s*([\d.]+)f?')) {
+        # 2026-10-06: allow a leading minus -- BrokerMinRelation is legitimately negative (-10);
+        # the old class [\d.]+ silently reported "no definition found" for ANY negative constant.
+        foreach ($m in [regex]::Matches($srcAll[$k], 'const\s+(?:int|float)\s+' + $c.Name + '\s*=\s*(-?[\d.]+)f?')) {
             $defs += ($k + ' = ' + $m.Groups[1].Value)
             $favorValues[$c.Name] = [double]$m.Groups[1].Value
         }

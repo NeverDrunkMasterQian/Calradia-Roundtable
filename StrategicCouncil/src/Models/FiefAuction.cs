@@ -152,6 +152,14 @@ namespace CalradiaRoundtable.Models
 
         /// <summary>盟约有效天数（过期后自动失效，避免陈旧盟约永久生效）。</summary>
         [SaveableProperty(4)] public int DurationDays { get; set; } = 60;
+
+        /// <summary>
+        /// **关系转负的起始日**（**2026-10-06 全量审核 P2-8**：把案二 §六"关系 &lt; 0 且**持续** ≥30 天"
+        /// 从"近似"改成真实现）。0 ＝ 当前不为负（或尚未观察）。
+        /// 维护点：`TryBreakPacts` 每日检视时更新（`rel &lt; 0` 且为 0 ⇒ 记今天；`rel ≥ 0` ⇒ 归零）；
+        /// 判据见 `PactTaint.ShouldAiBreak(age, rel, debt, negativeDays)`。老档读出 0 ⇒ 当日起算（当天不会撕约）。
+        /// </summary>
+        [SaveableProperty(6)] public int NegativeSinceDay { get; set; }
     }
 
     /// <summary>

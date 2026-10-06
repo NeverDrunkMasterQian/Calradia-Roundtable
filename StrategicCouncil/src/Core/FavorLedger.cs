@@ -28,7 +28,7 @@ namespace CalradiaRoundtable.Core
         /// 单一家族的在册记录上限（**防无限增长**）：超出时 <see cref="PruneExpired"/> 会先丢最旧的**过期**记录，
         /// 仍超出才丢最旧的有效记录（并留日志）。数值取"远超一局里可能发生的记账次数"。
         /// </summary>
-        public const int MaxRecordsPerClan = 200;
+        public const int MaxRecordsPerLedger = 200;
 
         // ── 窗口判据（唯一实现处）────────────────────────────────────────────
         /// <summary>该记账日是否仍在窗口内。</summary>
@@ -159,14 +159,14 @@ namespace CalradiaRoundtable.Core
 
         // ── 惰性清理（防无限增长）────────────────────────────────────────────
         /// <summary>
-        /// 清掉窗口外的记录；若清完仍超过 <see cref="MaxRecordsPerClan"/>，再丢最旧的有效记录。
+        /// 清掉窗口外的记录；若清完仍超过 <see cref="MaxRecordsPerLedger"/>，再丢最旧的有效记录。
         /// 返回被丢掉的条数。
         ///
         /// **调用点（2026-10-06 订正）**：`StateManager.DailyUpdate` 每国每日一次。
         /// 原注释写"调用点在各账本读取侧（惰性清理，无独立每日 tick）"，但**从 2026-10-02 到 2026-10-06
         /// 实际零调用点**（全量审核 P0-3 ⇒ 账本无界增长）。放弃读侧清理的理由：界面/聚合会在遍历中
         /// 持有集合引用，读时删元素风险更高；每日 tick 收口更可控，也便于留痕。
-        /// ⚠️ 已知口径偏差（登记）：`MaxRecordsPerClan` 字面是"单一家族上限"，实现的裁剪是按**整张表**长度执行的
+        /// ⚠️ 已知口径偏差（登记）：`MaxRecordsPerLedger` 字面是"单一家族上限"，实现的裁剪是按**整张表**长度执行的
         ///     —— 数值取"远超一局可能发生的记账次数"，故实际影响趋近于无；改名或改判据前先确认真实语义。
         /// </summary>
         public static int PruneExpired(List<PactFavorRecord> ledger, int today)
@@ -174,7 +174,7 @@ namespace CalradiaRoundtable.Core
             if (ledger == null || ledger.Count == 0) return 0;
 
             int removed = ledger.RemoveAll(r => r == null || !InWindow(r.Day, today));
-            while (ledger.Count > MaxRecordsPerClan)
+            while (ledger.Count > MaxRecordsPerLedger)
             {
                 int oldest = 0;
                 for (int i = 1; i < ledger.Count; i++)

@@ -42,7 +42,7 @@ namespace CalradiaRoundtable.HarmonyPatches
                 if (current <= 0f) return;
                 // 2026-09-12 强化：大远征补员 +150%（总 2.5×），伤兵快速归队，
                 // 与"两年清空忠诚"的沉重代价对等——总动员的军队应当打不垮、补得上。
-                __result.Add(current * (1.5f * intensity), new TextObject(RoundtableConstants.ModName));
+                __result.Add(current * (1.5f * intensity), PatchHelpers.ExplanationSource);
             }
             catch { /* 退回原版恢复量 */ }
         }
@@ -78,7 +78,7 @@ namespace CalradiaRoundtable.HarmonyPatches
                 float current = __result.ResultNumber;
                 if (current <= 0f) return;
                 // 大远征约 2.5×、袭击约 1.7×、骚扰约 1.3× 招募费用：在现有结果上叠加 (1.5×intensity) 倍增量
-                __result.Add(current * (1.5f * intensity), new TextObject(RoundtableConstants.ModName));
+                __result.Add(current * (1.5f * intensity), PatchHelpers.ExplanationSource);
             }
             catch { /* 退回原版费用 */ }
         }

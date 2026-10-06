@@ -78,14 +78,28 @@ namespace CalradiaRoundtable.Core
         /// **家主提议拆出的自家封地** StringId（**双轨制 · 2026-09-21**）——空串 = 不带地（⇒ 钱轨）。
         /// ⚠️ 由家族会议（或 AI 提议逻辑）**在提议那一刻**定下，审批方可以否决（见 <see cref="Decide"/>）。
         /// </param>
+        /// <summary>Id 是否已被占用（**2026-10-06 审核 · 登记项 1**：`_seq` 不随档 ⇒ 靠"生成即去重"保唯一）。</summary>
+        private static bool IdTaken(string id)
+        {
+            for (int i = 0; i < Motions.Count; i++)
+                if (Motions[i] != null && Motions[i].Id == id) return true;
+            return false;
+        }
+
         public static ClanMotionRecord Create(
             Clan source, Hero proposer, List<Hero> members, int day, string offeredSettlementId = "")
         {
             if (source == null || members == null || members.Count == 0) return null;
 
+            // **2026-10-06 全量审核（登记项 1）**：`_seq` 是内存态、**不随档** ⇒ 读档后同日再提动议**可能撞 Id**
+            // （`Find` 取首个 ⇒ 会牵出错对象）。旧实现只靠 `++_seq`。现在**撞了就继续自增** ⇒
+            // Id 唯一由"唯一出口 ＋ 生成即去重"保证，**不需要新增存档字段**（号段不动）。
+            string id;
+            do { id = $"{source.StringId}_{day}_{++_seq}"; } while (IdTaken(id));
+
             var rec = new ClanMotionRecord
             {
-                Id = $"{source.StringId}_{day}_{++_seq}",
+                Id = id,
                 SourceClanId = source.StringId ?? "",
                 ProposerHeroId = proposer?.StringId ?? "",
                 ProposedDay = day,

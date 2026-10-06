@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Reflection;
+using System.Text;
 using TaleWorlds.Library;
 using TaleWorlds.Core;          // MBInformationManager / BasicCharacterObject：强提示 toast
 using TaleWorlds.Localization;  // TextObject
@@ -36,34 +37,82 @@ namespace CalradiaRoundtable.Core
         private static string LogPath => Path.Combine(Dir, LogFileName);
         private static string ObservePath => Path.Combine(Dir, ObserveFileName);
 
-        private static void WriteTo(string path, string message)
+        // ══ **缓冲写**（**2026-10-06 全量审核 · 性能批 A1**）════════════════════════════
+        // 原先**每行一次 `File.AppendAllText`** ＝ 每行开/关一次文件：实机 `council_debug.log`
+        // 已 12.7 MB／72,618 行，读档期还会逐英雄/逐家族刷行 ⇒ 七万多次文件打开。
+        // 现改**常开 StreamWriter ＋ 批量 flush**：
+        //   · 攒够 `FlushEveryLines` 行、或距上次 flush 超过 `FlushEvery` ⇒ 落盘；
+        //   · `LogError`／`Flush()` **立即落盘**（错误现场与收工点不能丢）；
+        //   · 写入异常 ⇒ 丢句柄、下次自动重开，**绝不影响游戏**。
+        private const int FlushEveryLines = 16;
+        private static readonly TimeSpan FlushEvery = TimeSpan.FromSeconds(2);
+
+        private static StreamWriter _debugWriter;
+        private static StreamWriter _observeWriter;
+        private static int _debugPending;
+        private static int _observePending;
+        private static DateTime _debugFlushedAt = DateTime.MinValue;
+        private static DateTime _observeFlushedAt = DateTime.MinValue;
+
+        private static void Append(ref StreamWriter writer, string path, string message, bool flushNow,
+                                   ref int pending, ref DateTime flushedAt)
         {
             try
             {
                 lock (Sync)
                 {
-                    File.AppendAllText(path,
-                        $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}");
+                    if (writer == null)
+                        writer = new StreamWriter(
+                            new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite),
+                            new UTF8Encoding(false)) { AutoFlush = false };
+
+                    writer.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}");
+                    pending++;
+
+                    var now = DateTime.Now;
+                    if (flushNow || pending >= FlushEveryLines || now - flushedAt >= FlushEvery)
+                    {
+                        writer.Flush();
+                        pending = 0;
+                        flushedAt = now;
+                    }
                 }
             }
             catch
             {
-                // 诊断绝不能影响游戏本身：写入失败一律静默忽略
+                // 诊断绝不能影响游戏本身：写入失败一律静默忽略；句柄丢掉，下次写时重开
+                lock (Sync) { try { writer?.Dispose(); } catch { } writer = null; pending = 0; }
             }
+        }
+
+        /// <summary>把缓冲里剩下的行落盘（收工点／读档结束／退出前调用，也可随时手动调）。</summary>
+        public static void Flush()
+        {
+            try
+            {
+                lock (Sync)
+                {
+                    _debugWriter?.Flush(); _debugPending = 0; _debugFlushedAt = DateTime.Now;
+                    _observeWriter?.Flush(); _observePending = 0; _observeFlushedAt = DateTime.Now;
+                }
+            }
+            catch { }
         }
 
         public static void Log(string message)
         {
             // 受 MCM「详细日志」开关控制：关闭则不写文件日志（发布版建议关闭）
             if (RoundtableSettings.Instance?.VerboseLogging == false) return;
-            WriteTo(LogPath, message);
+            Append(ref _debugWriter, LogPath, message, false, ref _debugPending, ref _debugFlushedAt);
         }
 
         /// <summary>观测日志：每日各王国决议/交战/动员快照，用于对比 MOD 是否生效。</summary>
-        public static void LogObserve(string message) => WriteTo(ObservePath, message);
+        public static void LogObserve(string message)
+            => Append(ref _observeWriter, ObservePath, message, false, ref _observePending, ref _observeFlushedAt);
 
-        /// <summary>错误日志：始终写入 debug 日志（不受「详细日志」开关控制），用于捕获并诊断异常。</summary>
-        public static void LogError(string message) => WriteTo(LogPath, message);
+        /// <summary>错误日志：始终写入 debug 日志（不受「详细日志」开关控制），用于捕获并诊断异常；**立即落盘**。</summary>
+        public static void LogError(string message)
+            => Append(ref _debugWriter, LogPath, message, true, ref _debugPending, ref _debugFlushedAt);
 
         /// <summary>游戏内左下角提示（绿色信息消息）。</summary>
         public static void Notify(string message)
