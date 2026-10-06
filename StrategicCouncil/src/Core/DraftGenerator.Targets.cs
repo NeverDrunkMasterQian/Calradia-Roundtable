@@ -387,6 +387,25 @@ namespace CalradiaRoundtable.Core
             _ => ""
         };
 
+        /// <summary>
+        /// **单个据点的类型显示名**（**2026-10-06 用户口径**：逐行标签要"**城市写城市、城堡写城堡**"）。
+        ///
+        /// ⚠️ 它与 <see cref="TargetKindOf"/> **不是一回事，别互替**：
+        ///   · `TargetKindOf(level)` ＝ **档位级**的矛头文案（骚扰档现写作"城堡与城市"），用于**标题/说明**
+        ///     （"以「城堡与城市」为矛头"）—— 那里讲的是**整个档位要打哪两类**；
+        ///   · `KindLabelOf(settlement)` ＝ **据点级**的类型名（**这一个**点是城还是堡），用于**逐行标签**。
+        /// 原先**逐行也取档位级文案** ⇒ 一列全写"城堡与城市"，玩家分不清哪个是城、哪个是堡
+        /// （用户 2026-10-06 实测反馈，截图：目标列表右列七行全同）。
+        /// 未知/村庄 ⇒ 退回 `target_kind_village`（与旧行为一致，**绝不留空标签**）。
+        /// </summary>
+        public static string KindLabelOf(Settlement s)
+        {
+            if (s == null) return Localizer.Get("target_kind_village");
+            if (s.IsTown) return Localizer.Get("target_kind_city");
+            if (s.IsCastle) return Localizer.Get("target_kind_castle");
+            return Localizer.Get("target_kind_village");
+        }
+
         /// <summary>提案的人类可读摘要。</summary>
         public static string Describe(RoundtableProposal proposal)
         {

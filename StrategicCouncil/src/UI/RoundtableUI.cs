@@ -730,12 +730,15 @@ namespace CalradiaRoundtable.UI
             }
 
             // —— 自绘路径（默认）：一屏列出候选据点，单行一项 ——
+            // ⚠️ **逐行标签取"据点自身类型"**（`KindLabelOf`），**不是**档位级的矛头文案（`TargetKindOf`）：
+            //    骚扰档的矛头文案是"城堡与城市"，若逐行也用它 ⇒ 一列全同、分不清城与堡
+            //    （**2026-10-06 用户实测反馈**）。标题/说明仍用档位级文案（那里讲的是整个档位打哪两类）。
             var items = candidates.Select(s => new M2ChoiceItem(
                 s.StringId,
                 s.Name?.ToString() ?? "",
-                DraftGenerator.TargetKindOf(level),
+                DraftGenerator.KindLabelOf(s),
                 true, null,
-                Localizer.Get("target_item_hint", DraftGenerator.TargetKindOf(level),
+                Localizer.Get("target_item_hint", DraftGenerator.KindLabelOf(s),
                     s.MapFaction?.Name?.ToString() ?? "", s.Name))).ToList();
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
