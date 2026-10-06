@@ -452,7 +452,7 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick("御前 · 退位 —— 选继任家族", "Abdicate - pick the successor house"),
+                Title = Localizer.Pick("御前会议 · 退位 · 选继任家族", "Privy Council - abdicate: successor house"),
                 HeadLine = Localizer.Pick(
                     "让位后你仍是贵族（保留家族与封地）；旧君私盟当场清零、无背盟惩罚；五年内不会再有逼宫。",
                     "You stay a noble; old pacts dissolve without penalty."),
@@ -915,7 +915,8 @@ namespace CalradiaRoundtable.UI
 
         M2ChoiceScreen.Request(new M2ChoiceRequest
         {
-            Title = Localizer.Pick("他族私盟 · 人脉全貌", "Pacts among other houses"),
+            // **2026-10-07 标题规范**：首段＝御前会议，二段＝私盟，三段＝他族全貌。
+            Title = Localizer.Pick("御前会议 · 私盟 · 他族全貌", "Privy Council - pacts (other houses)"),
             HeadLine = Localizer.Pick(
                 $"本国他族盟约 {others.Count} 份（你自己的不在此页；动作请回盟约页）",
                 $"{others.Count} pact(s) among other houses."),
@@ -987,7 +988,8 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick("私盟现状 · 本家看板", "Pact status - my house"),
+                // **2026-10-07 标题规范**：首段＝御前会议，二段＝私盟，三段＝本家现状。
+            Title = Localizer.Pick("御前会议 · 私盟 · 本家现状", "Privy Council - pacts (my house)"),
                 HeadLine = Localizer.Pick(
                     $"本家盟约 {mine.Count} 份（上限 {cap}，同类 {kindCap}）｜三类各有各的实惠：军事看军团、经济看角逐、政治看议会。",
                     $"{mine.Count} pact(s) held (cap {cap}, per kind {kindCap})."),

@@ -668,7 +668,8 @@ namespace CalradiaRoundtable.UI
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick("各家之议 · 定进攻方向", "Councillors' proposals - pick a direction"),
+                // **2026-10-07 标题规范**：首段＝**御前会议**（国是），本页属"各家之议 → 定方向"。
+                Title = Localizer.Pick("御前会议 · 各家之议 · 定方向", "Privy Council - councillors' proposals"),
                 HeadLine = Localizer.Pick(
                     $"「{DraftGenerator.NameOf(level)}」已定。听谁的？（采纳即以其方向盖棺定论）",
                     $"``{DraftGenerator.NameOf(level)}`` is settled. Whose direction?"),

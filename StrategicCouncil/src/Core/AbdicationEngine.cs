@@ -320,7 +320,7 @@ namespace CalradiaRoundtable.Core
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick("御前 · 逼宫", "The throne is challenged"),
+                Title = Localizer.Pick("御前会议 · 逼宫 · 定抉择", "Privy Council - the throne is challenged"),
                 HeadLine = Localizer.Pick(
                     $"{challenger.Name} 逼宫（{why}）⇒ 新君将立 {newRuler.Name}。"
                     + $"退位＝体面下台（保留家族与封地）；抗拒＝耗影响力 {resistCost:F0} 硬顶（现有 {myInfl:F0}）。",

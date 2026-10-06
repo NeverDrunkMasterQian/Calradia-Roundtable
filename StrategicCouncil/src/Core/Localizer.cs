@@ -192,7 +192,8 @@ namespace CalradiaRoundtable.Core
         ["politics_act_directive_own"] = "训示（号令本派）",
             ["politics_act_directive_hint"] = "本国 {0} 个派系",
             ["politics_act_directive_detail"] = "君主不结党，但可过问朝中已有的派系：令其一派「主动出击」或「固守本土」。首领与你的关系达 {0} 才会领命，否则婉拒。训示有效 {1} 日。",
-            ["politics_pick_directive_title"] = "政治生态 · 训示哪一派",
+            // **2026-10-07 标题规范**：首段＝御前会议（国是）／家族会议（家事）；二段＝二级类型；三段＝具体内容。
+        ["politics_pick_directive_title"] = "御前会议 · 训示派系 · 选哪一派",
             ["politics_pick_directive_desc"] = "选择要过问的派系。首领与你的关系达 {0} 才会领命，否则婉拒。",
             ["politics_pick_directive_kind_title"] = "政治生态 · 训示 {0} 一派",
             ["politics_pick_directive_kind_desc"] = "给 {0} 递句话。关系达 {1} 方会领命；训示有效 {2} 日。",
@@ -842,7 +843,7 @@ namespace CalradiaRoundtable.Core
 
             // ── 家族会议（2026-09-21 · 变更案《两级会议体系》§3.4）──────────────
             // 家事在族内定：族长决断、成员表态仅展示。键名统一 clаn_/clan_agenda_ 前缀。
-            ["clan_meeting_title"] = "家族会议",
+            ["clan_meeting_title"] = "家族会议 · 议事单",   // **2026-10-07 标题规范**：补二段（与"御前会议 · 议事单"对称）
             ["clan_meeting_hint"] = "家事在族内定：族长决断，成员表态仅供参考",
             ["clan_meeting_footnote"] = "选中一项议事，再按「族长决断」定夺。",
             ["clan_meeting_confirm"] = "族长决断",

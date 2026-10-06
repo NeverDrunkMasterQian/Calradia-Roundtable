@@ -173,7 +173,8 @@ namespace CalradiaRoundtable.Core
         ["politics_act_directive_own"] = "Directive (command your faction)",
             ["politics_act_directive_hint"] = "{0} faction(s) in the realm",
             ["politics_act_directive_detail"] = "A ruler does not join factions, but may weigh in on the ones at court: bid a faction either 'Press the attack' or 'Hold our own lands'. The leader obeys only if your relation is at least {0}, and declines otherwise. A directive lasts {1} days.",
-            ["politics_pick_directive_title"] = "Political Ecology - Which faction to direct",
+            // 2026-10-07 title convention: Privy Council (state) / Clan Council (house) first.
+        ["politics_pick_directive_title"] = "Privy Council - direct a faction",
             ["politics_pick_directive_desc"] = "Choose the faction to weigh in on. Its leader obeys only if your relation is at least {0}, and declines otherwise.",
             ["politics_pick_directive_kind_title"] = "Political Ecology - Directing {0}'s faction",
             ["politics_pick_directive_kind_desc"] = "Send {0} a word. The leader obeys if your relation is at least {1}; the directive lasts {2} days.",
@@ -813,7 +814,7 @@ namespace CalradiaRoundtable.Core
             ["mod_name"] = "Calradia Roundtable",
 
             // ── Clan Council (2026-09-21 · 变更案《两级会议体系》§3.4)──────────────
-            ["clan_meeting_title"] = "Clan Council",
+            ["clan_meeting_title"] = "Clan Council - agenda",
             ["clan_meeting_hint"] = "Household matters are settled within the clan: the leader decides, member opinions are advisory",
             ["clan_meeting_footnote"] = "Pick an item, then rule on it as clan leader.",
             ["clan_meeting_confirm"] = "Rule as Leader",

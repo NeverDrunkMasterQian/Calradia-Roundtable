@@ -181,7 +181,9 @@ namespace CalradiaRoundtable.UI
             var items = BuildAgenda(kingdom);
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
-                Title = Localizer.Pick("议程", "Agenda"),
+                // **2026-10-07 标题规范**（用户："两段式或三段式 —— 首段＝御前会议（国是）／家族会议（家事），
+                // 二段＝二级类型，三段＝具体内容"）。
+                Title = Localizer.Pick("御前会议 · 议程 · 选一项", "Privy Council - agenda"),
                 HeadLine = Localizer.Get("privy_agenda_desc_full"),
                 SubLine = Localizer.Get("privy_agenda_hint_line"),
                 FootNote = Localizer.Get("privy_agenda_footnote"),
