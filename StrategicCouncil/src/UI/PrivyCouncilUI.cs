@@ -33,6 +33,18 @@ namespace CalradiaRoundtable.UI
         private static Kingdom _pending;
         private static bool _showing;
 
+        // ── **一级四项的"选择 ID"**（**2026-10-06 批 1c 常量化**）─────────────────────────────
+        // 这些 ID 只在 `M2ChoiceScreen` 的 `ids[0]` 回传里用，**不落盘、不进日志**；
+        // 但**首参（下方各处 `M2ChoiceItem`）与 `Route` 的 `case` 标签必须逐字一致** ——
+        // 写错＝点了没反应，且**不报错、不留痕迹**（所以值得常量化：两处从此同源）。
+        // ⚠️ **同名多义登记**：`IdPardon = "pardon"` 与**存档键** `GraceKinds.Pardon` 同值**不同域**
+        //    （界面 ID 改了只影响触发；存档键改了老档读回错位）；`IdSeize` 与恩典**组前缀** `GraceKinds.SeizeGroup` 同理。
+        //    ⇒ **刻意不共用同一个常量**，别"顺手统一"。
+        private const string IdPardon = "pardon";
+        private const string IdGrace = "grace";
+        private const string IdSeize = "seize";
+        private const string IdAgenda = "agenda";
+
         /// <summary>由引擎（ProcessPendingManualCouncil）调用：登记一次御前会议，下一帧出示议事单。</summary>
         public static void Request(Kingdom kingdom)
         {
@@ -84,31 +96,32 @@ namespace CalradiaRoundtable.UI
             // ⚠️ **同名多义登记（2026-10-06 批 1b 尾项）**：`pardon` 与**存档键** `GraceKinds.Pardon`
             //    同值不同域：这边是界面回传 ID（改了只影响触发），那边是**落盘/判据键**（改了老档读回错位）。
             //    `seize` 与恩典**组前缀** `GraceKinds.SeizeGroup` 同理。⇒ **刻意不共用常量**，别"顺手统一"。
-            // 常量登记（`IdPardon` 等）随后续**批 3**（键统一枚举）一并做 —— 本轮不与键域绑进同一批改动。
+            // **2026-10-06 批 1c**：四个 ID 已在**类顶常量化**（`IdPardon` / `IdGrace` / `IdSeize` / `IdAgenda`）
+            // ⇒ 首参（下方各处）与 `Route` 的 `case` 标签**从此同源**，不会"改一处漏一处"。
             var items = new List<M2ChoiceItem>
             {
-                new M2ChoiceItem("pardon",
+                new M2ChoiceItem(IdPardon,
                     Localizer.Pick("赦免", "Pardon"),
                     Localizer.Pick("宽赦封臣", "Pardon a vassal"),
                     true, null,
                     Localizer.Pick("以威赦罪（平）：先选对象，再定案 —— 影响力 150 ＋ 2000×不忠值。",
                                    "Pardon: pick a house, then confirm.")),
 
-                new M2ChoiceItem("grace",
+                new M2ChoiceItem(IdGrace,
                     Localizer.Pick("恩典", "Royal Grace"),
                     Localizer.Pick("赏赐封臣", "Reward a vassal"),
                     true, null,
                     Localizer.Pick("赐（钱／地／物）与婚（嫁女／撮合）都是君主私事、不必过会；三行各走三步，选中即执行。",
                                    "Gifts and marriage belong to the ruler alone; three rows, three steps each.")),
 
-                new M2ChoiceItem("seize",
+                new M2ChoiceItem(IdSeize,
                     Localizer.Pick("褫夺", "Seize"),
                     Localizer.Pick("惩处封臣", "Punish a vassal"),
                     true, null,
                     Localizer.Pick("罚（夺）：罚要立得住、罚必留痕，被夺者会记恨 —— 不忠不够者置灰并写明原因。",
                                    "Seize: punishment must be justified; greyed rows explain why.")),
 
-                new M2ChoiceItem("agenda",
+                new M2ChoiceItem(IdAgenda,
                     Localizer.Pick("议程", "Agenda"),
                     Localizer.Pick("其余国是",
                                    "Strategy / fiefs / defence / expedite / government / motions / marriage / politics"),
@@ -277,19 +290,20 @@ namespace CalradiaRoundtable.UI
 
 
                  // **三项恩典（2026-10-03 用户口径）**：一级四项里的赦/恩/夺，各自 L1-L2-L3。
-                 case "pardon":
+                 // **2026-10-06 批 1c**：改用类顶常量（与下方各项的 `M2ChoiceItem` 首参**同源**）。
+                 case IdPardon:
                      GraceUI.ShowPardon(kingdom);
                      return;
 
-                 case "grace":
+                 case IdGrace:
                      GraceUI.ShowReward(kingdom);
                      return;
 
-                 case "seize":
+                 case IdSeize:
                      GraceUI.ShowSeize(kingdom);
                      return;
 
-                 case "agenda":
+                 case IdAgenda:
                      ShowAgendaList(kingdom);
                      return;
 
