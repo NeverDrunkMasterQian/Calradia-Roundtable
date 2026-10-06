@@ -285,10 +285,6 @@ namespace CalradiaRoundtable.UI
                 Localizer.Get("politics_ord_head")));
             items.Add(new M2ChoiceItem(IdStatus, Localizer.Get("politics_sta_title"), "", true, null,
                 Localizer.Get("politics_sta_head")));
-        // **2026-10-07 用户**：私盟现状项**只留盟约页** —— 用户原话"不应该出现在盟约页面里"（笔误，指的是
-        // **派系页**；本家看板讲的是盟约，只该在盟约页）。项 id 不带 `act_` 前缀 ⇒ 原先两页都露。
-        if (_page != 0) items = items.Where(i => i == null || i.Id != "pactst").ToList();
-
         var myFactionNow = RoundtableEngine.FactionOf(state, playerClan);
         // 三入口拆分（2026-10-03）：私盟页只留私盟动作；派系页＝有派系只露三入口、无派系只露组建派系
         items = items.Where(i => i != null && (i.Id == null || !i.Id.StartsWith("act_")
@@ -338,21 +334,30 @@ namespace CalradiaRoundtable.UI
             // ⚠️ 放在 `act_*` 白名单过滤**之后**（id 不带 act_ 前缀 ⇒ 私盟页与派系页都露）。
             items.Add(new M2ChoiceItem("pactst",
                 Localizer.Pick("私盟现状", "Pact status"),   // **2026-10-07 用户**：删"（本家看板）"
-                Localizer.Pick($"本家盟约一览：对方 / 哪一轨 / 剩几天 / 给什么", "My pacts at a glance"),
+                "",   // **2026-10-07 用户**：右列说明**下移左下角**（"框出来的内容改放到左下角的文本框来说明"）
                 true, null,
-                Localizer.Pick("与派系现状同构：只看你家的事，含容量读数（为什么签不了新的，一眼可查）。",
-                               "Your own pacts only, with capacity read-out.")));
+                Localizer.Pick($"本家盟约一览：对方 / 哪一轨 / 剩几天 / 给什么。", "My pacts at a glance.")
+                + "\n" + Localizer.Pick("与派系现状同构：只看你家的事，含容量读数（为什么签不了新的，一眼可查）。",
+                                        "Your own pacts only, with capacity read-out.")));
 
             // ══ **他族私盟页入口**（**2026-10-07 用户**："其他家族的私盟状态加一个选项页面，套用私盟现状
             // 本家看板的办法，专门列**本国内其他家族**的私盟状态"）──────────────────────────────
             // 原先"他族私盟行"**直接铺在盟约页**（用户截图：四条混在动作项下面、太乱）⇒ 移入独立只读页。
             items.Add(new M2ChoiceItem("pactall",
                 Localizer.Pick("他族私盟", "Pacts among others"),
-                Localizer.Pick("人脉全貌：本国其他家族之间谁跟谁、哪一轨、剩几天",
-                               "Who is bound to whom among other houses"),
+                "",   // **2026-10-07 用户**：右列说明同样**下移左下角**
                 true, null,
-                Localizer.Pick("只读一览：本页不做动作（结盟 / 解盟在盟约页前三项）。",
-                               "Read-only overview; actions live on the pact page.")));
+                Localizer.Pick("人脉全貌：本国其他家族之间谁跟谁、哪一轨、剩几天。",
+                               "Who is bound to whom among other houses.")
+                + "\n" + Localizer.Pick("只读一览：本页不做动作（结盟 / 解盟在盟约页前三项）。",
+                                        "Read-only overview; actions live on the pact page.")));
+
+            // **2026-10-07 用户（第二次反馈）**：**两个看板项只属盟约页** —— 派系页出现"私盟现状 / 他族私盟"
+            // 是错的（用户："你派系怎么又会有私盟的内容，是不是你没单独建这个派系的页面？"）。
+            // ⚠️ **过滤必须放在"项已添加"之后**：上一版把过滤写在 `pactst` 添加**之前** ⇒ 过滤时它还
+            // 不存在，**等于没生效** —— 这正是本次返工的原因（东西都在，就是位置不对）。
+            if (_page != 0)
+                items = items.Where(i => i == null || (i.Id != "pactst" && i.Id != "pactall")).ToList();
 
             // —— 现状行已移出本屏（2026-10-07：本家 ⇒ `pactst` 看板页；他族 ⇒ `pactall` 看板页）——
 
