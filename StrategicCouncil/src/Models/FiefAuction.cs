@@ -137,8 +137,13 @@ namespace CalradiaRoundtable.Models
 
     public class ClanPactRecord
     {
-        /// <summary>私盟类别（2026-10-03 三类私盟）：0＝军事／1＝经济／2＝政治；旧档无此字段 ⇒ 默认 0＝军事。</summary>
-        public int Kind = PactKinds.Military;
+        /// <summary>
+        /// 私盟类别（2026-10-03 三类私盟）：0＝军事／1＝经济／2＝政治；旧档无此字段 ⇒ 默认 0＝军事。
+        /// ⚠️ **2026-10-06 全量审核 P0-1**：本字段原先**裸放、无 `[SaveableProperty]`** ⇒
+        /// **根本不进存档**，于是"三类私盟"一读档全部回落为军事（注释里写的"旧档默认军事"反而成了常态）。
+        /// 现有编号 1~4，故按"只增不改号"取 **5**。
+        /// </summary>
+        [SaveableProperty(5)] public int Kind { get; set; } = PactKinds.Military;
         [SaveableProperty(1)] public string ClanAId { get; set; }
         [SaveableProperty(2)] public string ClanBId { get; set; }
 

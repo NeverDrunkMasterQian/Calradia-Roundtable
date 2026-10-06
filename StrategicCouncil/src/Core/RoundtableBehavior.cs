@@ -269,6 +269,12 @@ namespace CalradiaRoundtable.Core
                 snap.PendingPeaceDay = state.PendingPeaceDay;
                 snap.PlayerPeaceLobby = state.PlayerPeaceLobby;
 
+                // **逼宫/退位状态**（**2026-10-06 全量审核 P0-4**）：冷却与"连续碾压天数"必须随档，
+                // 否则读档即复位 ⇒ 反复读档可刷穿 420/90 天冷却与 30 天连续闸。
+                snap.AbdicationDay = state.AbdicationDay;
+                snap.AbdicationSucceeded = state.AbdicationSucceeded;
+                snap.DominanceDays = state.DominanceDays;
+
                 var res = state.CurrentResolution;
                 if (res != null)
                 {
@@ -317,6 +323,16 @@ namespace CalradiaRoundtable.Core
                 state.PublicWeariness = snap.PublicWeariness;
                 state.CouncilDay = snap.CouncilDay;
                 state.ObedienceRecords = snap.ObedienceRecords ?? new List<ClanObedienceRecord>();
+
+                // **逼宫/退位状态**（**2026-10-06 全量审核 P0-4**）：与 `BuildSnapshot` 成对。
+                // ⚠️ **零值二义**：`AbdicationDay` 以 -9999 ＝ 从未为哨兵，而老档读出 **0**（字段缺省）；
+                //    若照抄 0 会变成"第 0 天刚换过君" ⇒ 冷却被错算成早已过期。故**只在非 0 时覆盖**。
+                if (snap.AbdicationDay != 0)
+                {
+                    state.AbdicationDay = snap.AbdicationDay;
+                    state.AbdicationSucceeded = snap.AbdicationSucceeded;
+                }
+                state.DominanceDays = snap.DominanceDays;
 
                 state.ActiveLoans = new List<FiefLoanRecord>();
                 foreach (var loan in snap.Loans ?? new List<RoundtableLoanSnapshot>())

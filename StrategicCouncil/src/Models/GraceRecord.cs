@@ -1,4 +1,5 @@
 using System;
+using TaleWorlds.SaveSystem;
 
 namespace CalradiaRoundtable.Models
 {
@@ -14,16 +15,20 @@ namespace CalradiaRoundtable.Models
     [Serializable]
     public class GraceRecord
     {
-        /// <summary>对象家族 Id。</summary>
-        public string ClanId { get; set; }
+        /// <summary>
+        /// ⚠️ **2026-10-06 全量审核 P0-2**：本类四个成员**原先一个都没标 `[SaveableProperty]`** ⇒
+        /// 存档里只留下条数、字段全丢（`[自检]` 读回"恩典流水 N 条"但 ClanId/Kind/Day 全是空值），
+        /// 于是类注释宣称的"冷却全部从这张表推导"在读档后**静默失效**。现按 1~4 补齐（老档读出为空 ⇒ 与旧行为一致）。
+        /// </summary>
+        [SaveableProperty(1)] public string ClanId { get; set; }
 
         /// <summary>选项键（见 <see cref="Core.GraceKinds"/>）：pardon / reward_gold / reward_fief / reward_item / seize_fine / seize_fief / seize_gear。</summary>
-        public string Kind { get; set; }
+        [SaveableProperty(2)] public string Kind { get; set; }
 
         /// <summary>执行日（`RoundtableEngine.CurrentDay`）。</summary>
-        public int Day { get; set; }
+        [SaveableProperty(3)] public int Day { get; set; }
 
         /// <summary>金额或折算值（资金=第纳尔、物品=基价、封地/装备=0）。</summary>
-        public int Amount { get; set; }
+        [SaveableProperty(4)] public int Amount { get; set; }
     }
 }

@@ -14,6 +14,13 @@
 #   [D] nested containers (List<List<...>>) -- not supported by this design, must be zero
 
 #   [E] SaveableProperty/Field numbering unique inside each type (duplicates corrupt saves)
+#   [F] element type of a USED container must itself carry >=1 saveable member
+#       (WHY 2026-10-06 P0-2: GraceRecord / AiActionRecord were registered AND used but had ZERO
+#        annotations -- the save system then round-trips the list COUNT only; every field
+#        (cooldown key / day) silently vanished on load. [A] cannot see it, [C] called them "legacy".)
+#   [G] public instance member of a saveable class lacking [Saveable...] on or above it
+#       (WHY 2026-10-06 P0-1: ClanPactRecord.Kind was a bare `public int Kind = ...;` -- it never
+#        persisted, so "three pact kinds" silently degraded to military after every load.)
 #
 # Usage:  .\_audit_save.ps1 -Repo <project dir containing \src> [-DefinerFile <path to definer .cs>]
 
@@ -57,6 +64,10 @@ foreach ($f in $csFiles) {
     $text = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
     $lines = $text -split "`r?`n"
     for ($i = 0; $i -lt $lines.Count; $i++) {
+        # comments mention attributes too (e.g. "KingdomState ... deliberately NOT annotated");
+        # counting them would mark a runtime-only class as saveable and break [G]. Skip comment lines.
+        $trimmed = $lines[$i].TrimStart()
+        if ($trimmed.StartsWith('//') -or $trimmed.StartsWith('*') -or $trimmed.StartsWith('/*')) { continue }
         if ($lines[$i] -notmatch '\[Saveable(Property|Field)\(') { continue }
 
         # enclosing class = nearest preceding `class X` (attributes live inside the body)
@@ -129,9 +140,68 @@ foreach ($k in ($numbers.Keys | Sort-Object)) { $used += ($k + '=' + @($numbers[
 Write-Output ('  numbering in use: ' + ($used -join '  '))
 Write-Output ''
 
-if ($badA + $badB + $nested.Count + $dupNums.Count -gt 0) {
-    Write-Output ("RESULT: FAIL  (A=$badA B=$badB D=$($nested.Count) E=$($dupNums.Count) | info: legacy=$badC)")
+# ---- [F] element type of a used container must be a real saveable class ------
+$usedInner = New-Object System.Collections.Generic.List[string]
+foreach ($c in $usedContainers) {
+    $m = [regex]::Match($c, '^List<(.+)>$')
+    if ($m.Success) {
+        $t = Last-Segment $m.Groups[1].Value
+        if (-not $usedInner.Contains($t)) { $usedInner.Add($t) }
+    }
+}
+Write-Output '--- [F] element type of a used container must carry >=1 saveable member ---'
+$badF = 0
+foreach ($t in $usedInner) {
+    if (-not $regClasses.ContainsKey($t)) { continue }      # primitives / strings: not registered, fine
+    if (-not $saveableTypes.Contains($t)) { Write-Output ('  EMPTY-SHELL: ' + $t); $badF++ }
+}
+if ($badF -eq 0) { Write-Output '  (none)' }
+
+# ---- [G] bare public instance member of a saveable class ---------------------
+Write-Output '--- [G] public instance member of a saveable class lacking [Saveable...] ---'
+$badG = 0
+foreach ($f in $csFiles) {
+    $text = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
+    $lines = $text -split "`r?`n"
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $cm = [regex]::Match($lines[$i], 'class\s+([A-Za-z0-9_]+)')
+        if (-not $cm.Success) { continue }
+        $cls = $cm.Groups[1].Value
+        if (-not $saveableTypes.Contains($cls)) { continue }
+        $depth = 0; $started = $false; $j = $i
+        $attrs = 0
+        $pending = New-Object System.Collections.Generic.List[string]
+        while ($j -lt $lines.Count) {
+            $depth += ([regex]::Matches($lines[$j], '\{')).Count - ([regex]::Matches($lines[$j], '\}')).Count
+            if ($lines[$j] -match '\{') { $started = $true }
+            if ($started -and $depth -le 0) { break }
+            if ($j -gt $i) {
+                $ln = $lines[$j]
+                $trim = $ln.TrimStart()
+                $isComment = $trim.StartsWith('//') -or $trim.StartsWith('*') -or $trim.StartsWith('/*')
+                if ((-not $isComment) -and $ln -match '\[Saveable(Property|Field)\(') { $attrs++ }
+                if ($ln -notmatch '\[Saveable' -and $ln -notmatch '=>' -and
+                    $ln -match '^\s*public\s+(?!const\b|static\b|readonly\b|override\b|virtual\b|abstract\b|event\b|class\b|enum\b|interface\b)[\w<>\[\],\.\?]+\s+\w+\s*(;|=|\{)') {
+                    $k = $j - 1
+                    while ($k -ge 0 -and [string]::IsNullOrWhiteSpace($lines[$k])) { $k-- }
+                    if ($k -lt 0 -or $lines[$k] -notmatch '\[Saveable') {
+                        $pending.Add('  BARE: ' + $cls + ' :: ' + $ln.Trim() + '   (' + $f.Name + ':' + ($j + 1) + ')')
+                    }
+                }
+            }
+            $j++
+        }
+        # guard: classes with ZERO attributes are runtime-only by design (KingdomState / StrategicResolution
+        # are projected into the flat DTO), so their public members are expected to be bare -- skip them.
+        if ($attrs -gt 0) { foreach ($p in $pending) { Write-Output $p; $badG++ } }
+    }
+}
+if ($badG -eq 0) { Write-Output '  (none)' }
+Write-Output ''
+
+if ($badA + $badB + $nested.Count + $dupNums.Count + $badF + $badG -gt 0) {
+    Write-Output ("RESULT: FAIL  (A=$badA B=$badB D=$($nested.Count) E=$($dupNums.Count) F=$badF G=$badG | info: legacy=$badC)")
     exit 1
 }
-Write-Output ("RESULT: PASS  (all saveable types and containers are registered | numbering unique | info: legacy=$badC)")
+Write-Output ("RESULT: PASS  (types+containers registered | numbering unique | no empty-shell element types | no bare public members | info: legacy=$badC)")
 exit 0

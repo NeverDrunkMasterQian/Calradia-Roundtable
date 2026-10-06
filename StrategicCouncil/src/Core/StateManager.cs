@@ -161,6 +161,20 @@ namespace CalradiaRoundtable.Core
                 // 背盟破裂的每日检视（**2026-10-02 第 5 批** · 案二 §六）：负账 ≥2 或 关系恶化且盟龄够长 ⇒
                 // AI 对称撕约（记污点、播报）—— 没有这条，污点机制就只打玩家（案二原话）。
                 RoundtableEngine.TryBreakPacts(kingdom, state);
+
+                // **人情账 · 每日清理收口**（**2026-10-06 全量审核 P0-3**）：三个 `FavorLedger.PruneExpired`
+                // 自 2026-10-02 写出以来**零调用点**（原注释写"调用点在各账本读取侧、无独立每日 tick"），
+                // 于是人情/背盟/君恩三本账**只增不减** —— 实机存档里已有 369 条账目，读档即全量反序列化。
+                // 现改为**每日一次**在此收口（窗口 720 天；清完仍超上限再丢最旧，见 `PruneExpired`），
+                // 并把"原设计的读取侧清理"这一沿革记在此处：读侧清理会在界面遍历中改集合，风险更高，故弃用。
+                int pruned = FavorLedger.PruneExpired(state.PactFavors, RoundtableEngine.CurrentDay)
+                           + FavorLedger.PruneExpired(state.PactBetrayals, RoundtableEngine.CurrentDay)
+                           + FavorLedger.PruneExpired(state.RoyalFavors, RoundtableEngine.CurrentDay);
+                if (pruned > 0)
+                    RoundtableDiagnostics.Log(
+                        $"[人情账] {kingdom.Name} 每日清理：清掉窗口外/超限记录 {pruned} 条"
+                        + $"（窗口 {FavorLedger.FavorWindowDays} 天，单账上限 {FavorLedger.MaxRecordsPerClan}）");
+
                 MatchmakingEngine.TryAutoMatchmake(kingdom, state);
                 MatchmakingEngine.TryAutoDowry(kingdom, state);   // 案一 §六 ＋ 用户 2026-10-03：AI 皇室嫁女（先老后小／约2年一次／30岁前必嫁／40以上不参与）
                 // **政体大修 · 批二（专制块）**：专制 AI 君主的**皇室吸纳**（84 天一次；玩家当君主不代决；

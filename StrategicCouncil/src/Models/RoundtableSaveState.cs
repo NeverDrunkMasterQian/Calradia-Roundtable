@@ -74,6 +74,15 @@ namespace CalradiaRoundtable.Models
         // 原先**刻意不持久化**（怕动已注册类型），代价是——**读档后**它变回 false ⇒ 战后重开被推迟到
         // 一年一度的和平期常设会议，等于"仗打完了却不议事"。现按编号纪律追加（**只增不改号**）。
         [SaveableProperty(21)] public bool ResolutionTargetWasEnemy { get; set; }
+
+        // —— **逼宫/退位状态三槽**（**2026-10-06 全量审核 P0-4**）——
+        // 原先只在内存（`KingdomState.AbdicationDay/AbdicationSucceeded/DominanceDays`）⇒ **读档即复位**：
+        // 冷却（成功 420 天／失败 90 天）与"实力碾压连续 30 天"都能靠反复读档刷穿 —— 与"逼宫要付代价"的设计直接冲突。
+        // ⚠️ **零值二义**：`AbdicationDay` 的哨兵是 **-9999 ＝ 从未**，而老档读回缺省 **0**；
+        //    故读档侧只在 `!= 0` 时覆盖（见 `RoundtableBehavior.ApplySnapshot`），保住 -9999 语义。
+        [SaveableProperty(22)] public int AbdicationDay { get; set; }
+        [SaveableProperty(23)] public bool AbdicationSucceeded { get; set; }
+        [SaveableProperty(24)] public int DominanceDays { get; set; }
     }
 
     /// <summary>

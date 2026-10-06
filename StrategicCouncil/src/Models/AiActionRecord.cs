@@ -1,4 +1,5 @@
 using System;
+using TaleWorlds.SaveSystem;
 
 namespace CalradiaRoundtable.Models
 {
@@ -16,13 +17,17 @@ namespace CalradiaRoundtable.Models
     [Serializable]
     public class AiActionRecord
     {
-        /// <summary>王国 Id（频控是**按国**计的）。</summary>
-        public string KingdomId { get; set; }
+        /// <summary>
+        /// ⚠️ **2026-10-06 全量审核 P0-2**：本类三个成员**原先一个都没标 `[SaveableProperty]`** ⇒
+        /// 读档只回条数、`KingdomId/Action/Day` 全空 ⇒ `LastDay` 恒 -1（看起来像"从未办过"），
+        /// **类注释里那句"读档不再重置频控"实际未成立**（本类存在的唯一理由落空）。现按 1~3 补齐。
+        /// </summary>
+        [SaveableProperty(1)] public string KingdomId { get; set; }
 
         /// <summary>动作键：`dowry` / `matchmake`（见 `Core.AiActionLedger` 的常量）。</summary>
-        public string Action { get; set; }
+        [SaveableProperty(2)] public string Action { get; set; }
 
         /// <summary>最后一次执行日（`RoundtableEngine.CurrentDay`）。</summary>
-        public int Day { get; set; }
+        [SaveableProperty(3)] public int Day { get; set; }
     }
 }
