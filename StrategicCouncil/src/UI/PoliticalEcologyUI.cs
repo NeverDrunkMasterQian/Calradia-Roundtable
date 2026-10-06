@@ -294,12 +294,14 @@ namespace CalradiaRoundtable.UI
                 var abdGov = RoundtableEngine.GetGovernment(kingdom);
                 if (iAmRuler)
                 {
-                    items.Add(new M2ChoiceItem("abd",
-                        Localizer.Pick("退位", "Abdicate"),
-                        Localizer.Pick("让位给别家（保留家族与封地）", "Yield the throne"),
-                        true, null,
-                        Localizer.Pick("旧君私盟当场清零（无背盟惩罚）；此后五年内不会再有逼宫。",
-                                       "Old pacts dissolve without penalty; no coup for five years.")));
+                    // **2026-10-07 用户裁决**：**退位交给游戏原生操作**（*"可以用游戏原生来操作，更简单，不用管"*）⇒
+                    // 君主侧的 mod 入口**已撤**（原先的「退位」项，连同它那条"选继任家族"的链路）。
+                    //
+                    // ⚠️ **为什么没把 `case "abd"` 与 `PickAbdicationHeir` 一起删**：两者**互相引用**
+                    //    （`RouteAction` 的 `case "abd"` → `PickAbdicationHeir`）⇒ 保留即**非孤儿方法**、
+                    //    门禁 `dead-private` 也不会红；而**接回入口只需恢复本处这一项**（若日后又想用 mod 版退位）。
+                    //    ⇒ 只撤"玩家可见的入口"，不动引擎面 —— 最省且最可逆的一刀。
+                    // ⚠️ 君主若属某派系（共和/联邦等），**原生退位同样可用** ⇒ mod 无需任何处理（用户口径）。
                 }
                 else if (abdGov.AbdicationMode >= 1
                          && (RoundtableSettings.Instance?.FactionCoupEnabled ?? true))
