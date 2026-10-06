@@ -459,8 +459,14 @@ namespace CalradiaRoundtable.UI
                 string stance = Localizer.Get(support > NeutralStanceThreshold
                     ? "lobby_stance_neutral" : "lobby_stance_oppose");
                 string detail = Localizer.Get("lobby_detail", stance, support, perVote);
+                // **王室行的提示**（**2026-10-07 第 2 步 b**）：明写"费用 ×倍率"——
+                // 否则玩家只看到**贵一截**，会以为是 bug（倍率与计费同源 = `ResolutionCost.RoyalLobbyCostScale`）。
+                string hint = Localizer.Get("lobby_row_hint", stance, support);
+                if (c == monarch)
+                    hint += Localizer.Pick($"（王室：游说费 ×{ResolutionCost.RoyalLobbyCostScale:0.#}）",
+                                           $" (royal house: x{ResolutionCost.RoyalLobbyCostScale:0.#} cost)");
                 lobbyable.Add(new M2ChoiceItem(c.StringId, c.Name?.ToString() ?? c.StringId,
-                    Localizer.Get("lobby_row_hint", stance, support), true, null, detail));
+                    hint, true, null, detail));
             }
 
             if (lobbyable.Count == 0)
@@ -530,7 +536,10 @@ namespace CalradiaRoundtable.UI
             // 否则会出现"付了 N 票的钱、只生效 M 票"的错位。
             var lobbied = ResolveLobbiedClans();
             int count = lobbied.Count;
-            int lobbyGold = ResolutionCost.LobbyGoldCost(count);
+            // **王室之票按倍率计价**（**2026-10-07 用户口径**：寡头"可以被游说的，**费用更高**"；
+            // 其余政体的王室同价 —— 倍率与 `ResolutionCost` 单一数据源）。
+            int royalCount = lobbied.Count(x => x == kingdom.RulingClan);
+            int lobbyGold = ResolutionCost.LobbyGoldCost(count, royalCount);
 
             if (count > 0)
             {

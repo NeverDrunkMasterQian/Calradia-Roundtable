@@ -335,6 +335,28 @@ namespace CalradiaRoundtable.Core
             return perVote * clanCount * perInfluence;
         }
 
+        /// <summary>
+        /// **王室之票的游说费用倍率**（**2026-10-07 用户口径 · 第 2 步 b**）：
+        /// 寡头下王室＝**首族**（"可以被游说的，**费用更高**"）⇒ 其票按本倍率计价，其余家族原价。
+        /// ⚠️ 仅对**王室可被游说**的政体有意义（专制的王室根本不进游说名单）。
+        /// </summary>
+        public const float RoyalLobbyCostScale = 1.5f;
+
+        /// <summary>
+        /// **游说费用（混合名单）**：<paramref name="clanCount"/> ＝总票数，<paramref name="royalCount"/> ＝其中
+        /// **王室之票数**（通常 0 或 1）—— 王室按 <see cref="RoyalLobbyCostScale"/> 计价，其余原价。
+        /// ⚠️ `LobbyGoldCost` 对票数**线性**（无批量折扣）⇒ 拆分计价与合并**逐字等价**；
+        ///    且 <paramref name="royalCount"/> 为 0 时**直接走旧口径**（零回归）。
+        /// </summary>
+        public static int LobbyGoldCost(int clanCount, int royalCount)
+        {
+            if (clanCount <= 0) return 0;
+            if (royalCount <= 0) return LobbyGoldCost(clanCount);
+            if (royalCount > clanCount) royalCount = clanCount;
+            return LobbyGoldCost(clanCount - royalCount)
+                 + (int)Math.Round(LobbyGoldCost(royalCount) * RoyalLobbyCostScale);
+        }
+
         /// <summary>代价的人类可读描述（界面与日志共用，避免两处各写一份）。</summary>
         public static string DescribeCost(int influence, int gold)
         {
