@@ -931,7 +931,7 @@ namespace CalradiaRoundtable.Core
             int bestMilitia = 0;
             foreach (var c in kingdom.Clans)
             {
-                if (c == null || c == requester) continue;
+                if (c == null || c == requester || RoundtableEngine.IsMercenaryClan(c)) continue;   // 2026-10-09 用户口径：雇佣兵不入协防候选
                 if (!IsQualifiedProvider(c, kingdom, target)) continue;
 
                 int have = ClanMilitiaAvailable(c, target);
