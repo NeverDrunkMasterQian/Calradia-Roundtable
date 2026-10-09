@@ -251,6 +251,11 @@ namespace CalradiaRoundtable.Core
                 bool anyRoom = false;
                 foreach (int k in order)
                 {
+                    // **2026-10-09 用户口径**：**雇佣兵不得签"经济"盟约**（军事与政治可谈）——
+                    // 经济盟约给的是"角逐让位与繁荣"，那是**入国贵族**的家底事，雇佣兵不该分这一杯。
+                    if (k == PactKinds.Economic
+                        && (RoundtableEngine.IsMercenaryClan(a) || RoundtableEngine.IsMercenaryClan(b))) continue;
+
                     if (!PactKindHasRoom(state, a, k) || !PactKindHasRoom(state, b, k)) continue;
                     anyRoom = true;
                     if (!ConsentEngine.PactKindWilling(pa, k) || !ConsentEngine.PactKindWilling(pb, k)) continue;

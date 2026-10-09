@@ -894,7 +894,8 @@ namespace CalradiaRoundtable.Core
 
             foreach (var c in kingdom.Clans)
             {
-                if (c == null || c == requester || c == exclude) continue;
+                // **2026-10-09 用户口径**：雇佣兵家族不计入协防/征调的候选（不参与王国内政与君权机制）。
+                if (c == null || c == requester || c == exclude || RoundtableEngine.IsMercenaryClan(c)) continue;
                 if (!IsQualifiedProvider(c, kingdom, target)) continue;
                 list.Add(c);
             }
