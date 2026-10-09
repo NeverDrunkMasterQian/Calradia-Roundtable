@@ -783,7 +783,8 @@ namespace CalradiaRoundtable.Core
                         // （原先该位置只处理大远征 ⇒ 其余档位落定后永不复核，王国长期挂着旧档位的国耗。）
                         RoundtableEngine.TriggerCouncil(kingdom, RoundtableReason.TargetExpired, true, true);
                     }
-                    else if (RoundtableEngine.IsPeacetimeCouncilDue(state))
+                    // **2026-10-08**：判据补了"本国不在任何战争中"的前置 ⇒ 战时不会误走"承平"分支（见该方法注释）。
+        else if (RoundtableEngine.IsPeacetimeCouncilDue(kingdom, state))
                     {
                         // 长期无战事：时间兜底的常设会议，只定决议方向（建设/防御/战备）。
                         // 它同样不自动宣战——宣战始终是玩家与原生外交的权责。

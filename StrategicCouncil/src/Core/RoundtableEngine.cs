@@ -512,11 +512,50 @@ namespace CalradiaRoundtable.Core
         /// 判定基准是 CouncilDay（上次召开的天数）而非会期编号——战况驱动后已无"会期"概念，
         /// 时间是唯一的兜底尺度。
         /// </summary>
-        public static bool IsPeacetimeCouncilDue(KingdomState state)
+        /// <summary>
+        /// **和平期兜底会议是否到期**（长期无战事 ⇒ 定期议事，否则 MOD 在和平期彻底静默）。
+        ///
+        /// ⚠️ **2026-10-08 用户实测修复**：本判据原先**只看天数**，签名里连 `Kingdom` 都没有 ⇒
+        /// **交战国在"档位未到期"时也会被它捞进 `Peacetime` 分支** ⇒ 播报出现
+        /// "**承平已久**，决议「远征」…直指 某国"这种自相矛盾（用户原话：
+        /// *"如果是战时，那么不应该承平已久；如果是和平状态，那就不应该有远征"*）。
+        /// ⇒ 现在补**前置：本国不在任何战争中** —— "承平"的字面前提就是**没有交战敌国**。
+        /// ⚠️ 交战国的**定期复核**走 `TargetExpired`（"这一仗打到什么程度"的复核，见 `RoundtableBehavior`），
+        /// **不受本判据影响** ⇒ 本修改不会让战时王国停止复核 ✓
+        /// </summary>
+        public static bool IsPeacetimeCouncilDue(Kingdom kingdom, KingdomState state)
         {
             // 还没开过首届的交给开局补齐，不由这里兜底
             if (state == null || state.CouncilDay <= 0) return false;
+
+            // **"承平"的字面前提：当前没有任何交战敌国**（2026-10-08 修复）
+            if (IsAtWarWithAnyone(kingdom)) return false;
+
             return CurrentDay - state.CouncilDay >= PeacetimeIntervalDays();
+        }
+
+        /// <summary>
+        /// 本国是否**正与任何国家交战**（供"承平"判据使用，2026-10-08）。
+        ///
+        /// ⚠️ 只用**原生** `Kingdom.IsAtWarWith`（**单一数据源**）—— 不掺 MOD 自己的目标账本
+        /// （账本记的是"议定的目标"，可能与外交状态不同步，例如"和平期备战决议"的假想敌）。
+        /// 取不到/异常 ⇒ 视为**无战事**（保守：宁可让兜底会议照常开，也不因异常把定期议事掐死）。
+        /// </summary>
+        private static bool IsAtWarWithAnyone(Kingdom kingdom)
+        {
+            if (kingdom == null) return false;
+            try
+            {
+                var all = Kingdom.All;
+                if (all == null) return false;
+                foreach (var k in all)
+                {
+                    if (k == null || k == kingdom) continue;
+                    if (kingdom.IsAtWarWith(k)) return true;
+                }
+            }
+            catch { /* 取外交状态失败 ⇒ 视为无战事（不掐死定期议事） */ }
+            return false;
         }
 
         /// <summary>
