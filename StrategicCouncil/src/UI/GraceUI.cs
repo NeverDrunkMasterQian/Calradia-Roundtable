@@ -184,7 +184,7 @@ namespace CalradiaRoundtable.UI
             var royal = MatchmakingEngine.RoyalForIntake(kingdom, dir);
             var items = new List<M2ChoiceItem>();
 
-            foreach (var clan in kingdom.Clans.Where(c => c != null && c != kingdom.RulingClan))
+            foreach (var clan in kingdom.Clans.Where(c => c != null && c != kingdom.RulingClan && !RoundtableEngine.IsMercenaryClan(c)))
             {
                 bool ok = MatchmakingEngine.CanIntake(kingdom, clan, dir, out string reason);
                 int favor = GraceEngine.RoyalFavorOf(state, clan);
@@ -276,7 +276,7 @@ namespace CalradiaRoundtable.UI
             var state = RoundtableEngine.GetOrCreateState(kingdom);
             var items = new List<M2ChoiceItem>();
 
-            foreach (var clan in kingdom.Clans.Where(c => c != null && c != kingdom.RulingClan && c.Leader != null))
+            foreach (var clan in kingdom.Clans.Where(c => c != null && c != kingdom.RulingClan && c.Leader != null && !RoundtableEngine.IsMercenaryClan(c)))
             {
                 float dis = GraceEngine.DisloyaltyOf(state, clan);
                 int favor = GraceEngine.RoyalFavorOf(state, clan);
@@ -570,7 +570,7 @@ namespace CalradiaRoundtable.UI
             if (bride == null) return;
 
             var items = new List<M2ChoiceItem>();
-            foreach (var clan in kingdom.Clans.Where(c => c != null && c != kingdom.RulingClan && c.Leader != null))
+            foreach (var clan in kingdom.Clans.Where(c => c != null && c != kingdom.RulingClan && c.Leader != null && !RoundtableEngine.IsMercenaryClan(c)))
             {
                 int n = clan.Heroes == null ? 0
                     : clan.Heroes.Count(h => h != null && !h.IsFemale && MatchmakingEngine.StillEligible(h));
@@ -643,7 +643,7 @@ namespace CalradiaRoundtable.UI
         private static void ShowBrokerClanA(Kingdom kingdom)
         {
             var items = new List<M2ChoiceItem>();
-            foreach (var clan in kingdom.Clans.Where(c => c != null && c != kingdom.RulingClan && c.Leader != null))
+            foreach (var clan in kingdom.Clans.Where(c => c != null && c != kingdom.RulingClan && c.Leader != null && !RoundtableEngine.IsMercenaryClan(c)))
             {
                 int n = EligibleMembers(clan).Count;
                 items.Add(new M2ChoiceItem("a:" + clan.StringId,

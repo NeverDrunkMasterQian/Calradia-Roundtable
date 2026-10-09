@@ -147,8 +147,10 @@ namespace CalradiaRoundtable.Core
         private static List<Clan> Seats(Kingdom kingdom, KingdomState state)
         {
             var gov = RoundtableEngine.GetGovernment(kingdom)?.Type ?? GovernmentType.Autocracy;
+            // **2026-10-09 用户口径**：**雇佣兵家族不参与各家之议**（"除了国策都不应该对雇佣兵家族有关"）——
+            // 它照旧打仗（国策保留），但不进议事席位。
             var byInfluence = kingdom.Clans?
-                .Where(c => c?.Leader != null)
+                .Where(c => c?.Leader != null && !RoundtableEngine.IsMercenaryClan(c))
                 .OrderByDescending(c => c.Influence)
                 .ToList() ?? new List<Clan>();
 

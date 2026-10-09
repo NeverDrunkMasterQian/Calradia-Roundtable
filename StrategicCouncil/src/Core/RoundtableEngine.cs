@@ -198,6 +198,24 @@ namespace CalradiaRoundtable.Core
             return eligible && !pc.IsUnderMercenaryService;
         }
 
+        /// <summary>
+        /// **是否雇佣兵家族**（**2026-10-09 用户口径**）。
+        ///
+        /// 用户原话：*"修正一下所有的逻辑，除了国策都不应该对雇佣兵家族有关，包括各种机制，
+        /// 要不我当个雇佣兵还被国王褫夺，那我这雇佣兵不是白当了？"*
+        ///
+        /// **规则（用户拍板，逐条落地）**：
+        ///   · **国策（战略决议）保留** —— 雇佣兵要打仗，这条是它的本职；
+        ///   · **国事／君权类一律排除**：褫夺／恩典／赐婚／分封／各家之议席位／逼宫；
+        ///   · **家事保留但三条限制**：**立族不可**（*"那是正式贵族才有的权利"*）／
+        ///     **私盟不可签经济**（军事与政治可）／**派系可被吸纳，但不可当领袖**。
+        ///
+        /// ⚠️ 判据用**原生** `Clan.IsUnderMercenaryService`（**单一数据源**，与 `IsPlayerProposer` 同一字段）。
+        /// ⚠️ 用法：**凡是"取本国合格家族"的列表，都要它** —— 这是 §3.8 雇佣军基线的**扩展**：
+        /// 基线只管"国事入口"，本次把**君权与内政**也一并排掉。
+        /// </summary>
+        public static bool IsMercenaryClan(Clan clan) => clan?.IsUnderMercenaryService == true;
+
 
         /// <summary>
         /// 议和否决分：写入 GetScoreOfDeclaringPeace 的返回值，使议和在任何情形下都不会被提出。

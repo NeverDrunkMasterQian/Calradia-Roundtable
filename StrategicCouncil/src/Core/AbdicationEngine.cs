@@ -87,7 +87,8 @@ namespace CalradiaRoundtable.Core
                 int cooldown = state.AbdicationSucceeded ? SuccessCooldownDays : FailureCooldownDays;
                 if (state.AbdicationDay > 0 && today - state.AbdicationDay < cooldown) return;
 
-                var clans = kingdom.Clans?.Where(c => c?.Leader != null).ToList();
+                // **2026-10-09 用户口径**：雇佣兵家族不计入逼宫盘面（它们不参与王国内政）。
+            var clans = kingdom.Clans?.Where(c => c?.Leader != null && !RoundtableEngine.IsMercenaryClan(c)).ToList();
                 if (clans == null || clans.Count < 2) return;
 
                 Clan challenger = null;
