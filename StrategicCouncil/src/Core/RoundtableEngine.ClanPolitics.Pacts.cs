@@ -657,6 +657,8 @@ namespace CalradiaRoundtable.Core
                 if (id == f.LeaderClanId) continue;                        // 被罢免者本轮不参与
                 var m = Clan.All.FirstOrDefault(c => c != null && c.StringId == id);
                 if (m?.Leader == null) continue;
+                // **2026-10-09 用户口径**：**雇佣兵不可当派系领袖**（可被吸纳，但不掌印）⇒ 不入改选候选。
+                if (RoundtableEngine.IsMercenaryClan(m)) continue;
                 if (best == null || m.Influence > best.Influence) best = m;
             }
             if (best == null) return false;                                // 只剩领袖一人 ⇒ 无从换人（该派本就会解散）
@@ -795,6 +797,8 @@ namespace CalradiaRoundtable.Core
             {
                 var c = Clan.All.FirstOrDefault(x => x.StringId == id);
                 if (c == null || c.Influence <= best) continue;
+                // **2026-10-09 用户口径**：雇佣兵不可当派系领袖 ⇒ 重选（成员变动/吸纳后重排）不计入候选。
+                if (RoundtableEngine.IsMercenaryClan(c)) continue;
                 // ★ **被罢免者重选冷却**（**2026-10-04 · 异议罢免领袖**）：冷却期内**不参与重选** ——
                 //   否则"影响力最高者当选"这条规则会让刚被罢免的领袖在下次成员变动时**原样复辟**
                 //   （用户口径：**90 天后**才可再当选）。到期后本判据自然放行，无需清理字段。
