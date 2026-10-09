@@ -757,7 +757,17 @@ namespace CalradiaRoundtable.Core
                 return;
             }
 
-            var leader = clan.Influence >= partner.Influence ? clan : partner;
+            // **2026-10-09 用户口径**：**雇佣兵不可当派系领袖** —— 其一为雇佣兵则另一方领头；
+            // **两者皆雇佣兵 ⇒ 不许结派**（谁都不该掌印 ⇒ 本对不结，留痕说明）。
+            if (RoundtableEngine.IsMercenaryClan(clan) && RoundtableEngine.IsMercenaryClan(partner))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[否决·结派] 双方均为雇佣兵 ⇒ 不落账（雇佣兵可被吸纳，但不得立派掌印）：{clan.Name} × {partner.Name}");
+                return;
+            }
+            var leader = RoundtableEngine.IsMercenaryClan(clan) ? partner
+                       : RoundtableEngine.IsMercenaryClan(partner) ? clan
+                       : (clan.Influence >= partner.Influence ? clan : partner);
             var other = leader == clan ? partner : clan;
             state.Factions.Add(new ClanFaction
             {
