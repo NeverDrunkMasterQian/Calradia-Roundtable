@@ -481,10 +481,14 @@ namespace CalradiaRoundtable.Models
                 }
             }
 
+            // **2026-10-17 用户口径**：**不在固定表的王国（含玩家新建国）⇒ 默认「联邦」**。
+            // 原先返回 `Neutral`（"无（未启用）"）⇒ 玩家新建国一上来**没有政体**（议事页显示"现行政体为无"），
+            // 与"必须有政体"的设计不符（用户实机截图）。⇒ 新建国默认联邦（"松散联合"最贴近新立之国）；
+            // 玩家仍可在议事页改制到专制／寡头／共和（付影响力与第纳尔）。
             WarnOnce(kingdom,
                 $"[政体·分配] ⚠️ {kingdom.Name}（id={kingdom.StringId}，家族前缀 {prefix ?? "无"}）**不在固定表内**"
-                + " ⇒ 按「未启用」处理（政体的一切修正都取中立值）。请回填 `GovernmentTypes.FixedTable`。");
-            return Neutral;
+                + " ⇒ 按**默认政体「联邦」**处理（新建国默认联邦；要别的政体请在议事页改制，或回填 `GovernmentTypes.FixedTable`）。");
+            return Federation;
         }
 
         /// <summary>家族 id → 王国键：<c>clan_empire_south_3</c> ⇒ <c>empire_south</c>；不匹配前缀返回 null。</summary>

@@ -743,8 +743,19 @@ namespace CalradiaRoundtable.Core
         public static List<Clan> GetOpposingClans(Kingdom kingdom, MobilizationLevel level)
         {
             var playerClan = Clan.PlayerClan;
+            // **2026-10-17 用户实测修复**：**提案者不该出现在自己的反对名单里**。
+            //
+            // 原先只排除**玩家家族**（`c != playerClan`）⇒ **AI 世界的提案者（统治家族，见
+            // `RoundtableEngine.Council`：`proposer = kingdom.RulingClan ?? Leader?.Clan`）会被列成反对者**
+            // —— 出现"家族反对自己提出的国策"的荒谬播报（用户实机所见）。
+            //
+            // 口径：**排除统治家族**（AI 提案者恒为它）＋ 玩家家族（玩家提案时它是提案者）。
+            // ⚠️ 判据仍用"**自家最优提案 ≠ 落定档位**"（与投票支持度同源，不另造尺），只是把**提案者**从名单里去掉。
             return kingdom.Clans
-                .Where(c => c != playerClan && c.Leader != null && GetClanProposal(kingdom, c) != level)
+                .Where(c => c != playerClan
+                         && c != kingdom.RulingClan
+                         && c.Leader != null
+                         && GetClanProposal(kingdom, c) != level)
                 .ToList();
         }
 
