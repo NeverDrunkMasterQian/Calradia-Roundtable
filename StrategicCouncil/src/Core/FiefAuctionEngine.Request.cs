@@ -121,6 +121,13 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         private static bool WantsMoreLand(Clan clan)
         {
+            // **2026-10-18 用户实测（"雇佣军家族莫名其妙有了一座城，他们一点功劳都没有"）**：
+            // **雇佣兵没有领地资格** —— 本方法是分封链条的**统一入口**（申领候选 `Auction:371`、
+            // 竞标者 `Auction:444` 都经由它），故在此一刀切：
+            // 雇佣兵**不参拍、不申领、不进受封名单**（`FiefCouncilUI.GrantCandidates` 另加同判据）。
+            // 根因：`kingdom.Clans` 天然含雇佣兵家族，而此前所有候选池都只判 `Leader != null`。
+            if (RoundtableEngine.IsMercenaryClan(clan)) return false;
+
             int fiefs = clan.Fiefs != null ? clan.Fiefs.Count : 0;
             if (fiefs >= MaxFiefsForBid) return false;    // 已有大片领地：不再贪求
 

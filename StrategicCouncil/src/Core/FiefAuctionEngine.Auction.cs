@@ -459,7 +459,9 @@ namespace CalradiaRoundtable.Core
             // （动机：新立族走**钱轨**时"只有钱、没有地"，影响力≈0 ⇒ 旧口径下连参选名单都进不去；
             //   本日另一处同口径的修复见 `FiefCouncilUI.GrantCandidates`（受封名单"无地者排最前"）。）
             var landlessIds = new HashSet<string>(kingdom.Clans
-                .Where(c => c?.Leader != null && c != kingdom.RulingClan && (c.Fiefs?.Count ?? 0) == 0)
+                .Where(c => c?.Leader != null && c != kingdom.RulingClan
+                    && !RoundtableEngine.IsMercenaryClan(c)   // **2026-10-18**：雇佣兵不进"无地优先"
+                    && (c.Fiefs?.Count ?? 0) == 0)
                 .Select(c => c.StringId));
 
             auction.Contestants = auction.Contestants

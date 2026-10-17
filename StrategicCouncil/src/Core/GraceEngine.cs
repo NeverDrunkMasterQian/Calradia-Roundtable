@@ -245,6 +245,14 @@ namespace CalradiaRoundtable.Core
             if (!Enabled || kingdom?.RulingClan?.Leader == null || target == null) { reason = Localizer.Get("grace_reason_disabled"); return false; }
             if (target == kingdom.RulingClan) { reason = Localizer.Get("grace_reason_ruling"); return false; }
             if (target.Leader == null) { reason = Localizer.Get("grace_reason_no_leader"); return false; }
+            // **2026-10-18 用户实测（"雇佣军家族莫名其妙有了一座城"）**：雇佣兵**不受赏地** ——
+            // 与分封链同一口径（`FiefAuctionEngine.WantsMoreLand` / `FiefCouncilUI.GrantCandidates`）。
+            // 恩典是**君主直授**的旁路，若不堵，同样会把城塞给雇佣兵。
+            if (RoundtableEngine.IsMercenaryClan(target))
+            {
+                reason = Localizer.Pick("雇佣兵不领封地", "Mercenaries cannot hold fiefs");
+                return false;
+            }
 
             var mine = RulerFiefs(kingdom);
             if (mine.Count < RewardFiefOwnMin)

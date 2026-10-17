@@ -300,7 +300,8 @@ namespace CalradiaRoundtable.UI
             if (kingdom?.Clans == null) return new List<Clan>();
             return kingdom.Clans
                 .Where(c => c?.Leader != null && c != kingdom.RulingClan
-                            && (c.Fiefs?.Count ?? 0) < FiefAuctionEngine.MaxFiefsForBid)
+                    && !RoundtableEngine.IsMercenaryClan(c)   // **2026-10-18**：雇佣兵无受封资格（同 `WantsMoreLand`）
+                    && (c.Fiefs?.Count ?? 0) < FiefAuctionEngine.MaxFiefsForBid)
                 .OrderBy(c => c.Fiefs?.Count ?? 0)               // 无地/少地者优先（本方法口径）
                 .ThenByDescending(c => c.Influence)              // 同级按影响力
                 .ToList();

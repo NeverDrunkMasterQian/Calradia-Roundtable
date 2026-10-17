@@ -33,6 +33,8 @@ namespace CalradiaRoundtable.Core
                 if (auction.Finalized) break;
                 if (clan?.Leader == null) continue;
                 if (clan == kingdom.RulingClan) continue;   // 君主不下场跟自己的封臣抢城
+                // **2026-10-18 用户实测**：雇佣兵**不出价** —— 他们随战事受雇，不该参与分封竞标。
+                if (RoundtableEngine.IsMercenaryClan(clan)) continue;
                 // 不忠越线者不出价（2026-09-16 裁定）：与申领、论功行赏同一门槛，同一后果
                 if (StateManager.IsDisloyalToClaim(state, clan)) continue;
                 try { ConsiderSealedBid(state, auction, clan); }
