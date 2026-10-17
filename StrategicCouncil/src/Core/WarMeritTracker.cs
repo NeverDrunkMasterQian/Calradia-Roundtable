@@ -102,8 +102,12 @@ namespace CalradiaRoundtable.Core
             if (kingdom == null || settlement == null) return result;
             if (!SiegeMerits.TryGetValue(settlement.StringId, out var merits) || merits.Count == 0) return result;
 
+            // **2026-10-18 用户实测（「奥曼法德堡」被免费分给雇佣兵「黄金野猪兵团」）**：
+            // **雇佣兵不进战功榜**（与 `RankMeritClans` 同一口径）——他们是这次"战功第一 ⇒ 免费分封"
+            // 链条的**源头**：只要在攻城里出过兵就会被记功，进而拿下第一名，被顺位授地。
             var valid = new HashSet<string>(
-                kingdom.Clans.Where(c => c?.Leader != null).Select(c => c.StringId));
+                kingdom.Clans.Where(c => c?.Leader != null
+                    && !RoundtableEngine.IsMercenaryClan(c)).Select(c => c.StringId));
 
             return merits
                 .Where(kv => kv.Value > 0 && valid.Contains(kv.Key))
@@ -133,9 +137,14 @@ namespace CalradiaRoundtable.Core
             var result = new List<string>();
             if (kingdom == null) return result;
 
-            // 过滤口径照抄既有实现（RankByMerit）：家族得还有领袖才算数
+            // 过滤口径照抄既有实现（RankByMerit）：家族得还有领袖才算数。
+            // **2026-10-18 用户实测（「奥曼法德堡」被免费分给雇佣兵「黄金野猪兵团」）**：
+            // **雇佣兵不进战功榜** —— 他们随战事受雇、本就无封地资格（见 `WantsMoreLand` 等五处），
+            // 但只要在攻城里出过兵，`[战功]` 就会记上，进而拿下"战功第一"，
+            // 被 `FirstLoyalCandidate` 顺位免费分封 ⇒ 这是"雇佣兵拿到城"的**第四条路**（源头）。
             var valid = new HashSet<string>(
-                kingdom.Clans.Where(c => c?.Leader != null).Select(c => c.StringId));
+                kingdom.Clans.Where(c => c?.Leader != null
+                    && !RoundtableEngine.IsMercenaryClan(c)).Select(c => c.StringId));
 
             // 跨据点按 clanId 累加：二级键本身就是 clanId，故汇总无歧义
             var totals = new Dictionary<string, int>();

@@ -59,7 +59,13 @@ namespace CalradiaRoundtable.Core
 
             var winner = FindClan(auction.CurrentBidderClanId);
             // 无人出价：归战功第一（军功优先，避免城池悬空）
-            if (winner == null) winner = FindClan(auction.TopContributorClanId);
+            // **2026-10-18 用户实测（「奥曼法德堡」）**：旧存档里的 `TopContributorClanId`
+            // 可能正是雇佣兵 ⇒ 这里必须过滤（第四道闸），否则读档后那座城照旧给他。
+            if (winner == null)
+            {
+                var topClan = FindClan(auction.TopContributorClanId);
+                if (topClan != null && !RoundtableEngine.IsMercenaryClan(topClan)) winner = topClan;
+            }
             if (winner == null)
             {
                 auction.Finalized = true;   // 无人可授：落定作废（否则每日重试无意义）

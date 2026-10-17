@@ -291,7 +291,11 @@ namespace CalradiaRoundtable.Core
                 case FiefGrantMode.FreeGrant:
                     // 论功行赏：优先战功第一，**不忠者剔除出候选**（2026-09-16 裁定）——
                     // 战功第一若不忠则顺延给第二、第三……，不再出现"赏给一个明天就要被抄家的人"。
-                    var beneficiary = grantTo ?? FirstLoyalCandidate(kingdom, state, auction);
+                    // **2026-10-18 用户实测**：君主**点名给雇佣兵也不给**（第三道闸）——
+                // 界面上的受封名单已不含雇佣兵，但 `grantTo` 可能来自旧存档/其他调用点。
+                var beneficiary = grantTo != null && !RoundtableEngine.IsMercenaryClan(grantTo)
+                    ? grantTo
+                    : FirstLoyalCandidate(kingdom, state, auction);
 
                     // 唯一例外：君主**主动指定**了某个不忠者（UI 里点名的）。恩赐可以，但只能给最低标准，
                     // 否则"失格"就只是文字——照旧拿到好城、次日再被抄走（旧循环原样复活）。
@@ -430,6 +434,9 @@ namespace CalradiaRoundtable.Core
                 var clan = FindClan(id);
                 if (clan?.Leader == null || clan == kingdom?.RulingClan) continue;
                 if (kingdom?.Clans != null && !kingdom.Clans.Contains(clan)) continue;
+                // **2026-10-18 用户实测（「奥曼法德堡」被免费分给雇佣兵）**：
+                // 顺位候选**跳过雇佣兵**（战功榜已在源头过滤，此处是第二道闸）。
+                if (RoundtableEngine.IsMercenaryClan(clan)) continue;
 
                 if (StateManager.IsDisloyalToClaim(state, clan))
                 {
