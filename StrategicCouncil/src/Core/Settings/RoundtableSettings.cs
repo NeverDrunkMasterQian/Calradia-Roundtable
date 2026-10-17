@@ -187,6 +187,20 @@ namespace CalradiaRoundtable.Core.Settings
         /// </summary>
         public bool FactionCoupEnabled { get; set; } = true;
 
+/// <summary>
+/// **雇佣兵退盟不得带走封地**（**2026-10-18**）。
+///
+/// **默认开**。开：雇佣兵被解除合同时，其名下**城镇/城堡**收回给君主。
+/// 关：**完全交给原版** —— 原版允许家族离开时**带走财产（含定居地）**，
+/// 关掉后雇佣兵也可能带走封地（用户 2026-10-18 指出：不能一刀切）。
+///
+/// ⚠️ **本开关只管"雇佣兵"**，**普通封臣退盟一律不拦**（原版机制，见用户口径）。
+/// </summary>
+[SettingPropertyBool("{=crt_set_merc_fief}雇佣兵退盟不得带走封地", Order = 99, RequireRestart = false,
+    HintText = "{=crt_hint_merc_fief}开：雇佣兵被解除合同时，其名下城镇/城堡自动收回给君主（雇佣兵本不该持地，且分封链已排除他们）。关：完全交给原版——原版允许家族离开时带走财产（含定居地）。本开关不影响普通封臣退盟。")]
+[SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
+public bool MercenaryFiefRecover { get; set; } = true;
+
         [SettingPropertyInteger("{=crt_set_target_boost}进攻专注度", 1, 20, "F0", Order = 1, RequireRestart = false,
             HintText = "{=crt_hint_target_boost}调高：部队更死磕决议指定的据点（进攻更果断、更快拿下目标），但过高可能忽视本土防御与后勤；调低：越接近原生 AI 的分散作战，攻防更均衡。1＝接近原生，20＝极度专注。")]
         [SettingPropertyGroup("{=crt_grp_strategy}战略落实", GroupOrder = 1)]
