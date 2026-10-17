@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -295,7 +295,7 @@ namespace CalradiaRoundtable.UI.Gauntlet
             }
 
             RoundtableDiagnostics.Log(
-                $"[M2] 选定「{DraftGenerator.NameOf(card.Level)}」，下一帧交回原生流程（游说 → 代价确认 → 落定）");
+                $"[M2] 选定「{DraftGenerator.NameOf(card.Level)}」，下一帧交回原生流程（君主管线：代价确认 → 落定；封臣：游说 → 代价确认 → 落定）");
             var kingdom = _kingdom;
             var state = _state;
             var level = card.Level;

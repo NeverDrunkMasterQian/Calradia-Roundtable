@@ -384,6 +384,19 @@ namespace CalradiaRoundtable.UI
             Kingdom kingdom, KingdomState state, Clan playerClan, MobilizationLevel level,
             int influenceCost, int goldCost, List<Clan> opponents, bool isRuler)
         {
+            // **2026-10-18 用户实测（"我作为君主，怎么定决议还要走游说流程"）**：
+            // **君主绝不进游说** —— 这里加**兜底闸**：只要本方法被君主调用，立刻转付费确认。
+            //
+            // 上游 `BeginProposalDownstream` 已按 `isRuler` 分流（君主 ⇒ `ShowCostConfirmation`），
+            // 本闸是**第二道**：历史上出过"**两条提案入口只改了一条**"的翻车（见该方法注释），
+            // 且"君主被要求游说"属于**一眼可见的荒谬**，值得用一道幂等闸彻底封死。
+            // ⚠️ 幂等：上游已正确分流时，本方法根本不会被调用 ⇒ 无副作用。
+            if (isRuler || RoundtableEngine.IsPlayerRuler(kingdom))
+            {
+                ShowCostConfirmation(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, true);
+                return;
+            }
+
             _lobbiedClans.Clear();
             var monarch = kingdom.RulingClan;
             var lobbyable = new List<M2ChoiceItem>();
