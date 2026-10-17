@@ -764,7 +764,10 @@ namespace CalradiaRoundtable.Core
         /// "国策方面，这个是大战略，**只需要知道谁表态不同意就行了**，但是具体表态不同意的是**某几个家族**，
         ///  还是**某个派系**，这个要**告知决策者**。"
         ///
-        /// 判据：**自家最优提案 ≠ 落定档位**（`GetClanProposal`；含玩家家族）—— 与"投票支持度"同源，不另造一把尺。
+        /// 判据：**自家最优提案 ≠ 落定档位**（`GetClanProposal`）—— 与"投票支持度"同源，不另造一把尺。
+        /// ⚠️ **名单排除提案者**（**2026-10-17 用户实测**）：**玩家家族**与**统治家族**（AI 提案者）不列入 ——
+        /// 否则"国家只有一个家族、族长自己选了建设"也会被报成"1 家不同意"。
+        /// ⚠️ 名单口径**只在 `GetOpposingClans` 一处**，本方法复用它（单一数据源，别再各写一遍）。
         /// 归类：某派**过半成员**都不同意 ⇒ 记**派系级异议**（报"派系（N/M 家）"，其成员不再单列）；其余逐家记**家族级**。
         /// 性质：**纯告知，不扣任何代价**（#9 是"表态可见"，不是对抗，也不是处分）。
         /// 频率：**每份决议只报一次**（内存快照 = `档位:起始日`；读档后可能重报一次，无害、不打扰玩家以外的国）。
@@ -780,12 +783,10 @@ namespace CalradiaRoundtable.Core
             if (_lastOppositionReport.TryGetValue(kingdomKey, out var seen) && seen == key) return;
             _lastOppositionReport[kingdomKey] = key;
 
-            var oppose = new List<Clan>();
-            foreach (var c in kingdom.Clans)
-            {
-                if (c?.Leader == null) continue;
-                if (GetClanProposal(kingdom, c) != res.Level) oppose.Add(c);
-            }
+            // **2026-10-17 用户实测修复**：这里原先**自己又写了一遍循环**（只跳过"无领袖"），
+            // 没有排除**提案者** ⇒ "国家只有一个家族、族长选了建设"也会播报"1 家不同意"（用户实机截图）。
+            // ⇒ **统一走 `GetOpposingClans`**（单一数据源）：它已排除**玩家家族**与**统治家族**（AI 提案者恒为它）。
+            var oppose = GetOpposingClans(kingdom, res.Level);
 
             if (oppose.Count == 0)
             {
