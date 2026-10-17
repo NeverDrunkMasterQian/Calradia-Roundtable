@@ -266,6 +266,22 @@ namespace CalradiaRoundtable.Core
             if (kingdom == null || state == null || auction == null) return;
             if (auction.GrantDecided || auction.Finalized) return;
 
+            // **2026-10-18 用户实测（"我是君主，就算要免费分，也得问我，为什么没问我就分配了"）**：
+            // **玩家君主绝不自动拍板** —— 本方法是"定处置方式"的**唯一出口**
+            // （`TickAuctionV2` 的 Propose 分支、`Expedite` 催办、以及后续任何新调用点都汇到这里），
+            // 因此闸设在此处一处即可封死：改为**请求界面**（与 Propose 分支同一出口 `RequestFiefGrant`）。
+            //
+            // 原先只有 `TickAuctionV2`（`Auction.cs:95`）判了 `IsPlayerRuler`，
+            // 而 `Expedite`（`Auction.cs:284`）**没判**，注释还写着"能走到这里说明是 AI 君主"——
+            // 那是**假设**，不是事实 ⇒ 玩家一点"催办分封"，他的城就被自动分掉了。
+            if (RoundtableEngine.IsPlayerRuler(kingdom))
+            {
+                RoundtableDiagnostics.Log(
+                    $"[分封] 「{auction.SettlementName}」待定处置方式 ⇒ **玩家是君主，改由玩家拍板**（不自动裁定）");
+                UiPort.RequestFiefGrant(kingdom, state, auction);
+                return;
+            }
+
             // 直接读"慷慨/算计"特质，不用统一的性格权重：
             // 权重的超我是 Honor/Mercy/Generosity 三项平均、自我只有 Calculating 一项，
             // 量纲不对等会让"免费分封"永不触发（实测一次都没走过）。
