@@ -393,7 +393,7 @@ namespace CalradiaRoundtable.UI
             // ⚠️ 幂等：上游已正确分流时，本方法根本不会被调用 ⇒ 无副作用。
             if (isRuler || RoundtableEngine.IsPlayerRuler(kingdom))
             {
-                ShowCostConfirmation(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, true);
+                BeginRulerAdjudication(kingdom, state, playerClan, level, influenceCost, goldCost);
                 return;
             }
 
@@ -1145,11 +1145,41 @@ namespace CalradiaRoundtable.UI
             bool isRuler = RoundtableEngine.IsPlayerRuler(kingdom);
             if (isRuler)
             {
-                ShowCostConfirmation(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler);
+                // **2026-10-18 用户实测（"战后会议跳出来的提案影响力消耗界面"）**：
+                // **君主流程没有"提案确认"这一屏** —— 那屏是给封臣用的（"你提案…以下领主不同意"），
+                // 君主在这里既不是提案者、也没有"反对名单"可看，屏上只会剩"无代价／共 1 项"。
+                // 落实到本方法上方的口径：**会议 → 定档 → 各家之议／自定 → 盖棺定论**。
+                //   · **进攻档** ⇒ 直接进「各家之议」（`ShowPlanAdjudication`），采纳后当场落定；
+                //   · **建设／防御档** ⇒ 本就没有方向可议、也没有目标 ⇒ **直接落定**，不弹任何确认屏。
+                BeginRulerAdjudication(kingdom, state, playerClan, level, influenceCost, goldCost);
                 return;
             }
             ShowLobby(kingdom, state, playerClan, level, influenceCost, goldCost, opponents, isRuler);
-        }
+            }
+
+            /// <summary>
+            /// **君主的裁决入口**（**2026-10-18 用户实测**："战后会议跳出来的提案影响力消耗界面"）。
+            ///
+            /// 君主**没有**"提案 → 游说 → 代价确认"这三步（那三步是封臣的：
+            /// 他们没有一言九鼎，得花钱拉票、还得先看"以下领主不同意"）。
+            /// 君主只有：**定档 → 各家之议／自定 → 盖棺定论**。
+            ///
+            /// 由 `BeginProposalDownstream` 与 `ShowLobby` 的兜底闸共同调用 ⇒
+            /// **单一出口**：任何路径把君主送到这里，都不会再弹那张封臣屏。
+            ///   · **进攻档** ⇒ 进「各家之议」（`ShowPlanAdjudication`），采纳或自定后落定；
+            ///   · **建设／防御档** ⇒ 没有方向可议、也没有目标 ⇒ `FinalizeResolution(targets: null)` **直接落定**。
+            /// </summary>
+            private static void BeginRulerAdjudication(
+            Kingdom kingdom, KingdomState state, Clan playerClan, MobilizationLevel level,
+            int influenceCost, int goldCost)
+            {
+            if (DraftGenerator.IsOffensive(level))
+            {
+                ShowPlanAdjudication(kingdom, state, playerClan, level, true, influenceCost, goldCost);
+                return;
+            }
+            FinalizeResolution(kingdom, state, playerClan, level, null, true, influenceCost, goldCost);
+            }
 
         /// <summary>玩家在自绘界面明确选择"交由圆桌决定 / 附议君主裁定"。</summary>
         public static void AbstainFromExternal(Kingdom kingdom, KingdomState state)
