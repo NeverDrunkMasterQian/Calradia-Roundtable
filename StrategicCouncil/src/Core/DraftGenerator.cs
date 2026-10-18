@@ -737,9 +737,15 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
-        /// 反对派家族：个人最优解（提案）不同于所提案等级的其他家族（不含玩家家族、无族长的家族）。
+        /// **反对派家族**（**2026-10-18 重写判据**）：该家族对本档的支持度**明显低于其首选档**才算反对。
+        ///
+        /// 旧判据是"首选档 ≠ 本档 ⇒ 反对"，等于**任何档位都被其余全体反对**（政治弱智）。
+        /// 新判据取**相对落差**（见 `OppositionSupportRatio`）：相邻档位有认同余地、不算反对。
         /// 仅用于二次确认提示（列出谁反对）——**代价计算已移到 <see cref="ResolutionCost"/>**。
         /// </summary>
+        /// <summary>**反对判定阈值**：本档支持度不足首选的 60% ⇒ 视为反对（2026-10-18 用户口径）。</summary>
+        private const float OppositionSupportRatio = 0.6f;
+
         public static List<Clan> GetOpposingClans(Kingdom kingdom, MobilizationLevel level)
         {
             var playerClan = Clan.PlayerClan;
@@ -750,13 +756,40 @@ namespace CalradiaRoundtable.Core
             // —— 出现"家族反对自己提出的国策"的荒谬播报（用户实机所见）。
             //
             // 口径：**排除统治家族**（AI 提案者恒为它）＋ 玩家家族（玩家提案时它是提案者）。
-            // ⚠️ 判据仍用"**自家最优提案 ≠ 落定档位**"（与投票支持度同源，不另造尺），只是把**提案者**从名单里去掉。
-            return kingdom.Clans
-                .Where(c => c != playerClan
-                         && c != kingdom.RulingClan
-                         && c.Leader != null
-                         && GetClanProposal(kingdom, c) != level)
-                .ToList();
+            //
+            // ⚠️⚠️ **2026-10-18 用户实测（"怎么我开会还能有所有家族对所有预案都不同意的，这不是弱智么"）
+            // —— 旧判据是错的，已换掉**：
+            //   旧判据 = `GetClanProposal(kingdom, c) != level`，即"**你的档位不是我唯一想要的那一档**
+            //   ⇒ 我反对"。但每个家族**只有一个首选**（`PickBest` 只返回一个），于是：
+            //   任何档位都会被**除首选者以外的所有人**反对 ⇒ 极端情形"全体反对任何预案"，
+            //   与政治常识相悖（用户原话："政治上的意见撑死了能有脚踩两只船"）。
+            //
+            //   新判据 = **支持度相对落差**：该家族对本档的支持度 **明显低于其首选档**（低于
+            //   `OppositionSupportRatio` 倍）才算反对。相邻档位（如偏好"骚扰"者面对"进攻"）
+            //   通常仍有认同余地 ⇒ **不反对**；只有差得远的（偏好"建设"者面对"进攻"）才反对。
+            //   数据仍取**同一把尺**（`CalculateClanSupportForDraft`，与投票支持度同源）。
+            var state = RoundtableEngine.GetState(kingdom);
+            var levels = GetAvailableResolutions(kingdom);
+            if (levels == null || levels.Count == 0) levels = DraftNationalProfiles.Keys.ToList();
+
+            var opponents = new List<Clan>();
+            foreach (var c in kingdom.Clans)
+            {
+                if (c == null || c.Leader == null) continue;
+                if (c == playerClan || c == kingdom.RulingClan) continue;
+
+                float mine = CalculateClanSupportForDraft(state, c, level);
+                float best = 0f;
+                foreach (var k in levels)
+                {
+                    float v = CalculateClanSupportForDraft(state, c, k);
+                    if (v > best) best = v;
+                }
+
+                if (best <= 0f) { opponents.Add(c); continue; }          // 全无认同 ⇒ 反对
+                if (mine < best * OppositionSupportRatio) opponents.Add(c);   // 明显不如首选 ⇒ 反对
+            }
+            return opponents;
         }
 
         /// <summary>
