@@ -322,6 +322,26 @@ namespace CalradiaRoundtable.Core
             if (auction == null || auction.Finalized) return;
             reason ??= Localizer.Get("grant_reason_merit");
 
+            // **2026-10-18 用户实测（"我选了留下自用，30~50 分钟后又被免费分给封臣"）· 只读探针**：
+            // `GrantFree` 有**三个入口**（封臣申领 `ProcessVassalRequests` / 玩家申领 `Request` /
+            // 界面选"免费分给"`ApplyGrantMode`），而日志文本**完全相同**、无法区分 ⇒ 打调用栈定位。
+            // ⚠️ 只记日志、不改行为；定位后本段应删除（或降级为 Log）。
+            try
+            {
+                var st = new System.Diagnostics.StackTrace(true);
+                var sb = new System.Text.StringBuilder();
+                for (int i = 0; i < st.FrameCount && i < 7; i++)
+                {
+                    var m = st.GetFrame(i)?.GetMethod();
+                    if (m == null) continue;
+                    if (sb.Length > 0) sb.Append(" ← ");
+                    sb.Append(m.DeclaringType?.Name).Append('.').Append(m.Name);
+                }
+                RoundtableDiagnostics.LogError(
+                    $"[分封·栈] GrantFree「{auction.SettlementName}」→ {target?.Name}｜{sb}");
+            }
+            catch { }
+
             var settlement = FindSettlement(auction.SettlementId);
             if (target?.Leader == null || settlement == null) return;
 

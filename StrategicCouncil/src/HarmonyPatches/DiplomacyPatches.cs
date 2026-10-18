@@ -54,7 +54,9 @@ namespace CalradiaRoundtable.HarmonyPatches
     [HarmonyPatch(typeof(DefaultDiplomacyModel), "GetScoreOfDeclaringPeace")]
     public static class DeclarePeaceScorePatch
     {
-        static void Postfix(IFaction __0, IFaction __1, ref float __result)
+        // ⚠️ `DefaultDiplomacyModel __instance` 必须写在签名里，Harmony 才会注入
+        //（战事进展加权要用实例方法 `GetWarProgressScore`）。
+        static void Postfix(DefaultDiplomacyModel __instance, IFaction __0, IFaction __1, ref float __result)
         {
             try
             {
@@ -106,6 +108,39 @@ namespace CalradiaRoundtable.HarmonyPatches
 
                 // MinFiefsToPeace：至少要攻下这么多城才肯谈，未达标则对议和做负修正（加权，不强制停战）
                 __result += StrategicCultureFactory.MinFiefsPeacePenalty(__0 as Kingdom, __1 as Kingdom);
+
+                // ══ **战事进展加权**（**2026-10-18 用户口径 + 实测**）══
+                // 用户原话："**大远征是我方要和对方不死不休，但是如果对方求和，视情况是可以接受的**"
+                // —— 那个"情况"就是**战况**。
+                //
+                // 实测（2026-10-18 日志）：原版**自己就有**战事进展（`GetWarProgressScore`，
+                // 就是外交界面显示的那个数：你 659.9 : 它 300.0），**却不参与议和判断**；
+                // 于是"被打掉 2/3 战果的一方照样嘴硬"（瓦兰迪亚综合分 -1,410,026，门槛 361,205）。
+                //
+                // 口径：**只看落差，且只抬"落后方"** —— 落后越多越愿和；领先方一分不加（它本就该不想和）。
+                // ⚠️ 系数 `WarProgressPeaceScale` 按**百万级尺度**定（门槛实测 22~36 万），
+                //    别再按"几百"的思路调 —— 那是本项目栽过的量纲坑。
+                try
+                {
+                    var me = __0 as Kingdom;
+                    var foe = __1 as Kingdom;
+                    if (me != null && foe != null && __instance != null)
+                    {
+                        float mine = __instance.GetWarProgressScore(__0, __1, false).ResultNumber;
+                        float theirs = __instance.GetWarProgressScore(__1, __0, false).ResultNumber;
+                        float deficit = theirs - mine;
+                        if (deficit > 0f)
+                        {
+                            float gain = deficit * RoundtableEngine.WarProgressPeaceScale;
+                            __result += gain;
+                            PatchHelpers.LogOncePerDay(
+                                "wpp:" + me.StringId,
+                                $"[议和加权] {me.Name} 战事进展落后 {deficit:F1}"
+                                + $" ⇒ 议和评分 +{gain:F0}（系数 {RoundtableEngine.WarProgressPeaceScale}）");
+                        }
+                    }
+                }
+                catch { }
 
                 float bias = DraftGenerator.PeaceBias(res.Level);
                 if (bias == 0f) return;
