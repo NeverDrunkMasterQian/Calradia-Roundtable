@@ -203,40 +203,62 @@ namespace CalradiaRoundtable.Core
         private static void AccumulateCasualties(MapEvent e)
         {
             if (e == null) return;
-            var mine = Clan.PlayerClan?.Kingdom;
-            if (mine == null) return;
             var atk = e.AttackerSide;
             var def = e.DefenderSide;
             if (atk == null || def == null) return;
 
-            bool atkMine = SideHasKingdom(atk, mine);
-            bool defMine = SideHasKingdom(def, mine);
-            if (atkMine == defMine) return;                      // 双方都含/都不含 ⇒ 不计
-
-            var st = RoundtableEngine.GetState(mine);
-            if (st == null) return;
-
-            float myLoss = atkMine ? atk.CasualtyStrength : def.CasualtyStrength;
-            float foeLoss = atkMine ? def.CasualtyStrength : atk.CasualtyStrength;
-            if (myLoss <= 0f && foeLoss <= 0f) return;
-
-            st.SelfCasualtyStrength += Math.Max(0f, myLoss);
-            st.FoeCasualtyStrength += Math.Max(0f, foeLoss);
-
-            float ratio = st.FoeCasualtyStrength > 1f
-                ? st.SelfCasualtyStrength / st.FoeCasualtyStrength : 0f;
-            RoundtableDiagnostics.Log(
-                $"[战损累计] 本役 我 {myLoss:F0} : 敌 {foeLoss:F0}"
-                + $"｜累计 我 {st.SelfCasualtyStrength:F0} : 敌 {st.FoeCasualtyStrength:F0}"
-                + $"（比例 {ratio:F2} ⇒ 疲劳倍率 ×{WarFatigueMath.Multiplier(st):F2}）");
+            // **2026-10-18 用户口径（"扩大吧，统一到所有国家"）**：
+            // **每一方参战的每个王国各记一次**（攻方记自己的伤亡、守方也记自己的），
+            // 每国的 `KingdomState` 只存"自己的 / 对面的"，因此天然按国分开。
+            // ⇒ 效果：不只有玩家会厌战，**被打惨的 AI 也会**（议和评分读的正是它自己的疲劳）。
+            //
+            // ⚠️ 联军情形（一侧多国）：各盟国都记**该侧全量**伤亡 —— 比例仍然正确
+            //   （双方都按侧计），精确分摊需要按兵力占比，属可接受的粗略口径。
+            AccumulateOneSide(atk, def, "攻");
+            AccumulateOneSide(def, atk, "守");
         }
 
-        private static bool SideHasKingdom(MapEventSide side, Kingdom k)
+        private static void AccumulateOneSide(MapEventSide mineSide, MapEventSide foeSide, string tag)
         {
-            if (side?.Parties == null) return false;
+            float myLoss = mineSide?.CasualtyStrength ?? 0f;
+            float foeLoss = foeSide?.CasualtyStrength ?? 0f;
+            if (myLoss <= 0f && foeLoss <= 0f) return;
+
+            foreach (var k in KingdomsOfSide(mineSide))
+            {
+                if (k == null) continue;
+                var st = RoundtableEngine.GetOrCreateState(k);   // AI 王国可能还没开会 ⇒ 建一份（只记数，不弹 UI）
+                if (st == null) continue;
+
+                st.SelfCasualtyStrength += Math.Max(0f, myLoss);
+                st.FoeCasualtyStrength += Math.Max(0f, foeLoss);
+
+                float ratio = st.FoeCasualtyStrength > 1f
+                    ? st.SelfCasualtyStrength / st.FoeCasualtyStrength : 0f;
+
+                // 只记玩家王国与"打得惨"的（比例 > 1）⇒ 避免每场战役把日志刷满。
+                bool playerSide = k == Clan.PlayerClan?.Kingdom;
+                if (playerSide || ratio > 1f)
+                {
+                    RoundtableDiagnostics.Log(
+                        $"[战损累计·{tag}] {k.Name} 本役 我 {myLoss:F0} : 敌 {foeLoss:F0}"
+                        + $"｜累计 我 {st.SelfCasualtyStrength:F0} : 敌 {st.FoeCasualtyStrength:F0}"
+                        + $"（比例 {ratio:F2} ⇒ 疲劳倍率 ×{WarFatigueMath.Multiplier(st):F2}）");
+                }
+            }
+        }
+
+        /// <summary>某侧参战的**王国**（去重；雇佣兵/无国势力返回空）。</summary>
+        private static List<Kingdom> KingdomsOfSide(MapEventSide side)
+        {
+            var list = new List<Kingdom>();
+            if (side?.Parties == null) return list;
             foreach (var p in side.Parties)
-                if (p?.Party?.MapFaction == k) return true;
-            return false;
+            {
+                var k = p?.Party?.MapFaction as Kingdom;
+                if (k != null && !list.Contains(k)) list.Add(k);
+            }
+            return list;
         }
 
         private static void HandleMapEventEnded(MapEvent e)
