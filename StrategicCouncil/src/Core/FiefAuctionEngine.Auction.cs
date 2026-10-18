@@ -322,25 +322,11 @@ namespace CalradiaRoundtable.Core
             if (auction == null || auction.Finalized) return;
             reason ??= Localizer.Get("grant_reason_merit");
 
-            // **2026-10-18 用户实测（"我选了留下自用，30~50 分钟后又被免费分给封臣"）· 只读探针**：
-            // `GrantFree` 有**三个入口**（封臣申领 `ProcessVassalRequests` / 玩家申领 `Request` /
-            // 界面选"免费分给"`ApplyGrantMode`），而日志文本**完全相同**、无法区分 ⇒ 打调用栈定位。
-            // ⚠️ 只记日志、不改行为；定位后本段应删除（或降级为 Log）。
-            try
-            {
-                var st = new System.Diagnostics.StackTrace(true);
-                var sb = new System.Text.StringBuilder();
-                for (int i = 0; i < st.FrameCount && i < 7; i++)
-                {
-                    var m = st.GetFrame(i)?.GetMethod();
-                    if (m == null) continue;
-                    if (sb.Length > 0) sb.Append(" ← ");
-                    sb.Append(m.DeclaringType?.Name).Append('.').Append(m.Name);
-                }
-                RoundtableDiagnostics.LogError(
-                    $"[分封·栈] GrantFree「{auction.SettlementName}」→ {target?.Name}｜{sb}");
-            }
-            catch { }
+            // **2026-10-18 · 调用栈探针已移除**（定版清理，G8 发版清单 §2.9）：
+            // 它曾一次性定位到"君主留下的城被自动送走"的第三条路
+            // （`GrantFree ← GrantToBest ← ResolveContest ← TickAuctionV2`），任务完成即删，
+            // 以免发布版把 `LogError`（不受"详细日志"开关控制）写进玩家日志。
+            // 结论已固化为三道闸：`DecideGrantMode` / `ProcessVassalRequests` / `GrantToBest`。
 
             var settlement = FindSettlement(auction.SettlementId);
             if (target?.Leader == null || settlement == null) return;
