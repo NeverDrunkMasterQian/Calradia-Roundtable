@@ -5,7 +5,7 @@
   <UpdateItem>
     <ModuleFolder Value="D:\工作文件\05_游戏\国家战略评议会MOD\release\CalradiaRoundtable"/>
     <!-- 更新既有创意工坊 Item 的配置（v1.2.1 于 2026-09-25、v1.2.2 于 2026-09-29、
-         v1.2.4 于 2026-10-02、v1.3.0 于 2026-10-04、v1.3.1 于 2026-10-19 五次上传共用本文件）。
+         v1.2.4 于 2026-10-02、v1.3.0 于 2026-10-04、v1.3.1 于 2026-10-19 六次上传共用本文件）。
          ⚠️ 更新必须用「GetItem + ItemId」定位目标 Item；只写 <CreateItem/> 会新建一个空 Item
          （2026-09-16 教训：误用 WorkshopCreate.xml 导致新建了垃圾 Item 3802500668）。
          ItemId 取自工坊页面 URL：https://steamcommunity.com/sharedfiles/filedetails/?id=3800890935

@@ -1,4 +1,4 @@
-============================================
+﻿============================================
  卡拉迪亚圆桌会议 (Calradia Roundtable)  v1.2.4
 ============================================
 
@@ -49,9 +49,19 @@
    - 封臣不忠值、私人行为（烧村 / 伏击 / 私盟）、国家精神健康度
      每日更新，并向其他 MOD 广播事件（叛国预警等）。
 
-6. 本版新增（v1.2.4 · 2026-10-02）
-   稳健性小修：协防请求选「稍后」后不再次日重复弹出；定制 NPC 的性格不再被读档重置（保留事件带来的变化）；
-   换局/读档时清理上一战局残留的引用与界面挂起。
+6. 本版新增（v1.3.1 · 2026-10-19）
+    - 君主流程：君主定决议不再经游说与「提案确认」；进攻档进各家之议，建设／防御档当场落定。
+    - 分封：君主自留的城不再被自动送走（定处置方式／封臣申领／无人角逐三条路全部封闭）；
+      雇佣兵不得持有封地（分封、战功、恩典、退盟四条路）。
+    - 国策意见：改三态模型——一个家族支持一个或多个议案，不是它支持的就取中立，
+      另有一两个它明确反对的。
+    - 议和：按战事进展与战争疲劳加权，打惨的一方肯谈；战损比计入疲劳
+      （我方损失为对方三倍时，疲劳积累极快）。
+    - 决议计时：同档重议不再重置 252 天安全阀。
+    - 存档：SubModule.xml 版本号升到 v1.3.1，老档会提示「模组不匹配」，建议新开档。
+7. 上一版新增（v1.3.0 · 2026-10-04）
+    政体大修：四种政体各自长出一套独占玩法；君主退位机制；政治生活补全
+    （私盟分军事／经济／政治三轨，派系有自己的主张与纪律，恩赏与仇逐笔记账）。
 7. 上一版新增（v1.2.3 · 2026-10-01）
    本次为修复与稳健性整批：停战复核改为目标达成当刻触发；封臣可在停战复核上游说主和／主战（决议权仍在君主）；
    诺德随从补带弓装备、定制 NPC 补齐 perk；并修复战役时间可能被钉在暂停、空选无响应、设置语言回到默认等问题。
@@ -203,9 +213,25 @@ strategic course of the whole continent becomes traceable.
      pacts) and national mental health update daily, and are broadcast as
      events to other mods (e.g. treason warnings).
 
-6. NEW IN THIS VERSION (v1.2.4 - 2026-10-02)
-   Robustness fixes: a deferred defense request no longer pops up again the next day; custom NPC traits are no
-   longer re-rolled on every load (event-driven changes are kept); stale per-campaign references are cleared on a new session.
+6. NEW IN THIS VERSION (v1.3.1 - 2026-10-19)
+    - Ruler flow: the monarch no longer goes through lobbying or a "proposal
+      confirmation" screen. The offensive tier goes to the council of proposals;
+      build / defend resolves immediately.
+    - Fiefs: a fief the ruler keeps is no longer handed away automatically
+      (grant-mode, vassal-claim and uncontested paths all closed); mercenaries
+      can no longer hold fiefs (grant, war merit, grace, leaving the kingdom).
+    - Council opinion is now three-state: a clan supports one or more
+      resolutions, is neutral on the rest, and opposes one or two.
+    - Peace is weighted by war progress and war fatigue, so the side being
+      beaten is willing to talk; the casualty ratio now drives fatigue.
+    - Resolution timer: re-deciding the same tier no longer resets the
+      252-day safety valve.
+    - WARNING: the SubModule version is now v1.3.1 - old saves will report a
+      module mismatch. A new campaign is recommended.
+7. PREVIOUS VERSION (v1.3.0 - 2026-10-04)
+    Government overhaul: each of the four government types gets its own
+    gameplay; ruler abdication; expanded political life (three-track private
+    pacts, faction agendas and discipline, ledgers of favours and grudges).
 7. PREVIOUS VERSION (v1.2.3 - 2026-10-01)
    Fixes & robustness batch: the peace review now fires the moment objectives are met; vassals may lobby for peace or war (the ruler still decides);
    Nordic companions receive bow loadouts and custom NPCs receive perks; fixed a stuck campaign pause, unresponsive empty selection and settings language reset.
