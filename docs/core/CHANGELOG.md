@@ -4593,3 +4593,30 @@ MCM 加载 `MCMv5.dll`（5.12.3）**零报错**、引擎补丁失败 **0 处**�
 本项目早就有 `IsMercenaryClan`，但只在玩家提案判据里用了 3 次、**分封链一次都没用** ⇒ 漏洞不是"没写判据"，而是"**判据没铺到所有入口**"。
 查这类问题的固定动作：先 `grep` **判据方法的定义**，再 `grep` **它的调用点**，**两边的差集就是漏洞面**。
 
+---
+
+### 十七、君主流程 / 封地四条路 / 意见三态（2026-10-18）
+
+**甲 · 君主流程去冗余**
+| 提交 | 内容 |
+|---|---|
+| `8b910fe` | `ShowLobby` 入口加**幂等兜底闸**（君主绝不进游说）。取证结论：上游 `BeginProposalDownstream` 本已分流对、两条入口都已接 ⇒ 此闸是**第二道**（历史上出过"两条入口只改一条"的翻车） |
+| `58f290d` | **君主不再进"提案确认"屏**（那是封臣屏："你提案…以下领主不同意"）。新增单一出口 `BeginRulerAdjudication`：**进攻档 ⇒ 各家之议**；**建设/防御档 ⇒ 直接落定**（不弹任何确认屏）。核实：`ShowCostConfirmation` 只剩 3 处调用，全在封臣游说链 |
+
+**乙 · 雇佣兵不得领封地 —— 四条路全堵**（用户实机：奥曼法德堡落到「黄金野猪兵团」）
+| 提交 | 堵点 |
+|---|---|
+| `ef56b84` | **分封链**：`WantsMoreLand`（统一入口）/ `GrantCandidates` / `AuctionAI.RunSealedBidding` / `landlessIds`（无地优先）/ `CanRewardFief`（恩典旁路） |
+| `11f0f80` | **战功链**（日志实证的第四条路）：`RankByMerit`/`RankMeritClans` 源头排除 + `FirstLoyalCandidate` 跳过 + `ApplyGrantMode` 的 `grantTo` 兜底 + `FinalizeAuction` 的旧 `TopContributorClanId` 不作数（专治**读档后旧值复活**） |
+| `e6d805d` | **退盟链**：`MercenaryFiefGuardPatch`（`ChangeKingdomAction.ApplyInternal` 的 prefix 收地）。⚠️ **本条含自我纠正**：第一版对所有 `LeaveKingdom` 一律收地，用户指出"**原版允许家族离开时带走财产（含定居地），不能一刀切**" ⇒ 收窄为**只认 `IsUnderMercenaryService`** ＋ **开关** `MercenaryFiefRecover`（默认开）＋ **取证日志** `[退盟取证]`（先记录再收紧，不盲猜时序） |
+
+**丙 · 君主分封必问**（`823d6c4`）：`DecideGrantMode`（"定处置方式"的**唯一汇合点**）加总闸 —— 玩家是君主一律 `RequestFiefGrant` + `return`。根因：`TickAuctionV2` 判了 `IsPlayerRuler`，但 `Expedite`（催办）**没判**，注释还写着"能走到这里说明是 AI 君主"（**假设不是事实**）⇒ 玩家一点催办，城就被自动分掉。
+
+**丁 · 意见模型改三态**（`f65e9e1` → `f467ceb`）
+- 旧判据 `GetClanProposal(c) != level`（你的档不是我的首选 ⇒ 反对）⇒ 每家只有一个首选 ⇒ **任何档位都被其余全体反对**（用户："这不是弱智么""政治上撑死脚踩两只船"）；
+- 新模型 `ClanStanceOn`：**支持**（`v ≥ max×0.85`，可为多档）/ **中立**（其余）/ **反对**（`v ≤ max×0.45`，只有 1~2 档）；
+- 投票缩放：支持 ×1.15 / 中立 ×1.0（不降票）/ 反对 ×0.35，**提案者本人不缩放**（防门槛随性格漂移）；
+- 同批：`CouncilPlanEngine.Seats` 加 `!(玩家是君主 && 该家族是玩家家族)` —— 专制分支早有、**寡头/共和/联邦三条漏了**。
+
+**用户裁决**：界面**不加**支持/中立/反对标注（"顺着看就行了，不必写这么明确，写太多了看不清楚"）⇒ 三态只在计算层生效。
+
