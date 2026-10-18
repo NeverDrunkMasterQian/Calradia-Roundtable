@@ -240,9 +240,35 @@ namespace CalradiaRoundtable.Core
             var res = GetState(kingdom)?.CurrentResolution;
             if (res?.TargetKingdom == null) return false;
             if (res.TargetKingdom.StringId != target.StringId) return false;
+            if (!IsTotalWarLevel(res.Level)) return false;
 
-            return IsTotalWarLevel(res.Level);
+            // **2026-10-18 用户实测（"我和瓦兰迪亚的宣战没办法求和…打出 3:1 战损，早就该可以求和了"）**：
+            // **大远征不是"无条件不谈和"** —— 原先只锁不开口，后果是：
+            //   · 敌方开大远征打你 ⇒ 你的求和提议在**对方模型**里恒为 `PeaceVetoScore`（-100000）⇒ 永远拒绝；
+            //   · 算分里**没有任何战况项** ⇒ 打到 3:1、拿下几座城，表现完全一样，像"存档坏了"。
+            // 现加**时间豁免**：封锁只维持 `PeaceBlockGraceDays`（默认 84 天 ＝ Calendar 一年），之后自动解除。
+            // （大远征自身的 3 年上限仍由 `ResolutionTermDays` 把住；本条只负责"**留一个议和出口**"。）
+            // ⚠️ **战损类豁免（按丢城数／战功比）刻意未做**：它需要"开战前的城池快照"，
+            //    属存档字段级改动，已登记在 `项目报告.md` 卡点；先给最稳的一条时间出口。
+            if (res.StartDay > 0 && CurrentDay - res.StartDay >= PeaceBlockGraceDays)
+            {
+                RoundtableDiagnostics.Log(
+                    $"[议和] {kingdom.Name} 的大远征已持续 {CurrentDay - res.StartDay} 天"
+                    + $" ≥ {PeaceBlockGraceDays} ⇒ **解除对 {target.Name} 的议和封锁**（时间豁免；不给出口战争永无收尾）");
+                return false;
+            }
+
+            return true;
         }
+
+        /// <summary>
+        /// **大远征议和封锁的时限**（天）：超时自动解除。84 ＝ 骑砍2 Calendar 一年
+        /// （一年四季、每季 21 天，见本类 `DaysPerYear`）。
+        ///
+        /// 为什么是 84：大远征自身上限 3 年（`GreatExpeditionMaxDurationYears`），
+        /// 若封锁一直持续到 3 年，等于"任何一方都无权收手"——那不是死战，是死锁。
+        /// </summary>
+        public const int PeaceBlockGraceDays = 84;
 
         /// <summary>
         /// 死战档位：决议有效期内绝不单方面议和。目前仅「大远征」。
