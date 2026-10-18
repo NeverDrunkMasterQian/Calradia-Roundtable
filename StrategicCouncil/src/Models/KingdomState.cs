@@ -208,6 +208,21 @@ namespace CalradiaRoundtable.Models
         public int CouncilDay { get; set; }
 
         /// <summary>
+        /// **上一次落定时的档位**（`(int)MobilizationLevel`；0 ＝ 无 / 已退出有期限档）。
+        /// 与 `PolicyTermStartDay` 配对，用来判断"**同档重议**" ⇒ 计时连续（见 `CommitResolution`）。
+        /// 落盘：`RoundtableSaveState[27]`。
+        /// </summary>
+        public int PolicyTermLevel { get; set; }
+
+        /// <summary>
+        /// 该档位的**计时起点**（与 `CurrentResolution.StartDay` 同步）。落盘：`RoundtableSaveState[28]`。
+        ///
+        /// **2026-10-18 用户实测（大远征永不到期）**：没有它就只能每次落定都重置起点，
+        /// 而战时会议频繁 ⇒ 252 天永远差一天。
+        /// </summary>
+        public int PolicyTermStartDay { get; set; }
+
+        /// <summary>
         /// 玩家所在王国的圆桌会议界面「待补弹」标记（运行期内存，不进存档）。
         /// 存在理由：读档后首帧为避免打断玩家而静默重算，但重算时若无条件把界面丢弃，
         /// 玩家本应看到的圆桌会议就永远不会弹出。因此静默重算时挂起本标记，

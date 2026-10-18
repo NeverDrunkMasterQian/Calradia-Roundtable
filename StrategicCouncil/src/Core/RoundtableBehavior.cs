@@ -306,6 +306,10 @@ namespace CalradiaRoundtable.Core
                     snap.TargetSettlementIds = (res.TargetSettlements ?? new List<Settlement>())
                         .Where(s => s?.StringId != null).Select(s => s.StringId).ToList();
                     snap.ResolutionStartDay = res.StartDay;
+            // **2026-10-18**：档位计时记忆（用于"同档重议不重置"）。放在 `if (res != null)` 内即可 ——
+            // 无决议时这两项本就该是 0，由 `CommitResolution` 的"无期限档"分支负责清零。
+            snap.PolicyTermLevel = state.PolicyTermLevel;
+            snap.PolicyTermStartDay = state.PolicyTermStartDay;
                     snap.ResolutionPassedScore = res.PassedScore;
                     // **2026-09-30**：连"**采用时矛头是否已是敌国**"一起存（`TargetWasEnemy`）。
                     // 它是"**战后重整会议**"（`IsResolutionTargetLost`）的**前提**；不存 ⇒ 读档后变 false
@@ -489,6 +493,12 @@ namespace CalradiaRoundtable.Core
                     // ClanSupport 是每次裁定的派生数据（谁支持谁反对），不持久化
                     ClanSupport = new Dictionary<string, float>(),
                 };
+                // **2026-10-18**：还原"档位计时记忆"（`PolicyTermLevel/StartDay`）。
+                // 它们不属于 `CurrentResolution` 的字段 ⇒ 必须在对象初始化器之外单独还原；
+                // 不还原的后果是"读档即重新计时"，252 天上限可被反复读档续期。
+                state.PolicyTermLevel = snap.PolicyTermLevel;
+                state.PolicyTermStartDay = snap.PolicyTermStartDay;
+
                 // 标记已恢复：读档首帧据此跳过静默重算，否则恢复的决议会被立刻覆盖
                 state.ResolutionRestored = true;
             }

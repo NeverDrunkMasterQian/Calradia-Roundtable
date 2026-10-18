@@ -113,6 +113,24 @@ namespace CalradiaRoundtable.Models
         /// ⚠️ 编号 **26 ＝ 追加**（本类用到 25）；旧存档缺本字段 ⇒ 读回 **0** ⇒ 效果与旧行为一致（从零起数）✓
         /// </summary>
         [SaveableProperty(26)] public int CouncilSeqTotal { get; set; }
+
+        /// <summary>
+        /// **上一次落定时的档位**（`(int)MobilizationLevel`，0 ＝ 无 / 已退出有期限档）。
+        ///
+        /// **2026-10-18 用户实测**：大远征的 252 天安全阀**永不到期** —— 因为 `CommitResolution`
+        /// 每次都把 `StartDay` 刷成"本次召开日"，而战时会议频繁 ⇒ 倒计时不断归零。
+        /// 存下"上次档位"才能在下次落定时判断"是否同档重议"（同档 ⇒ 计时连续）。
+        /// 旧档缺此字段取默认 0 ⇒ 视为"非同档" ⇒ 重新计时（可接受的平滑行为）。
+        /// </summary>
+        [SaveableProperty(27)] public int PolicyTermLevel { get; set; }
+
+        /// <summary>
+        /// **该档位的计时起点**（与 `CurrentResolution.StartDay` 同步）。
+        ///
+        /// 为什么必须随档：若只在运行期记住，**反复读档即可无限续期**，252 天上限形同虚设
+        /// （与 `ResolutionStartDay` 当年立此字段的理由一致）。
+        /// </summary>
+        [SaveableProperty(28)] public int PolicyTermStartDay { get; set; }
     }
 
     /// <summary>
