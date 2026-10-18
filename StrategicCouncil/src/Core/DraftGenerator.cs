@@ -495,9 +495,26 @@ namespace CalradiaRoundtable.Core
                     value *= RoyalFavorLayer.SupportMultiplier(
                         GraceEngine.RoyalFavorOf(state, clan), gov.GraceClosureScale);   // 政体大修批二：专制 1.5 ⇒ 3%/点；其余 1.0 ⇒ 逐字同旧
 
+                // **2026-10-18 用户口径 · 三态落地**：支持 ×1.15 / 中立 ×1.0 / 反对 ×0.35。
+                //   · "支持一个或多个议案" ⇒ 多个档都可能拿到满额助力（脚踩两只船）；
+                //   · "不是支持的议案就取中立" ⇒ 中立**不降票**（原值），只是不额外加分；
+                //   · "还有一个或几个反对的" ⇒ 反对档几乎不给力（0.35），但也不到"否决"。
+                // ⚠️ `ClanStanceOn` 内部只用 `CalculateClanSupportForDraft`（纯函数）⇒ 不会递归调用本方法。
+                // ⚠️ **提案者本人不缩放**：他的票恒为 `gov.ProposerSupport`（满额），
+                //    否则"通过门槛"会随性格在三态之间漂移（同一档位有时过、有时不过）。
+                if (proposer == null || clan != proposer)
+                {
+                    switch (ClanStanceOn(kingdom, state, clan, level))
+                    {
+                        case ClanStance.Support: value *= StanceSupportScale; break;
+                        case ClanStance.Oppose: value *= StanceOpposeScale; break;
+                        default: value *= StanceNeutralScale; break;
+                    }
+                }
+
                 support[clan.StringId] = value;
-            }
-            return support;
+                }
+                return support;
         }
 
         /// <summary>
@@ -743,8 +760,57 @@ namespace CalradiaRoundtable.Core
         /// 新判据取**相对落差**（见 `OppositionSupportRatio`）：相邻档位有认同余地、不算反对。
         /// 仅用于二次确认提示（列出谁反对）——**代价计算已移到 <see cref="ResolutionCost"/>**。
         /// </summary>
-        /// <summary>**反对判定阈值**：本档支持度不足首选的 60% ⇒ 视为反对（2026-10-18 用户口径）。</summary>
+        /// <summary>**反对判定阈值**（旧口径，2026-10-18 被三态模型取代，保留以说明沿革）。</summary>
         private const float OppositionSupportRatio = 0.6f;
+
+        /// <summary>**家族态度**（**2026-10-18 用户口径** · 三态模型）。</summary>
+        public enum ClanStance { Support, Neutral, Oppose }
+
+        /// <summary>与首选相差 ≤15% ⇒ 也算**支持**（允许一个家族同时支持两个议案 —— "脚踩两只船"）。</summary>
+        private const float SupportBand = 0.85f;
+
+        /// <summary>不足首选的 45% ⇒ **反对**（差得远才会翻脸）。</summary>
+        private const float OpposeBand = 0.45f;
+
+        /// <summary>投票缩放：支持略加成 / 中立原值 / 反对几乎不给力。</summary>
+        private const float StanceSupportScale = 1.15f;
+        private const float StanceNeutralScale = 1.0f;
+        private const float StanceOpposeScale = 0.35f;
+
+        /// <summary>
+        /// **家族对某档的三态态度**（**2026-10-18 用户口径**）：
+        /// "一个家族会有**一个或多个支持的**议案，**不是支持的议案就取中立**，
+        /// 还会有一个或几个**反对的**议案。"
+        ///
+        /// 实现：把该家族在**所有可选档**上的支持度算一遍，取最高者为基准 `max`：
+        ///   · `v ≥ max × 0.85` ⇒ **支持**（通常 1~2 档）；
+        ///   · `v ≤ max × 0.45` ⇒ **反对**（通常 0~2 档，差得远才翻脸）；
+        ///   · 其余 ⇒ **中立**（不反对，也不全力支持）。
+        ///
+        /// ⚠️ 数据取**同一把尺** `CalculateClanSupportForDraft`（与投票支持度同源）——
+        /// 界面上说的"谁反对"和投票里算的"谁给力"由此不会打架。
+        /// </summary>
+        public static ClanStance ClanStanceOn(
+            Kingdom kingdom, KingdomState state, Clan clan, MobilizationLevel level)
+        {
+            if (kingdom == null || clan == null) return ClanStance.Neutral;
+
+            var levels = GetAvailableResolutions(kingdom);
+            if (levels == null || levels.Count == 0) levels = DraftNationalProfiles.Keys.ToList();
+
+            float mine = CalculateClanSupportForDraft(state, clan, level);
+            float max = 0f;
+            foreach (var k in levels)
+            {
+                float v = CalculateClanSupportForDraft(state, clan, k);
+                if (v > max) max = v;
+            }
+
+            if (max <= 0f) return ClanStance.Oppose;
+            if (mine >= max * SupportBand) return ClanStance.Support;
+            if (mine <= max * OpposeBand) return ClanStance.Oppose;
+            return ClanStance.Neutral;
+        }
 
         public static List<Clan> GetOpposingClans(Kingdom kingdom, MobilizationLevel level)
         {
@@ -769,25 +835,13 @@ namespace CalradiaRoundtable.Core
             //   通常仍有认同余地 ⇒ **不反对**；只有差得远的（偏好"建设"者面对"进攻"）才反对。
             //   数据仍取**同一把尺**（`CalculateClanSupportForDraft`，与投票支持度同源）。
             var state = RoundtableEngine.GetState(kingdom);
-            var levels = GetAvailableResolutions(kingdom);
-            if (levels == null || levels.Count == 0) levels = DraftNationalProfiles.Keys.ToList();
 
             var opponents = new List<Clan>();
             foreach (var c in kingdom.Clans)
             {
                 if (c == null || c.Leader == null) continue;
                 if (c == playerClan || c == kingdom.RulingClan) continue;
-
-                float mine = CalculateClanSupportForDraft(state, c, level);
-                float best = 0f;
-                foreach (var k in levels)
-                {
-                    float v = CalculateClanSupportForDraft(state, c, k);
-                    if (v > best) best = v;
-                }
-
-                if (best <= 0f) { opponents.Add(c); continue; }          // 全无认同 ⇒ 反对
-                if (mine < best * OppositionSupportRatio) opponents.Add(c);   // 明显不如首选 ⇒ 反对
+                if (ClanStanceOn(kingdom, state, c, level) == ClanStance.Oppose) opponents.Add(c);
             }
             return opponents;
         }

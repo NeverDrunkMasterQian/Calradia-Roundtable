@@ -149,8 +149,14 @@ namespace CalradiaRoundtable.Core
             var gov = RoundtableEngine.GetGovernment(kingdom)?.Type ?? GovernmentType.Autocracy;
             // **2026-10-09 用户口径**：**雇佣兵家族不参与各家之议**（"除了国策都不应该对雇佣兵家族有关"）——
             // 它照旧打仗（国策保留），但不进议事席位。
+            //
+            // **2026-10-18 用户实测（"我自己是君主，意见条目里为什么会有我自己的提案"）**：
+            // **君主是裁决者，不给自己提案** ⇒ 玩家是君主时把**玩家家族**从席位里去掉。
+            // （专制分支早已跳过统治家族，寡头/共和/联邦三条分支此前**漏了**这条 ⇒ 玩家自己的家族混进提案列。）
+            bool playerIsRuler = RoundtableEngine.IsPlayerRuler(kingdom);
             var byInfluence = kingdom.Clans?
-                .Where(c => c?.Leader != null && !RoundtableEngine.IsMercenaryClan(c))
+                .Where(c => c?.Leader != null && !RoundtableEngine.IsMercenaryClan(c)
+                    && !(playerIsRuler && c == Clan.PlayerClan))
                 .OrderByDescending(c => c.Influence)
                 .ToList() ?? new List<Clan>();
 
