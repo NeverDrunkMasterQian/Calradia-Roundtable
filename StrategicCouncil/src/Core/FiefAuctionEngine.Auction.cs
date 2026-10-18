@@ -614,6 +614,30 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         private static void GrantToBest(Kingdom kingdom, KingdomState state, FiefAuctionState auction)
         {
+            // **2026-10-18 用户实测（"定居点又有变化，我还是没有通知"）· 调用栈实证**：
+            //   `GrantFree ← GrantToBest ← ResolveContest ← TickAuctionV2`
+            // ⇒ 真凶**不是**封臣申领（那是 `ProcessVassalRequests`，上一轮已拦），
+            //   而是"**君主留下满 10 天后进入角逐期，无人出价 ⇒ 自动判给战功第一**"。
+            // 与 `DecideGrantMode` / `ProcessVassalRequests` 同一口径：**玩家君主必须自己拍板**。
+            // 现改为：只提醒、不授地 ⇒ 城留在君主名下，是否恩赐由玩家走「恩典 → 封地」。
+            // ⚠️ 不置 `Finalized`（该场角逐保留，玩家仍可在界面上处理）；用 `PlayerRequestAsked` 防重复提醒。
+            if (RoundtableEngine.IsPlayerRuler(kingdom))
+            {
+                if (!auction.PlayerRequestAsked)
+                {
+                    auction.PlayerRequestAsked = true;
+                    RoundtableDiagnostics.Notify(Localizer.Pick(
+                        $"「{auction.SettlementName}」角逐结束，但你是君主 —— 城仍在你手里，"
+                        + "是否恩赐由你决定（恩典 → 封地）。",
+                        $"{auction.SettlementName}: the contest ended; the fief stays with you "
+                        + "(grant it via Grace -> Fief)."));
+                    RoundtableDiagnostics.Log(
+                        $"[分封] 「{auction.SettlementName}」角逐结束 ⇒ **玩家是君主，不自动授地**"
+                        + "（城保留在君主名下；走恩典可主动赐予）");
+                }
+                return;
+            }
+
             var ruler = kingdom.RulingClan;
             // 不忠越线者不进候选（2026-09-16 裁定）：他们拿到的城次日就会被同一门槛褫夺，纯属白忙
             var remaining = auction.Contestants
