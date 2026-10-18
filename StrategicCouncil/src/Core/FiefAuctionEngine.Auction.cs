@@ -402,6 +402,31 @@ namespace CalradiaRoundtable.Core
 
             auction.RequestHandled = true;
 
+            // **2026-10-18 用户实测（"我留下自用的城，怎么莫名其妙变成封臣的封地，我没收到任何通知"）**：
+            // **玩家君主必须自己拍板** —— 与 `DecideGrantMode` 的总闸同一口径。
+            // 原先这里对玩家君主也走"关系/影响力自动批准"（与 AI 君主同一条路）⇒
+            // 玩家刚选完"留下"，10 天后封臣一申领，城就被静默送走（日志实证：
+            //   19:26 留下「彭·坎诺克」→ 19:46 免费分给 芬·加劳宁）。
+            // 现改为：**只提醒、不自动批**；城留在君主名下，是否恩赐由玩家用「恩典 → 封地」自行决定。
+            // ⚠️ 不置 `RequestHandled`（否则该申领从此作废、玩家再无机会处理），只用
+            //    `PlayerRequestAsked` 防重复提醒。
+            if (RoundtableEngine.IsPlayerRuler(kingdom))
+            {
+                if (!auction.PlayerRequestAsked)
+                {
+                    auction.PlayerRequestAsked = true;
+                    RoundtableDiagnostics.Notify(Localizer.Pick(
+                        $"{applicant.Name} 申领「{auction.SettlementName}」——城仍在你手里，"
+                        + "是否恩赐由你决定（恩典 → 封地）。",
+                        $"{applicant.Name} claims {auction.SettlementName} - it stays with you; "
+                        + "grant it via Grace -> Fief if you wish."));
+                    RoundtableDiagnostics.Log(
+                        $"[分封] {applicant.Name} 申领「{auction.SettlementName}」⇒ **玩家是君主，不自动批准**"
+                        + "（城保留在君主名下；走恩典可主动赐予）");
+                }
+                return;
+            }
+
             int rel = applicant.Leader.GetRelation(ruler.Leader);
             int needed = RequiredRelation(RoundtableEngine.RulerGrantPreference(ruler));
             bool approved = rel >= needed
