@@ -310,6 +310,10 @@ namespace CalradiaRoundtable.Core
             // 无决议时这两项本就该是 0，由 `CommitResolution` 的"无期限档"分支负责清零。
             snap.PolicyTermLevel = state.PolicyTermLevel;
             snap.PolicyTermStartDay = state.PolicyTermStartDay;
+            // **2026-10-18**：战损累计（供"战损比 → 疲劳倍率"）。属**累积型**状态，必须存
+            //（重算不出来：战报不会留到读档后）。
+            snap.SelfCasualtyStrength = state.SelfCasualtyStrength;
+            snap.FoeCasualtyStrength = state.FoeCasualtyStrength;
                     snap.ResolutionPassedScore = res.PassedScore;
                     // **2026-09-30**：连"**采用时矛头是否已是敌国**"一起存（`TargetWasEnemy`）。
                     // 它是"**战后重整会议**"（`IsResolutionTargetLost`）的**前提**；不存 ⇒ 读档后变 false
@@ -498,6 +502,8 @@ namespace CalradiaRoundtable.Core
                 // 不还原的后果是"读档即重新计时"，252 天上限可被反复读档续期。
                 state.PolicyTermLevel = snap.PolicyTermLevel;
                 state.PolicyTermStartDay = snap.PolicyTermStartDay;
+                state.SelfCasualtyStrength = snap.SelfCasualtyStrength;
+                state.FoeCasualtyStrength = snap.FoeCasualtyStrength;
 
                 // 标记已恢复：读档首帧据此跳过静默重算，否则恢复的决议会被立刻覆盖
                 state.ResolutionRestored = true;

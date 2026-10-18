@@ -131,6 +131,18 @@ namespace CalradiaRoundtable.Models
         /// （与 `ResolutionStartDay` 当年立此字段的理由一致）。
         /// </summary>
         [SaveableProperty(28)] public int PolicyTermStartDay { get; set; }
+
+        /// <summary>
+        /// **我方累计伤亡战力**（据点战 ＋ 野战都算）。
+        ///
+        /// **2026-10-18 用户口径**："让伤亡比例也计入，只算比例做加权 —— 我方 1 : 对方 3 不该加权，
+        /// 3 : 1 则疲劳积累极快"。累计值用于算这个比例（见 `StateManager.WarFatigueCasualtyMultiplier`）。
+        /// 旧档取默认 0 ⇒ 比例为 0 ⇒ 倍率 1（只有时间累积），平滑。
+        /// </summary>
+        [SaveableProperty(29)] public float SelfCasualtyStrength { get; set; }
+
+        /// <summary>**敌方累计伤亡战力**（同上，与 29 号成对）。</summary>
+        [SaveableProperty(30)] public float FoeCasualtyStrength { get; set; }
     }
 
     /// <summary>

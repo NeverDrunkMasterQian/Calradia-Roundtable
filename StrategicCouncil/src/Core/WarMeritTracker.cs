@@ -81,6 +81,11 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         public static void OnMapEventEnded(MapEvent mapEvent)
         {
+            // **2026-10-18 用户口径（战损比也计入疲劳）**：先把双方伤亡计入累计。
+            // 与战功榜**互不影响**（那套只记据点战，伤亡大头在野战）。
+            try { AccumulateCasualties(mapEvent); }
+            catch { }
+
             try
             {
                 HandleMapEventEnded(mapEvent);
@@ -186,6 +191,52 @@ namespace CalradiaRoundtable.Core
                 .Take(top)
                 .Select(c => c.StringId)
                 .ToList();
+        }
+
+        /// <summary>
+        /// **伤亡累计**（**2026-10-18 用户口径**："我方和对方战损比 1:3 不该加权，3:1 则疲劳积累极快"）。
+        ///
+        /// 只统计**玩家王国参与**的战役（疲劳只对玩家王国算；AI 王国的疲劳不驱动议和以外的决策，先不做）。
+        /// 取 `MapEventSide.CasualtyStrength`（该方伤亡总战力）—— **据点战与野战都记**，
+        /// 因为伤亡大头在野战，只记据点战会让比例严重失真。
+        /// </summary>
+        private static void AccumulateCasualties(MapEvent e)
+        {
+            if (e == null) return;
+            var mine = Clan.PlayerClan?.Kingdom;
+            if (mine == null) return;
+            var atk = e.AttackerSide;
+            var def = e.DefenderSide;
+            if (atk == null || def == null) return;
+
+            bool atkMine = SideHasKingdom(atk, mine);
+            bool defMine = SideHasKingdom(def, mine);
+            if (atkMine == defMine) return;                      // 双方都含/都不含 ⇒ 不计
+
+            var st = RoundtableEngine.GetState(mine);
+            if (st == null) return;
+
+            float myLoss = atkMine ? atk.CasualtyStrength : def.CasualtyStrength;
+            float foeLoss = atkMine ? def.CasualtyStrength : atk.CasualtyStrength;
+            if (myLoss <= 0f && foeLoss <= 0f) return;
+
+            st.SelfCasualtyStrength += Math.Max(0f, myLoss);
+            st.FoeCasualtyStrength += Math.Max(0f, foeLoss);
+
+            float ratio = st.FoeCasualtyStrength > 1f
+                ? st.SelfCasualtyStrength / st.FoeCasualtyStrength : 0f;
+            RoundtableDiagnostics.Log(
+                $"[战损累计] 本役 我 {myLoss:F0} : 敌 {foeLoss:F0}"
+                + $"｜累计 我 {st.SelfCasualtyStrength:F0} : 敌 {st.FoeCasualtyStrength:F0}"
+                + $"（比例 {ratio:F2} ⇒ 疲劳倍率 ×{WarFatigueMath.Multiplier(st):F2}）");
+        }
+
+        private static bool SideHasKingdom(MapEventSide side, Kingdom k)
+        {
+            if (side?.Parties == null) return false;
+            foreach (var p in side.Parties)
+                if (p?.Party?.MapFaction == k) return true;
+            return false;
         }
 
         private static void HandleMapEventEnded(MapEvent e)

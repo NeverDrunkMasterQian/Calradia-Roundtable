@@ -223,6 +223,18 @@ namespace CalradiaRoundtable.Models
         public int PolicyTermStartDay { get; set; }
 
         /// <summary>
+        /// **我方累计伤亡战力**（据点战 ＋ 野战都算）。落盘：`RoundtableSaveState[29]`。
+        ///
+        /// **2026-10-18 用户口径**：战损比也计入疲劳 ——
+        /// 我方损失 : 对方损失 ≤ 1:3 ⇒ 不加权；= 3:1 ⇒ 疲劳积累极快。
+        /// 只有比例参与判定，**绝对值不参与**（小国打出 3:1 与大国的 3:1 同权）。
+        /// </summary>
+        public float SelfCasualtyStrength { get; set; }
+
+        /// <summary>**敌方累计伤亡战力**。落盘：`RoundtableSaveState[30]`。</summary>
+        public float FoeCasualtyStrength { get; set; }
+
+        /// <summary>
         /// 玩家所在王国的圆桌会议界面「待补弹」标记（运行期内存，不进存档）。
         /// 存在理由：读档后首帧为避免打断玩家而静默重算，但重算时若无条件把界面丢弃，
         /// 玩家本应看到的圆桌会议就永远不会弹出。因此静默重算时挂起本标记，

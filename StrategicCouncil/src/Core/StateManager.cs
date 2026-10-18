@@ -806,8 +806,15 @@ namespace CalradiaRoundtable.Core
                 return;
             }
 
-            // 战争疲劳：在战每日 +0.022（约每年 +2）；高烈度额外叠加
-            state.WarFatigue = Clamp(state.WarFatigue + 0.022f * rateScale, 0f, 100f);
+            // 战争疲劳：在战每日 +0.022（约每年 +2）；高烈度额外叠加。
+            //
+            // **2026-10-18 用户口径（战损比也计入）**：
+            //   · 我方损失 : 对方损失 ≤ **1:3** ⇒ **不加权**（只按时间积累）；
+            //   · = **3:1** ⇒ **疲劳积累极快**（倍率拉满 `FatigueCasualtyMultiplierCap`）；
+            //   · 中间线性。只算**比例**，绝对值不参与（小国 3:1 与大国 3:1 同权）。
+            // 动机：原实现"只看时间"（满 100 要 12.5 年）⇒ 打生打死看不见 ⇒ 死指标。
+            float casualtyMult = WarFatigueMath.Multiplier(state);
+            state.WarFatigue = Clamp(state.WarFatigue + 0.022f * rateScale * casualtyMult, 0f, 100f);
             if (level >= MobilizationLevel.Expedition)
                 state.WarFatigue = Clamp(state.WarFatigue + 0.011f * rateScale, 0f, 100f);
             if (level == MobilizationLevel.GreatExpedition)
