@@ -237,6 +237,19 @@ namespace CalradiaRoundtable.Core
         public const float WarProgressPeaceScale = 5000f;
 
         /// <summary>
+        /// **战争疲劳 → 议和评分的换算系数**（**2026-10-18 用户口径**："战局系数和疲劳**各算一半**"）。
+        ///
+        /// 与 <see cref="WarProgressPeaceScale"/> **等权**：战局项在"落后 360 点"时约 +180 万，
+        /// 故疲劳项满值（`WarFatigue` 100）同样给 **180 万** —— 两者各占一半权重。
+        /// 归一化：`WarFatigue × 0.6 + PublicWeariness × 0.4`（战争疲劳为主、民众厌战为辅）。
+        ///
+        /// ⚠️ **必须知道的前提**：`WarFatigue` 目前每天只 +0.022（每年约 +8）⇒ **满 100 要 12.5 年**。
+        /// 所以本项在短中期战争里贡献极小（99 天 ≈ 2 点 ⇒ +3.6 万），
+        /// **这是刻意的**：语义先接对，速率要不要调另议（用户未批改速率）。
+        /// </summary>
+        public const float FatiguePeaceScale = 1800000f;
+
+        /// <summary>
         /// 该王国在当前决议下是否与某国「禁止议和」——即 MOD 对原生议和的接管点。
         ///
         /// 封锁期即本决议的有效期：决议是就某一条战线裁定的，战争结束（目标停战）后

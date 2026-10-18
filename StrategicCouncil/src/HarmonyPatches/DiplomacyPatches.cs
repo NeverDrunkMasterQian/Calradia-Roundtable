@@ -1,4 +1,5 @@
-﻿using HarmonyLib;
+﻿using System;                      // Math（议和加权里的归一化钳位）
+using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.GameComponents;
 using CalradiaRoundtable.Core;    // RoundtableEngine：议和封锁判定
@@ -137,6 +138,38 @@ namespace CalradiaRoundtable.HarmonyPatches
                                 "wpp:" + me.StringId,
                                 $"[议和加权] {me.Name} 战事进展落后 {deficit:F1}"
                                 + $" ⇒ 议和评分 +{gain:F0}（系数 {RoundtableEngine.WarProgressPeaceScale}）");
+                        }
+                    }
+                }
+                catch { }
+
+                // ══ **战争疲劳项**（**2026-10-18 用户口径**："战局系数和疲劳**各算一半**"）══
+                // `WarFatigue` 此前**只有三个消费点**（立族门槛 / 领主军心 / 决议代价），
+                // **议和评分一次都没用到** —— 用户："mod 的战争疲劳应该会影响求和才对啊"。
+                // 现与战局项**等权**：战局落后 360 点 ≈ +180 万；疲劳满 100 也 ≈ +180 万
+                // （`FatiguePeaceScale`）。归一化 `疲劳×0.6 + 民众厌战×0.4`。
+                // ⚠️ 已知：疲劳每天只 +0.022（满 100 需 12.5 年）⇒ 短期贡献很小，属**速率问题**，
+                //    用户尚未批改速率；本项先把语义接对（不擅自动全局速率）。
+                try
+                {
+                    var me2 = __0 as Kingdom;
+                    if (me2 != null)
+                    {
+                        var st = RoundtableEngine.GetState(me2);
+                        if (st != null)
+                        {
+                            float f = Math.Max(0f, Math.Min(100f, st.WarFatigue)) / 100f;
+                            float w = Math.Max(0f, Math.Min(100f, st.PublicWeariness)) / 100f;
+                            float norm = f * 0.6f + w * 0.4f;
+                            if (norm > 0f)
+                            {
+                                float gainF = norm * RoundtableEngine.FatiguePeaceScale;
+                                __result += gainF;
+                                PatchHelpers.LogOncePerDay(
+                                    "fat:" + me2.StringId,
+                                    $"[议和加权·疲劳] {me2.Name} 战争疲劳 {st.WarFatigue:F1} / 厌战 {st.PublicWeariness:F1}"
+                                    + $" ⇒ 归一 {norm:F3} ⇒ 议和评分 +{gainF:F0}（与战局项等权，各半）");
+                            }
                         }
                     }
                 }
