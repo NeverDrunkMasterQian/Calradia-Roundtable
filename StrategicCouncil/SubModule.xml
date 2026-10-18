@@ -35,9 +35,9 @@
        仓库根 `README.md`、工坊 ItemDescription **四处一致**（2026-09-21 定版时裁定，
        勿再据代码注释反推"旧档可读"的说法）。
        定版后本字段**冻结**：后续修 BUG、**升对外版本**都不再改动它，改以 CHANGELOG 记录涵盖批次。 -->
-  <!-- ✅ **2026-10-18 定版：由用户指示升一位** —— `v1.2.2` ⇒ `v1.2.3`。
+  <!-- ✅ **2026-10-18 定版：由用户指示升一位** —— `v1.3.0` ⇒ `v1.3.1`。
        ⚠️ 该字段是**存档兼容开关**：升版后**老档会弹「模组不匹配」**，属定版固有代价（用户已确认）。 -->
-  <Version value="v1.2.3" />
+  <Version value="v1.3.1" />
   <DefaultModule value="false" />
   <ModuleCategory value="Singleplayer" />
   <ModuleType value="Community" />
