@@ -75,8 +75,30 @@ namespace CalradiaRoundtable.UI.Gauntlet
         {
             if (IsOpen)
             {
-                RoundtableDiagnostics.LogError($"{_tag} 开屏被拒：本界面已打开");
-                return false;
+                // **2026-10-22 用户实测（"阵亡后选继承人，按钮能点但没用，流程还过了两三遍"）**：
+                // **僵死自愈** —— `IsOpen = true` 而层已不在宿主上，是"宿主屏被原版弹掉"留下的
+                // 单向死锁：层随宿主消失 ⇒ `Close()` 永远走不到 ⇒ `IsOpen` 永久为 true。
+                // 旧实现对此只会打印"开屏被拒"并 return false，症状就是**功能点了没反应**；
+                // 若层实际还留在屏上（带全屏输入限制），症状升级为**原版界面全部点不动**。
+                // ⇒ 现在先判真相：层真的没了就复位状态、继续开屏；层还在就照旧拒绝。
+                bool layerGone = _layer == null || _hostScreen == null || !_hostScreen.HasLayer(_layer);
+                if (layerGone)
+                {
+                    RoundtableDiagnostics.LogError(
+                        $"{_tag} ⚠️ 开屏自愈：`IsOpen` 仍为 true 但层已不在宿主上"
+                        + $"（宿主={(_hostScreen == null ? "null" : _hostScreen.GetType().Name)}）"
+                        + "⇒ 复位后重开（旧实现在这里直接拒绝，表现为「点了没反应」）");
+                    _layer = null;
+                    _hostScreen = null;
+                    _orphaned = false;
+                    IsOpen = false;
+                    RestoreCampaignTime();
+                }
+                else
+                {
+                    RoundtableDiagnostics.LogError($"{_tag} 开屏被拒：本界面已打开");
+                    return false;
+                }
             }
             if (viewModel == null)
             {
@@ -184,6 +206,12 @@ namespace CalradiaRoundtable.UI.Gauntlet
         /// <summary>**P2-15**：宿主脱落观察计数（**连续两帧确认**才收口，避开"刚 AddLayer、枚举尚未反映"的瞬时假阳性）。</summary>
         private int _detachedStrikes;
 
+    /// <summary>
+    /// **摘层失败、层可能仍留在宿主屏上**（**2026-10-22**）。此时 `_layer` 被刻意保留，
+    /// 由后续 `Close()` / `ConfirmDetached()` 重试，绝不静默丢弃句柄。
+    /// </summary>
+    private bool _orphaned;
+
         /// <summary>
         /// **宿主屏是否仍挂着我方层**（**P2-15 / 2026-10-01 交叉审核**）。
         ///
@@ -200,6 +228,11 @@ namespace CalradiaRoundtable.UI.Gauntlet
         /// </summary>
         public bool ConfirmDetached()
         {
+            // **2026-10-22**：摘层曾经失败过（`_orphaned`）⇒ 每帧顺手重试一次 `Close()`。
+            // 层若已随宿主屏消失，这次重试会走正常路径把状态复位（幂等）；
+            // 层若还在，重试只会再记一条"摘层失败"，不会更糟。
+            if (_orphaned && _layer != null) Close();
+
             if (StillAttached) { _detachedStrikes = 0; return false; }
             _detachedStrikes++;
             return _detachedStrikes >= 2;
@@ -219,7 +252,25 @@ namespace CalradiaRoundtable.UI.Gauntlet
             }
             catch (Exception ex)
             {
-                RoundtableDiagnostics.LogError($"{_tag} 摘层异常：{ex.GetType().Name}: {ex.Message}");
+                // **2026-10-22 用户实测（"阵亡后选继承人，按钮能点但点了没用，而且流程过了两三遍"）**：
+                // **摘层失败时绝不丢弃引用**。旧实现在这里 catch 完照样把 `_layer` 置 null ⇒
+                // 层还挂在宿主屏上、却再也拿不到句柄 ⇒ 它带着 `IsFocusLayer = true` ＋
+                // `SetInputRestrictions()`（**全屏输入接管**）永久留在 `MapState` 上 ⇒
+                // **原版的一切点击（含"选定控制角色"的确认）全部被它吞掉**，
+                // 而我们的日志里一行都没有（`已挂层` 走 `Log`，默认档位不写盘）。
+                // ⇒ 现在：还原时间、保留 `_layer` / `_hostScreen`、`IsOpen` 保持 true，
+                //    并把"失败"用 `LogError` 记下（不受日志档位影响），下一次 `Close()` 或
+                //    `Open()` 的自愈分支会重试。
+                // ⚠️ 只在**首次**记一条：`ConfirmDetached()` 会每帧重试，否则日志会被刷爆。
+                if (!_orphaned)
+                {
+                    RoundtableDiagnostics.LogError(
+                        $"{_tag} ⚠️ **摘层失败**（层可能残留在宿主屏上吞掉全部输入）："
+                        + $"{ex.GetType().Name}: {ex.Message}");
+                }
+                RestoreCampaignTime();
+                _orphaned = true;
+                return;
             }
 
             RestoreCampaignTime();
@@ -232,6 +283,7 @@ namespace CalradiaRoundtable.UI.Gauntlet
             }
             _hostScreen = null;
             IsOpen = false;
+            _orphaned = false;   // 成功摘净 ⇒ 复位"曾失败"标记
         }
 
         /// <summary>
