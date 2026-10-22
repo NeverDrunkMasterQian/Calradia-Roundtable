@@ -87,7 +87,7 @@
        ══════════════════════════════════════════════════════════════════ -->
 
   <!-- 壳 1 · 步兵面（单手 130 / 双手 120 / 长杆 100 / 弓 10 / 弩 10 / 投掷 20 / 骑术 30 / 跑动 120 = 540） -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_shell_infantry"
       default_group="Infantry"
       is_hero="true"
@@ -117,7 +117,7 @@
   </NPCCharacter>
 
   <!-- 壳 2 · 骑兵面（单手 110 / 双手 40 / 长杆 160 / 弓 10 / 弩 10 / 投掷 30 / 骑术 140 / 跑动 40 = 540） -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_shell_cavalry"
       default_group="Cavalry"
       is_hero="true"
@@ -147,7 +147,7 @@
   </NPCCharacter>
 
   <!-- 壳 3 · 弓手面（单手 60 / 双手 30 / 长杆 20 / 弓 170 / 弩 120 / 投掷 40 / 骑术 20 / 跑动 80 = 540） -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_shell_ranged"
       default_group="Ranged"
       is_hero="true"
@@ -177,7 +177,7 @@
   </NPCCharacter>
 
   <!-- 壳 4 · 弓骑面（单手 40 / 双手 20 / 长杆 40 / 弓 170 / 弩 10 / 投掷 110 / 骑术 130 / 跑动 20 = 540） -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_shell_horsearcher"
       default_group="HorseArcher"
       is_hero="true"
@@ -219,7 +219,7 @@
   <!-- ===== 主模板 · 模板 A「均衡领主」 ===== -->
 
   <!-- 帝国 -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_empire"
       default_group="Cavalry"
       is_hero="true"
@@ -259,7 +259,7 @@
   </NPCCharacter>
 
   <!-- 斯特吉亚 -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_sturgia"
       default_group="Cavalry"
       is_hero="true"
@@ -299,7 +299,7 @@
   </NPCCharacter>
 
   <!-- 瓦兰迪亚 -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_vlandia"
       default_group="Cavalry"
       is_hero="true"
@@ -339,7 +339,7 @@
   </NPCCharacter>
 
   <!-- 库塞特 -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_khuzait"
       default_group="Cavalry"
       is_hero="true"
@@ -379,7 +379,7 @@
   </NPCCharacter>
 
   <!-- 阿塞莱 -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_aserai"
       default_group="Cavalry"
       is_hero="true"
@@ -419,7 +419,7 @@
   </NPCCharacter>
 
   <!-- 巴旦尼亚 -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_battania"
       default_group="Cavalry"
       is_hero="true"
@@ -461,7 +461,7 @@
   <!-- ===== 后备模板（不绑文化，culture 占位 empire，P3 造人后覆盖 hero.Culture） ===== -->
 
   <!-- 后备 1 · 模板 A 通用兜底（旧 id 沿用，等价 clanfound_lord_empire） -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_template"
       default_group="Cavalry"
       is_hero="true"
@@ -506,7 +506,7 @@
        只挪分配）。定位不变：远程/骑术仍是全模板最强项，但不再"六边形战士"。
        face 的 key 与 hair/beard tags 已由造人后的 ApplyCultureAppearance 按母家文化覆盖，
        此处保持与 culture="Culture.empire" 自洽（作代码失败时的兜底观感）。 -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_spare_ranged"
       default_group="HorseArcher"
       is_hero="true"
@@ -568,7 +568,7 @@
        按技能值反推自动发放：技能和 ⇒ TotalXp ⇒ Hero.Level ⇒ 未分配属性点 / 专精点，
        AddAttribute / AddFocus 时由原版自行按 MaxAttribute / MaxFocusPerSkill 截断——
        **并没有"1920 预算"这种硬上限**（反编译实证），提高技能不会崩，只是等级随之上浮。 -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_spare_statesman"
       default_group="Infantry"
       is_hero="true"
@@ -626,7 +626,7 @@
        `ClanFoundationEngine.PickTemplateForRole`）；复刻到 `Ranged` / `HorseArcher` 仍用模板 B。
        ⚠️ 属性 / 专精同其余模板：XML 不写这两段，由 `HeroDeveloper.SetInitialLevelFromSkills()`
        → `DistributeUnspentFocus/AttributePoints()` 按技能值反推自动发放（口径见 docs/design/设计-立族NPC加点表.md §2.2）。 -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_spare_cavalry"
       default_group="Cavalry"
       is_hero="true"
@@ -685,7 +685,7 @@
        踩坑记录：SandBoxCore/spcultures.xml 里 nord 残留 is_main_culture="false"，是**基础游戏预留残值**；
        该值在加载期由 DLC 的 XSLT（NavalDLC_SandBoxCore_SPCultures.xslt）改写为 true 并补全全套定义
        （basic_troop / 民兵 / 铁匠 / 卫兵 / 村民 / party template 等）。**不得据该字段判定诺德为次要文化。** -->
-  <NPCCharacter
+  <NPCCharacter name="Founder"
       id="clanfound_lord_nord"
       default_group="Infantry"
       is_hero="true"
