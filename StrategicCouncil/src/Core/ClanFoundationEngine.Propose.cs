@@ -215,27 +215,39 @@ namespace CalradiaRoundtable.Core
         }
 
         // ══════════════════════════════════════════════════════════════════
-        //  **立族终身一次**（**2026-10-25 用户口径**："每个家族只允许一次立族，控制一下数量，
+        //  **立族次数上限**（**2026-10-25 用户口径**："每个家族只允许一次立族，控制一下数量，
         //  要不然到大后期全是新家族"）
         //
-        //  口径：**同一个源家族**（无论玩家还是 AI）**一生只能分出一次新家族**。
+        //  口径：**AI 家族每族终身一次**；**玩家自己的家族不受此限**
+        //  （**2026-10-25 用户追加**："让玩家家族可以不受立族次数限制"）。
         //    · 计数源 = <see cref="ClanFoundationRegistry.CountFoundingsBySource"/>（成立记录，随存档）；
-        //    · **含玩家家族**（同一把尺）——否则"控制数量"只控住 AI，玩家仍可无限裂变；
-        //    · 上限是**硬闸**，三道口都要拦：提议（本文件）／受理复检（Motion.cs）／执行（Found）。
+        //    · 上限只用来**控制 AI 世界的家族增殖**；玩家分家是玩家自己的玩法选择，
+        //      与既有"玩家除外"口径同源（完整家庭数、AI 限速两处也都只约束 AI）；
+        //    · **"同源待批不重复提"（`HasPendingFoundMotion`）不在此例外**：那防的是同一家族
+        //      同时挂着两条动议、落地时互相掏空（2026-10-02 事故），与"允许立几次"是两件事；
+        //    · 上限是**硬闸**，Core 三层都要拦：提议（本文件）／受理复检（Motion.cs）／执行（Found）；
+        //      玩家当君主时另有一层 **UI 批准口**（`ClanMotionUI.DecideApprove`，那里是唯一裁决点）。
         //      ⚠️ 只在提议侧拦是不够的：改版前已存在的待批动议、以及玩家连胜点出的多条动议，
         //         都会绕过提议侧的候选筛选 ⇒ 必须有一道**执行前**的权威判据。
         // ══════════════════════════════════════════════════════════════════
 
-        /// <summary>**每个源家族终身可立族的次数**（2026-10-25 用户口径：一次）。</summary>
+        /// <summary>**每个 AI 源家族终身可立族的次数**（2026-10-25 用户口径：一次）。**玩家家族不受此限**。</summary>
         public const int MaxFoundingsPerSourceClan = 1;
 
-        /// <summary>某家族**作为源家族**已成功立族的次数（纯读；0 = 还没立过）。</summary>
+        /// <summary>某家族**作为源家族**已成功立族的次数（纯读；0 = 还没立过；玩家家族同样计数，仅不参与上限判定）。</summary>
         public static int CountFoundingsAsSource(Clan clan)
             => clan?.StringId == null ? 0 : ClanFoundationRegistry.CountFoundingsBySource(clan.StringId);
 
-        /// <summary>该家族**是否已达终身上限**（2026-10-25）——已达则**任何路径都不得再立族**。</summary>
+        /// <summary>
+        /// 该家族**是否已达终身上限**（2026-10-25）——已达则**任何路径都不得再立族**。
+        ///
+        /// **2026-10-25 用户追加**：**玩家自己的家族不受此限**（`Clan.PlayerClan` 恒为 false）。
+        /// 上限是控制 AI 世界家族增殖的闸，不替玩家做"还能不能分家"的决定。
+        /// ⚠️ `HasPendingFoundMotion` 不随之豁免——那防的是同源双动议互相掏空，与"允许立几次"无关。
+        /// </summary>
         public static bool HasReachedFoundLimit(Clan clan)
-            => CountFoundingsAsSource(clan) >= MaxFoundingsPerSourceClan;
+            => clan != null && clan != Clan.PlayerClan
+               && CountFoundingsAsSource(clan) >= MaxFoundingsPerSourceClan;
 
         /// <summary>该家族**是否已有一条待批的立族动议**（避免同源重复提、重复占裁决名额）。</summary>
         public static bool HasPendingFoundMotion(Clan clan)
@@ -244,6 +256,7 @@ namespace CalradiaRoundtable.Core
         /// <summary>
         /// **被拦原因**（一句话；`null` = 可立族）——日志与界面共用同一把尺。
         ///
+        /// **玩家家族不会命中"已立过一次"这一条**（2026-10-25 用户追加），但仍会命中"待批不重复提"。
         /// ⚠️ 只回答"**这条规则**拦了什么"，不代替 <see cref="ShouldClanFoundAsSource"/> 的资格判据；
         /// 界面文案走本地化键（`clan_found_clan_limit` / `clan_found_motion_pending`），此处供日志与
         /// <see cref="DescribeCandidateGate"/> 使用。
@@ -263,7 +276,7 @@ namespace CalradiaRoundtable.Core
         ///
         /// 口径 = "能满足 §4.3.1 A 的取人条件" ＋ "封地 ≥ 2"（§4.9 C-1：**必须给原家族留一块**，
         /// 否则原家族立成**无地家族**，会引出新的政治问题）＋ **"拿得出代价"**
-        /// ＋ **"还没立过族"**（2026-10-25）。
+        /// ＋ **"还没立过族"**（2026-10-25，**仅 AI 家族**；玩家家族豁免，见 `HasReachedFoundLimit`）。
         ///
         /// **代价 = 双轨（2026-09-21 订正）**：**出地**（<see cref="SourceCanOfferFief"/>：自家封地 ≥
         /// <see cref="SourceOfferFiefMinFiefs"/>）**或** **出钱**（<see cref="SourceCanAffordSupport"/>：
