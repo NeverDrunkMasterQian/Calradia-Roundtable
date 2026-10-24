@@ -43,37 +43,139 @@ namespace CalradiaRoundtable.Core
             || Settings.RoundtableSettings.Instance?.RoyalFavorEnabled == true;   // 案一独立开关（2026-10-03）
 
         /// <summary>
-        /// **他是不是自己家族的族长**（**2026-10-04 用户裁决**："联姻不能是家族族长联姻，必须是除族长之外的人员"）。
+        /// **他是不是自己家族的族长**。
         ///
-        /// 为什么要单独钳一道：原实现只在 `Marry` 的"迁人"那一步跳过族长（`h.Clan?.Leader == h ⇒ continue`），
-        /// **婚却照样成了** ⇒ 会出现"**族长娶了别家女、自己家族却没变**"的怪相（用户 2026-10-04 实机撞见）。
-        /// ⇒ 现在是**双层**：**候选层**（`FindEligible`／`StillEligible`／`RoyalBridesByAge` 全走这一份 ＋
-        /// 吸纳侧的 `PickRoyal` 本来就排除）＋ **执行层**（`Marry` 硬拒并留痕）。
+        /// **2026-10-24 用户拍板（取代 2026-10-04 的"族长一律不得联姻"）**：
+        ///   · **男族长 ⇒ 可外娶**：新娘迁入他家，他自己不动 ⇒ 不存在"族长被迁走"的半桩；
+        ///   · **女族长 ⇒ 不外嫁，改入赘**：新郎迁入她家，她自己不动；
+        ///   · **双方都是族长 ⇒ 不办**：无论谁当接收方，另一方都得被迁出 ⇒ 必然半桩。
+        /// ⇒ 判据由"任一方是族长就拒"收窄为"**被迁出的那一方是族长才拒**"（见 `ResolveDestClan`／`CanPairByLeaderRule`／`Marry`）。
+        /// ⚠️ **吸纳那条线仍一律拒绝族长**：它要的正是"把此人迁进皇室"（`IsSafeToLeave` 里独立挡着，不走本判据）。
         /// </summary>
         public static bool IsLeaderOfHisClan(Hero h)
             => h != null && h.Clan != null && h.Clan.Leader == h;
 
-        /// <summary>某家的"可婚成员"：存活 ＋ 未婚 ＋ 适龄 ＋ 指定性别（null ⇒ 不限）＋ **非族长**。</summary>
-        public static Hero FindEligible(Clan clan, bool? female)
+        /// <summary>**可婚**（通用判据：存活 ＋ 未婚 ＋ 适龄）。**不按族长身份排除** —— 族长能否参与由"谁被迁出"决定。</summary>
+        public static bool IsMarriageable(Hero h)
+            => h != null && h.IsAlive && h.Spouse == null && h.Age >= AdultAge;
+
+        /// <summary>
+        /// 某家的"可婚成员"：存活 ＋ 未婚 ＋ 适龄 ＋ 指定性别（null ⇒ 不限）。
+        /// <paramref name="mustMigrate"/>＝true 表示**这个人注定要被迁出本家**（吸纳／求配的"出去的那位"）⇒ 族长直接排除。
+        /// </summary>
+        public static Hero FindEligible(Clan clan, bool? female, bool mustMigrate = false)
         {
             if (clan?.Heroes == null) return null;
             return clan.Heroes.FirstOrDefault(h =>
-                h != null && h.IsAlive && h.Spouse == null && h.Age >= AdultAge
-                && !IsLeaderOfHisClan(h)                 // **族长不得联姻**（2026-10-04 用户裁决）
+                IsMarriageable(h)
+                && (!mustMigrate || !IsLeaderOfHisClan(h))
                 && (!female.HasValue || h.IsFemale == female.Value));
         }
 
-        /// <summary>执行前一刻的**原子复核**（草稿 §六）：人还在、还没配偶、还够岁、**且不是族长**。</summary>
-        public static bool StillEligible(Hero h)
-            => h != null && h.IsAlive && h.Spouse == null && h.Age >= AdultAge && !IsLeaderOfHisClan(h);
+        /// <summary>执行前一刻的**原子复核**（草稿 §六）：人还在、还没配偶、还够岁。族长能否参与交给 `Marry` 按"谁被迁出"判。</summary>
+        public static bool StillEligible(Hero h) => IsMarriageable(h);
+
+        /// <summary>
+        /// **成婚后的接收家族**（**2026-10-24** · 用户口径"男族长外娶／女族长招赘"）：
+        ///   ① 调用方指定优先（吸纳／求配的 receiver）；
+        ///   ② **女方是族长而男方不是** ⇒ **入赘**，接收方＝女方家；
+        ///   ③ 其余 ⇒ 传统，接收方＝男方家（**男族长外娶**走的正是这条）。
+        /// </summary>
+        public static Clan ResolveDestClan(Hero bride, Hero groom, Clan receiver = null)
+        {
+            if (receiver != null) return receiver;
+            if (bride == null || groom == null) return null;
+            if (IsLeaderOfHisClan(bride) && !IsLeaderOfHisClan(groom)) return bride.Clan;
+            return groom.Clan;
+        }
+
+        /// <summary>
+        /// **这一对能不能办**（纯判据，UI 预筛与执行层同源）：
+        /// 异性 ＋ 接收方明确 ＋ **被迁出的那一方不是族长**。
+        /// 双方都是族长 ⇒ 必有一方要被迁出 ⇒ false（这就是"两族不能互相吞并族长"的原因）。
+        /// </summary>
+        public static bool CanPairByLeaderRule(Hero a, Hero b)
+        {
+            if (a == null || b == null) return false;
+            if (a.IsFemale == b.IsFemale) return false;
+            Hero bride = a.IsFemale ? a : b;
+            Hero groom = a.IsFemale ? b : a;
+            Clan dest = ResolveDestClan(bride, groom);
+            if (dest == null) return false;
+            Hero leaving = (bride.Clan == dest) ? groom : bride;
+            return !IsLeaderOfHisClan(leaving);
+        }
+
+        /// <summary>两组人里是否存在一对**能成立**的异性配对（配对规则与 `Marry` 同源；用于家族级"可办"预判）。</summary>
+        public static bool AnyPair(System.Collections.Generic.IEnumerable<Hero> left,
+                                   System.Collections.Generic.IEnumerable<Hero> right)
+        {
+            if (left == null || right == null) return false;
+            foreach (var a in left)
+            {
+                if (!IsMarriageable(a)) continue;
+                foreach (var b in right)
+                {
+                    if (!IsMarriageable(b)) continue;
+                    if (CanPairByLeaderRule(a, b)) return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// **在两家里挑出第一对能成立的配对**（**2026-10-24**：取代原来"各取第一个异性"的取人法）。
+        /// 旧取人法在"第一家第一个是女族长、第二家第一个是男族长"时会挑出一对**双方都是族长**的组合，
+        /// 即便两家各自都还有别的可配成员也会落空 ⇒ 现在按配对规则枚举，天然覆盖双向。
+        /// </summary>
+        public static bool TryPickPair(Clan a, Clan b, out Hero pa, out Hero pb)
+        {
+            pa = null; pb = null;
+            if (a?.Heroes == null || b?.Heroes == null) return false;
+            foreach (var x in a.Heroes)
+            {
+                if (!IsMarriageable(x)) continue;
+                foreach (var y in b.Heroes)
+                {
+                    if (!IsMarriageable(y)) continue;
+                    if (!CanPairByLeaderRule(x, y)) continue;
+                    pa = x; pb = y;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>**嫁女取人**：皇室女（按年龄降序、≥40 不参与）× 目标家男丁里挑第一对能成立的。</summary>
+        public static bool TryPickDowryPair(Kingdom kingdom, Clan target, out Hero bride, out Hero groom)
+        {
+            bride = null; groom = null;
+            var brides = RoyalBridesByAge(kingdom?.RulingClan);
+            var grooms = target?.Heroes?.Where(h => h != null && !h.IsFemale && IsMarriageable(h)).ToList();
+            if (brides.Count == 0 || grooms == null || grooms.Count == 0) return false;
+            foreach (var br in brides)
+            {
+                foreach (var g in grooms)
+                {
+                    if (!CanPairByLeaderRule(br, g)) continue;
+                    bride = br; groom = g;
+                    return true;
+                }
+            }
+            return false;
+        }
 
         public static bool CanDowry(Kingdom kingdom, Clan target, out string reason)
         {
             reason = null;
             if (!Enabled || kingdom?.RulingClan == null || target == null) { reason = Localizer.Get("grace_reason_disabled"); return false; }
             if (target == kingdom.RulingClan) { reason = Localizer.Get("grace_reason_ruling"); return false; }
-            if (FindEligible(kingdom.RulingClan, true) == null) { reason = Localizer.Get("match_reason_no_bride"); return false; }
-            if (FindEligible(target, null) == null) { reason = Localizer.Get("match_reason_no_groom"); return false; }
+            var brides = RoyalBridesByAge(kingdom.RulingClan);
+            if (brides.Count == 0) { reason = Localizer.Get("match_reason_no_bride"); return false; }
+            // **2026-10-24**：不再只判"他家有没有可婚男丁"，而判"**是否存在一对能成立的配对**"——
+            // 男族长可外娶、女族长要招赘、**双方都是族长则一对也配不成**（与 `Marry` 同源，见 `CanPairByLeaderRule`）。
+            var grooms = target.Heroes?.Where(h => h != null && !h.IsFemale);
+            if (!AnyPair(brides, grooms)) { reason = Localizer.Get("match_reason_no_groom"); return false; }
             int rel = kingdom.RulingClan.GetRelationWithClan(target);
             if (rel < DowryMinRelation) { reason = Localizer.Get("match_reason_relation", rel, DowryMinRelation); return false; }
             return true;
@@ -83,7 +185,8 @@ namespace CalradiaRoundtable.Core
         {
             reason = null;
             if (!Enabled || kingdom?.RulingClan == null || a == null || b == null || a == b) { reason = Localizer.Get("grace_reason_disabled"); return false; }
-            if (FindEligible(a, null) == null || FindEligible(b, null) == null) { reason = Localizer.Get("match_reason_no_groom"); return false; }
+            // **2026-10-24**：同上 —— 判"存在能成立的配对"，不是判"两家各自有人"。
+            if (!AnyPair(a.Heroes, b.Heroes)) { reason = Localizer.Get("match_reason_no_groom"); return false; }
             int rel = a.GetRelationWithClan(b);
             if (rel < BrokerMinRelation) { reason = Localizer.Get("match_reason_relation", rel, BrokerMinRelation); return false; }
             return true;
@@ -94,8 +197,9 @@ namespace CalradiaRoundtable.Core
         {
             if (!CanDowry(kingdom, target, out _)) return false;
 
-            var bride = RoyalBridesByAge(kingdom.RulingClan).FirstOrDefault();   // **先老后小**（用户口径）
-            var groom = FindEligible(target, false);                             // 男丁
+            // **2026-10-24**：按配对规则取人（男族长外娶／女族长招赘／双方都是族长跳过）。
+            // 旧写法"皇室取最年长、对方取第一个男丁"会在族长组合上取到一对不可办的，白跑一次。
+            if (!TryPickDowryPair(kingdom, target, out var bride, out var groom)) return false;
             return DowryWithHeroes(kingdom, state, target, bride, groom);
         }
 
@@ -141,21 +245,11 @@ namespace CalradiaRoundtable.Core
         {
             if (!CanBroker(kingdom, a, b, out _)) return false;
 
-            var pa = FindEligible(a, null);
-            // **必须异性配对**（2026-10-03 封臣实测：原先两边各取"第一个可婚者" ⇒ 出过"男配男"）
-            var pb = pa == null ? null : FindEligible(b, !pa.IsFemale);
-            // **双向都试**（**2026-10-05 读日志揪出**）：只按"先 A 后 B"取一次 ⇒
-            // A 家只剩女性而 B 家没有男丁时**天天落空**（"撮合复核未过"同一族刷到 251 条）
-            // ⇒ 换成"先 B 后 A"再试一次；两边都凑不出异性对子才算真的不成。
-            if (pa == null || pb == null)
+            // **2026-10-24**：取人改为"按配对规则枚举两家"（`TryPickPair`）——
+            // 既覆盖原先的双向重试（A 女 × B 男 / A 男 × B 女），也能跳过"双方都是族长"这类凑不成对的组合。
+            if (!TryPickPair(a, b, out var pa, out var pb))
             {
-                var alt = FindEligible(b, null);
-                var altOther = alt == null ? null : FindEligible(a, !alt.IsFemale);
-                if (alt != null && altOther != null) { pa = altOther; pb = alt; }
-            }
-            if (!StillEligible(pa) || !StillEligible(pb))
-            {
-                RoundtableDiagnostics.Log($"[赐婚] 撮合复核未过（两家凑不出异性对子）⇒ 不执行：{a.Name} × {b.Name}");
+                RoundtableDiagnostics.Log($"[赐婚] 撮合复核未过（两家凑不出能成立的异性对子）⇒ 不执行：{a.Name} × {b.Name}");
                 return false;
             }
 
@@ -271,8 +365,7 @@ namespace CalradiaRoundtable.Core
                 if (t == null || t == kingdom.RulingClan || t.Leader == null) continue;
                 if (t == playerClan) continue;                      // 玩家家走"求配弹框"那条线（红线 8）
                 if (!CanDowry(kingdom, t, out _)) continue;
-                var g = FindEligible(t, false);                     // 男丁
-                if (!StillEligible(g)) continue;
+                if (!TryPickDowryPair(kingdom, t, out _, out var g)) continue;   // 取人规则与 Dowry 同源
 
                 int score = (int)(t.Influence / 100f)                                        // ① 高影响力
                           + Math.Max(0, 40 - kingdom.RulingClan.Leader.GetRelation(t.Leader)) // ② 关系冷
@@ -413,10 +506,13 @@ namespace CalradiaRoundtable.Core
 
             // **2026-10-03 封臣实测**：求配不限定"皇室女" —— **以异性为准**（皇室男 ⇒ 配封臣家女性，反之亦然）。
 
-            var royal = FindEligible(kingdom.RulingClan, null);
+            // **2026-10-24**：求配的语义是"**把皇室这位送到你家**" ⇒ 皇室这侧是**迁出方**，
+            // 必须传 `mustMigrate: true` 排除族长（否则君主本人会被当成"待嫁女/待娶男"往外送）。
+            var royal = FindEligible(kingdom.RulingClan, null, mustMigrate: true);
 
             if (royal == null) return;
 
+            // 对方家那位是**接收方**，可以是族长：男族长外娶（皇室女入他家）／女族长招赘（皇室男入她家）。
             var spouse = FindEligible(playerClan, !royal.IsFemale);
 
             if (spouse == null) return;
@@ -465,22 +561,24 @@ namespace CalradiaRoundtable.Core
 
 
 
-            // **族长不得联姻**（**2026-10-04 用户裁决**："联姻不能是家族族长联姻，必须是除族长之外的人员"）
-            // —— **执行层硬拒 ＋ 留痕**。候选层（`FindEligible`／`StillEligible`）已排除族长，这里是**兜底**：
-            // 原实现只在下面"迁人"那一步跳过族长（`h.Clan?.Leader == h ⇒ continue`），**婚却照样成了**
-            // ⇒ 出现过"族长娶了别家女、自己家族却没变"的怪相（用户实机撞见）。
-            if (IsLeaderOfHisClan(bride) || IsLeaderOfHisClan(groom))
-            {
-                var who = IsLeaderOfHisClan(bride) ? bride : groom;
-                RoundtableDiagnostics.LogError(
-                    $"[赐婚] **拒绝族长联姻**（用户 2026-10-04 裁决：联姻必须是非族长成员）："
-                    + $"{who.Name} 是 {who.Clan?.Name} 的族长 ⇒ 本桩不办");
-                return false;
-            }
-
-            var destClan = receiver ?? groom.Clan;   // 接收方：调用方指定优先，未指定＝传统"新娘入新郎婚前家"
+            // **族长参与规则**（**2026-10-24 用户拍板**，取代 2026-10-04 的"族长一律不得联姻"）：
+            //   · **男族长 ⇒ 可外娶**：接收方＝他家，新娘迁入，他自己不动；
+            //   · **女族长 ⇒ 不外嫁，改入赘**：接收方＝她家，新郎迁入，她自己不动；
+            //   · **双方都是族长 ⇒ 不办**：无论谁当接收方，另一方都要被迁出 ⇒ 必然半桩。
+            // ⇒ 只拦"**被迁出的那一方是族长**"，不再按身份一刀切。
+            var destClan = ResolveDestClan(bride, groom, receiver);
 
             if (destClan == null) { RoundtableDiagnostics.LogError("[赐婚] 无接收家族 ⇒ 不办"); return false; }
+
+            foreach (var h in new[] { bride, groom })
+            {
+                if (h == null || h.Clan == destClan) continue;
+                if (!IsLeaderOfHisClan(h)) continue;
+                RoundtableDiagnostics.LogError(
+                    $"[赐婚] **拒绝**：{h.Name} 是 {h.Clan?.Name} 的族长，而本桩要他/她迁入 {destClan.Name}"
+                    + " ⇒ 族长不能被迁出（男族长应外娶、女族长应招赘；双方都是族长则本桩不办）");
+                return false;
+            }
 
 
 
@@ -599,6 +697,15 @@ namespace CalradiaRoundtable.Core
             if (royal.IsFemale == spouse.IsFemale) { RoundtableDiagnostics.LogError("[赐婚] 求配配对不合法（需异性）⇒ 不办"); return false; }
 
             if (!StillEligible(royal) || !StillEligible(spouse)) return false;
+
+            // **2026-10-24**：本路径的接收方固定为对方家 ⇒ **皇室那位是迁出方**，族长不能走
+            // （否则会出现"君主本人被求配送出皇室"；求配只送非族长的皇室成员）。
+            if (IsLeaderOfHisClan(royal))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[赐婚] 拒绝：{royal.Name} 是皇室族长，而求配要他/她迁入 {target.Name} ⇒ 本桩不办");
+                return false;
+            }
 
 
 

@@ -209,7 +209,11 @@ namespace CalradiaRoundtable.Core
             if (kingdom?.RulingClan == null || state == null || target == null) return false;
 
             // 复核（等答复期间局面会变：人死了／成婚了／改宗了）
+            // **2026-10-24**：`StillEligible` 已不再按族长身份排除（联姻侧改为"只拦被迁出的一方"），
+            // 但**吸纳是"把 outsider 迁进皇室"** ⇒ 迁出方是族长时一律不办
+            // （沿用 2026-09-26 立族规则：族长一走 ⇒ 源家族当场空首领）。
             if (!StillEligible(royal) || !StillEligible(outsider)
+                || IsLeaderOfHisClan(royal) || IsLeaderOfHisClan(outsider)
                 || royal.Clan != kingdom.RulingClan || outsider.Clan != target)
             {
                 RoundtableDiagnostics.LogError(

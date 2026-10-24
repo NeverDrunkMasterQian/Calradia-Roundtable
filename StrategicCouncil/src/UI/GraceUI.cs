@@ -72,9 +72,11 @@ namespace CalradiaRoundtable.UI
                     Localizer.Pick("皇室女嫁给封臣", "Marry a royal bride to a vassal"),
                     hasMatch && bride != null,
                     hasMatch ? (bride != null ? null : Localizer.Pick("无适龄未婚的皇室女性", "No eligible royal bride")) : Localizer.Pick("赐婚功能关着", "Marriage feature is off"),
-                    bride != null
-                        ? Localizer.Pick($"当嫁：{bride.Name}（{bride.Age:F0} 岁）—— 先老后小。", $"Marrying off {bride.Name} ({bride.Age:F0}) - eldest first.")
-                        : Localizer.Pick("皇室眼下没有适龄未婚的女性", "No eligible royal bride right now")),
+                    bride == null
+                        ? Localizer.Pick("皇室眼下没有适龄未婚的女性", "No eligible royal bride right now")
+                        : (MatchmakingEngine.IsLeaderOfHisClan(bride)
+                            ? Localizer.Pick($"当娶（招赘）：{bride.Name}（{bride.Age:F0} 岁）—— 她是族长，男方入皇室。", $"Uxorilocal: {bride.Name} ({bride.Age:F0}) leads her clan - the groom joins her house.")
+                            : Localizer.Pick($"当嫁：{bride.Name}（{bride.Age:F0} 岁）—— 先老后小。", $"Marrying off {bride.Name} ({bride.Age:F0}) - eldest first."))),
 
                 new M2ChoiceItem(IdBroker,
                     Localizer.Pick("撮合", "Broker"),
@@ -549,7 +551,13 @@ namespace CalradiaRoundtable.UI
                     Localizer.Pick($"{h.Name}（{h.Age:F0} 岁）", $"{h.Name} ({h.Age:F0})"),
                     Localizer.Pick("皇室女", "royal bride"),
                     true, null,
-                    Localizer.Pick((h.IsWanderer ? "（流浪者：入户后会转为家族成员）" : "") + "先老后小：最年长的排在最前。", (h.IsWanderer ? "(wanderer: becomes a clan member after the wedding) " : "") + "Eldest first.")));
+                    Localizer.Pick(
+                        (h.IsWanderer ? "（流浪者：入户后会转为家族成员）" : "")
+                        + (MatchmakingEngine.IsLeaderOfHisClan(h) ? "（族长：不外嫁，男方入她家）" : "")
+                        + "先老后小：最年长的排在最前。",
+                        (h.IsWanderer ? "(wanderer: becomes a clan member after the wedding) " : "")
+                        + (MatchmakingEngine.IsLeaderOfHisClan(h) ? "(clan leader: the groom joins her house) " : "")
+                        + "Eldest first.")));
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
@@ -609,14 +617,26 @@ namespace CalradiaRoundtable.UI
             {
                 int will = MatchWillingness.Score(kingdom.RulingClan.Leader.GetRelation(clan.Leader),
                     bride.Age, groom.Age, kingdom.RulingClan.Tier, clan.Tier, 0);
-                bool ok = MatchWillingness.IsWilling(will);
+                bool willOk = MatchWillingness.IsWilling(will);
+                // **2026-10-24**：族长参与规则（男族长外娶／女族长招赘／双方都是族长不办）——
+                // 置灰判据与 `Marry` 同源，避免"选了却点了没反应"。
+                bool pairOk = MatchmakingEngine.CanPairByLeaderRule(bride, groom);
+                bool ok = willOk && pairOk;
+                string why = !pairOk
+                    ? Localizer.Pick("双方都是族长 ⇒ 无人可迁，不能配", "Both lead clans - nobody can move")
+                    : (willOk ? null : Localizer.Pick($"意愿 {will} < 0 ⇒ 会婉拒（关系 -{MatchWillingness.RefusalRelationPenalty}）",
+                                                       $"Willingness {will} < 0 - would decline"));
+                string dir = MatchmakingEngine.IsLeaderOfHisClan(groom)
+                    ? Localizer.Pick($"{groom.Name} 是族长 · 外娶：{bride.Name} 入 {clan.Name}",
+                                     $"{groom.Name} leads his clan - {bride.Name} joins {clan.Name}")
+                    : (MatchmakingEngine.IsLeaderOfHisClan(bride)
+                        ? Localizer.Pick($"{bride.Name} 是族长 · 招赘：{groom.Name} 入 {kingdom.RulingClan.Name}",
+                                         $"{bride.Name} leads her clan - {groom.Name} joins {kingdom.RulingClan.Name}")
+                        : Localizer.Pick($"{bride.Name} 嫁入 {clan.Name}｜选定即嫁", $"{bride.Name} into {clan.Name} | picking applies it"));
                 items.Add(new M2ChoiceItem("bg:" + groom.StringId,
                     Localizer.Pick($"{groom.Name}（{groom.Age:F0} 岁）", $"{groom.Name} ({groom.Age:F0})"),
                     Localizer.Pick($"意愿 {will}", $"Willingness {will}"),
-                    ok,
-                    ok ? null : Localizer.Pick($"意愿 {will} < 0 ⇒ 会婉拒（关系 -{MatchWillingness.RefusalRelationPenalty}）",
-                                               $"Willingness {will} < 0 - would decline"),
-                    Localizer.Pick($"{bride.Name} 嫁入 {clan.Name}｜选定即嫁", $"{bride.Name} into {clan.Name} | picking applies it")));
+                    ok, why, dir));
             }
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
@@ -672,11 +692,16 @@ namespace CalradiaRoundtable.UI
 
             var items = new List<M2ChoiceItem>();
             foreach (var h in EligibleMembers(a))
+            {
+                bool isLeader = MatchmakingEngine.IsLeaderOfHisClan(h);
                 items.Add(new M2ChoiceItem("ah:" + h.StringId,
                     Localizer.Pick($"{h.Name}（{h.Age:F0} 岁）", $"{h.Name} ({h.Age:F0})"),
-                    Localizer.Pick(h.IsFemale ? "女" : "男", h.IsFemale ? "female" : "male"),
+                    Localizer.Pick((h.IsFemale ? "女" : "男") + (isLeader ? " · 族长" : ""),
+                                   (h.IsFemale ? "female" : "male") + (isLeader ? " · leader" : "")),
                     true, null,
-                    Localizer.Pick($"A 家：{a.Name}", $"House A: {a.Name}")));
+                    Localizer.Pick($"A 家：{a.Name}" + (isLeader ? (h.IsFemale ? "（招赘：男方入她家）" : "（外娶：女方入他家）") : ""),
+                                   $"House A: {a.Name}" + (isLeader ? (h.IsFemale ? " (uxorilocal)" : " (bride joins him)") : ""))));
+            }
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
@@ -739,15 +764,26 @@ namespace CalradiaRoundtable.UI
                     kingdom.RulingClan.Leader.GetRelation(a.Leader));
                 int willB = MatchWillingness.Score(rel, pa.Age, pb.Age, a.Tier, b.Tier,
                     kingdom.RulingClan.Leader.GetRelation(b.Leader));
-                bool ok = MatchWillingness.IsWilling(willA) && MatchWillingness.IsWilling(willB);
+                bool willOk = MatchWillingness.IsWilling(willA) && MatchWillingness.IsWilling(willB);
+                // **2026-10-24**：族长参与规则与 `Marry` 同源（男族长外娶／女族长招赘／双方都是族长不办）。
+                bool pairOk = MatchmakingEngine.CanPairByLeaderRule(pa, pb);
+                bool ok = willOk && pairOk;
+                string why = !pairOk
+                    ? Localizer.Pick("双方都是族长 ⇒ 无人可迁，不能配", "Both lead clans - nobody can move")
+                    : (willOk ? null : Localizer.Pick($"意愿 {Math.Min(willA, willB)} < 0 ⇒ 会婉拒（关系 -{MatchWillingness.RefusalRelationPenalty}）",
+                                                       $"Willingness {Math.Min(willA, willB)} < 0 - would decline"));
+                Hero brideSide = pa.IsFemale ? pa : pb;
+                Hero groomSide = pa.IsFemale ? pb : pa;
+                Clan pairDest = MatchmakingEngine.ResolveDestClan(brideSide, groomSide);
+                Hero pairLeaving = (pairDest != null && brideSide.Clan == pairDest) ? groomSide : brideSide;
+                string dir = pairDest == null
+                    ? Localizer.Pick("无法确定归宗方向", "No receiving house")
+                    : Localizer.Pick($"{a.Name} 的 {pa.Name} × {b.Name} 的 {pb.Name}｜{pairLeaving.Name} 入 {pairDest.Name}",
+                                     $"{pa.Name} x {pb.Name} | {pairLeaving.Name} joins {pairDest.Name}");
                 items.Add(new M2ChoiceItem("bh:" + pb.StringId,
                     Localizer.Pick($"{pb.Name}（{pb.Age:F0} 岁）", $"{pb.Name} ({pb.Age:F0})"),
                     Localizer.Pick($"意愿 {willA}／{willB}", $"Willingness {willA}/{willB}"),
-                    ok,
-                    ok ? null : Localizer.Pick($"意愿 {Math.Min(willA, willB)} < 0 ⇒ 会婉拒（关系 -{MatchWillingness.RefusalRelationPenalty}）",
-                                               $"Willingness {Math.Min(willA, willB)} < 0 - would decline"),
-                    Localizer.Pick($"{a.Name} 的 {pa.Name} × {b.Name} 的 {pb.Name}｜选定即撮合",
-                                   $"{pa.Name} x {pb.Name} | picking applies it")));
+                    ok, why, dir));
             }
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
