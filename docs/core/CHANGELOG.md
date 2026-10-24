@@ -8,6 +8,42 @@
 
 **版本一览（新到旧）**：`v1.3.1` 2026-10-19 ｜ `v1.3.0` 2026-10-04 ｜ `v1.2.1` 2026-09-24 ｜ `v1.2.0` 2026-09-21 ｜ `v1.1.0` 2026-09-16
 
+## [未发版] - 2026-10-25（赐婚"还是不行"的真因：卸掉伴侣后 `Clan` 读成 null）
+
+**用户实测**：`结婚好像还是不行`（撮合：`豁鲁真` × 玩家家 `可逻特`）。
+
+**日志**（`council_debug.log`，01:04:13 —— 上一轮的"判定前置＋回滚"已生效，所以这次**没有半桩**，只是**没成婚**）：
+
+```
+[赐婚] 卸下伴侣身份：豁鲁真（原雇主 布卢托斯）
+[赐婚] 豁鲁真 由流浪者转为家族成员（Occupation=Lord）
+[赐婚] 回滚身份：豁鲁真 ⇒ 职业 Wanderer、伴侣 布卢托斯
+[赐婚] 回滚身份：可逻特 ⇒ 职业 Lord、伴侣 无
+[赐婚] 跳过（原生不认可此对）：豁鲁真 × 可逻特｜已回滚身份改动
+```
+
+**根因（1.5.4 IL 实证，本轮新反汇编）**：
+
+| 事实 | IL 依据 | 后果 |
+|---|---|---|
+| `Hero.Clan` 的 getter ＝ `CompanionOf ?? _clan` | `Hero::get_Clan` | 有伴侣身份时读到的永远是**雇主家族**，`_clan` 被完全遮住 |
+| `Hero.Clan` 的 setter **只写 `_clan`**，不碰 `_companionOf` | `Hero::set_Clan` | 改归属与摘伴侣是两件事，可以且必须分开做 |
+| `RemoveCompanionAction.*` **只清 `CompanionOf`**，**不写 `_clan`** | `ApplyInternal` 仅 `set_CompanionOf(null)` | 旧顺序"先卸伴侣 → 再判原生"下，**流浪者同伴的 `Clan` 读成 null** |
+| `IsCoupleSuitableForMarriage` **第一句**就查双方家族 | `IsClanSuitableForMarriage(a.Clan) && …(b.Clan)`；`IsClanSuitableForMarriage(null)` 直接 false | 这一对必然被原生拒绝 |
+
+`豁鲁真` 是 `Occupation.Wanderer`、`CompanionOf = 布卢托斯`、`_clan = null` 的同伴 ⇒ 旧顺序下必被拒。
+同一个坑 TavernRecruiter（酒馆招募流浪者）的同伴成婚已经踩过，它的做法正是**先 `Clan = 目标家`、再摘同伴身份**。
+
+**修法（都在 `Marry` 内）**：
+
+- **先预写 `_clan` ＝ 接收方**（`h.Clan = destClan`，setter 自带"相同则早退"），**再**摘伴侣身份。卸掉 `CompanionOf` 之后 `Clan` 仍有值，原生第一关能过；中途任何一步抛异常，`Clan` 也不会掉成 null（婚礼过场取 `ClanBanner` 同理）。
+- **摘伴侣改走原版通道** `RemoveCompanionAction.ApplyByByTurningToLord(destClan, h)`：内部 `CompanionOf = null` ＋ 派发 `OnCompanionRemoved`，`detail=3` 不动部队名册（脱队仍由 `DetachIfGuest` 统一处理）；订阅方在对话上下文抛异常时按**终态**判定，不因异常中止。
+- **回滚补齐 `_clan`**：新增只读 `GetRawClan`（反射读 `_clan` 字段，避开 getter 的 `CompanionOf` 遮挡）。`RestoreMarriagePrep` 的顺序是 **职业 → 伴侣 → `_clan`**（先把 `CompanionOf` 挂回去，清 `_clan` 时 `Clan` 有兜底，不会短暂为 null）。
+
+**验证**：编译 0/0；测试 **168 通过 / 0 失败 / 4 Skip**；门禁 `passed=8 failed=0`（release `staleDll=1` 常规 WARN，deploy 无 `-Dest` 已 SKIP）；部署哈希 **A0204C4F…** 与源一致；DLL 标记 `预写家族` / `回滚家族归属` 均 **True**。**待实机复测**。
+
+**旁注**：本轮只补"能不能成婚"。若 `[赐婚·复核]` 仍报 `原生判定=False`，剩下的拦路者只可能是近亲／Romance 预约／其它 MOD 的 `CanHeroMarry` 事件（`MarriageBlockReasonKey` 已覆盖前者之外的所有硬条件），届时按该行读数定向排。
+
 ## [未发版] - 2026-10-25（立族终身一次：每个家族只准分出一次新家族）
 
 **用户口径**：`给立族加个限制，每个家族只允许一次立族，控制一下数量，要不然到大后期全是新家族`。

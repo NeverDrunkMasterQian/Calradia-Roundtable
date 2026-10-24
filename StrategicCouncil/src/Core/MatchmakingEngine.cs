@@ -659,11 +659,39 @@ namespace CalradiaRoundtable.Core
             }
 
             // 记原态：原生复核若仍不认可（近亲／Romance 预约／其它 MOD 的 CanHeroMarry 事件），
-            // 回滚下面两步，绝不把半桩留在人身上。
+            // 回滚下面几步，绝不把半桩留在人身上。
+            // **2026-10-25 第二次实机补记**：`_clan` 也必须存原值 —— 下面的"预写家族"会改它，
+            // 只回滚 Occupation / CompanionOf 会把人留在"已入族却没成婚"的半桩态。
             var oldCompanion = new[] { bride.CompanionOf, groom.CompanionOf };
             var oldOccupation = new[] { bride.Occupation, groom.Occupation };
+            var oldRawClan = new[] { GetRawClan(bride), GetRawClan(groom) };
+
+            // ══ **0) 先预写 `_clan` ＝ 接收方**（**2026-10-25 第二次实机被拒的根因**）════════════════
+            // `Hero.get_Clan` 的 IL ＝ `CompanionOf ?? _clan`；`set_Clan` 只写 `_clan`，二者互不影响。
+            // 旧写法"先卸伴侣、后迁家族"会让**流浪者同伴**在卸掉 `CompanionOf` 之后 `Clan` 读成 **null**，
+            // 而原生 `DefaultMarriageModel.IsCoupleSuitableForMarriage` **第一句**就是
+            //     `IsClanSuitableForMarriage(firstHero.Clan) && IsClanSuitableForMarriage(secondHero.Clan)`
+            // 且 `IsClanSuitableForMarriage(null)` 直接返回 false（1.5.4 IL 实证）⇒ 这一对必然被拒。
+            // 日志铁证：`豁鲁真`（CompanionOf=布卢托斯、Wanderer）卸伴侣后原生判定=False。
+            // 同一个坑 TavernRecruiter 的同伴成婚也踩过：它的做法正是"先 `Clan = 目标家`、再摘同伴身份"。
+            // 先写有名有姓的家族 ⇒ 中途任何一步抛异常，`Clan` 也不会掉成 null（婚礼过场取 ClanBanner 同理）。
+            foreach (var h in new[] { bride, groom })
+            {
+                if (h == null) continue;
+                try
+                {
+                    h.Clan = destClan;   // setter 自带"相同则早退"，重复写无副作用
+                    RoundtableDiagnostics.LogError(
+                        $"[赐婚] 预写家族：{h.Name} ⇒ {destClan.Name}（_clan；CompanionOf 仍为 {h.CompanionOf?.Name?.ToString() ?? "无"}）");
+                }
+                catch (System.Exception ex)
+                {
+                    RoundtableDiagnostics.LogError($"[赐婚] 预写家族失败：{h.Name}：{ex.GetType().Name}: {ex.Message}");
+                }
+            }
 
             // 1) 卸伴侣槽：`Hero.Clan` 的 getter 是 `CompanionOf?.Clan ?? _clan`，挂着伴侣时永远读不到新家族。
+            //    **必须排在"预写家族"之后**（顺序反了就是上面那个 Clan=null 的坑）。
 
             foreach (var h in new[] { bride, groom })
 
@@ -673,9 +701,24 @@ namespace CalradiaRoundtable.Core
 
                 var boss = h.CompanionOf;
 
-                try { h.CompanionOf = null; RoundtableDiagnostics.LogError($"[赐婚] 卸下伴侣身份：{h.Name}（原雇主 {boss?.Name}）"); }
+                try
+                {
+                    // 走原版"同伴转领主"通道：内部 `CompanionOf = null` ＋ 派发 `OnCompanionRemoved`，
+                    // 且 detail=3 ⇒ 不动部队名册（脱队交给成婚后的 `DetachIfGuest` 统一处理）。
+                    RemoveCompanionAction.ApplyByByTurningToLord(destClan, h);
+                    RoundtableDiagnostics.LogError(
+                        $"[赐婚] 卸下伴侣身份：{h.Name}（原雇主 {boss?.Name}，现读 Clan={h.Clan?.Name?.ToString() ?? "null"}）");
+                }
 
-                catch (System.Exception ex) { RoundtableDiagnostics.LogError($"[赐婚] 卸伴侣失败：{h.Name}：{ex.GetType().Name}"); }
+                catch (System.Exception ex)
+                {
+                    // 终态对就不算失败：原版动作先清字段、再派发事件，订阅方可能抛
+                    RoundtableDiagnostics.LogError($"[赐婚] 卸伴侣异常（按终态判定）：{h.Name}：{ex.GetType().Name}");
+                    if (h.CompanionOf != null)
+                    {
+                        try { h.CompanionOf = null; } catch { }
+                    }
+                }
 
             }
 
@@ -712,8 +755,8 @@ namespace CalradiaRoundtable.Core
             //   ⇒ 判定即**预筛**：不认可就不调用、不留假日志（`Apply` 只在 suitable 时才会被调用）。
             if (!suitable)
             {
-                RestoreMarriagePrep(bride, oldOccupation[0], oldCompanion[0]);
-                RestoreMarriagePrep(groom, oldOccupation[1], oldCompanion[1]);
+                RestoreMarriagePrep(bride, oldOccupation[0], oldCompanion[0], oldRawClan[0]);
+                RestoreMarriagePrep(groom, oldOccupation[1], oldCompanion[1], oldRawClan[1]);
                 RoundtableDiagnostics.Log($"[赐婚] 跳过（原生不认可此对）：{bride.Name} × {groom.Name}｜已回滚身份改动");
                 return false;
             }
@@ -736,8 +779,8 @@ namespace CalradiaRoundtable.Core
 
             if (!married)
             {
-                RestoreMarriagePrep(bride, oldOccupation[0], oldCompanion[0]);
-                RestoreMarriagePrep(groom, oldOccupation[1], oldCompanion[1]);
+                RestoreMarriagePrep(bride, oldOccupation[0], oldCompanion[0], oldRawClan[0]);
+                RestoreMarriagePrep(groom, oldOccupation[1], oldCompanion[1], oldRawClan[1]);
                 RoundtableDiagnostics.LogError($"[赐婚] Apply 后配偶未互指 ⇒ 已回滚身份改动：{bride.Name} × {groom.Name}");
                 return false;
             }
@@ -776,8 +819,12 @@ namespace CalradiaRoundtable.Core
 
         }
 
-        /// <summary>撤销 `Marry` 在原生判定前做的两步身份改动（失败兜底，防"人出去了却没成婚"的半桩）。</summary>
-        private static void RestoreMarriagePrep(Hero h, Occupation occupation, Clan companionOf)
+        /// <summary>
+        /// 撤销 `Marry` 在原生判定前做的三步身份改动（失败兜底，防"人出去了却没成婚"的半桩）：
+        /// 职业 → 伴侣 → **`_clan`**（顺序有讲究：先把 CompanionOf 挂回去，`Clan` getter 就有兜底，
+        /// 清 `_clan` 的过程中不会出现 null）。
+        /// </summary>
+        private static void RestoreMarriagePrep(Hero h, Occupation occupation, Clan companionOf, Clan rawClan)
         {
             if (h == null) return;
 
@@ -793,9 +840,44 @@ namespace CalradiaRoundtable.Core
             }
             catch (Exception ex) { RoundtableDiagnostics.LogError($"[赐婚] 回滚伴侣身份失败：{h.Name}：{ex.GetType().Name}"); }
 
+            try
+            {
+                // `_clan` 用原值直接写回（setter 自带"相同则早退"）；**不能用 `h.Clan` 的读值代替**：
+                // 挂着 CompanionOf 时 getter 返回的是雇主家族，不是 `_clan` 的真值。
+                if (GetRawClan(h) != rawClan) h.Clan = rawClan;
+            }
+            catch (Exception ex) { RoundtableDiagnostics.LogError($"[赐婚] 回滚家族归属失败：{h.Name}：{ex.GetType().Name}"); }
+
             RoundtableDiagnostics.LogError(
-                $"[赐婚] 回滚身份：{h.Name} ⇒ 职业 {h.Occupation}、伴侣 {h.CompanionOf?.Name?.ToString() ?? "无"}");
+                $"[赐婚] 回滚身份：{h.Name} ⇒ 职业 {h.Occupation}、伴侣 {h.CompanionOf?.Name?.ToString() ?? "无"}"
+                + $"、_clan {GetRawClan(h)?.Name?.ToString() ?? "null"}");
         }
+
+        /// <summary>
+        /// 读 `Hero._clan` 的**原始字段**（**2026-10-25**）。
+        ///
+        /// **为什么不能直接读 `Hero.Clan`**：那个 getter 是 `CompanionOf ?? _clan`（1.5.4 IL 实证），
+        /// 挂着同伴身份时读到的永远是**雇主家族**；而回滚要还原的是 `_clan` 本身。
+        /// 只读、不写 —— 写的一律走 `Hero.Clan` setter（它才维护 `OnLordRemoved/OnLordAdded` 与广播）。
+        /// 取不到（字段改名等）就返回 null，回滚退化为"清空归属"，不会把异常抛进婚姻流程。
+        /// </summary>
+        private static Clan GetRawClan(Hero h)
+        {
+            if (h == null) return null;
+            try
+            {
+                if (_rawClanField == null)
+                {
+                    _rawClanField = typeof(Hero).GetField(
+                        "_clan",
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                }
+                return _rawClanField?.GetValue(h) as Clan;
+            }
+            catch { return null; }
+        }
+
+        private static System.Reflection.FieldInfo _rawClanField;
 
         /// <summary>
         /// **把寄居在别人队伍里的当事人摘出花名册**（**2026-10-25**）。
