@@ -75,6 +75,63 @@ namespace CalradiaRoundtable.Core
         /// <summary>执行前一刻的**原子复核**（草稿 §六）：人还在、还没配偶、还够岁。族长能否参与交给 `Marry` 按"谁被迁出"判。</summary>
         public static bool StillEligible(Hero h) => IsMarriageable(h);
 
+        // ══ **"此刻能不能被原版婚姻通道受理"**（**2026-10-25** · IL 实证）════════════════
+        // 取证：`DefaultMarriageModel.IsSuitableForMarriage`（游戏 1.5.4，Mono.Cecil 只读反汇编）的硬条件是
+        //   ① `Hero.IsActive`（HeroState == Active）
+        //   ② `Spouse == null`
+        //   ③ **`IsLord`（Occupation == Lord，枚举值 3）**
+        //   ④ `!IsMinorFactionHero`／`!IsNotable`／`!IsTemplate`
+        //   ⑤ `PartyBelongedTo?.MapEvent == null`（不在战斗中）
+        //   ⑥ **`PartyBelongedTo?.Army == null`（不在军团中）**
+        //   ⑦ `IMarriageOfferCampaignBehavior.IsHeroEngaged` 为假（未订婚）
+        //   ⑧ 年龄 ≥ `MinimumMarriageAgeMale/Female`（本版都是 18）
+        // 而 `Hero.CanMarry()` = `IsSuitableForMarriage(this)` ＋ `CanHeroMarry` 事件；
+        // `MarriageAction.ApplyInternal` 第一步就是 `IsCoupleSuitableForMarriage`，不认可只 `Debug.Print` 一句就 return（不抛）。
+        //
+        // ⚠️ **为什么不能只调 `IsSuitableForMarriage` 当预筛**：③ 要求 `IsLord`，而"嫁女"的对象可能
+        //   是**流浪者**（本 MOD 的正规路径：先转 Lord 再婚）。所以这里复刻除 ③ 以外的硬条件，
+        //   把 ③ 交给 `Marry` 在"转 Lord 之后"再让原生兜住。
+        //
+        // ⚠️ **2026-10-25 用户实测**：`亦克楞 × 可逻特` 被原生拒绝，但旧代码已先把亦克楞
+        //   "卸伴侣 ＋ 转 Lord" 做了才判 ⇒ 人从流浪者变成了家族成员（看起来"出去了"），
+        //   却没成婚、还留在玩家队伍里（进战斗照跟）。判定必须排在**任何状态改写之前**。
+
+        /// <summary>不可婚原因键（`null` ⇒ 此刻可送进婚姻通道）。键给 UI 做双语映射，日志直接用键。</summary>
+        public static string MarriageBlockReasonKey(Hero h)
+        {
+            if (h == null) return "missing";
+            if (!h.IsAlive) return "dead";
+            if (!h.IsActive) return "inactive";
+            if (h.Spouse != null) return "married";
+            if (h.IsMinorFactionHero) return "minor_faction";
+            if (h.IsNotable) return "notable";
+            if (h.IsTemplate) return "template";
+            if (h.PartyBelongedToAsPrisoner != null) return "prisoner";
+            if (h.PartyBelongedTo?.MapEvent != null) return "battle";
+            if (h.PartyBelongedTo?.Army != null) return "army";     // ← 本轮实测最可能的拦路者
+            if (IsHeroEngaged(h)) return "engaged";
+            if (h.Age < AdultAge) return "too_young";
+
+            var clan = h.Clan;
+            if (clan == null) return "no_clan";
+            if (clan.IsBanditFaction || clan.IsRebelClan || clan.IsEliminated) return "clan_banned";
+
+            // ③ 的例外：流浪者会在 `Marry` 里先转 Lord；其余职业（工匠/商人/名流…）原版一律不认。
+            if (!h.IsLord && !h.IsWanderer) return "occupation";
+            return null;
+        }
+
+        /// <summary>原版"是否订婚"（1.5.4 才有 `IMarriageOfferCampaignBehavior.IsHeroEngaged`；取不到就按未订婚）。</summary>
+        private static bool IsHeroEngaged(Hero h)
+        {
+            try
+            {
+                var behavior = Campaign.Current?.GetCampaignBehavior<TaleWorlds.CampaignSystem.CampaignBehaviors.IMarriageOfferCampaignBehavior>();
+                return behavior != null && behavior.IsHeroEngaged(h);
+            }
+            catch { return false; }
+        }
+
         /// <summary>
         /// **成婚后的接收家族**（**2026-10-24** · 用户口径"男族长外娶／女族长招赘"）：
         ///   ① 调用方指定优先（吸纳／求配的 receiver）；
@@ -582,6 +639,30 @@ namespace CalradiaRoundtable.Core
 
 
 
+            // ★ **2026-10-25 铁律：判定排在一切状态改写之前**（用户实测：`亦克楞` 从流浪者变成
+            //   "家族成员"、人却没嫁出去，且仍在玩家队伍里进战斗）。
+            //   旧写法先"卸伴侣 ＋ 转 Lord"、再判原生；原生不认可就 return ⇒ 副作用留在人身上，成了半桩。
+            //   现在先用 `MarriageBlockReasonKey` 复刻原版硬条件（不含 IsLord，流浪者留给下一步转），
+            //   不通过 ⇒ **零改动**返回。
+            foreach (var h in new[] { bride, groom })
+            {
+                string block = MarriageBlockReasonKey(h);
+                if (block == null) continue;
+
+                RoundtableDiagnostics.Log(
+                    $"[赐婚] 跳过（此刻不可婚·{block}）：{bride.Name} × {groom.Name}"
+                    + $"｜{h.Name}：IsLord={h.IsLord} IsWanderer={h.IsWanderer} 职业={h.Occupation}"
+                    + $" 军团={(h.PartyBelongedTo?.Army == null ? "无" : "有")}"
+                    + $" 战斗={(h.PartyBelongedTo?.MapEvent == null ? "无" : "有")}"
+                    + $" 婚约={(h.Spouse == null ? "无" : "有")}｜未改动任何状态");
+                return false;
+            }
+
+            // 记原态：原生复核若仍不认可（近亲／Romance 预约／其它 MOD 的 CanHeroMarry 事件），
+            // 回滚下面两步，绝不把半桩留在人身上。
+            var oldCompanion = new[] { bride.CompanionOf, groom.CompanionOf };
+            var oldOccupation = new[] { bride.Occupation, groom.Occupation };
+
             // 1) 卸伴侣槽：`Hero.Clan` 的 getter 是 `CompanionOf?.Clan ?? _clan`，挂着伴侣时永远读不到新家族。
 
             foreach (var h in new[] { bride, groom })
@@ -631,7 +712,9 @@ namespace CalradiaRoundtable.Core
             //   ⇒ 判定即**预筛**：不认可就不调用、不留假日志（`Apply` 只在 suitable 时才会被调用）。
             if (!suitable)
             {
-                RoundtableDiagnostics.Log($"[赐婚] 跳过（原生不认可此对）：{bride.Name} × {groom.Name}");
+                RestoreMarriagePrep(bride, oldOccupation[0], oldCompanion[0]);
+                RestoreMarriagePrep(groom, oldOccupation[1], oldCompanion[1]);
+                RoundtableDiagnostics.Log($"[赐婚] 跳过（原生不认可此对）：{bride.Name} × {groom.Name}｜已回滚身份改动");
                 return false;
             }
 
@@ -651,7 +734,13 @@ namespace CalradiaRoundtable.Core
 
             RoundtableDiagnostics.LogError($"[赐婚·复核] 原生判定={suitable}｜配偶互指={married}｜{bride.Name}（{bride.Clan?.Name}） × {groom.Name}（{groom.Clan?.Name}）");
 
-            if (!married) return false;
+            if (!married)
+            {
+                RestoreMarriagePrep(bride, oldOccupation[0], oldCompanion[0]);
+                RestoreMarriagePrep(groom, oldOccupation[1], oldCompanion[1]);
+                RoundtableDiagnostics.LogError($"[赐婚] Apply 后配偶未互指 ⇒ 已回滚身份改动：{bride.Name} × {groom.Name}");
+                return false;
+            }
 
 
 
@@ -673,10 +762,74 @@ namespace CalradiaRoundtable.Core
 
 
 
-            RoundtableDiagnostics.LogError($"[赐婚·终态] 新娘 {bride.Name}（{bride.Clan?.Name} / {bride.Occupation}）｜新郎 {groom.Name}（{groom.Clan?.Name} / {groom.Occupation}）");
+            // 6) **迁出方脱队**（**2026-10-25**）：原生 `MarriageAction` 只做 `HandleClanChangeAfterMarriageForHero`
+            //    （改家族），**完全不动 `MemberRoster`**。原版 AI 结婚的两人本就在各自队伍/聚落里，
+            //    但我们是从**玩家队伍**里嫁人 ⇒ 只改家族不摘名册，人进战斗仍跟在玩家身边（立族 ⑮ 同一课）。
+            foreach (var h in new[] { bride, groom })
+                DetachIfGuest(h);
+
+
+
+            RoundtableDiagnostics.LogError($"[赐婚·终态] 新娘 {bride.Name}（{bride.Clan?.Name} / {bride.Occupation} / 队伍 {bride.PartyBelongedTo?.Name?.ToString() ?? "无"}）｜新郎 {groom.Name}（{groom.Clan?.Name} / {groom.Occupation} / 队伍 {groom.PartyBelongedTo?.Name?.ToString() ?? "无"}）");
 
             return true;
 
+        }
+
+        /// <summary>撤销 `Marry` 在原生判定前做的两步身份改动（失败兜底，防"人出去了却没成婚"的半桩）。</summary>
+        private static void RestoreMarriagePrep(Hero h, Occupation occupation, Clan companionOf)
+        {
+            if (h == null) return;
+
+            try
+            {
+                if (h.Occupation != occupation) h.SetNewOccupation(occupation);
+            }
+            catch (Exception ex) { RoundtableDiagnostics.LogError($"[赐婚] 回滚职业失败：{h.Name}：{ex.GetType().Name}"); }
+
+            try
+            {
+                if (h.CompanionOf != companionOf) h.CompanionOf = companionOf;
+            }
+            catch (Exception ex) { RoundtableDiagnostics.LogError($"[赐婚] 回滚伴侣身份失败：{h.Name}：{ex.GetType().Name}"); }
+
+            RoundtableDiagnostics.LogError(
+                $"[赐婚] 回滚身份：{h.Name} ⇒ 职业 {h.Occupation}、伴侣 {h.CompanionOf?.Name?.ToString() ?? "无"}");
+        }
+
+        /// <summary>
+        /// **把寄居在别人队伍里的当事人摘出花名册**（**2026-10-25**）。
+        ///
+        /// **为什么必须有**：原生婚姻（`MarriageAction.ApplyInternal`）只调 `HandleClanChangeAfterMarriageForHero`
+        /// 改家族，**完全不碰 `MemberRoster`**。原版 AI 结婚的两人本就在各自队伍/聚落里，所以原生不需要；
+        /// 而本 MOD 的"嫁女/吸纳"会从**玩家队伍**里拉人 ⇒ 只改家族、不摘名册，人进战斗仍跟在玩家身边
+        /// （与立族 `IndependentizeClanLeader` 的 ⑮ 同一课，2026-09-21 实机已证）。
+        ///
+        /// **姿势**：`MemberRoster.AddToCounts(-1)` —— 名册变动会走
+        /// `PartyBase.OnHeroRemoved → MobileParty.OnHeroRemoved → Hero.OnRemovedFromParty`，
+        /// 由原版把 `PartyBelongedTo` 置 null。**绝不反射写 `_partyBelongedTo`**。
+        /// 只对"寄居在别人队里"的人生效；自己当队长的队伍不动，玩家本人绝不动。
+        /// </summary>
+        private static void DetachIfGuest(Hero h)
+        {
+            if (h == null || h.IsHumanPlayerCharacter) return;
+
+            try
+            {
+                var party = h.PartyBelongedTo;
+                if (party == null || party.LeaderHero == h) return;
+
+                string from = party.IsMainParty ? "玩家队伍" : ("队伍「" + party.Name + "」");
+                int before = party.MemberRoster.GetElementNumber(h.CharacterObject);
+                party.MemberRoster.AddToCounts(h.CharacterObject, -1);
+                RoundtableDiagnostics.LogError(
+                    $"[赐婚·脱队] {h.Name} 已脱离{from}（该兵员 {before} → {party.MemberRoster.GetElementNumber(h.CharacterObject)}）"
+                    + $"｜PartyBelongedTo 现为 {(h.PartyBelongedTo == null ? "null" : "已变更")}");
+            }
+            catch (Exception ex)
+            {
+                RoundtableDiagnostics.LogError($"[赐婚·脱队] {h.Name} 脱队失败：{ex.GetType().Name}: {ex.Message}");
+            }
         }
         /// <summary>
 

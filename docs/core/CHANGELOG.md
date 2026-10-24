@@ -8,6 +8,40 @@
 
 **版本一览（新到旧）**：`v1.3.1` 2026-10-19 ｜ `v1.3.0` 2026-10-04 ｜ `v1.2.1` 2026-09-24 ｜ `v1.2.0` 2026-09-21 ｜ `v1.1.0` 2026-09-16
 
+## [未发版] - 2026-10-25（赐婚半桩修复：判定前置 ＋ 迁出方脱队）
+
+**用户实测**：`好像没成功……人虽然出去了，但进战斗还在我部队里`（嫁女：皇室女 `亦克楞` × 阿勒都速尼特家 `可逻特`）。
+
+**日志实证**（`council_debug.log`，00:09:44）：
+
+```
+[赐婚] 卸下伴侣身份：亦克楞（原雇主 布卢托斯）
+[赐婚] 亦克楞 由流浪者转为家族成员（Occupation=Lord）
+[赐婚] 跳过（原生不认可此对）：亦克楞 × 可逻特
+```
+
+**根因两条**：
+
+| 层 | 缺陷 | 后果 |
+|---|---|---|
+| **原子性** | `Marry` 把"卸伴侣 ＋ 转 Lord"排在原生 `IsCoupleSuitableForMarriage` **之前**，判定失败直接 `return`，副作用不回滚 | 人从流浪者变成家族成员（看起来"出去了"），却没成婚，仍留在玩家队伍里进战斗 |
+| **脱队** | 原生 `MarriageAction.ApplyInternal` 只调 `HandleClanChangeAfterMarriageForHero` **改家族**，**完全不碰 `MemberRoster`** | 即便成婚，从玩家队伍里嫁出去的人仍按名册跟随玩家，进战斗照出场（与立族 ⑮ 同一课，2026-09-21 实机已证） |
+
+**IL 实证**（`DefaultMarriageModel.IsSuitableForMarriage`，游戏 1.5.4，Mono.Cecil 只读反汇编）：
+`IsActive` ＋ `Spouse == null` ＋ **`IsLord`** ＋ `!IsMinorFactionHero` ＋ `!IsNotable` ＋ `!IsTemplate`
+＋ `PartyBelongedTo?.MapEvent == null` ＋ **`PartyBelongedTo?.Army == null`（不在军团中）**
+＋ `IMarriageOfferCampaignBehavior.IsHeroEngaged` 为假 ＋ 年龄 ≥ 18。
+`Hero.CanMarry()` ＝ 该判定 ＋ `CanHeroMarry` 事件；`MarriageAction.ApplyInternal` 第一步就是它，不认可时只 `Debug.Print` 一句就返回（不抛）。
+
+**修法四条**：
+
+- **判定前置**：新增 `MarriageBlockReasonKey` 复刻上述硬条件（`IsLord` 一项给流浪者开例外——`Marry` 会先转 Lord），**不通过即零改动返回**；日志写出 `此刻不可婚·<原因>` 与关键读数（IsLord/职业/军团/战斗/婚约）。
+- **失败回滚**：原生复核仍不认可，或 `Apply` 后配偶未互指 ⇒ `RestoreMarriagePrep` 把 `Occupation` / `CompanionOf` 恢复原值（`SetNewOccupation` 与 `CompanionOf` setter 都走原生通道，可对称回滚）。
+- **迁出方脱队**：新增 `DetachIfGuest`——成婚迁家族后，对寄居在别人队伍里的当事人执行 `MemberRoster.AddToCounts(-1)`，由原版 `OnHeroRemoved` 置空 `PartyBelongedTo`；只动"寄居"者（自己当队长的队伍与玩家本人不动），日志读回兵员数。
+- **UI 同源预筛**：嫁女三步、撮合、吸纳的候选均按同一把尺置灰并写明原因（典型：`在军团中（先解散军团再办）`）。旧版全部可点，选完才被原生拒绝，玩家只看到"没成功"。
+
+**验证**：编译 0/0；测试 **165 通过 / 0 失败**；门禁 `passed=7 failed=0`（release 的 `staleDll=1` 属发布目录未更新，常规）；部署哈希一致；DLL 标记 `赐婚·脱队` / `此刻不可婚` / `回滚身份` 全部 FOUND。**待实机复测**。
+
 ## [未发版] - 2026-10-24（族长联姻口径改向：男族长外娶 / 女族长招赘）
 
 **用户拍板**：`赐婚怎么不能赐婚给未婚的家族族长？` ⇒ 取代 2026-10-04 的"族长一律不得联姻"。

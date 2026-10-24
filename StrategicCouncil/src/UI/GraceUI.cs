@@ -230,11 +230,17 @@ namespace CalradiaRoundtable.UI
             foreach (var person in MatchmakingEngine.IntakeCandidates(clan, dir))
             {
                 bool willing = MatchmakingEngine.WouldAccept(kingdom, clan, royal, person, out int will);
+
+                // **2026-10-25**：与嫁女同规 —— 原版硬条件（在军团中／战斗中／已订婚…）先置灰。
+                // 吸纳是"把人迁进皇室"，皇室那一侧与对方那一侧都要过同一把尺。
+                string block = MatchmakingEngine.MarriageBlockReasonKey(person)
+                               ?? MatchmakingEngine.MarriageBlockReasonKey(royal);
+
                 items.Add(new M2ChoiceItem(
                     "i:" + person.StringId,
                     Localizer.Pick($"{person.Name}（{person.Age:F0} 岁）", $"{person.Name} ({person.Age:F0})"),
                     Localizer.Pick($"意愿 {will}", $"Willingness {will}"),
-                    true, null,
+                    block == null, MarriageBlockText(block),
                     willing
                         ? Localizer.Pick($"入皇室，与 {royal.Name} 成婚｜选定即办", $"Joins the royal house, marries {royal.Name}")
                         : Localizer.Pick($"意愿 {will} < 0 ⇒ **会婉拒**：关系 −{MatchmakingEngine.IntakeRefusalRelationPenalty}、他家不忠 +{MatchmakingEngine.IntakeRefusalDisloyaltyGain:F0}",
@@ -547,10 +553,14 @@ namespace CalradiaRoundtable.UI
         {
             var items = new List<M2ChoiceItem>();
             foreach (var h in MatchmakingEngine.RoyalBridesByAge(kingdom.RulingClan))
+            {
+                // **2026-10-25**：把原版硬条件（在军团中／战斗中／已订婚…）在**选人这一步**就说清；
+                // 旧版全部可点，选完才被原生拒绝 ⇒ 玩家只看到"没成功"。
+                string block = MatchmakingEngine.MarriageBlockReasonKey(h);
                 items.Add(new M2ChoiceItem("ab:" + h.StringId,
                     Localizer.Pick($"{h.Name}（{h.Age:F0} 岁）", $"{h.Name} ({h.Age:F0})"),
                     Localizer.Pick("皇室女", "royal bride"),
-                    true, null,
+                    block == null, MarriageBlockText(block),
                     Localizer.Pick(
                         (h.IsWanderer ? "（流浪者：入户后会转为家族成员）" : "")
                         + (MatchmakingEngine.IsLeaderOfHisClan(h) ? "（族长：不外嫁，男方入她家）" : "")
@@ -558,6 +568,7 @@ namespace CalradiaRoundtable.UI
                         (h.IsWanderer ? "(wanderer: becomes a clan member after the wedding) " : "")
                         + (MatchmakingEngine.IsLeaderOfHisClan(h) ? "(clan leader: the groom joins her house) " : "")
                         + "Eldest first.")));
+            }
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
@@ -581,7 +592,8 @@ namespace CalradiaRoundtable.UI
             foreach (var clan in kingdom.Clans.Where(c => c != null && c != kingdom.RulingClan && c.Leader != null && !RoundtableEngine.IsMercenaryClan(c)))
             {
                 int n = clan.Heroes == null ? 0
-                    : clan.Heroes.Count(h => h != null && !h.IsFemale && MatchmakingEngine.StillEligible(h));
+                    : clan.Heroes.Count(h => h != null && !h.IsFemale && MatchmakingEngine.StillEligible(h)
+                                             && MatchmakingEngine.MarriageBlockReasonKey(h) == null);
                 string why = null;   // ⚠️ 先声明：短路时不进 out（用 `out var` 会 CS0165）
                 bool ok = n > 0 && MatchmakingEngine.CanDowry(kingdom, clan, out why);
                 items.Add(new M2ChoiceItem("b:" + clan.StringId,
@@ -621,11 +633,19 @@ namespace CalradiaRoundtable.UI
                 // **2026-10-24**：族长参与规则（男族长外娶／女族长招赘／双方都是族长不办）——
                 // 置灰判据与 `Marry` 同源，避免"选了却点了没反应"。
                 bool pairOk = MatchmakingEngine.CanPairByLeaderRule(bride, groom);
-                bool ok = willOk && pairOk;
-                string why = !pairOk
-                    ? Localizer.Pick("双方都是族长 ⇒ 无人可迁，不能配", "Both lead clans - nobody can move")
-                    : (willOk ? null : Localizer.Pick($"意愿 {will} < 0 ⇒ 会婉拒（关系 -{MatchWillingness.RefusalRelationPenalty}）",
-                                                       $"Willingness {will} < 0 - would decline"));
+                // **2026-10-25**：第三步同样按原版硬条件置灰（与 `Marry` 的预筛同源）——
+                // 典型拦路者＝"在军团中"：不解散军团，原生 `MarriageAction` 一定静默拒绝。
+                string brideBlock = MatchmakingEngine.MarriageBlockReasonKey(bride);
+                string groomBlock = MatchmakingEngine.MarriageBlockReasonKey(groom);
+                bool ok = willOk && pairOk && brideBlock == null && groomBlock == null;
+                string why = brideBlock != null
+                    ? Localizer.Pick($"新娘：{MarriageBlockText(brideBlock)}", $"Bride: {MarriageBlockText(brideBlock)}")
+                    : groomBlock != null
+                        ? MarriageBlockText(groomBlock)
+                        : !pairOk
+                            ? Localizer.Pick("双方都是族长 ⇒ 无人可迁，不能配", "Both lead clans - nobody can move")
+                            : (willOk ? null : Localizer.Pick($"意愿 {will} < 0 ⇒ 会婉拒（关系 -{MatchWillingness.RefusalRelationPenalty}）",
+                                                               $"Willingness {will} < 0 - would decline"));
                 string dir = MatchmakingEngine.IsLeaderOfHisClan(groom)
                     ? Localizer.Pick($"{groom.Name} 是族长 · 外娶：{bride.Name} 入 {clan.Name}",
                                      $"{groom.Name} leads his clan - {bride.Name} joins {clan.Name}")
@@ -810,7 +830,38 @@ namespace CalradiaRoundtable.UI
         private static List<Hero> EligibleMembers(Clan clan)
             => clan?.Heroes == null
                 ? new List<Hero>()
-                : clan.Heroes.Where(h => MatchmakingEngine.StillEligible(h)).ToList();
+                : clan.Heroes.Where(h => MatchmakingEngine.StillEligible(h)
+                                         && MatchmakingEngine.MarriageBlockReasonKey(h) == null).ToList();
+
+        /// <summary>
+        /// **婚配硬条件的中英映射**（键来自 `MatchmakingEngine.MarriageBlockReasonKey`）。
+        /// **2026-10-25**：原版 `<see cref="TaleWorlds.CampaignSystem.GameComponents.DefaultMarriageModel.IsSuitableForMarriage"/>`
+        /// 的硬条件里有 **"不在军团中"** —— 玩家率军时，队伍里的家人/封臣一概不可婚，且原生 `Apply` 静默拒绝。
+        /// 旧界面不提示，玩家只会看到"点了没反应/没成功"。
+        /// </summary>
+        private static string MarriageBlockText(string key)
+        {
+            switch (key)
+            {
+                case null: return null;
+                case "missing": return Localizer.Pick("人不在", "missing");
+                case "dead": return Localizer.Pick("已故", "dead");
+                case "inactive": return Localizer.Pick("不在场", "not active");
+                case "married": return Localizer.Pick("已婚", "already married");
+                case "minor_faction": return Localizer.Pick("小派系成员不能婚", "minor-faction hero");
+                case "notable": return Localizer.Pick("名流不能婚", "notable");
+                case "template": return Localizer.Pick("模板人物", "template");
+                case "prisoner": return Localizer.Pick("被囚中", "prisoner");
+                case "battle": return Localizer.Pick("在战斗中", "in battle");
+                case "army": return Localizer.Pick("在军团中（先解散军团再办）", "in an army (disband first)");
+                case "engaged": return Localizer.Pick("已订婚", "engaged");
+                case "too_young": return Localizer.Pick($"未成年（<{MatchmakingEngine.AdultAge:F0} 岁）", $"under {MatchmakingEngine.AdultAge:F0}");
+                case "no_clan": return Localizer.Pick("无家族", "no clan");
+                case "clan_banned": return Localizer.Pick("家族不可婚（匪帮/叛军/已灭亡）", "clan cannot marry");
+                case "occupation": return Localizer.Pick("非领主职业不能婚", "not a lord");
+                default: return Localizer.Pick("此刻不可婚", "cannot marry now");
+            }
+        }
 
         private static Clan FindClan(Kingdom kingdom, string clanId)
             => string.IsNullOrEmpty(clanId) ? null : kingdom?.Clans?.FirstOrDefault(c => c != null && c.StringId == clanId);
