@@ -139,6 +139,14 @@ namespace CalradiaRoundtable.Core
             public int WarCount;
             public float WarFatigue;
 
+            /// <summary>
+            /// 本王国**已达"每族终身一次"上限**的家族数（**2026-10-25 新增**，只用于日志留痕）。
+            ///
+            /// 为什么要单独计：上限会把候选池悄悄抽干——不打印这个数，日志只显示"有候选=否"，
+            /// 事后分不清是**没人够格**还是**大家都已经立过了**（这正是本项目反复踩过的"静默"坑）。
+            /// </summary>
+            public int LimitBlocked;
+
             /// <summary>没有合规候选家族时的否决原因（非空即"判据过了但没人可分"）。</summary>
             public bool NoCandidate;
 
@@ -173,9 +181,24 @@ namespace CalradiaRoundtable.Core
 
             // 前置：候选池不能是空的（"判据过了但没人可分"是另一种否决，须与"判据没过"区分留痕）
             v.NoCandidate = CollectCandidates(kingdom).Count == 0;
+            v.LimitBlocked = CountClansAtFoundLimit(kingdom);
 
             v.ShouldPropose = (v.ByScale || v.ByWar) && !v.NoCandidate;
             return v;
+        }
+
+        /// <summary>
+        /// 本王国**已达"每族终身一次"上限**的家族数（**2026-10-25**，只作日志读数）。
+        /// ⚠️ 与 <see cref="CollectCandidates"/> 同源判据（<see cref="HasReachedFoundLimit"/>），
+        ///    但不过滤其他条件——它回答的是"上限本身挡掉了多少家"。
+        /// </summary>
+        private static int CountClansAtFoundLimit(Kingdom kingdom)
+        {
+            if (kingdom?.Clans == null) return 0;
+            int n = 0;
+            foreach (var c in kingdom.Clans)
+                if (c != null && HasReachedFoundLimit(c)) n++;
+            return n;
         }
 
         /// <summary>
@@ -191,11 +214,56 @@ namespace CalradiaRoundtable.Core
             return n;
         }
 
+        // ══════════════════════════════════════════════════════════════════
+        //  **立族终身一次**（**2026-10-25 用户口径**："每个家族只允许一次立族，控制一下数量，
+        //  要不然到大后期全是新家族"）
+        //
+        //  口径：**同一个源家族**（无论玩家还是 AI）**一生只能分出一次新家族**。
+        //    · 计数源 = <see cref="ClanFoundationRegistry.CountFoundingsBySource"/>（成立记录，随存档）；
+        //    · **含玩家家族**（同一把尺）——否则"控制数量"只控住 AI，玩家仍可无限裂变；
+        //    · 上限是**硬闸**，三道口都要拦：提议（本文件）／受理复检（Motion.cs）／执行（Found）。
+        //      ⚠️ 只在提议侧拦是不够的：改版前已存在的待批动议、以及玩家连胜点出的多条动议，
+        //         都会绕过提议侧的候选筛选 ⇒ 必须有一道**执行前**的权威判据。
+        // ══════════════════════════════════════════════════════════════════
+
+        /// <summary>**每个源家族终身可立族的次数**（2026-10-25 用户口径：一次）。</summary>
+        public const int MaxFoundingsPerSourceClan = 1;
+
+        /// <summary>某家族**作为源家族**已成功立族的次数（纯读；0 = 还没立过）。</summary>
+        public static int CountFoundingsAsSource(Clan clan)
+            => clan?.StringId == null ? 0 : ClanFoundationRegistry.CountFoundingsBySource(clan.StringId);
+
+        /// <summary>该家族**是否已达终身上限**（2026-10-25）——已达则**任何路径都不得再立族**。</summary>
+        public static bool HasReachedFoundLimit(Clan clan)
+            => CountFoundingsAsSource(clan) >= MaxFoundingsPerSourceClan;
+
+        /// <summary>该家族**是否已有一条待批的立族动议**（避免同源重复提、重复占裁决名额）。</summary>
+        public static bool HasPendingFoundMotion(Clan clan)
+            => clan?.StringId != null && ClanMotionRegistry.HasPendingFrom(clan.StringId);
+
+        /// <summary>
+        /// **被拦原因**（一句话；`null` = 可立族）——日志与界面共用同一把尺。
+        ///
+        /// ⚠️ 只回答"**这条规则**拦了什么"，不代替 <see cref="ShouldClanFoundAsSource"/> 的资格判据；
+        /// 界面文案走本地化键（`clan_found_clan_limit` / `clan_found_motion_pending`），此处供日志与
+        /// <see cref="DescribeCandidateGate"/> 使用。
+        /// </summary>
+        public static string FoundLimitBlockReason(Clan clan)
+        {
+            if (clan == null) return null;
+            if (HasReachedFoundLimit(clan))
+                return $"本家族已立过一次族（上限 {MaxFoundingsPerSourceClan} 次，每族终身一次）";
+            if (HasPendingFoundMotion(clan))
+                return "本家族已有一条立族动议在待批（同源不重复提）";
+            return null;
+        }
+
         /// <summary>
         /// **家族级准入**（《两级体系》§3.6）：AI 家族**是否够格分家**——纯逻辑，无 UI。
         ///
         /// 口径 = "能满足 §4.3.1 A 的取人条件" ＋ "封地 ≥ 2"（§4.9 C-1：**必须给原家族留一块**，
-        /// 否则原家族立成**无地家族**，会引出新的政治问题）＋ **"拿得出代价"**。
+        /// 否则原家族立成**无地家族**，会引出新的政治问题）＋ **"拿得出代价"**
+        /// ＋ **"还没立过族"**（2026-10-25）。
         ///
         /// **代价 = 双轨（2026-09-21 订正）**：**出地**（<see cref="SourceCanOfferFief"/>：自家封地 ≥
         /// <see cref="SourceOfferFiefMinFiefs"/>）**或** **出钱**（<see cref="SourceCanAffordSupport"/>：
@@ -205,6 +273,9 @@ namespace CalradiaRoundtable.Core
         public static bool ShouldClanFoundAsSource(Clan clan)
         {
             if (clan == null) return false;
+            // **2026-10-25 用户口径**：每族终身一次；已有一条待批动议的也不再排第二条。
+            if (HasReachedFoundLimit(clan)) return false;
+            if (HasPendingFoundMotion(clan)) return false;
             if ((clan.Fiefs?.Count() ?? 0) < 2) return false;
             // **2026-09-30（用户口径）**：**同一家族内至少要有两个完整家庭**才可走立族动议
             //（＝分家后源家族至少还留一户夫妻）；**玩家自己的家族除外**——玩家是自愿分家，允许掏空。
@@ -459,6 +530,9 @@ namespace CalradiaRoundtable.Core
         public static string DescribeCandidateGate(Clan clan)
         {
             if (clan == null) return "?";
+            // **2026-10-25 用户口径**：每族终身一次排在资格判据之前——它不随封地 / 家庭数变化。
+            var limit = FoundLimitBlockReason(clan);
+            if (limit != null) return limit;
             if ((clan.Fiefs?.Count() ?? 0) < 2) return "封地不足 2（须给原家族留一块）";
             // **2026-09-30（用户口径）**：族内至少两户完整家庭（玩家除外）——与 `ShouldClanFoundAsSource` 同口径
             if (clan != Clan.PlayerClan && CountIntactFamilies(clan) < 2)
@@ -584,6 +658,7 @@ namespace CalradiaRoundtable.Core
                 $"[立族·AI 提议] {kingdom.Name}｜Fiefs={verdict.Fiefs} / warCount={verdict.WarCount}"
                 + $" / WarFatigue={verdict.WarFatigue:F1}｜命中维={verdict.HitDimension}"
                 + $"｜有候选={(verdict.NoCandidate ? "否" : "是")}"
+                + $"｜已达上限={verdict.LimitBlocked}（每族终身一次）"
                 + $"｜结论={(verdict.ShouldPropose ? "提议" : "不提议")}");
 
             if (!verdict.ShouldPropose) return;

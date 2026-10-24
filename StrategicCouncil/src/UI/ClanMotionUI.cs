@@ -440,9 +440,26 @@ namespace CalradiaRoundtable.UI
             }
 
             int day = (int)CampaignTime.Now.ToDays;
+            var src = ClanMotionRegistry.ResolveClan(m.SourceClanId);
+
+            // ⓪ **每族终身一次**（**2026-10-25 用户口径**）——批准口是玩家君主这条路的**唯一**裁决点
+            //   （`ResolvePendingMotions` 对玩家君主直接 return），故必须在这里当场作废，
+            //   不能放它进 `Found()` 撞闸再 Revert（那条路会让同一条动议反复回到待批、反复弹窗）。
+            if (ClanFoundationEngine.HasReachedFoundLimit(src))
+            {
+                ClanMotionRegistry.Decide(m, false, null, day);
+                RoundtableDiagnostics.LogError(
+                    $"[御前会议] 立族动议 {m.Id} **作废**：主家 {src?.Name} 已立过一次族"
+                    + $"（每族终身上限 {ClanFoundationEngine.MaxFoundingsPerSourceClan} 次）"
+                    + "｜批准口拦下，不进 `Found()`");
+                RoundtableDiagnostics.Notify(Localizer.Get("motion_clan_limit_void",
+                    src?.Name?.ToString() ?? "?"));
+                Reset();
+                return;
+            }
+
             ClanMotionRegistry.Decide(m, true, settlementId, day, costPaidInGold);
 
-            var src = ClanMotionRegistry.ResolveClan(m.SourceClanId);
             var fief = Settlement.All.FirstOrDefault(s => s != null && s.StringId == settlementId);
             string fiefName = fief?.Name?.ToString() ?? settlementId;
 

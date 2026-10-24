@@ -68,6 +68,20 @@ namespace CalradiaRoundtable.Core
                 return false;
             }
 
+            // ⚠️⚠️ **立族终身一次**（**2026-10-25 用户口径**："每个家族只允许一次立族"）——
+            //   位置刻意放在**动任何东西之前**：这是三道口里的**最后一道（也是唯一权威的一道）**。
+            //   提议侧（`ShouldClanFoundAsSource`）与受理复检（`ResolvePendingMotions`）都会先拦，
+            //   但改版前已存在的待批动议、玩家手上的旧动议、以及"同一家族多条动议"的并发窗口
+            //   都可能绕过前两道 ⇒ **只有这里能保证"绝无第二次"**。
+            //   ⚠️ 返回 false ⇒ 调用方按既有处置（退回待批 / 连续失败 2 次作废），不新增机制。
+            if (HasReachedFoundLimit(source))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[立族·成立] 中止：主家 {source.Name} **已经立过一次族**"
+                    + $"（上限 {MaxFoundingsPerSourceClan} 次，每族终身一次）——动议 {motion.Id} 未执行");
+                return false;
+            }
+
             // 这次易主前的**原主**（封地回滚要还回去，见 Rollback）——必须在 ⑭ 之前取。
             var fiefOwnerBefore = settlement.OwnerClan;
 

@@ -133,9 +133,19 @@ namespace CalradiaRoundtable.Core
                 // ══════════════════════════════════════════════════════════════════
                 {
                     string why = null;
+                    // 播报给玩家的**原因键**（与 `why` 的日志原文分开：界面必须走本地化，日志按项目惯例写中文）。
+                    string reasonKey = "motion_reason_invalidated";
                     if (source == null)
                     {
                         why = "源家族已不存在";
+                    }
+                    else if (HasReachedFoundLimit(source))
+                    {
+                        // **2026-10-25 用户口径**：每个家族只允许一次立族 —— 同源的第二次必须**当场作废**，
+                        // 不退回待批（那只会让它在后续每一轮重复撞闸，还会占掉当日的裁决名额）。
+                        why = $"主家 {source.Name} 已立过一次族"
+                            + $"（上限 {MaxFoundingsPerSourceClan} 次，每族终身一次）";
+                        reasonKey = "motion_reason_clan_limit";
                     }
                     else
                     {
@@ -235,10 +245,10 @@ namespace CalradiaRoundtable.Core
                         RoundtableDiagnostics.LogError(
                             $"[立族·落地复检] {kingdom.Name} 的动议 {m.Id} **不予执行 ⇒ 作废**：{why}"
                             + $"｜来源 {source?.Name}｜随迁名单 {m.MemberIds.Count} 人｜提案日 {m.ProposedDay}"
-                            + "（两道闸：名单仍属源家族 ＋ 立族限速；见本处注释与 CHANGELOG（二十三））");
+                            + "（三道闸：名单仍属源家族 ＋ 立族限速 ＋ 每族终身一次；见本处注释与 CHANGELOG（二十三））");
                         if (m.IsFromPlayerClan)
                             RoundtableDiagnostics.Notify(Localizer.Get("motion_ruler_rejected",
-                                kingdom.Name, Localizer.Get("motion_reason_invalidated")));
+                                kingdom.Name, Localizer.Get(reasonKey)));
                         acted++;
                         continue;
                     }

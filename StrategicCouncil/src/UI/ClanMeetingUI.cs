@@ -183,11 +183,18 @@ namespace CalradiaRoundtable.UI
             Localizer.Get("clan_agenda_faction_hint") + "\n"
             + Localizer.Get("clan_agenda_faction_detail")));
         // ③ 立族动议（家事）——P3a 接"选人 ＋ 御前审批"，本批只到"可见 ＋ 族长决断"
+        // **2026-10-25 用户口径**：每个家族只允许一次立族 ⇒ 已达上限（或已有待批动议）时**置灰并写明原因**，
+        // 不静默消失、也不让玩家点进去才被拒（`M2ChoiceItem.Enabled=false` 的既有语义正是"点了只显示原因"）。
+        string foundBlock = ClanFoundationEngine.HasReachedFoundLimit(clan)
+            ? Localizer.Get("clan_found_clan_limit")
+            : ClanFoundationEngine.HasPendingFoundMotion(clan)
+                ? Localizer.Get("clan_found_motion_pending")
+                : null;
         items.Add(new M2ChoiceItem(
             ClanMeetingEngine.AgendaFound,
             Localizer.Get("clan_agenda_found"),
             "",
-            true, null,
+            foundBlock == null, foundBlock,
             Localizer.Get("clan_agenda_found_hint") + "\n"
             + Localizer.Get("clan_agenda_found_detail")));
 
@@ -242,6 +249,24 @@ case ClanMeetingEngine.AgendaPact:
         {
             var clan = Clan.PlayerClan;
             if (clan == null) { Reset(); return; }
+
+            // ⓪ **每族终身一次**（**2026-10-25 用户口径**）——与 AI 侧 `ShouldClanFoundAsSource` 同一把尺。
+            //   ⚠️ 这里仍要拦一次（议事单置灰只是展示层）：入口可能从旧界面 / 挂起请求进来。
+            if (ClanFoundationEngine.HasReachedFoundLimit(clan))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[家族会议] 立族动议被拒：{clan.Name} 已经立过一次族"
+                    + $"（每族终身上限 {ClanFoundationEngine.MaxFoundingsPerSourceClan} 次）");
+                RoundtableDiagnostics.Notify(Localizer.Get("clan_found_clan_limit"));
+                return;
+            }
+            if (ClanFoundationEngine.HasPendingFoundMotion(clan))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[家族会议] 立族动议被拒：{clan.Name} 已有一条待批的立族动议（同源不重复提）");
+                RoundtableDiagnostics.Notify(Localizer.Get("clan_found_motion_pending"));
+                return;
+            }
 
             // ① 动议资格：雇佣军 / 未入国者不可提（立族必须入国）
             if (!RoundtableEngine.IsPlayerProposer(kingdom))

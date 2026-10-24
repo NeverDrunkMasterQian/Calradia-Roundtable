@@ -55,6 +55,21 @@ namespace CalradiaRoundtable.Core
         /// <summary>是否该王国**一条待批动议都没有**（御前会议据此决定不显示 `motion` 项，§八 风险 3）。</summary>
         public static bool HasPending(Kingdom kingdom) => PendingFor(kingdom).Count > 0;
 
+        /// <summary>
+        /// **某家族是否已有一条待批的立族动议**（**2026-10-25 用户口径**：每个家族只允许一次立族）。
+        ///
+        /// 用途：提议侧不再为**已经有一条在路上的**家族重复产出动议——否则两条同源动议会在
+        /// 落地时互相掏空（2026-10-02 实机事故的成因），且第二条在执行时必然撞上限、白占一次裁决名额。
+        /// ⚠️ 只算 `Pending`：被否决 / 超时作废的动议**不占名额**（族中可重新议论，§3.5 不设冷却）。
+        /// </summary>
+        public static bool HasPendingFrom(string clanId)
+        {
+            if (string.IsNullOrEmpty(clanId)) return false;
+            foreach (var m in Motions)
+                if (m != null && m.IsPending && m.SourceClanId == clanId) return true;
+            return false;
+        }
+
         /// <summary>按 id 取动议（界面回传的标识 → 记录）。</summary>
         public static ClanMotionRecord Find(string motionId)
         {
