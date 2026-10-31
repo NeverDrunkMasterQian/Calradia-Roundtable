@@ -188,7 +188,7 @@ namespace CalradiaRoundtable.Core
             //    的那一位（`BuildMigrateSet` 把主候选放在首位，见其注释）⇒ **它就是新族长**。
             //    ⚠️ 拿不到时退回母家文化：下游 `GenerateClanName` / `PickTemplatesForCulture` 都不接受 null。
             //    ⚠️ **随迁的真实英雄一律不动文化**（他们带着自己的出身文化进来，改名 / 改貌 / 改文化都不做）；
-            //    本条**只管新家族的族性**：族名、家族旗、`Clan.Culture`、以及**我们凭空造的 3 名定制 NPC**。
+            //    本条**只管新家族的族性**：族名、家族旗、`Clan.Culture`、以及**我们凭空造的 4 名定制 NPC（2 男 2 女）**。
             var culture = members[0].Culture ?? source.Culture;
 
             Clan newClan = null;
@@ -294,7 +294,8 @@ namespace CalradiaRoundtable.Core
                 //    新家族 `Heroes` 若还是空的，一个都更新不到（§4.4.2 顺序订正 ①）
                 newClan.SetInitialHomeSettlement(settlement);
 
-                // ⑨ 注入 3 名定制 NPC（口径一：不论随迁几人，一律再注入 3 名 ⇒ 成年保底恒 ≥ 3）
+                // ⑨ 注入 4 名定制 NPC（**2026-10-31 用户口径：固定 2 男 2 女**；不论随迁几人，
+                //    注入数固定 4 ⇒ 成年保底恒 ≥ 4；名额表见 `ClanFoundationEngine.CustomNpcSlots`）
                 //    ⚠️ **顺序沿革**：本步曾从原位置（⑧ 之后）挪到 ⑫ 之后；2026-09-21 二次实机取证后，
                 //    **"挪到据点之后"并不是那次 NRE 的解法**——真正的炸点不在这里，故位置仅供参考。
                 //
@@ -397,6 +398,7 @@ namespace CalradiaRoundtable.Core
                 RoundtableDiagnostics.LogError(
                     $"[立族·成立] 「{newClan.Name}」｜Tier={newClan.Tier}｜Kingdom={kingdom.Name}"
                     + $"｜族长 {newClan.Leader?.Name}｜随迁 {migrated.Count} 人 ＋ 注入 {injected.Count} 名定制 NPC"
+                    + $"（男 {injected.Count(h => h != null && !h.IsFemale)} / 女 {injected.Count(h => h != null && h.IsFemale)}）"
                     + $"｜成年 {adults} 人｜封地 {settlement.Name}（OwnerClan={settlement.OwnerClan?.Name}）"
                     // 文化留痕（2026-09-25 订正）：**认家主**之后必须能一眼核对"族性是否跟家主走"，
                     // 故把"采用的族性 / 家主是谁 / 母家文化"三者一并打印（红线 4：打印真正算出的值）。

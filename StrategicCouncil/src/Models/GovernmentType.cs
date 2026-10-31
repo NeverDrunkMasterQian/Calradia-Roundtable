@@ -165,8 +165,12 @@ namespace CalradiaRoundtable.Models
         /// <summary>立族后**新家族等级**。现行 2（取原生 `CompanionToLordClanStartingTier`）；**共和 3**（"新族更强"）。</summary>
         public int NewClanTier { get; set; } = 2;
 
-        /// <summary>立族时**注入的定制 NPC 数**。现行 3；**共和 4**（"体现对派系扩张的欲望"）。</summary>
-        public int InjectNpcCount { get; set; } = 3;
+        /// <summary>
+        /// 立族时**注入的定制 NPC 数**。**2026-10-31 起固定 4**（2 男 2 女，见 `ClanFoundationEngine.CustomNpcSlots`）。
+        /// 政体仍可覆盖本值，但注入侧会按名额表长度封顶——多传不会多造。
+        /// （旧口径：现行 3、共和 4。）
+        /// </summary>
+        public int InjectNpcCount { get; set; } = 4;
 
         // ── **联邦 · 私盟网络参数**（2026-10-04 政体大修 · 批二；**默认＝现行值** ⇒ 其余档逐字同旧）──
 
@@ -336,7 +340,7 @@ namespace CalradiaRoundtable.Models
             FactionJoinRelation = 15,    // 入派门槛 25 → 15（"压到 15"）
             FactionBreakRelation = 10,   // 退派线同步下调（15 → 10）⇒ **保留 5 点滞回带**（入=出会每日抖动）
             NewClanTier = 3,             // 新族 2 → 3（"新家族要比其他家族更强"）
-            InjectNpcCount = 4,          // 注入 NPC 3 → 4
+            InjectNpcCount = 4,          // 注入 NPC：4（2026-10-31 起所有政体都固定 4 ＝ 2 男 2 女）
             AbdicationMode = 2,          // 批三：表决（影响力加权过半，与 ReformBlockReason 同尺）
             ProposalCostScale = 1.0f,
             // 一人一票：压票＝违宪 ⇒ 代价**最高**；但元老院讲体面，离心反而不烈

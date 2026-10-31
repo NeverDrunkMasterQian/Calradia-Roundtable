@@ -9,13 +9,17 @@
   详见 SubModule.xml 内注释）。配套的自带装备集：ModuleData/clanfound_equipment_sets.xml
   （注册 id = EquipmentRosters，**复数**）。
 
-  【模板清单 · 2026-09-25 重构后的**现行**方案】
-    4 个「壳」（只承载 `default_group` ＋ face / 装备**占位**；技能值改由代码**运行时写入**）：
+  【模板清单 · 2026-09-25 重构 ＋ 2026-10-31 加女性壳】
+    4 个「男性壳」＋ 4 个「女性壳」（只承载 `default_group` / `is_female` ＋ face / 装备**占位**；
+    技能值改由代码**运行时写入**）：
       clanfound_lord_shell_infantry / _cavalry / _ranged / _horsearcher
+      clanfound_lord_shell_female_infantry / _cavalry / _ranged / _horsearcher
     ＋ 内政三套在**代码**里（`ClanFoundationEngine.CivilTable`）：战将 / 总管 / 统帅
-    ⇒ 4 × 3 = 12 种组合由代码**交叉产生**；**改数值不要动本文件**（见下面【现行】段）。
-    ⚠️ 壳为什么正好 4 个：`default_group`（默认编队）运行时**改不了**（`CharacterObject` 只有
-    `GetFormationClass()`，且模板对象被所有英雄共享）⇒ 只能"一编队一壳"。
+    ⇒ 4 战斗面 × 3 内政面 = 12 种**技能**组合由代码交叉产生（性别不参与技能）；
+      **改数值不要动本文件**（见下面【现行】段）。
+    ⚠️ 壳为什么是 8 个：`default_group`（默认编队）与 `is_female` 运行时**都改不了**
+    （`CharacterObject` 只有 `GetFormationClass()`，且模板对象被所有英雄共享）
+    ⇒ 只能"一编队一壳"，性别也只能"一性别一套壳"。
 
   【模板清单 · 历史（2026-09-20~09-25 旧方案，**已冻结·勿再引用**）】（2026-09-20 扩为「一国一套 + 3 套后备」；**2026-09-25 再增「后备 4 · 骑兵统领」**）
     主模板 7 · 模板 A「均衡领主」（战技 100 / 战术·统御·魅力 160 / 管理·医疗·工程 240），
@@ -72,7 +76,8 @@
 -->
 <NPCCharacters>
   <!-- ══════════════════════════════════════════════════════════════════
-       【现行 · 2026-09-25 重构】**4 个"壳"**（用户口径："模板只需要四套"）
+       【现行 · 2026-09-25 重构 ＋ 2026-10-31】**4 个男壳 ＋ 4 个女壳**（用户口径："模板只需要四套"
+       ＋ 2026-10-31"固定 2 男 2 女"⇒ 每套再加一份 `is_female="true"` 的副本）
 
        技能值改为**造人后由代码写入**（`Hero.ClearSkills()` / `Hero.SetSkillValue(SkillObject,int)`
        反编译实证均为 **public**）⇒ 模板退回为"壳"，只承载三样**运行时改不了**的东西：
@@ -181,6 +186,144 @@
       id="clanfound_lord_shell_horsearcher"
       default_group="HorseArcher"
       is_hero="true"
+      age="22"
+      culture="Culture.empire"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="empire" /></hair_tags>
+      <beard_tags><beard_tag name="empire" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="40" />
+      <skill id="TwoHanded" value="20" />
+      <skill id="Polearm" value="40" />
+      <skill id="Bow" value="170" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="110" />
+      <skill id="Riding" value="130" />
+      <skill id="Athletics" value="20" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_empire" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_empire" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- ══════════════════════════════════════════════════════════════════
+       **女性壳（2026-10-31 新增 · 用户口径"固定 2 男 2 女"）**
+
+       为什么必须有：`HeroCreator.CreateSpecialHero` **没有性别参数**，性别只认模板的
+       `is_female`（`Hero.IsFemale` 即 `CharacterObject.IsFemale`，没有可写 setter）
+       ⇒ 想让后两名 NPC 是女性，只能给同名壳各加一份 `is_female="true"` 的副本。
+
+       除 `is_female` 外**与同名男性壳逐字相同**（`default_group` / 技能占位 / 脸占位 / 装备占位）：
+         · 技能仍由代码整段覆盖（`CombatTable` × `CivilTable`）；
+         · 外貌仍由 `ApplyCultureAppearance` 按 `hero.IsFemale` 取同性别参照模板重设；
+         · 装备仍由 `AssignNpcEquipment` 复刻本文化顶级兵。
+       ⇒ 这 4 个壳**只负责"这个人是女的"**，不引入任何第二条数值源。
+       ══════════════════════════════════════════════════════════════════ -->
+
+  <!-- 女性壳 1 · 步兵面（同 clanfound_lord_shell_infantry，仅 is_female 不同） -->
+  <NPCCharacter name="Founder"
+      id="clanfound_lord_shell_female_infantry"
+      default_group="Infantry"
+      is_hero="true"
+      is_female="true"
+      age="22"
+      culture="Culture.empire"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="empire" /></hair_tags>
+      <beard_tags><beard_tag name="empire" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="130" />
+      <skill id="TwoHanded" value="120" />
+      <skill id="Polearm" value="100" />
+      <skill id="Bow" value="10" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="20" />
+      <skill id="Riding" value="30" />
+      <skill id="Athletics" value="120" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_empire" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_empire" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- 女性壳 2 · 骑兵面（同 clanfound_lord_shell_cavalry） -->
+  <NPCCharacter name="Founder"
+      id="clanfound_lord_shell_female_cavalry"
+      default_group="Cavalry"
+      is_hero="true"
+      is_female="true"
+      age="22"
+      culture="Culture.empire"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="empire" /></hair_tags>
+      <beard_tags><beard_tag name="empire" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="110" />
+      <skill id="TwoHanded" value="40" />
+      <skill id="Polearm" value="160" />
+      <skill id="Bow" value="10" />
+      <skill id="Crossbow" value="10" />
+      <skill id="Throwing" value="30" />
+      <skill id="Riding" value="140" />
+      <skill id="Athletics" value="40" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_empire" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_empire" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- 女性壳 3 · 弓手面（同 clanfound_lord_shell_ranged） -->
+  <NPCCharacter name="Founder"
+      id="clanfound_lord_shell_female_ranged"
+      default_group="Ranged"
+      is_hero="true"
+      is_female="true"
+      age="22"
+      culture="Culture.empire"
+      occupation="Lord">
+    <face>
+      <BodyProperties version="4" weight="0.5" build="0.5" key="0005F80A00000005A8979A79968B45886BC878557396513466647967965548A7000EB0070E889B670000000000000FFE00000000000000000000000001180000" />
+      <hair_tags><hair_tag name="empire" /></hair_tags>
+      <beard_tags><beard_tag name="empire" /></beard_tags>
+      <tattoo_tags><tattoo_tag name="Cleanface" /></tattoo_tags>
+    </face>
+    <skills>
+      <skill id="OneHanded" value="60" />
+      <skill id="TwoHanded" value="30" />
+      <skill id="Polearm" value="20" />
+      <skill id="Bow" value="170" />
+      <skill id="Crossbow" value="120" />
+      <skill id="Throwing" value="40" />
+      <skill id="Riding" value="20" />
+      <skill id="Athletics" value="80" />
+    </skills>
+    <Equipments>
+      <EquipmentSet id="npc_companion_equipment_template_empire" equipmentType="Civilian" />
+      <EquipmentSet id="npc_companion_equipment_template_empire" />
+    </Equipments>
+  </NPCCharacter>
+
+  <!-- 女性壳 4 · 弓骑面（同 clanfound_lord_shell_horsearcher） -->
+  <NPCCharacter name="Founder"
+      id="clanfound_lord_shell_female_horsearcher"
+      default_group="HorseArcher"
+      is_hero="true"
+      is_female="true"
       age="22"
       culture="Culture.empire"
       occupation="Lord">

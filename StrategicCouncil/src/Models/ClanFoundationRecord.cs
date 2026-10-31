@@ -32,7 +32,7 @@ namespace CalradiaRoundtable.Models
         /// <summary>随迁成员 `Hero.StringId` 列表（§4.4.2 ⑧ 的执行结果）。</summary>
         [SaveableProperty(4)] public List<string> MigratedMemberIds { get; set; } = new List<string>();
 
-        /// <summary>注入的 **3 名定制 NPC** 的 `Hero.StringId` 列表（§4.8 ⑨ 的执行结果）。</summary>
+        /// <summary>注入的定制 NPC 的 `Hero.StringId` 列表（**2026-10-31 起固定 4 名：2 男 2 女**；§4.8 ⑨ 的执行结果）。</summary>
         [SaveableProperty(5)] public List<string> InjectedNpcIds { get; set; } = new List<string>();
 
         /// <summary>划拨给新家族的封地 `Settlement.StringId`（§4.9 ⑭）。</summary>

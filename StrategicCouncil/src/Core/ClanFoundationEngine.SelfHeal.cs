@@ -232,7 +232,7 @@ namespace CalradiaRoundtable.Core
             int healed = 0;
             int activated = 0;
             int retraited = 0;
-            // 性格组合去重**按家族分组**：保证"同一个家族内的三人"必定不同套（跨家族允许撞）
+            // 性格组合去重**按家族分组**：保证"同一个家族内的这批人"必定不同套（跨家族允许撞）
             var traitCombosByClan = new Dictionary<string, HashSet<string>>();
             foreach (var hero in Hero.AllAliveHeroes)
             {
@@ -307,7 +307,7 @@ namespace CalradiaRoundtable.Core
             if (healed > 0 || activated > 0 || retraited > 0)
                 RoundtableDiagnostics.LogError(
                     $"[立族·自愈] 本轮共激活 {activated} 名、让玩家知悉 {healed} 名、"
-                    + $"性格重刷 {retraited} 名定制 NPC（家族页成员数 / 头像恢复 / 三人性格不再同质）");
+                    + $"性格重刷 {retraited} 名定制 NPC（家族页成员数 / 头像恢复 / 性格不再同质）");
         }
 
         /// <summary>

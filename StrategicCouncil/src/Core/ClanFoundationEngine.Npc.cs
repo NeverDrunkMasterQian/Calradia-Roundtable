@@ -22,13 +22,20 @@ namespace CalradiaRoundtable.Core
     /// **立族核心 · 定制 NPC 组**（2026-10-02 纯搬移 · P3 §6.5 后续）
     ///
     /// 搬移原则同上：逻辑与注释一字不改、公共 API 与调用点零改动。
-    /// 归组依据：只做三名定制 NPC 这一件事 —— 构成（模板/职业档 NpcRole/预算与技能表/perk 授予/技能合成 §4.8 E）＋ 落地（造人注入 → 特质三正两负 → 落点 → 按文化改名）。
+    /// 归组依据：只做 4 名定制 NPC（**2 男 2 女**）这一件事 —— 构成（模板/职业档 NpcRole/预算与技能表/perk 授予/技能合成 §4.8 E）＋ 落地（造人注入 → 特质三正两负 → 落点 → 按文化改名）。
     /// 装备见 .Equipment.cs、外貌见 .Appearance.cs。本文件含两段原文，拼接处用一条分隔带标出。
     /// </summary>
     public static partial class ClanFoundationEngine
     {
-        /// <summary>每族注入的定制 NPC 数（口径一：**固定 3 名，不随移入数浮动**）。</summary>
-        private const int CustomNpcCount = 3;
+        /// <summary>
+        /// 每族注入的定制 NPC 数（**2026-10-31 用户口径：固定 4 名 ＝ 2 男 2 女**，不随移入数浮动）。
+        ///
+        /// 旧口径是 3 名全男 ⇒ 用户实机观感「满地图的未婚男青年」；现按 <see cref="CustomNpcSlots"/> 固定
+        /// 2 男 2 女，并让新增的第 4 名固定走**内政主管**档（前三名仍是战将 / 统帅 / 内政主管）。
+        /// ⚠️ 性别由**模板的 `is_female`** 决定（`HeroCreator.CreateSpecialHero` 没有性别参数），
+        /// 故 XML 里必须有对应的 4 个**女性壳**（`clanfound_lord_shell_female_*`）。
+        /// </summary>
+        private const int CustomNpcCount = 4;
 
         /// <summary>注入时的年龄——**必须成年**，否则"保底成年 ≥ 3"失效、整个设计目的落空（§4.8 A）。</summary>
         private const int CustomNpcAge = 24;
@@ -76,7 +83,7 @@ namespace CalradiaRoundtable.Core
         private const string NeutralCultureId = "neutral_culture";
 
         /// <summary>
-        /// 三名定制 NPC 的**档位**——一把尺子同时管住"技能模板"与"装备风味"，
+        /// 定制 NPC 的**档位**（4 个名额）——一把尺子同时管住"技能模板"与"装备风味"，
         /// 保证两边不会各说各话（技能模板 B 拿了战将的重甲就会四不像）。
         /// 口径照《设计-立族NPC加点表》：三套模板 Σ 技能值都是 1920，只差**投向**。
         /// </summary>
@@ -92,6 +99,36 @@ namespace CalradiaRoundtable.Core
 
             /// <summary>总管档 —— 模板 C 内政总管（文治拉满、战力仅基础值）；装备复刻本文化的 **弓骑兵 / 弓箭手** 顶级兵。</summary>
             Steward = 2,
+        }
+
+        /// <summary>
+        /// **一次立族的 4 个名额：性别 ＋ 档位**（**2026-10-31 用户口径**：`改成固定2男2女`）。
+        ///
+        /// 排布：**前两名男性（战将 / 统帅）、后两名女性（内政主管 ×2）**——
+        /// 新增的第 4 名固定内政主管档（用户口径："我们新加的这个新的NPC就固定内政主管的模板"）。
+        ///
+        /// ⚠️ **顺序即注入顺序**：`[立族·成立] 定制 NPC[1..4]` 与之一一对应。
+        /// ⚠️ **不要再用 `i % 3` 硬算档位**：那样第 4 名会绕回战将，且男女比例不可控（旧口径的成因）。
+        /// </summary>
+        private static readonly NpcSlot[] CustomNpcSlots =
+        {
+            new NpcSlot(false, NpcRole.Vanguard),   // NPC[1] 男 · 战将
+            new NpcSlot(false, NpcRole.Ranger),     // NPC[2] 男 · 统帅
+            new NpcSlot(true,  NpcRole.Steward),    // NPC[3] 女 · 内政主管
+            new NpcSlot(true,  NpcRole.Steward),    // NPC[4] 女 · 内政主管（新增）
+        };
+
+        /// <summary>一个注入名额（性别 ＋ 档位），供 <see cref="CustomNpcSlots"/> 使用。</summary>
+        private readonly struct NpcSlot
+        {
+            public readonly bool Female;
+            public readonly NpcRole Role;
+
+            public NpcSlot(bool female, NpcRole role)
+            {
+                Female = female;
+                Role = role;
+            }
         }
 
         /// <summary>
@@ -243,7 +280,7 @@ namespace CalradiaRoundtable.Core
         /// 战斗面 → **壳 id**（取不到壳时退 <see cref="FallbackTemplateId"/>；再取不到返回 null，
         /// 由调用方**报错中止**——不静默造白板人）。
         /// </summary>
-        private static string PickShellId(CombatProfile combat)
+        private static string PickShellId(CombatProfile combat, bool female)
         {
             string suffix;
             switch (combat)
@@ -253,9 +290,23 @@ namespace CalradiaRoundtable.Core
                 case CombatProfile.HorseArcher: suffix = "horsearcher"; break;
                 default: suffix = "infantry"; break;
             }
-            string expected = ShellTemplatePrefix + suffix;
+            string expected = ShellTemplatePrefix + (female ? "female_" : "") + suffix;
             string id = ResolveTemplateId(expected);
             if (id != null) return id;
+
+            // **2026-10-31**：女性壳取不到（多半是只换 DLL 未部署 XML）⇒ 记错并回落**同战斗面的男性壳**。
+            // 宁可性别配比漂移，也不要少一个人；但**必须留痕**（与"不静默造白板人"同一条红线）。
+            if (female)
+            {
+                string maleId = ResolveTemplateId(ShellTemplatePrefix + suffix);
+                if (maleId != null)
+                {
+                    RoundtableDiagnostics.LogError(
+                        $"[立族·壳] 女性壳取不到（期望 id={expected}）⇒ 回落**男性壳**「{maleId}」："
+                        + "本次立族的 2 男 2 女配比会漂成男性（多半是只换 DLL 未部署 XML）。");
+                    return maleId;
+                }
+            }
 
             id = ResolveTemplateId(FallbackTemplateId);
             // **P2-22（2026-10-01 交叉审核）**：**走兜底必须留痕** —— 兜底模板在 prefab 侧是
@@ -536,15 +587,16 @@ namespace CalradiaRoundtable.Core
         /// ⚠️ **文化赋值是幂等保险**：模板 culture 天然等于母家文化，但若母家文化判定与模板选取
         /// 出现不一致，这一行能兜住（§4.8 E）。
         ///
-        /// **三名各占一档**（2026-09-21 修正）：此前三人**共用一个模板 id** ⇒ 技能完全同构、
-        /// 装备也一模一样，等于三个克隆人。现按《设计-立族NPC加点表》对位：
-        ///   ① `Vanguard` 战将（主模板 A）／② `Ranger` 游侠（模板 B 弓手统领）／③ `Steward` 总管（模板 C）。
-        /// 三档同时喂给 <see cref="AssignNpcEquipment"/>，保证"技能取向"与"装备风味"一致——
+        /// **四个名额各占一档，固定 2 男 2 女**（**2026-10-31 用户口径**，取代 2026-09-21 的"三名"）：
+        ///   ① `Vanguard` 战将（男）／② `Ranger` 统帅（男）／③ `Steward` 内政主管（女）／④ `Steward` 内政主管（女，新增）。
+        /// 性别**由女性壳的 `is_female` 决定**（`HeroCreator.CreateSpecialHero` 没有性别参数）——
+        /// 新增的 4 个 `clanfound_lord_shell_female_*` 与同名男性壳一一对应，只差性别。
+        /// 四档同时喂给 <see cref="AssignNpcEquipment"/>，保证"技能取向"与"装备风味"一致——
         /// ⚠️ 但"一致"**不是自动成立的**：它依赖 <see cref="RoleTroopClassPreference"/> 每档末位
         /// 都带上技能同族类别，否则缺类文化（诺德无骑兵/弓骑）会把弓手档配成斧头兵（㉞ 实机订正）。
         ///
-        /// **性格各异**（2026-09-21 补）：三人由 <see cref="ApplyFounderTraits"/> 各抽一套
-        /// "三正两负"组合，并通过 `usedTraitCombos` 台账保证互不撞套（三人性格完全相同已属缺陷）。
+        /// **性格各异**（2026-09-21 补）：四人由 <see cref="ApplyFounderTraits"/> 各抽一套
+        /// "三正两负"组合，并通过 `usedTraitCombos` 台账保证互不撞套（性格完全相同已属缺陷）。
         ///
         /// **外貌**（2026-09-21 补）：模板里的脸 key 与 hair/beard/tattoo 标签**只算占位初值**，
         /// 造人后由 <see cref="ApplyCultureAppearance"/> 按**本次母家文化**重设——
@@ -553,18 +605,28 @@ namespace CalradiaRoundtable.Core
         private static List<Hero> InjectCustomNpcs(Clan newClan, CultureObject culture, Settlement settlement,
             int count = 0)
         {
-            // **政体大修 · 批二（共和）**：数量按**档案**（默认 3 ＝ 现行；共和 4）；
-            // 传 0/负数 ⇒ 回落常量（老调用点零改动）。
+            // **2026-10-31 用户口径**：固定 4 名 ＝ 2 男 2 女（见 `CustomNpcSlots`）。
+            // `count` 仍接受政体档案传入，但**上限锁死在名额表长度**——多传不会多造；
+            // 少传（历史调用 0/负数）回落常量。
             if (count <= 0) count = CustomNpcCount;
+            if (count > CustomNpcSlots.Length)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[立族·成立] 注入数 {count} 超过固定名额 {CustomNpcSlots.Length}（2 男 2 女）"
+                    + $" ⇒ 按 {CustomNpcSlots.Length} 名执行");
+                count = CustomNpcSlots.Length;
+            }
             var list = new List<Hero>();
-            // 一次立族内三名 NPC 的"已用兵种"台账：让三档尽量穿上不同兵种的装备（见 PickTopTroopForRole）
+            // 一次立族内四名 NPC 的"已用兵种"台账：让四档尽量穿上不同兵种的装备（见 PickTopTroopForRole）
             var usedTroopIds = new HashSet<string>();
-            // 一次立族内三名 NPC 的"已用性格组合"台账：三人的三正两负组合必须互不相同（见 ApplyFounderTraits）
+            // 一次立族内四名 NPC 的"已用性格组合"台账：四人的三正两负组合必须互不相同（见 ApplyFounderTraits）
             var usedTraitCombos = new HashSet<string>();
 
             for (int i = 0; i < count; i++)
             {
-                var role = (NpcRole)(i % 3);                    // 0 战将 / 1 游侠 / 2 总管
+                var slot = CustomNpcSlots[i];
+                var role = slot.Role;                            // 0 战将 / 1 统帅 / 2~3 内政主管
+                bool female = slot.Female;                       // 固定 2 男 2 女（前两男、后两女）
 
                 // **2026-09-25 定案：先定"装备"，再由装备类别定"战斗面"**（技能取向与装备取向同源）。
                 //   ⚠️ 沿革（勿按废案改码）：旧版按 `i` 死绑模板 ⇒ "游侠档"复刻到近战兵时技能与装备脱钩
@@ -575,7 +637,7 @@ namespace CalradiaRoundtable.Core
                 //   两表**正交**；技能在造人后由 <see cref="ApplyComposedSkills"/> 一次性写入（§4.8 E）。
                 var troop = PickTopTroopForRole(culture, role, usedTroopIds);
                 var combat = CombatProfileOf(troop?.GetFormationClass() ?? FormationClass.Infantry);
-                string templateId = PickShellId(combat);
+                string templateId = PickShellId(combat, female);
 
                 try
                 {
@@ -631,7 +693,7 @@ namespace CalradiaRoundtable.Core
 
                     // 验收读数：**档位 / 模板 / 驻地 / 实装槽位 / 已知悉**五项一起打，下次只看这一行就能判定
                     RoundtableDiagnostics.LogError(
-                        $"[立族·成立] 定制 NPC[{i + 1}] {hero.Name}｜档位 {role}｜壳 `{templateId}`"
+                        $"[立族·成立] 定制 NPC[{i + 1}] {hero.Name}｜档位 {role}｜性别 {(hero.IsFemale ? "女" : "男")}｜壳 `{templateId}`"
                         + $"｜{skillReadout}｜等级 {hero.Level}"
                         + $"｜驻地 {hero.StayingInSettlement?.Name?.ToString() ?? "无（未能安置）"}"
                         + $"｜战装 {CountNonEmptySlots(hero.BattleEquipment)}/{(int)EquipmentIndex.NumEquipmentSetSlots} 槽"
@@ -654,7 +716,7 @@ namespace CalradiaRoundtable.Core
         /// 口径（2026-09-21 实机反馈后改写）：
         ///   · **恰好 3 个正面（+1）、2 个负面（-1）**——不是"五维全清廉"；
         ///   · **哪个特质归正面、哪个归负面，每次随机**（从五特质里随机抽 3 个作正面，其余 2 个为负面）；
-        ///   · **一次立族内三人尽量不撞同一套**（组合共 C(5,3)=10 种，用台账去重；抽穷了才允许重复）。
+        ///   · **一次立族内四人尽量不撞同一套**（组合共 C(5,3)=10 种，用台账去重；抽穷了才允许重复）。
         ///
         /// ⚠️ 旧写法是**硬编码五个固定值**（Valor/Honor/Generosity=1，Calculating/Mercy=0），
         /// 三名 NPC 必然**一模一样**——用户实机一眼看出"三个人的性格完全相同"（㉞）。
@@ -713,7 +775,7 @@ namespace CalradiaRoundtable.Core
                 if (usedCombos == null || usedCombos.Add(TraitComboSignature(picked)))
                     return picked;                                  // 未登记过 ⇒ 本次占用成功
             }
-            // 组合已用尽（三人不可能触发，除非 CustomNpcCount 被调大）⇒ 允许重复，仅登记
+            // 组合已用尽（四人不会触发：C(5,3)=10 > 4；除非 CustomNpcCount 被调大）⇒ 允许重复，仅登记
             var fallback = DrawTraitSubset();
             usedCombos?.Add(TraitComboSignature(fallback));
             return fallback;
@@ -747,7 +809,7 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>
         /// 把英雄当前五特质拼成 `勇武+1 荣誉-1 …` 的日志串。
-        /// **验收判据：同一次立族内三人的这一串必须互不相同。**
+        /// **验收判据：同一次立族内四人的这一串必须互不相同。**
         /// </summary>
         private static string DescribeTraits(Hero hero)
         {
