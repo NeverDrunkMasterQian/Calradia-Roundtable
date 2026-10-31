@@ -232,6 +232,40 @@ case ClanMeetingEngine.AgendaPact:
         }
 
         /// <summary>
+        /// **该人是否会作为"户主"（新族长）被展开**——与 `ClanFoundationEngine.BuildMigrateSetForChosen`
+        /// 的归一规则**同源**：已婚女性（配偶同族、成年、不是族长）⇒ 丈夫当家；其余本人当家。
+        /// ⚠️ 界面只用它写说明，**不参与取人**（取人仍以 Core 为准，避免两处口径漂移）。
+        /// </summary>
+        private static bool IsHouseholdHead(Hero h, Clan clan)
+        {
+            if (h == null || clan == null) return false;
+            if (h == clan.Leader || h.IsChild) return false;
+            if (h.Spouse == clan.Leader) return false;
+            if (h.IsFemale && h.Spouse != null && h.Spouse.Clan == clan
+                && h.Spouse != clan.Leader && !h.Spouse.IsChild) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// 立族选人屏的一行（**2026-10-31 扩池**）：身份（同伴/族人）＋ 等级 ＋ **户主说明**。
+        /// 户主说明不可省：选中已婚女性时新族长是她的丈夫，玩家必须在点之前知道这件事。
+        /// </summary>
+        private static M2ChoiceItem BuildFoundMemberItem(Hero h, Clan clan, string kind)
+        {
+            bool asHead = IsHouseholdHead(h, clan);
+            string detail = (asHead
+                    ? ""
+                    : Localizer.Pick("（已婚女性：其丈夫将出任新族长）", " (married woman: her husband will lead the new clan)"))
+                + Localizer.Pick("本人及其同族配偶与子女一并随迁。",
+                                 "She/he and any same-clan spouse and children move together.");
+            return new M2ChoiceItem(
+                h.StringId,
+                h.Name?.ToString() ?? "?",
+                Localizer.Pick($"{kind} · 等级 {h.Level}", $"{kind} · Lv {h.Level}"),
+                true, null, detail);
+        }
+
+        /// <summary>
         /// 立族动议 · **第一级**（家事）：族长选人 → 产出 <see cref="ClanMotionRecord"/>。
         ///
         /// 流程（《立族稿》§4.1 调用链）：
@@ -239,9 +273,10 @@ case ClanMeetingEngine.AgendaPact:
         ///      **雇佣军服务期内不可提**（立族必须入国，而雇佣军的 `Clan.Kingdom` 只是临时归属，
         ///      **走不通国事那一级**，§3.5 末段）。⚠️ 此限**只管立族动议**，不影响家族会议本身。
         ///   ② **选人**——本路径是"玩家提议"，来源为 `Clan.PlayerClan.Companions`
-        ///      （**不是** `Hero.IsWanderer` 全世界捞：那会把未招募的自由流浪者也算进来，§4.3.1 B）。
-        ///   ③ **产出动议**——随迁集合经 <see cref="ClanFoundationEngine.BuildMigrateSetForCompanions"/>
-        ///      展开（指定者本人 ＋ 其同族配偶子女）。
+        ///      **＋ `AliveLords` 里的成年族人**（**2026-10-31 扩池**：用户要求能选自己的儿子女儿；
+        ///      仍**不**用 `Hero.IsWanderer` 全世界捞，那会把未招募的自由流浪者也算进来，§4.3.1 B）。
+        ///   ③ **产出动议**——随迁集合经 <see cref="ClanFoundationEngine.BuildMigrateSetForChosen"/>
+        ///      展开（按户归一：选中已婚女性时丈夫当户主；本人 ＋ 同族配偶子女随迁）。
         ///
         /// ⚠️ 本方法**不建族、不改任何游戏对象**（红线 8）——真正建族等御前会议批准后由 P3b 执行。
         /// </summary>
@@ -278,29 +313,37 @@ case ClanMeetingEngine.AgendaPact:
                 return;
             }
 
-            // ② 取人：玩家队伍里的同伴
+            // ② 取人：**流浪者同伴 ＋ 本族族人**（**2026-10-31 扩池**，用户："可选人物里要有自己的儿子女儿"）
             var companions = new List<Hero>();
             foreach (var h in clan.Companions)
                 if (h != null) companions.Add(h);
 
-            if (companions.Count == 0)
+            // 族人：家族领主（`AliveLords`）去掉族长本人 / 未成年 / 族长的配偶（整户不可分，2026-09-26 口径）。
+            // ⚠️ 仍**不用 `Clan.Heroes`**——它把同伴混进领主口径（《立族稿》§4.3.1 A 的实证明示）。
+            var kin = new List<Hero>();
+            foreach (var h in clan.AliveLords)
+            {
+                if (h == null || h == clan.Leader || h.IsChild) continue;
+                if (h.Spouse == clan.Leader) continue;
+                kin.Add(h);
+            }
+
+            if (companions.Count == 0 && kin.Count == 0)
             {
                 RoundtableDiagnostics.LogError(
-                    $"[家族会议] 立族动议被拒：{clan.Name} 队伍里没有可指派的同伴");
+                    $"[家族会议] 立族动议被拒：{clan.Name} 既没有可指派的同伴，也没有可外放的成年族人");
                 RoundtableDiagnostics.Notify(Localizer.Get("clan_found_no_companion"));
                 return;
             }
 
-            // ③ 选人界面（多选）：等级降序——同伴无家族功勋，无军功口径可用（§4.3.1 B）
-            var items = companions
-                .OrderByDescending(h => h.Level)
-                .Select(h => new M2ChoiceItem(
-                    h.StringId,
-                    h.Name?.ToString() ?? "?",
-                    Localizer.Get("clan_found_companion_hint", h.Level),
-                    true, null,
-                    Localizer.Get("clan_found_companion_detail", h.Name?.ToString() ?? "?")))
-                .ToList();
+            // ③ 选人界面（多选）：两栏标注身份、各自等级降序。
+            //    ⚠️ 选中的是**已婚女性**时，**其丈夫出任新族长**（Core 的 `BuildMigrateSetForChosen` 归一），
+            //       故这一屏必须写清"谁会被视为户主"，否则玩家会以为选中的本人当家。
+            var items = new List<M2ChoiceItem>();
+            foreach (var h in companions.OrderByDescending(h => h.Level))
+                items.Add(BuildFoundMemberItem(h, clan, Localizer.Pick("同伴", "companion")));
+            foreach (var h in kin.OrderByDescending(h => h.Level))
+                items.Add(BuildFoundMemberItem(h, clan, Localizer.Pick("族人", "kin")));
 
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
@@ -418,18 +461,39 @@ case ClanMeetingEngine.AgendaPact:
                 return;
             }
 
-            var chosen = new List<Hero>();
+            // **回认池必须与选人屏同源**（2026-10-31 扩池）：同伴 ＋ 本族族人。
+            // ⚠️ 若只在 `Companions` 里回认，界面上选中的子女会被**静默丢掉**（"选了却没迁走"）。
+            var pool = new List<Hero>();
             foreach (var h in clan.Companions)
+                if (h != null) pool.Add(h);
+            foreach (var h in clan.AliveLords)
+            {
+                if (h == null || h == clan.Leader || h.IsChild) continue;
+                if (h.Spouse == clan.Leader) continue;
+                pool.Add(h);
+            }
+
+            var chosen = new List<Hero>();
+            foreach (var h in pool)
                 if (h != null && chosenIds.Contains(h.StringId)) chosen.Add(h);
 
             if (chosen.Count == 0)
             {
-                RoundtableDiagnostics.LogError("[家族会议] 立族动议未产出：指定的人已不在队伍中");
+                RoundtableDiagnostics.LogError("[家族会议] 立族动议未产出：指定的人已不在队伍或家族中");
                 RoundtableDiagnostics.Notify(Localizer.Get("clan_found_no_companion"));
                 return;
             }
 
-            var members = ClanFoundationEngine.BuildMigrateSetForCompanions(chosen);
+            // **按户归一 ＋ 去重**（2026-10-31）：选中已婚女性 ⇒ 丈夫当户主；夫妻都点 ⇒ 只展开一次。
+            // 返回集合首位 = 新族长（`Found` 的 `members[0]`）。
+            var members = ClanFoundationEngine.BuildMigrateSetForChosen(chosen, clan);
+            if (members.Count == 0)
+            {
+                RoundtableDiagnostics.LogError(
+                    "[家族会议] 立族动议未产出：随迁集合为空（选中者或其户主是族长／未成年）");
+                RoundtableDiagnostics.Notify(Localizer.Get("clan_found_no_companion"));
+                return;
+            }
 
             // ⚠️ **2026-09-26 用户裁决**：「分家以后源家族**至少要保留一个完整家庭**，如果不能满足的话
             //    **不能提起动议**」。A 路径（AI 分家）的同一判据在 `ClanFoundationEngine.PickCouple` 里
@@ -481,6 +545,7 @@ case ClanMeetingEngine.AgendaPact:
 
             RoundtableDiagnostics.LogError(
                 $"[家族会议] 动议已产出：{motion.Id}｜来源 {clan.Name}｜提议者 {clan.Leader?.Name}"
+                + $"｜新族长 {members[0].Name}（户主口径：选中已婚女性时由其丈夫出任）"
                 + $"｜随迁 {members.Count} 人：{string.Join(",", members.Select(m => m.Name?.ToString()))}"
                 + (fiefTrack
                     ? $"｜代价轨 **地轨**（家主拟拆自家封地「{offeredName}」，待君主准拆）"

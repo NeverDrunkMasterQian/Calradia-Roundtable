@@ -516,23 +516,48 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
-        /// 玩家提议路径的取人（§4.3.1 B）：把玩家**指定的同伴**展开成随迁集合。
-        /// 同伴通常无家族、无配偶子女，故结果一般就是他们本人；
-        /// 若其中有人**已有同族配偶 / 子女**，用 <see cref="BuildMigrateSet"/> 一并带走（同一份逻辑）。
+        /// **玩家提议路径的取人**（**2026-10-31 扩池：同伴 ＋ 本族族人**）：把玩家指定的人展开成随迁集合。
+        ///
+        /// **两条归一规则**（与 AI 路径 <see cref="PickCouple"/> 同源，避免"谁当族长"取决于集合枚举顺序）：
+        ///   ① **按户归一**：选中的是**已婚女性**、且其配偶同族、成年、不是族长 ⇒ **以配偶为户主**
+        ///      （2026-09-26 用户口径"以家庭内的男性角色为新家族族长，这样逻辑才通顺"）；
+        ///   ② **按户去重**：同一户被选中两人（如夫妻都点了）只展开一次，`BuildMigrateSet` 已含配偶子女。
+        ///
+        /// ⚠️ 三类人会被跳过：**族长本人**（族长永不随迁，2026-09-26 硬闸）、**未成年**（不能当族长）、
+        ///    **配偶是族长的人**（整户不可分，否则会把族长一起带走）。
+        /// ⚠️ 返回集合**首位即新族长**（`Found` 的 `members[0]`）⇒ 选中妻子时，首位是丈夫。
+        /// ⚠️ 这里只做"集合展开"，**不动归属**——清 `CompanionOf` / 改 `Clan` 是 `Found()` 迁移时的必做前置。
         /// </summary>
-        public static List<Hero> BuildMigrateSetForCompanions(IEnumerable<Hero> companions)
+        public static List<Hero> BuildMigrateSetForChosen(IEnumerable<Hero> chosen, Clan source)
         {
             var set = new List<Hero>();
-            if (companions == null) return set;
+            if (chosen == null || source == null) return set;
 
-            foreach (var h in companions)
+            var heads = new List<Hero>();
+            foreach (var h in chosen)
             {
                 if (h == null) continue;
-                // ⚠️ 同伴的 `Clan` getter 是 `CompanionOf ?? _clan`（《立族稿》§4.3.1 B），
-                //    这里只做"集合展开"，**不动归属**——清 `CompanionOf` 是 P3b 迁移时的必做前置。
-                var sub = BuildMigrateSet(h, h.Clan);
-                foreach (var x in sub) if (!set.Contains(x)) set.Add(x);
+
+                // 配偶是族长 ⇒ 整户不可分（把人迁走等于把族长带出本家，源家族当场空首领）
+                if (h.Spouse == source.Leader) continue;
+
+                var head = h;
+                if (h.IsFemale
+                    && h.Spouse != null && h.Spouse.Clan == source
+                    && h.Spouse != source.Leader && !h.Spouse.IsChild)
+                {
+                    head = h.Spouse;
+                }
+
+                if (head == null || head == source.Leader) continue;   // 族长永不随迁
+                if (head.IsChild) continue;                            // 未成年不能当族长
+                if (!heads.Contains(head)) heads.Add(head);
             }
+
+            foreach (var head in heads)
+                foreach (var x in BuildMigrateSet(head, source))
+                    if (!set.Contains(x)) set.Add(x);
+
             return set;
         }
 

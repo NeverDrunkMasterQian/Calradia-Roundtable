@@ -849,13 +849,11 @@ namespace CalradiaRoundtable.Core
             // Stage 2: Privy Council (approve + assign a fief / reject).
             // NOTE: actually founding the clan (`Found()`) is P3b - approval here only
             // moves the motion to "approved, pending execution".
-            ["clan_found_pick_title"] = "Choose Kin to Send",
-            ["clan_found_pick_head"] = "Pick companions to carry the new house. The chosen ones, together with their same-clan spouse and children, will move to the new clan.",
+            ["clan_found_pick_title"] = "Choose Who Leaves",
+            ["clan_found_pick_head"] = "Pick companions or kin to carry the new house. The chosen one, together with any same-clan spouse and children, moves to the new clan. If a married woman is chosen, her husband leads the new clan.",
             ["clan_found_pick_sub"] = "Multi-select; at least one",
-            ["clan_found_pick_footnote"] = "Tick the companions to send, then press \"Produce Motion\". The cost of founding is one of two: either your house carves out one of its own fiefs, or it endows the new clan with {0} denars of founding money. Whether the split is allowed, and who provides the land, is the ruler's call at the Privy Council.",
+            ["clan_found_pick_footnote"] = "Tick the people to send, then press \"Produce Motion\". The cost of founding is one of two: either your house carves out one of its own fiefs, or it endows the new clan with {0} denars of founding money. Whether the split is allowed, and who provides the land, is the ruler's call at the Privy Council.",
             ["clan_found_pick_confirm"] = "Produce Motion",
-            ["clan_found_companion_hint"] = "Level {0}",
-            ["clan_found_companion_detail"] = "{0}: an old hand who has bled beside you. In the new clan he stands as a lord. (His same-clan spouse and children go with him.)",
             ["clan_found_motion_created_fief"] = "Motion produced ({0} to move): the main house proposes to split off its own fief \"{1}\". {2}",
             ["clan_found_motion_created_gold"] = "Motion produced ({0} to move): no fief to split off, so your house pays {1} denars of founding money and leaves the fief for the ruler to assign. {2}",
             ["motion_schedule_ai"] = "The ruler will rule in **{0} days (day {1})** - no need to wait for a Privy Council (peacetime included).",
@@ -872,7 +870,7 @@ namespace CalradiaRoundtable.Core
             ["clan_found_pay_gold_hint"] = "Your house pays {0} denars; the ruler assigns the fief",
             ["clan_found_pay_gold_detail"] = "Do not split off a fief of your own; instead your house endows the new clan with {0} denars of founding money, and the fief is assigned by the ruler from his own lands.",
             ["clan_found_no_qualify"] = "Cannot raise a motion to found a clan: a mercenary in service may not found one (founding requires joining a kingdom).",
-            ["clan_found_no_companion"] = "Cannot raise a motion to found a clan: no companions in your party to send.",
+            ["clan_found_no_companion"] = "Cannot raise a motion to found a clan: no companions to send, and no adult kin fit to be sent out.",
         ["clan_found_no_family"] = "Cannot raise a motion to found a clan: sending these kin would leave your house without a single complete family (the source house must keep at least one married couple).",
         // 2026-10-25: each house may found only one clan.
         ["clan_found_clan_limit"] = "Cannot raise a motion to found a clan: this house has already founded one (each house may found only once).",
