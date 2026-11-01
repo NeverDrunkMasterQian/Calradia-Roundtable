@@ -29,6 +29,13 @@ namespace CalradiaRoundtable.Core
         /// （窗口口径见 `GraceEngine.TryAutoGrace`：停战 ≤30 天内、军功榜首优先）。</summary>
         public const string RewardMerit = "reward_merit";
 
+        /// <summary>
+        /// **玩家君主「不忠越线 ⇒ 是否褫夺封地」的询问**（**2026-11-01**）。
+        /// 键 = 本前缀 ＋ `Clan.StringId`（按家族记），冷却 `StateManager.TreasonAskCooldownDays` 天。
+        /// ⚠️ 只用于"玩家答否／ESC"后的静默；答"是"不记冷却（抄没后不忠回落，天然形成冷却）。
+        /// </summary>
+        public const string TreasonAskPrefix = "treasonask_";
+
         /// <summary>取最后一次执行日；**无记录 ⇒ −1**（只用于日志/显示，判定请用 <see cref="IsDue"/>）。</summary>
         public static int LastDay(List<AiActionRecord> rows, string kingdomId, string action)
             => Row(rows, kingdomId, action)?.Day ?? -1;

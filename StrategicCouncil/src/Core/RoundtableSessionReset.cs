@@ -54,6 +54,14 @@ namespace CalradiaRoundtable.Core
             try { UI.ConsentAsk.ResetSessionStatics(); done++; }
             catch (Exception ex) { Report("待表态队列", ex); }
 
+            // **2026-11-01**：玩家君主的「是否褫夺封地」待裁队列与确认页（队列里握着上一局的
+            // `Kingdom`/`Clan`/`Settlement` 引用 ⇒ 换局必须清，否则会把旧局的地抄给新局）。
+            try { TreasonDecisionQueue.ResetSessionStatics(); done++; }
+            catch (Exception ex) { Report("褫夺待裁队列", ex); }
+
+            try { UI.TreasonAsk.ResetSessionStatics(); done++; }
+            catch (Exception ex) { Report("褫夺确认页", ex); }
+
             try { ClanRankEngine.ResetSessionStatics(); done++; }
             catch (Exception ex) { Report("望族榜", ex); }
 
@@ -72,7 +80,7 @@ namespace CalradiaRoundtable.Core
             catch (Exception ex) { Report("会前预案", ex); }
 
             RoundtableDiagnostics.LogError(
-                $"[会话] 换局/读档：已清理跨战局静态残留（{done}/12 项）——旧局的对象引用、界面挂起与诊断签名不再带入本局");
+                $"[会话] 换局/读档：已清理跨战局静态残留（{done}/14 项）——旧局的对象引用、界面挂起与诊断签名不再带入本局");
         }
 
         private static void Report(string what, Exception ex)

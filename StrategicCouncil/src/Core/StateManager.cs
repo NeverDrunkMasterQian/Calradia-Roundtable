@@ -378,12 +378,18 @@ namespace CalradiaRoundtable.Core
         /// <summary>每次剥夺后不忠回落多少——既是惩罚，也避免一天抄一次家。</summary>
         private const float ConfiscateRelief = 3f;
 
+        /// <summary>**玩家君主问过一次"是否褫夺"之后的冷却**（天）——防每日追问刷屏（2026-11-01）。</summary>
+        public const int TreasonAskCooldownDays = 30;
+
         /// <summary>
-        /// 叛国的实际后果：不忠越线，君主剥夺其**一处封地**、收归王室。
+        /// 不忠越线的后果：君主剥夺其**一处封地**、收归王室。
         ///
-        /// 此前不忠值是"只记不用"的——越过叛国阈值只有一行日志，政治上毫无代价，
-        /// 于是"不忠"这个核心指标形同虚设。这里让它与分封机制衔接：
-        /// 抄没的城进入王室，之后可再次进入分封圆桌。
+        /// **2026-11-01 用户口径（玩家君主不代决）**：
+        ///   · 玩家是君主 ⇒ **不自动抄没**，只把（家族／封地／不忠值）登记进
+        ///     <see cref="TreasonDecisionQueue"/>，由 `UI/TreasonAsk` 弹「是/否」；
+        ///   · AI 君主 ⇒ 仍按原逻辑**自动**执行（保持 AI 世界的既有节奏）。
+        ///   · 询问冷却 <see cref="TreasonAskCooldownDays"/> 天（按家族记在 `AiActionLedger`，随档），
+        ///     玩家答"否"后不会第二天又被问；若 30 天后仍不忠 ≥ 8，会再问一次。
         ///
         /// 剥夺后不忠回落，既是"已受惩罚"，也天然形成冷却（否则会一天抄一次）。
         /// </summary>
@@ -397,6 +403,46 @@ namespace CalradiaRoundtable.Core
             var fief = clan.Fiefs != null && clan.Fiefs.Count > 0 ? clan.Fiefs[0] : null;
             var settlement = fief?.Settlement;
             if (settlement == null) return;   // 无封地可抄：无从剥夺
+            if (settlement.OwnerClan != clan) return;   // 归属已不一致（旧档 / 其它 MOD 改过）：先不抄，免得抄错
+
+            // ⚠️ **玩家是君主 ⇒ 只挂起、不动手**（红线 8：不代玩家决定）。
+            //    位置必须在 `ChangeOwnerOfSettlementAction` **之前**——一旦已经易主，再问就是"先斩后奏"。
+            if (RoundtableEngine.IsPlayerRuler(kingdom))
+            {
+                int day = RoundtableEngine.CurrentDay;
+                string action = AiActionLedger.TreasonAskPrefix + clan.StringId;
+                if (!AiActionLedger.IsDue(state.AiActions, kingdom.StringId, action, day, TreasonAskCooldownDays))
+                    return;   // 刚问过（或刚否过）⇒ 冷却内不再问
+                // 队列自身也去重（同日多次结算 / 多条动议）——重复入队会让玩家被同一件事连问两次。
+                TreasonDecisionQueue.Enqueue(kingdom, clan, settlement, rec.DisloyaltyScore, day);
+                return;
+            }
+
+            ExecuteTreasonConfiscation(kingdom, state, clan, settlement);
+        }
+
+        /// <summary>
+        /// **执行一次"不忠抄没"**（**2026-11-01** 从 <see cref="ApplyTreasonConsequence"/> 拆出）：
+        /// 玩家批准（`UI/TreasonAsk` 的"是"）与 AI 君主自动路径**共用这一份**，避免两处各写一套口径。
+        ///
+        /// 只做四件事：易主 → 不忠回落 3 → 记一条 `violation_confiscate` → 留痕／播报。
+        /// **不另扣关系与君恩**——这是"叛国后果"，不是君主主动的「褫夺·封地」恩典档（后者走 `GraceEngine`）。
+        ///
+        /// 执行前复核：`settlement.OwnerClan == clan`。玩家在屏上停留期间世界被暂停，理论上不会变；
+        /// 但读档／其它 MOD 可能在别处改归属 ⇒ 不满足则**中止并留痕**，绝不"抄一块已经不是他的地"。
+        /// </summary>
+        public static bool ExecuteTreasonConfiscation(Kingdom kingdom, KingdomState state, Clan clan, Settlement settlement)
+        {
+            if (state == null || kingdom?.RulingClan?.Leader == null || clan == null || settlement == null) return false;
+            if (clan == kingdom.RulingClan) return false;
+
+            if (settlement.OwnerClan != clan)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[叛国] 中止：封地「{settlement.Name}」已不属于 {clan.Name}"
+                    + $"（现主 {settlement.OwnerClan?.Name?.ToString() ?? "无"}）⇒ 本次不抄没");
+                return false;
+            }
 
             try
             {
@@ -405,22 +451,80 @@ namespace CalradiaRoundtable.Core
             catch (System.Exception ex)
             {
                 RoundtableDiagnostics.LogError($"[叛国] 剥夺封地失败（{settlement.Name}）：{ex.GetType().Name}: {ex.Message}");
-                return;
+                return false;
             }
 
+            var rec = GetOrCreateRecord(state, clan);
             rec.DisloyaltyScore = System.Math.Max(0f, rec.DisloyaltyScore - ConfiscateRelief);
             rec.Violations.Add(ViolationEntry.Create(
                 "violation_confiscate",
                 ConfiscateRelief,
                 ViolationEntry.Text(settlement.Name?.ToString())));
 
-            RoundtableDiagnostics.Log(
+            RoundtableDiagnostics.LogError(
                 $"[叛国] {kingdom.Name} 的 {clan.Name} 不忠过甚，"
-                + $"{kingdom.RulingClan.Name} 剥夺其「{settlement.Name}」收归王室");
+                + $"{kingdom.RulingClan.Name} 剥夺其「{settlement.Name}」收归王室"
+                + $"（不忠 → {rec.DisloyaltyScore:F1}）");
 
             if (clan == Clan.PlayerClan)
                 RoundtableDiagnostics.Notify(
                     Localizer.Get("notify_treason_confiscated", settlement.Name, kingdom.RulingClan.Name));
+            return true;
+        }
+
+        /// <summary>
+        /// **玩家批准褫夺**（`UI/TreasonAsk` 的"是"）：执行抄没并出队。
+        /// ⚠️ 执行失败也出队——否则同一块"已经不属于他的地"会永远卡在队首、把后面的待裁全堵死。
+        /// </summary>
+        public static bool AcceptTreasonDecision(TreasonDecisionQueue.Decision decision)
+        {
+            if (decision == null) return false;
+            if (decision.Kingdom == null || decision.Clan == null || decision.Settlement == null)
+            {
+                TreasonDecisionQueue.Remove(decision);
+                RoundtableDiagnostics.LogError("[褫夺·裁决] 待裁条目已失效（对象为空）⇒ 出队作废");
+                return false;
+            }
+
+            var state = RoundtableEngine.GetOrCreateState(decision.Kingdom);
+            bool ok = ExecuteTreasonConfiscation(decision.Kingdom, state, decision.Clan, decision.Settlement);
+            TreasonDecisionQueue.Remove(decision);
+
+            if (!ok)
+                RoundtableDiagnostics.LogError(
+                    $"[褫夺·裁决] 玩家批准，但执行未成（局面已变）⇒ 本条作废："
+                    + $"{decision.Clan?.Name}／「{decision.Settlement?.Name}」");
+            else
+                RoundtableDiagnostics.LogError(
+                    $"[褫夺·裁决] 玩家批准：{decision.Clan?.Name} 的「{decision.Settlement?.Name}」收归王室"
+                    + $"（不忠 {decision.Disloyalty:F1} → {GetDisloyalty(state, decision.Clan):F1}）");
+            return ok;
+        }
+
+        /// <summary>
+        /// **玩家否决褫夺**（`UI/TreasonAsk` 的"否"／ESC）：不动封地，记 <see cref="TreasonAskCooldownDays"/> 天冷却并出队。
+        ///
+        /// 冷却记在 `AiActionLedger`（随档），键按家族区分；否则次日结算又会把同一家重新问一遍。
+        /// 不扣关系、不扣不忠——玩家只是选择"这次不抄"，不是惩罚该家族。
+        /// </summary>
+        public static void DeclineTreasonDecision(TreasonDecisionQueue.Decision decision)
+        {
+            if (decision == null) return;
+            if (decision.Kingdom == null || decision.Clan == null)
+            {
+                TreasonDecisionQueue.Remove(decision);
+                RoundtableDiagnostics.LogError("[褫夺·裁决] 待裁条目已失效（对象为空）⇒ 出队作废");
+                return;
+            }
+
+            var state = RoundtableEngine.GetOrCreateState(decision.Kingdom);
+            AiActionLedger.Note(state?.AiActions, decision.Kingdom?.StringId,
+                AiActionLedger.TreasonAskPrefix + decision.Clan?.StringId, RoundtableEngine.CurrentDay);
+            TreasonDecisionQueue.Remove(decision);
+
+            RoundtableDiagnostics.LogError(
+                $"[褫夺·裁决] 玩家否决：保留 {decision.Clan?.Name} 的「{decision.Settlement?.Name}」"
+                + $"（不忠 {decision.Disloyalty:F1}）⇒ {TreasonAskCooldownDays} 天内不再就同一家族追问");
         }
 
         /// <summary>

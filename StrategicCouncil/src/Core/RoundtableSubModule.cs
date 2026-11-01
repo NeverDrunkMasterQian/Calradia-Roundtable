@@ -289,6 +289,10 @@ namespace CalradiaRoundtable.Core
             // 各写明后果）；宿主屏不可挂（战斗／对话／攻城结算／菜单）时**原地等**，不消耗请求；防同帧互踩。
             CalradiaRoundtable.UI.ConsentAsk.Tick();
 
+            // **2026-11-01 用户口径**：玩家是君主时，不忠越线的「是否褫夺封地」不自动执行——
+            // 队列在 Core（`TreasonDecisionQueue`），本行只驱动 UI 取队首弹「是/否」。
+            CalradiaRoundtable.UI.TreasonAsk.Tick();
+
             // 设置变更即时落盘（覆盖 MCM 自动持久化未生效的情况）
             SettingsPersistence.Tick();
             }
