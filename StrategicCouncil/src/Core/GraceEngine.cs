@@ -483,6 +483,19 @@ namespace CalradiaRoundtable.Core
         public static void TryAutoGrace(Kingdom kingdom)
         {
             if (!Enabled || kingdom?.RulingClan?.Leader == null) return;
+
+            // ══ **玩家是君主 ⇒ AI 不得代行恩典/褫夺**（**2026-11-01 用户实测**）════════════════
+            // 症状：玩家收到「阿斯嘉兰德发生了一次褫夺」，但本人没做过任何操作。
+            // 日志实证（15:45:17）：`[恩典] 布卢托斯 **褫夺·罚金（金库 25%）** 弗罗林 374443 第纳尔`
+            //   ＋ `[王恩] …（AI·褫夺·罚金）` —— **布卢托斯 正是玩家家族**（`[立族·关系] …对玩家家族（布卢托斯）`），
+            //   即 AI 拿**玩家的君权**去罚了玩家的封臣（弗罗林是玩家分出去的支族）。
+            // 根因：本方法旧实现只判 `Enabled`，而 `RoundtableBehavior.OnDailyTick` 对**所有王国**每日调用它
+            //   ⇒ 玩家君主这一支也被 AI 画像分流（罚/赦/赏）接管。这正是"玩家的褫夺被 AI 代办"。
+            // 口径同源：`ResolvePendingMotions` 第 59 行「玩家是君主 ⇒ 审批权在玩家手上，AI 不代行」；
+            //   御前会议入口 `GraceUI` 才是玩家行使恩典/褫夺的地方。
+            // ⚠️ 这不豁免"玩家作为封臣被 AI 君主处罚"（案一 §四.5 的既有口径，另一条线，未改）。
+            if (RoundtableEngine.IsPlayerRuler(kingdom)) return;
+
             var state = RoundtableEngine.GetOrCreateState(kingdom);
             if (state == null) return;
 
