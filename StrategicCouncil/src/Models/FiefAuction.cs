@@ -97,6 +97,12 @@ namespace CalradiaRoundtable.Models
 
         /// <summary>被罢免的当天（重选冷却起点，`FactionRecallReElectionCooldownDays` 天）。</summary>
         [SaveableProperty(23)] public int DeposedDay { get; set; }
+
+        /// <summary>
+        /// **上一次派系合并日**（**2026-11-01**）：同一派两次合并的最短间隔 `FactionMergeCooldownDays`(90) 天。
+        /// 号段 **24** 只追加；旧档默认 0（第 90 天后才允许合并，天然避免开局立刻合并）。
+        /// </summary>
+        [SaveableProperty(24)] public int LastMergeDay { get; set; }
     }
 
     /// <summary>

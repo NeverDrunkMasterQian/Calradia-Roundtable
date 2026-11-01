@@ -585,6 +585,15 @@ namespace CalradiaRoundtable.Core
             // ⚠️ 开关关着时该函数**第一行就返回**（不推导、不写日志）⇒ 关态零新增。
             RefreshFactionStances(kingdom, state);
 
+            // ★ **立场趋同的两派 ⇒ 合并**（**2026-11-01 用户口径**）：
+            //   旧实现只有"入派 / 立派 / 退派 / 解散"，**没有"两派合并"** ⇒ 撒余特与季希诺夫
+            //   先同派、后因立场距离 2 退派抗议、再各自漂移回同一立场，却永久并存（用户实测截图）。
+            //   判据：立场距离 0 ＋ 领袖关系 ≥ `FactionJoinRelation`(25) ＋ 合并后 ≤ `MaxFactionSize`(4)
+            //        ＋ 两派各自不在 90 天合并冷却内；**玩家所在派系不自动合并**（改变玩家处境需先问）。
+            int mergedFactions = MergeFactions(kingdom, state);
+            if (mergedFactions > 0)
+                RefreshFactionStances(kingdom, state);   // 吸收成员后重算立场/凝聚力（并留最终读数）
+
             // ★ **异议过半 ⇒ 定位被迫回退**（**2026-10-04 · 变更案《国策与派系异议》#10③** · 用户口径"三条全上"）：
             // 非领袖成员中"离心"（距离 ≥ `FactionStanceDisagree`）者**过半** ⇒ 领袖的主张在派内已无多数支持 ⇒
             //   ① 三标签**回退到上一次定位快照**（`ReAlignFaction` 每次调整前写入 `PrevStance*`）；
@@ -785,6 +794,91 @@ namespace CalradiaRoundtable.Core
             if (kingdom == Clan.PlayerClan?.Kingdom)
                 RoundtableDiagnostics.Notify(Localizer.Get("notify_faction_realm_new",
                     leader.Name, other.Name));
+        }
+
+        /// <summary>
+        /// **两派合并**（**2026-11-01 用户口径**）：立场距离 0、领袖关系 ≥25、合并后 ≤ `MaxFactionSize`(4)
+        /// 且两派都不在 90 天合并冷却内 ⇒ 小派并入大派；同规模按领袖影响力定接收方，合并后按影响力重选领袖。
+        ///
+        /// **为什么需要**：旧实现只有入派 / 立派 / 退派 / 解散，**没有"两派合并"** ⇒
+        /// 撒余特与季希诺夫先同派 → 因立场距离 2 退派抗议 → 各自漂移回 `集权·中庸·中庸` → 两派永久并立
+        /// （用户截图实证）。缺的不是判据，而是最后这条收口。
+        ///
+        /// **玩家所在派系不自动合并**：合并会改变玩家的派系归属与领袖，必须先问玩家；
+        /// 本批只收拾 AI 之间的碎片化，玩家派系保持原样。
+        /// </summary>
+        private static int MergeFactions(Kingdom kingdom, KingdomState state)
+        {
+            if (kingdom == null || state?.Factions == null || state.Factions.Count < 2) return 0;
+
+            var playerFaction = FactionOf(state, Clan.PlayerClan);
+            int merged = 0;
+            bool again = true;
+
+            while (again)
+            {
+                again = false;
+                var list = state.Factions
+                    .Where(f => f?.MemberClanIds != null && f.MemberClanIds.Count > 0)
+                    .ToList();
+
+                for (int i = 0; i < list.Count && !again; i++)
+                {
+                    for (int j = i + 1; j < list.Count; j++)
+                    {
+                        var a = list[i];
+                        var b = list[j];
+                        if (a == null || b == null) continue;
+                        if (a == playerFaction || b == playerFaction) continue;   // 不代玩家合并
+                        if (a.MemberClanIds.Count + b.MemberClanIds.Count > MaxFactionSize) continue;
+                        if (CurrentDay - a.LastMergeDay < FactionMergeCooldownDays) continue;
+                        if (CurrentDay - b.LastMergeDay < FactionMergeCooldownDays) continue;
+                        if (StanceDistance(FactionStanceOf(a), FactionStanceOf(b)) != 0) continue;
+
+                        var la = Clan.All.FirstOrDefault(c => c?.StringId == a.LeaderClanId);
+                        var lb = Clan.All.FirstOrDefault(c => c?.StringId == b.LeaderClanId);
+                        if (la?.Leader == null || lb?.Leader == null || la == lb) continue;
+                        if (RoundtableEngine.IsMercenaryClan(la) || RoundtableEngine.IsMercenaryClan(lb)) continue;
+
+                        int relation = la.GetRelationWithClan(lb);
+                        if (relation < FactionJoinRelation) continue;
+
+                        // 小派并入大派；同规模看领袖影响力（接收方保留自己的派系记录，少搬一次状态）。
+                        ClanFaction host, absorbed;
+                        if (a.MemberClanIds.Count > b.MemberClanIds.Count) { host = a; absorbed = b; }
+                        else if (b.MemberClanIds.Count > a.MemberClanIds.Count) { host = b; absorbed = a; }
+                        else if (la.Influence >= lb.Influence) { host = a; absorbed = b; }
+                        else { host = b; absorbed = a; }
+
+                        int aCount = a.MemberClanIds.Count;
+                        int bCount = b.MemberClanIds.Count;
+                        string aLeader = la.Name?.ToString() ?? "?";
+                        string bLeader = lb.Name?.ToString() ?? "?";
+                        string hostLeaderBefore = host == a ? aLeader : bLeader;
+
+                        foreach (var id in absorbed.MemberClanIds)
+                            if (!string.IsNullOrEmpty(id) && !host.MemberClanIds.Contains(id))
+                                host.MemberClanIds.Add(id);
+
+                        state.Factions.Remove(absorbed);
+                        host.LastMergeDay = CurrentDay;
+                        RefreshFactionLeader(host);
+
+                        var newLeader = Clan.All.FirstOrDefault(c => c?.StringId == host.LeaderClanId);
+                        RoundtableDiagnostics.LogError(
+                            $"[派系·合并] {kingdom.Name}：{aLeader} 派（{aCount} 家）与 {bLeader} 派（{bCount} 家）"
+                            + $"立场距离 0、领袖关系 {relation} ≥ {FactionJoinRelation}"
+                            + $" ⇒ 由 {hostLeaderBefore} 派接收，合为 {host.MemberClanIds.Count} 家"
+                            + $"（新领袖 {newLeader?.Name?.ToString() ?? "?"}；同派 {FactionMergeCooldownDays} 天内不再合并）");
+
+                        merged++;
+                        again = true;
+                        break;
+                    }
+                }
+            }
+
+            return merged;
         }
 
         /// <summary>派系领袖取派内影响力最高者——实力即话语权。</summary>

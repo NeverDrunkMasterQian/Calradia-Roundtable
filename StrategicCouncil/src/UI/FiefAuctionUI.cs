@@ -61,27 +61,14 @@ namespace CalradiaRoundtable.UI
             int fiefs = playerClan.Fiefs?.Count() ?? 0;
             if (fiefs >= FiefAuctionEngine.MaxFiefsForBid)
             {
-                // 纯通知（无需选择）：自绘层里把次按钮隐藏，只留一个「知道了」
-                ShowNextFrame(() => M2ChoiceScreen.Request(new M2ChoiceRequest
-                {
-                    Title = Localizer.Get("fief_grant_title"),
-                    HeadLine = Localizer.Get("fief_auction_notice_head",
-                        auction.SettlementName, auction.BasePrice),
-                    SubLine = Localizer.Get("fief_auction_notice_sub",
-                        fiefs, FiefAuctionEngine.MaxFiefsForBid),
-                    FootNote = Localizer.Get("fief_auction_notice_foot"),
-                    Items = new List<M2ChoiceItem>
-                    {
-                        new M2ChoiceItem("ok", Localizer.Get("fief_auction_ok"),
-                            Localizer.Get("fief_auction_not_bid"), true, null,
-                            Localizer.Get("fief_auction_not_bid_detail", FiefAuctionEngine.MaxFiefsForBid)),
-                    },
-                    MultiSelect = false,
-                    PrimaryLabel = Localizer.Get("fief_auction_ok"),
-                    ShowCancel = false,
-                    LogTag = "[分封]",
-                    OnConfirm = ids => { },
-                }));
+                // **2026-11-01 用户口径**：大贵族不参拍的纯通知不再弹屏。
+                // 旧行为：每次读档/进入游戏，对**每一座还在王室手里未分配**的城重弹一次
+                //   「X 开始竞标…你已有 N 处封地…无需操作」⇒ 用户实测"刷频领地信息"。
+                // 现在只留一行详细日志；玩家要看未分配领地，走御前会议「分配领地」。
+                auction.PlayerNotified = true;
+                RoundtableDiagnostics.Log(
+                    $"[分封] 玩家封地 {fiefs} ≥ {FiefAuctionEngine.MaxFiefsForBid}"
+                    + $" ⇒ 不参与「{auction.SettlementName}」竞标（纯通知已静默，仅留日志）");
                 return;
             }
 

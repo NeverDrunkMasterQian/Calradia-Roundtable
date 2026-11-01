@@ -50,5 +50,12 @@ namespace CalradiaRoundtable.Models
         /// （玩家会看到"我明明定过"的重复弹窗）。
         /// </summary>
         [SaveableProperty(8)] public bool GrantDecided { get; set; }
+
+        /// <summary>
+        /// **竞标通知是否已弹过**（对应运行期的 `FiefAuctionState.PlayerNotified`；**2026-11-01**）。
+        /// 不带上它 ⇒ 每次读档/进入游戏都会对每座待分封城重弹一次竞标通知（用户实测"刷频"）。
+        /// 号段 **9** 只追加；旧档默认 false（最多首载补弹一次，随后落档）。
+        /// </summary>
+        [SaveableProperty(9)] public bool PlayerNotified { get; set; }
     }
 }

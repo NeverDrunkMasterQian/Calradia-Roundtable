@@ -318,6 +318,12 @@ namespace CalradiaRoundtable.Core
         /// <summary>**同派罢免冷却**（天）：两次罢免的最短间隔（防"罢免 → 复辟 → 再罢免"空转）。</summary>
         public const int FactionRecallCooldownDays = 90;
 
+        /// <summary>
+        /// **同派合并冷却**（天）：两次合并的最短间隔（**2026-11-01**）。
+        /// 与罢免同为 90 天，防"合并 → 重组 → 再合并"空转；只作用于**合并后的接收派**。
+        /// </summary>
+        private const int FactionMergeCooldownDays = 90;
+
         /// <summary>被罢免者对**新领袖**的关系扣减（正值）。</summary>
         public const int FactionRecallRelationPenalty = 10;
 

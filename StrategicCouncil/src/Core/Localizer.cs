@@ -370,12 +370,8 @@ namespace CalradiaRoundtable.Core
             ["defense_source_subline"] = "标【前线】的领地正对敌军，抽空恐被趁虚而入；不勾选则不从该地抽兵。",
             ["defense_source_footnote"] = "勾选要从哪几块领地抽兵（可多选），按右下按钮出兵；按「取消」视同驳回。",
             // —— 分封圆桌 · 竞标与军功贷款（2026-09-13 批次 2b） ——
-            ["fief_auction_notice_head"] = "「{0}」开始竞标（评估价 {1}）。",
-            ["fief_auction_notice_sub"] = "你现有封地 {0} 处，已达 {1} 座门槛。",
-            ["fief_auction_notice_foot"] = "这是一条通知：依惯例你不参与本次竞标，无需做任何操作。",
-            ["fief_auction_not_bid"] = "不参拍",
-            ["fief_auction_not_bid_detail"] = "你已拥有 {0} 座以上封地，依惯例不参与本次竞标（与 AI 同一条规则，避免大贵族无限吞并）。",
-            ["fief_auction_ok"] = "知道了",
+            // **2026-11-01**：大贵族「不参拍」的纯通知不再弹屏（每次读档对每座待分封城重弹 ⇒ 刷频），
+            // 原 `fief_auction_notice_*` / `not_bid*` / `ok` 六键随通知一并删除。
             ["fief_auction_bid_title"] = "分封圆桌 · 出价",
             ["fief_auction_bid_head"] = "「{0}」竞标，评估价 {1} 第纳尔。当前最高 {2}（{3}）；你的财富 {4}。",
             ["fief_auction_bid_sub"] = "出价必须高于 {0}；钱不够可在确认后申请军功贷款。",

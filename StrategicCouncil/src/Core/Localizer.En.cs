@@ -347,12 +347,8 @@ namespace CalradiaRoundtable.Core
             ["defense_source_subline"] = "Rows marked [Frontline] face the enemy - draining them invites attack; leave a row unticked to spare it.",
             ["defense_source_footnote"] = "Tick the holdings to draw militia from (multi-select), then send with the button at bottom right; Cancel counts as refusal.",
             // —— Fief grant roundtable: bidding & war-loan (2026-09-13, batch 2b) ——
-            ["fief_auction_notice_head"] = "Bidding opens for \"{0}\" (valued at {1}).",
-            ["fief_auction_notice_sub"] = "You hold {0} fiefs, at the threshold of {1}.",
-            ["fief_auction_notice_foot"] = "This is a notice: by custom you take no part in this auction, and no action is needed.",
-            ["fief_auction_not_bid"] = "Not bidding",
-            ["fief_auction_not_bid_detail"] = "You already hold {0} or more fiefs and by custom take no part in this auction (the same rule the AI follows, to keep great nobles from swallowing everything).",
-            ["fief_auction_ok"] = "Understood",
+            // 2026-11-01: the "great noble does not bid" pure notice is silenced (it re-popped for
+            // every crown-held unassigned fief on each load). The six notice keys were removed with it.
             ["fief_auction_bid_title"] = "Fief Grant Roundtable - Bid",
             ["fief_auction_bid_head"] = "Auction for \"{0}\", valued at {1} denars. Current high bid {2} ({3}); your wealth {4}.",
             ["fief_auction_bid_sub"] = "Your bid must exceed {0}; if you come up short you may apply for a war loan after confirming.",

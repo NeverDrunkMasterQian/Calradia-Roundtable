@@ -343,6 +343,7 @@ namespace CalradiaRoundtable.Core
                         BasePrice = a.BasePrice,
                         GrantMode = (int)a.GrantMode,
                         GrantDecided = a.GrantDecided,
+                        PlayerNotified = a.PlayerNotified,
                         TopContributorClanId = a.TopContributorClanId,
                         TopContributors = a.TopContributors != null ? new List<string>(a.TopContributors) : new List<string>(),
                     });
@@ -418,6 +419,7 @@ namespace CalradiaRoundtable.Core
                         BasePrice = pending.BasePrice,
                         GrantMode = (FiefGrantMode)pending.GrantMode,
                         GrantDecided = pending.GrantDecided,
+                        PlayerNotified = pending.PlayerNotified,
                         AuctionStartDay = pending.StartDay,
                         AuctionEndDay = pending.EndDay,
                         TopContributorClanId = pending.TopContributorClanId,
