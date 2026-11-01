@@ -293,6 +293,11 @@ namespace CalradiaRoundtable.Core
             ["fief_grant_clan_hint"] = "影响力 {0:F0}",
             ["fief_grant_clan_detail"] = "影响力 {0:F0}、领地 {1} 处——免费分给该家族，不收第纳尔。",
             ["fief_grant_footnote"] = "点选一种处置方式（或某位受封者），按右下按钮确认；按「稍后决定」则明日再问一次。",
+            // **2026-11-01 战功待偿**：分封/拍卖页的说明行。
+            ["fief_claim_pending_line"] = "本城有 {0} 家参战待偿（合计权重 {1:F1}），将在分配时按取得方式结算。",
+            ["fief_claim_none_line"] = "本城没有参战待偿（非战斗易主或旧档）。",
+            ["fief_claim_dividend_line"] = "拍卖成交价的 {0} 将作为**战功分红**，按战功分给参战家族。",
+            ["fief_claim_free_grant_line"] = "免费分封**无分红**：未获地的参战家族与君主关系 −{0}、与受封者关系 −{1}。",
             // 分封角逐会议（竞争者之间的利益交换）
             ["fief_contest_title"] = "分封角逐",
             ["fief_contest_confirm"] = "定夺",
@@ -821,15 +826,14 @@ namespace CalradiaRoundtable.Core
             // ViolationEntry 改为「key + 参数」存储，渲染时按当前语言拼装；
             // 参数本身也可能是 key（如分封理由），由 ViolationEntry 递归解析。
             ["violation_fief_grant"] = "分封：{0}",
-            ["fief_reason_top_contributor"] = "战功第一却未获城池",
-            ["fief_reason_top_three"] = "战功前三却未获城池",
-            ["fief_reason_non_participant"] = "未参战却拍得城池（战功者不满）",
             ["fief_reason_claim_rejected"] = "申领领地被君主驳回",
             ["fief_reason_loan_overdue"] = "军功贷款逾期未还",
             ["violation_disloyalty"] = "不忠值达 {0}（与统治家族关系 {1}，{2}）",
             ["violation_at_war"] = "交战中",
             ["violation_at_peace"] = "和平",
             ["violation_confiscate"] = "图谋不轨，被剥夺「{0}」",
+            // **2026-11-01 战功待偿**：君主保留满 5 年、按季转不忠。
+            ["violation_fief_hoarded"] = "封地久留王室：{0}",
             // 立功减项（2026-09-16）：与上面几条"过失加分"相对，这两条是**扣分**，
             // 让"参战出力"在明细里看得见——此前它根本不存在。
             ["violation_merit_siege"] = "参战攻城「{0}」，忠勤抵过",

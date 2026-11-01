@@ -22,6 +22,11 @@ namespace CalradiaRoundtable.Models
         [SaveableProperty(3)] public List<ViolationEntry> Violations { get; set; } = new List<ViolationEntry>();
         [SaveableProperty(4)] public float PersonalImpulseValue { get; set; } // 私人战争冲动值
         [SaveableProperty(5)] public int PrivateActionCooldown { get; set; } // 私人行为触发后的冷却天数（避免每日刷屏）
+
+        // **2026-11-01 战功待偿**：5 年到期后的"每族每季 ≤2.0"闸。
+        // 号段 6/7 只追加；旧档缺字段默认 0（首次转换时按 `today - 0 >= 21` 自动重置）。
+        [SaveableProperty(6)] public int LastFiefClaimConvertDay { get; set; } = -9999;
+        [SaveableProperty(7)] public float FiefClaimConvertedInSeason { get; set; }
     }
 
     /// <summary>

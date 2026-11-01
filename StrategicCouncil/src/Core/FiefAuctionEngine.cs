@@ -120,6 +120,11 @@ namespace CalradiaRoundtable.Core
             // 结果分出"村子领主"这种原生并不存在的形态（实测：评估价 750 的村子被拍得）。
             if (!settlement.IsTown && !settlement.IsCastle) return;
 
+            // **2026-11-01 战功待偿**：攻下当天按战功给参战家族挂账。
+            // 必须放在 `ActiveAuctions` 早退**之前**：重复调用/读档重建时，排期可能已存在，
+            // 但待偿账不能因此漏挂（`EnsureClaims` 自己按据点去重）。
+            FiefClaimLedger.EnsureClaims(kingdom, state, settlement, RoundtableEngine.CurrentDay);
+
             state.ActiveAuctions ??= new Dictionary<string, FiefAuctionState>();
             if (state.ActiveAuctions.ContainsKey(settlement.StringId)) return;
 
@@ -245,6 +250,11 @@ namespace CalradiaRoundtable.Core
             var state = RoundtableEngine.GetOrCreateState(kingdom);
             if (state?.ActiveAuctions == null) return false;
             if (!state.ActiveAuctions.TryGetValue(settlement.StringId, out var pending)) return false;
+
+            // **2026-11-01 战功待偿**：立族授地绕开了分封圆桌，按"免费分封"结算待偿
+            // （受赠者是新家族；未获地的参战家族与君主/新家族扣关系，不记不忠）。
+            if (newOwner != null)
+                FiefClaimLedger.SettleOnFreeGrant(kingdom, state, settlement, newOwner, "立族授地");
 
             state.ActiveAuctions.Remove(settlement.StringId);
             RoundtableDiagnostics.LogError(

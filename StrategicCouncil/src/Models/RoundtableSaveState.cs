@@ -143,6 +143,12 @@ namespace CalradiaRoundtable.Models
 
         /// <summary>**敌方累计伤亡战力**（同上，与 29 号成对）。</summary>
         [SaveableProperty(30)] public float FoeCasualtyStrength { get; set; }
+
+        /// <summary>
+        /// **战功待偿账**（**2026-11-01**）：与 `KingdomState.FiefClaims` 同名同型，由 `SnapshotMirror` 自动往返。
+        /// 号段 **31**（只追加）。
+        /// </summary>
+        [SaveableProperty(31)] public List<FiefClaimRecord> FiefClaims { get; set; } = new List<FiefClaimRecord>();
     }
 
     /// <summary>

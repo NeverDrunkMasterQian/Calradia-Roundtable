@@ -75,7 +75,10 @@ namespace CalradiaRoundtable.UI
             M2ChoiceScreen.Request(new M2ChoiceRequest
             {
                 Title = Localizer.Get("fief_grant_title"),
-                HeadLine = Localizer.Get("fief_grant_desc", auction.SettlementName, auction.BasePrice),
+                HeadLine = Localizer.Get("fief_grant_desc", auction.SettlementName, auction.BasePrice)
+                    + "\n" + FiefClaimLedger.PendingLine(state, auction.SettlementId)
+                    + "\n" + FiefClaimLedger.FreeGrantLine()
+                    + "\n" + FiefClaimLedger.DividendLine(),
                 SubLine = Localizer.Get("ui_choice_hint_line"),
                 FootNote = Localizer.Get("fief_grant_footnote"),
                 Items = items,

@@ -129,7 +129,9 @@ namespace CalradiaRoundtable.UI
                 Title = Localizer.Get("fief_auction_bid_title"),
                 HeadLine = Localizer.Get("fief_auction_bid_head",
                     auction.SettlementName, auction.BasePrice, auction.CurrentBid,
-                    ClanName(auction.CurrentBidderClanId), wealth),
+                    ClanName(auction.CurrentBidderClanId), wealth)
+                    + "\n" + FiefClaimLedger.PendingLine(state, auction.SettlementId)
+                    + "\n" + FiefClaimLedger.DividendLine(),
                 SubLine = Localizer.Get("fief_auction_bid_sub", auction.CurrentBid),
                 FootNote = Localizer.Get("fief_auction_bid_foot"),
                 MultiSelect = false,

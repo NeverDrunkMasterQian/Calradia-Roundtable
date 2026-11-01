@@ -184,6 +184,13 @@ namespace CalradiaRoundtable.Models
         public List<AiActionRecord> AiActions { get; set; } = new List<AiActionRecord>();   // AI 动作频控（持久化，号段 9）
 
         /// <summary>
+        /// **战功待偿账**（**2026-11-01**）：攻下城时给参战家族挂的"血酬"，分配或满 5 年后结算。
+        /// 与 `RoundtableSaveState.FiefClaims` **同名同型** ⇒ `SnapshotMirror` 自动搬运。
+        /// ⚠️ 只存尚未结清的条目；结算/作废即移除（见 `FiefClaimLedger`）。
+        /// </summary>
+        public List<FiefClaimRecord> FiefClaims { get; set; } = new List<FiefClaimRecord>();
+
+        /// <summary>
         /// 进行中的军功贷款（变更案 §2）：战功家族财力不足时可贷款参与竞标，按季还款。
         /// </summary>
         public List<FiefLoanRecord> ActiveLoans { get; set; } = new List<FiefLoanRecord>();

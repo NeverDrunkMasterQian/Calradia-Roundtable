@@ -297,6 +297,41 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
+        /// **战功待偿满 5 年后的"转真实不忠"**（**2026-11-01**）：每族每季最多 **2.0**。
+        ///
+        /// 为什么必须在这里做闸：`FiefClaimLedger.Tick` 可能一次遇到同一家族的**多条**到期待偿
+        /// （君主压了 10 块城）——若逐条全转，会一次 +10 不忠、直接叛国。这里用
+        /// <see cref="ClanObedienceRecord.LastFiefClaimConvertDay"/> / <see cref="ClanObedienceRecord.FiefClaimConvertedInSeason"/>
+        /// 做**跨据点共享**的季闸：转不完的留在待偿账上，下季继续。
+        ///
+        /// 返回**实际转入的不忠值**（0 = 本季额度已用完 / 无额度）。
+        /// </summary>
+        public static float ApplyMatureFiefClaim(KingdomState state, Clan clan, float amount, string settlementName)
+        {
+            if (state == null || clan == null || amount <= 0f) return 0f;
+
+            var rec = GetOrCreateRecord(state, clan);
+            int today = RoundtableEngine.CurrentDay;
+
+            // 新的一季（或旧档首次）：重置本季已转额。
+            if (rec.LastFiefClaimConvertDay < 0
+                || today - rec.LastFiefClaimConvertDay >= FiefAuctionEngine.SeasonDays)
+            {
+                rec.LastFiefClaimConvertDay = today;
+                rec.FiefClaimConvertedInSeason = 0f;
+            }
+
+            float cap = FiefClaimLedger.MatureConvertPerSeason - rec.FiefClaimConvertedInSeason;
+            if (cap <= 0f) return 0f;
+
+            float take = System.Math.Min(amount, cap);
+            AddDisloyalty(state, clan.StringId, take, "violation_fief_hoarded",
+                ViolationEntry.Text(settlementName ?? ""));
+            rec.FiefClaimConvertedInSeason += take;
+            return take;
+        }
+
+        /// <summary>
         /// 不忠值：与统治家族关系差、小家族、低阶、战争损耗 → 上升；和平与好关系 → 回落。
         /// 上穿 5 时广播 OnTreasonDetected（每次越过仅一次，避免重复预警）。
         /// </summary>

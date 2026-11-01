@@ -273,6 +273,10 @@ namespace CalradiaRoundtable.Core
             ["fief_grant_clan_hint"] = "Influence {0:F0}",
             ["fief_grant_clan_detail"] = "Influence {0:F0}, {1} holdings - granted freely to this clan, no denars charged.",
             ["fief_grant_footnote"] = "Pick a disposition (or a recipient), then confirm with the button at bottom right; Deciding Later asks again tomorrow.",
+            ["fief_claim_pending_line"] = "{0} participating houses hold pending claims on this fief (total weight {1:F1}); they settle by acquisition method.",
+            ["fief_claim_none_line"] = "No pending war claims on this fief (non-combat transfer or old save).",
+            ["fief_claim_dividend_line"] = "{0} of the winning bid is paid as a **war dividend** to the participating houses.",
+            ["fief_claim_free_grant_line"] = "A free grant pays **no dividend**: houses that fought but got nothing lose {0} relation with the ruler and {1} with the recipient.",
             // Fief contest (interest exchange between rivals)
             ["fief_contest_title"] = "Fief Contest",
             ["fief_contest_confirm"] = "Settle It",
@@ -791,15 +795,13 @@ namespace CalradiaRoundtable.Core
             // ViolationEntry now stores "key + args" and is rendered in the current language at display
             // time; an arg may itself be a key (e.g. the grant reason) and is resolved recursively.
             ["violation_fief_grant"] = "Fief grant: {0}",
-            ["fief_reason_top_contributor"] = "ranked first in war merit but was granted no fief",
-            ["fief_reason_top_three"] = "ranked in the top three in war merit but was granted no fief",
-            ["fief_reason_non_participant"] = "won a fief without joining the war (merit holders resent it)",
             ["fief_reason_claim_rejected"] = "the claim was turned down by the ruler",
             ["fief_reason_loan_overdue"] = "the war loan was not repaid on time",
             ["violation_disloyalty"] = "Disloyalty reached {0} (relation with the ruling clan {1}, {2})",
             ["violation_at_war"] = "at war",
             ["violation_at_peace"] = "at peace",
             ["violation_confiscate"] = "Plotting against the realm - \"{0}\" was stripped",
+            ["violation_fief_hoarded"] = "Fief kept by the crown too long: {0}",
             // Merit offsets (2026-09-16): the two below are the only *credit* entries -
             // they exist so that "I fought" finally shows up in the ledger.
             ["violation_merit_siege"] = "Loyal service at the siege of \"{0}\"",

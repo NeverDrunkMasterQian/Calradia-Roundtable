@@ -98,6 +98,14 @@ namespace CalradiaRoundtable.Core
             // ② 易主已成事实，此时才扣款、落定、结算后果
             if (auction.CurrentBid > 0) winner.Leader.ChangeHeroGold(-auction.CurrentBid);
             auction.Finalized = true;
+
+            // **2026-11-01 战功待偿**：成交后按取得方式结算。
+            // 有成交价 ⇒ 抽战功分红；0 元顺位授予 ⇒ 按免费分封扣关系。
+            if (auction.CurrentBid > 0)
+                FiefClaimLedger.SettleOnAuction(kingdom, state, settlement, winner, auction.CurrentBid);
+            else
+                FiefClaimLedger.SettleOnFreeGrant(kingdom, state, settlement, winner, "拍卖无人出价");
+
             ApplyFiefAuctionConsequences(kingdom, state, auction, winner);
 
             RoundtableDiagnostics.Log(
@@ -106,26 +114,25 @@ namespace CalradiaRoundtable.Core
         }
 
         /// <summary>
-        /// 分封结果对不忠值的影响（变更案 §2.4，2026-09-16 修订）：
-        ///   ① **立功降不忠**：战功第一额外 −2（参战时的 −1 已在 <see cref="WarMeritTracker"/> 给过，合计 −3）；
-        ///   ② 战功第一未获城 +3；战功第二/三未获城 +1；未参战却拍得城池 +2。
+        /// 分封结果的**即时战功奖励**（**2026-11-01 重构**）：
+        /// 只保留"战功第一再 −2"——这是打仗本身的回报，与"是否拿到城"无关
+        /// （参战时的 −1 已在 <see cref="WarMeritTracker"/> 给过，合计 −3）。
         ///
-        /// **2026-09-16 两处修正（玩家反馈"死亡循环"）**：
-        ///   · **失格者不再叠加"未获城"**。不忠越线者已被排除在分封候选之外（见 `IsDisloyalToClaim` 的资格收口），
-        ///     此时再记一笔"战功第一却未获城"，等于"因失格而落选、又因落选而加罪"——
-        ///     与被褫夺封地的 −3 恰好抵消（−3 +3 = 净 0），分数被**永久锁死在门槛上**：
-        ///     每轮抄家后立刻回弹，正是玩家实测的"一周被抄一次、永不脱身"。
-        ///   · **君主不记**。他把城留下本就天经地义，此前会被自己的分封规则记一笔不忠。
+        /// ⚠️ 旧的三条"未获城 +3 / 前三 +1 / 未参战拍得 +2"**已删除**，改由
+        /// `FiefClaimLedger` 的待偿账按**取得方式**结算：
+        ///   · 拍卖 ⇒ 成交价 20% 作战功分红，待偿清零，**不记不忠**；
+        ///   · 免费分封 ⇒ 未获地者与君主/受封者扣关系，待偿清零，**不记不忠**；
+        ///   · 君主保留满 5 年 ⇒ 按季转真实不忠（每族每季 ≤2.0）。
+        ///
+        /// 为什么删：旧的 +2 落在**买家**头上——买家付了钱、拿了地，反而涨不忠；
+        /// 而卖地的王室不记，是单边受益。详见 `docs/design/变更案-2026-11-01-战功待偿与封地取得.md`。
         /// </summary>
         public static void ApplyFiefAuctionConsequences(
             Kingdom kingdom, KingdomState state, FiefAuctionState auction, Clan winner)
         {
             if (state == null || auction == null) return;
-            string winnerId = winner?.StringId;
-            string rulingId = kingdom?.RulingClan?.StringId;
-            var top = auction.TopContributors ?? new List<string>();
 
-            // ① 立功降不忠：战功第一再 −2。与"是否拿到城"无关——他确实出了力，就该被记这一笔。
+            // 立功降不忠：战功第一再 −2。与"是否拿到城"无关——他确实出了力，就该被记这一笔。
             if (!string.IsNullOrEmpty(auction.TopContributorClanId))
             {
                 var topClan = FindClan(auction.TopContributorClanId);
@@ -133,46 +140,14 @@ namespace CalradiaRoundtable.Core
                     StateManager.ReduceDisloyalty(state, topClan, MeritTopRelief,
                         "violation_merit_top", auction.SettlementName);
             }
-
-            // ② 未获城的不满——只对**仍有申领资格**的家族记，君主不记（见方法注释）
-            if (CountsAsResentment(state, auction.TopContributorClanId, winnerId, rulingId))
-                AddDisloyalty(state, auction.TopContributorClanId, 3f, "fief_reason_top_contributor");
-
-            foreach (var id in top.Skip(1).Take(2))
-                if (CountsAsResentment(state, id, winnerId, rulingId))
-                    AddDisloyalty(state, id, 1f, "fief_reason_top_three");
-
-            if (!string.IsNullOrEmpty(winnerId) && !top.Contains(winnerId) && winnerId != rulingId)
-                AddDisloyalty(state, winnerId, 2f, "fief_reason_non_participant");
         }
 
         /// <summary>
-        /// 该家族是否会因"没分到城"而记一笔不忠。
-        ///
-        /// 三个否：君主（留下天经地义）、得主（本就拿到了）、**已失格者**（不忠已越线，
-        /// 这轮根本没资格进候选，再记一笔等于把分数锁死在门槛上永不回落——见调用处注释）。
-        /// </summary>
-        private static bool CountsAsResentment(KingdomState state, string clanId, string winnerId, string rulingId)
-        {
-            if (string.IsNullOrEmpty(clanId)) return false;
-            if (clanId == winnerId || clanId == rulingId) return false;
-
-            var clan = FindClan(clanId);
-            if (clan == null) return false;
-            return !StateManager.IsDisloyalToClaim(state, clan);
-        }
-
-        /// <summary>
-        /// 记一笔不忠。
-        /// **入参 `reasonKey` 是 Localizer 键**（2026-09-13 批次 2c 改造）：旧版传的是写死的中文，
-        /// 存进 `ViolationEntry.Description` 后语言即被固化，玩家事后切换语言会新旧不一致；
-        /// 现改为传键，渲染时才按当前语言取值。
+        /// 记一笔与分封相关的旧口径不忠（**2026-11-01 保留**）：供"申领被驳回 / 贷款逾期"等
+        /// **仍属旧逻辑**的入口使用；"未获城/未参战拿城"三条已改走 `FiefClaimLedger`，不再调这里。
         /// </summary>
         private static void AddDisloyalty(KingdomState state, string clanId, float amount, string reasonKey)
         {
-            // **2026-09-30**：实现已上移 `StateManager.AddDisloyalty`（**唯一公开入口**），本处只做委派
-            // ——停战复核的"否决众议代价"也要记离心，两处必须共用一份实现（红线 3）。
-            // 语义逐字等价：kind＝`violation_fief_grant`；`reasonKey` 经 `ViolationEntry.Key` 作为参数。
             StateManager.AddDisloyalty(state, clanId, amount, "violation_fief_grant",
                 ViolationEntry.Key(reasonKey));
         }

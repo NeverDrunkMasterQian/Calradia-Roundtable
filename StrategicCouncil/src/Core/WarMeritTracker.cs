@@ -5,6 +5,7 @@ using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.MapEvents;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
+using CalradiaRoundtable.Models;
 
 namespace CalradiaRoundtable.Core
 {
@@ -120,6 +121,47 @@ namespace CalradiaRoundtable.Core
                 .Select(kv => kv.Key)
                 .Take(5)
                 .ToList();
+        }
+
+        /// <summary>
+        /// **攻城待偿份额**（**2026-11-01 用户口径**）：把该据点上一场据点战的战功，
+        /// 归一化成**总计 `<paramref name="pool"/>`** 的待偿权重，供 `FiefClaimLedger` 落账。
+        ///
+        /// 口径与 <see cref="RankByMerit"/> **同源**（只算仍属该王国、有族长、非雇佣兵），
+        /// 另加两条本机制专属的过滤：
+        ///   · **排除统治家族**——君主自己不记"参战待偿"（其不忠无意义，且卖地的就是君主）；
+        ///   · **最多 8 家**——避免大战里几十家各分一点，账目与日志都失去可读性。
+        ///
+        /// ⚠️ 查无战功（外交移交/叛变/读档丢失）⇒ 返回空表 ⇒ **不挂待偿**（非战斗易主没有"参战家族"）。
+        /// ⚠️ 权重是**比例**（合计 = pool），不是战功原值；分红/关系罚都按比例算。
+        /// </summary>
+        public static List<FiefClaimShare> GetSiegeClaimShares(Kingdom kingdom, Settlement settlement, float pool)
+        {
+            var result = new List<FiefClaimShare>();
+            if (kingdom == null || settlement?.StringId == null || pool <= 0f) return result;
+            if (!SiegeMerits.TryGetValue(settlement.StringId, out var merits) || merits.Count == 0) return result;
+
+            var valid = new HashSet<string>(
+                kingdom.Clans
+                    .Where(c => c?.Leader != null
+                                && c != kingdom.RulingClan
+                                && !RoundtableEngine.IsMercenaryClan(c))
+                    .Select(c => c.StringId));
+
+            var top = merits
+                .Where(kv => kv.Value > 0 && valid.Contains(kv.Key))
+                .OrderByDescending(kv => kv.Value)
+                .Take(FiefClaimLedger.MaxClaimantsPerFief)
+                .ToList();
+            if (top.Count == 0) return result;
+
+            var weights = FiefClaimMath.Normalize(top.Select(kv => (float)kv.Value).ToList(), pool);
+            for (int i = 0; i < top.Count; i++)
+            {
+                if (weights[i] <= 0f) continue;
+                result.Add(new FiefClaimShare { ClanId = top[i].Key, Weight = weights[i] });
+            }
+            return result;
         }
 
         /// <summary>

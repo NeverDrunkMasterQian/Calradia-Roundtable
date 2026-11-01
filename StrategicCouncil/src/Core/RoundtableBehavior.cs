@@ -950,6 +950,11 @@ namespace CalradiaRoundtable.Core
                     }
                 }
 
+                // **2026-11-01 战功待偿**：外部易主 / 丢城作废 / 满 5 年按季转不忠。
+                // 放在分封 tick 之后：当日刚成交的待偿已由 `FinalizeAuction` / `GrantFree` 结清，
+                // 这里只处理"没走圆桌"的存量。
+                FiefClaimLedger.Tick(kingdom, state);
+
                 FiefAuctionEngine.TickLoanRepayments(kingdom, state);
         }
 

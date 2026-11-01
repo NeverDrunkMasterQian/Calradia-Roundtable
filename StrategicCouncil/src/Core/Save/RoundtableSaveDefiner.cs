@@ -65,6 +65,9 @@ namespace CalradiaRoundtable.Core.Save
             // **待分封据点**（2026-10-06 用户口径：新攻下的据点读档后仍要记着"未分配"）。
             // 编号 **18**（延续"只追加、绝不复用"）。只含 string/int/List<string> ⇒ 容器零新增类型。
             AddClassDefinition(typeof(PendingFiefSnapshot), 18, null);
+            // **战功待偿账**（2026-11-01）：只含 string/float/int ⇒ 容器可枚举、可注册。
+            // 编号 **19**（只追加、绝不复用）。
+            AddClassDefinition(typeof(FiefClaimRecord), 19, null);
         }
 
         protected override void DefineContainerDefinitions()
@@ -104,6 +107,8 @@ namespace CalradiaRoundtable.Core.Save
             // **待分封据点**（2026-10-06）：⚠️ 与 2026-09-28 那次教训同源 ——
             // **注册类 ≠ 注册容器**，缺这一行 ⇒ 保存时直接失败（"无法创建存档数据"）。
             ConstructContainerDefinition(typeof(List<PendingFiefSnapshot>));
+            // **战功待偿账**（2026-11-01）：同上，注册类 ≠ 注册容器。
+            ConstructContainerDefinition(typeof(List<FiefClaimRecord>));
         }
     }
 }

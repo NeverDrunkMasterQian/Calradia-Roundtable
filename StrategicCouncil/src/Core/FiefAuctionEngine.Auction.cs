@@ -342,6 +342,9 @@ namespace CalradiaRoundtable.Core
             auction.CurrentBidderClanId = target.StringId;
             auction.Finalized = true;
 
+            // **2026-11-01 战功待偿**：免费分封 ⇒ 未获地者扣关系、待偿清零，不记不忠。
+            FiefClaimLedger.SettleOnFreeGrant(kingdom, state, settlement, target, reason);
+
             ApplyFiefAuctionConsequences(kingdom, state, auction, target);
 
             RoundtableDiagnostics.Log(
