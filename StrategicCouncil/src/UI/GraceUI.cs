@@ -9,14 +9,15 @@ using CalradiaRoundtable.UI.Gauntlet;
 namespace CalradiaRoundtable.UI
 {
     /// <summary>
-    /// **恩典三档的三个入口**（案一《王恩与皇室赐婚》§三 3×3 · 结构按用户 2026-10-03 口径）。
+    /// **恩典入口**（案一《王恩与皇室赐婚》§三 3×3 · 结构按用户 2026-10-03 口径）。
     ///
     /// **一级（御前会议列表）恒为四项**：**赦免 ／ 恩典 ／ 褫夺 ／ 议程**（前三项由本类提供入口；
     /// 「议程」＝既有全部议程项下移为二级，见 `PrivyCouncilUI.ShowAgendaList`）。
     ///
     /// **恩典 ＝ 皇家私恩**（用户："结婚相关的应该放在恩典 —— 这是皇家私人行为，又不是要开会过的事情"）：
-    /// L2 **恒三行**：**赏赐（资金／封地／物品）／嫁女／撮合**；各自进 L3 ＝ 选对象（或选配对）⇒ **选中即执行**。
-    /// **撮合**按用户口径是**四步向导**：选 A 家 → 选 A 家人物 → 选 B 家 → 选 B 家人物 ⇒ 选定人物即撮合。
+    /// L2 **四行**：**赏赐（资金／封地／物品）／嫁女／撮合（四步向导）／媒官推荐（批量）**；
+    /// 专制再加一行「吸纳」。各自进 L3 ＝ 选对象（或选配对）⇒ **选中即执行**。
+    /// **媒官推荐**（**2026-11-01**）是默认批量路径；**撮合四步向导**保留给"我就要指定某一对"。
     ///
     /// 数值与频控全在 `GraceEngine` / `MatchmakingEngine`（三档 × 三载体、180 天/对象/选项、赏金每周 ≤1、物品封顶 +5）；
     /// 本类只负责"把账摆清楚"：右列尽量短（用户口径：说明别罗嗦），灰行写明"为什么不能点"。
@@ -30,6 +31,7 @@ namespace CalradiaRoundtable.UI
         private const string IdGive = "give";
         private const string IdDowry = "dowry";
         private const string IdBroker = "broker";
+        private const string IdRecommend = "recommend";
         private const string IdIntake = "intake";
 
         // ── **本界面的"选择 ID"**（`M2ChoiceScreen` 的 `ids[0]` 回传用：**不落盘、不进日志**）──
@@ -84,6 +86,13 @@ namespace CalradiaRoundtable.UI
                     hasMatch, hasMatch ? null : Localizer.Pick("赐婚功能关着", "Marriage feature is off"),
                     Localizer.Pick("四步：选 A 家 → 选其人 → 选 B 家 → 选其人 ⇒ 选定即撮合。",
                                    "Four steps: house A, person, house B, person - applies at once.")),
+
+                new M2ChoiceItem(IdRecommend,
+                    Localizer.Pick("媒官推荐", "Matchmaker picks"),
+                    Localizer.Pick("可批量撮合的现成配对", "Ready pairs, broker several"),
+                    hasMatch, hasMatch ? null : Localizer.Pick("赐婚功能关着", "Marriage feature is off"),
+                    Localizer.Pick("列出当前可办的具体配对（带门第/民族/关系/年龄/催婚评分），可多选一次撮合；只含封臣，不含你自家。",
+                                   "Ready pairs with scores; multi-select to broker at once. Vassals only, not your own house.")),
             };
 
             // **政体大修 · 批二（2026-10-04）**：**专制专属**第四行 —— **皇室吸纳**
@@ -124,6 +133,7 @@ namespace CalradiaRoundtable.UI
                     if (ids[0] == IdGive) ShowTargets(kingdom, GraceKinds.RewardGroup);
                     else if (ids[0] == IdDowry) ShowDowryBride(kingdom);
                     else if (ids[0] == IdBroker) ShowBrokerClanA(kingdom);
+                    else if (ids[0] == IdRecommend) ShowBrokerRecommendations(kingdom);
                     else if (ids[0] == IdIntake) ShowIntakeDirection(kingdom);
                 },
                 OnCancel = () => { },
@@ -679,6 +689,78 @@ namespace CalradiaRoundtable.UI
             });
         }
 
+        /// <summary>
+        /// **媒官推荐（批量）**（**2026-11-01 用户口径**）：列出当前可办的具体配对（带评分），
+        /// 多选一次撮合；只含封臣，不含玩家自家（自家仍走嫁女/求配确认）。
+        ///
+        /// 与四步向导的分工：本屏是"默认路径"（一次看全部候选、批量办）；四步向导保留给"我就要指定某一对"。
+        /// 40 岁以上、>15 岁年龄差不进推荐（自动门槛）；手动仍可指定，见四步向导的警告。
+        /// </summary>
+        private static void ShowBrokerRecommendations(Kingdom kingdom)
+        {
+            var pairs = MatchmakingEngine.BuildRecommendedPairs(kingdom, 8);
+            if (pairs.Count == 0)
+            {
+                RoundtableDiagnostics.Notify(Localizer.Pick(
+                    "当前没有可办的配对（年龄/意愿/军团/关系/族长规则至少一项不过）。",
+                    "No ready pair right now (age, willingness, army, relation, or leader rule blocks all)."));
+                return;
+            }
+
+            var items = new List<M2ChoiceItem>();
+            foreach (var p in pairs)
+            {
+                string title = Localizer.Pick(
+                    $"{p.HA.Name}（{p.HA.Age:F0} 岁） × {p.HB.Name}（{p.HB.Age:F0} 岁）",
+                    $"{p.HA.Name} ({p.HA.Age:F0}) x {p.HB.Name} ({p.HB.Age:F0})");
+                string hint = Localizer.Pick($"{p.A.Name} × {p.B.Name}", $"{p.A.Name} x {p.B.Name}");
+                string cultureText = p.CultureScore.ToString("+#;-#;0");
+                string detail = Localizer.Pick(
+                    $"门第 {p.DoorScore}｜民族 {cultureText}｜关系 {p.RelationScore}（{p.Relation}）"
+                    + $"｜年龄 {p.AgeScore}｜催婚 {p.UrgeScore}｜总分 {p.TotalScore}",
+                    $"Door {p.DoorScore} | culture {cultureText} | relation {p.RelationScore} ({p.Relation})"
+                    + $" | age {p.AgeScore} | urge {p.UrgeScore} | total {p.TotalScore}");
+                items.Add(new M2ChoiceItem(p.PairId, title, hint, true, null, detail));
+            }
+
+            M2ChoiceScreen.Request(new M2ChoiceRequest
+            {
+                Title = Localizer.Pick("御前会议 · 媒官推荐", "Matchmaker picks"),
+                HeadLine = Localizer.Pick(
+                    "勾选要办的配对，一次撮合；只含封臣，不含你自家。40 岁以上与 >15 岁年龄差不进本表。",
+                    "Tick the pairs to broker at once; vassals only, not your own house. Women 40+ and age gaps >15 are excluded."),
+                Items = items,
+                MultiSelect = true,
+                PrimaryLabel = Localizer.Pick("撮合所选", "Broker selected"),
+                LogTag = "[赐婚]",
+                OnConfirm = ids =>
+                {
+                    if (ids == null || ids.Count == 0) return;
+                    var state = RoundtableEngine.GetOrCreateState(kingdom);
+                    int ok = 0;
+                    foreach (var id in ids)
+                    {
+                        var p = pairs.FirstOrDefault(x => x.PairId == id);
+                        if (p == null) continue;
+                        if (MatchmakingEngine.BrokerWithHeroes(kingdom, state, p.A, p.HA, p.B, p.HB)) ok++;
+                    }
+
+                    if (ok <= 0)
+                    {
+                        RoundtableDiagnostics.Notify(Localizer.Pick(
+                            "所选配对已失效（人已婚/入军团/意愿变了），本次未成。",
+                            "The selected pairs are no longer valid (married, in an army, or willingness changed)."));
+                        return;
+                    }
+
+                    GraceEngine.Announce(Localizer.Pick(
+                        $"[赐婚] 媒官一次撮合 {ok} 桩（每桩两家关系 +{MatchmakingEngine.BrokerRelationGain}、君恩 +{MatchmakingEngine.BrokerRoyalFavor:F0}）",
+                        $"[Marriage] The matchmaker brokered {ok} pair(s) at once (+{MatchmakingEngine.BrokerRelationGain} relation, +{MatchmakingEngine.BrokerRoyalFavor:F0} favour each)."));
+                },
+                OnCancel = () => { },
+            });
+        }
+
         // ══ 撮合 · 四步向导（选 A 家 → A 人 → B 家 → B 人 ⇒ 选定即撮合）════════
         private static void ShowBrokerClanA(Kingdom kingdom)
         {
@@ -800,6 +882,16 @@ namespace CalradiaRoundtable.UI
                     ? Localizer.Pick("无法确定归宗方向", "No receiving house")
                     : Localizer.Pick($"{a.Name} 的 {pa.Name} × {b.Name} 的 {pb.Name}｜{pairLeaving.Name} 入 {pairDest.Name}",
                                      $"{pa.Name} x {pb.Name} | {pairLeaving.Name} joins {pairDest.Name}");
+
+                // **2026-11-01**：手动仍允许 40 岁以上 / >15 岁年龄差（用户口径“手动就行”），
+                // 但必须把“自动媒官不排”的原因写在行内，避免玩家以为批量推荐漏了人。
+                if (brideSide != null && brideSide.IsFemale && brideSide.Age >= MatchPriority.AutoMaxFemaleAge)
+                    dir += Localizer.Pick("｜⚠️ 女方 ≥40：自动媒官不排，手动可办（无生育窗口）",
+                                           " | ! woman 40+: not auto-matched, but manual is allowed (no fertility window)");
+                else if (Math.Abs(pa.Age - pb.Age) > MatchPriority.AutoMaxAgeGap)
+                    dir += Localizer.Pick($"｜⚠️ 年龄差 >{MatchPriority.AutoMaxAgeGap}：自动媒官不排，手动可办",
+                                           $" | ! age gap >{MatchPriority.AutoMaxAgeGap}: not auto-matched, but manual is allowed");
+
                 items.Add(new M2ChoiceItem("bh:" + pb.StringId,
                     Localizer.Pick($"{pb.Name}（{pb.Age:F0} 岁）", $"{pb.Name} ({pb.Age:F0})"),
                     Localizer.Pick($"意愿 {willA}／{willB}", $"Willingness {willA}/{willB}"),

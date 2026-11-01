@@ -18,6 +18,12 @@ namespace CalradiaRoundtable.Core
 
         /// <summary>动作键：**AI 做媒**（90 天 ≤1 次；"向玩家家族求配"与它共用 ⇒ 合计仍是一国 90 天 ≤1 次）。</summary>
         public const string Matchmake = "matchmake";
+
+        /// <summary>
+        /// **封臣自动做媒**（**2026-11-01**）：与 <see cref="Matchmake"/> **分开计频**——
+        /// 玩家君主也要替封臣办婚（30 天 ≤1 次），但不能因此把"AI 向玩家求配"的 90 天窗口刷掉。
+        /// </summary>
+        public const string MatchmakeVassal = "matchmake_vassal";
         /// <summary>否决权 · 私盟"问玩家"（2026-10-04 批次四；冷却 `ConsentAsk.AskCooldownDays`）。</summary>
         public const string PactAsk = "pactask";
         /// <summary>否决权 · 结派"问玩家"（入伙／合立共用一个冷却）。</summary>

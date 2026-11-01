@@ -960,20 +960,17 @@ namespace CalradiaRoundtable.Core
 
         }
 
-        // ══ **AI 君主对称做媒**（2026-10-03 用户口径 · 草稿 §六"AI 君主（对称）"）══════════════
-        // 优先级（用户原话）：**① 先看两家实力差距（大配小 or 近似搭配）② 再看关系 ③ 最后看性格；
-        //                     三者都符合 ⇒ 撮合，任一不符 ⇒ pass。**
-        //
-        // 实力口径：用原生**家族 Tier**（离散 1~6，不自造权重）：
-        //   · 近似搭配（门当户对）＝ |ΔTier| ≤ 1
-        //   · 大配小（昭然强弱）　＝ |ΔTier| ≥ 3
-        //   · ΔTier = 2 属"不咸不淡"的中间态 ⇒ **pass**（这正是①的筛除力所在）
-        // 性格口径：**不硬凑对立** —— 一方荣誉主导、另一方算计主导 ⇒ pass（其余组合视为相容）。
-        // 节奏：**每国每 90 天至多 1 次**（草稿 §六）。本版用**进程内日期表**，不新增存档字段
-        //       （读档会重置 ⇒ 最坏多做一次媒，无害；若要跨读档严格，下一批加 `LastMatchmakingDay` 字段即可）。
-        // 红线 8：**玩家所在的国不代决**（AI 向玩家求配必须弹确认，这是草稿的明文要求）。
+        // ══ **婚配节奏与选人**（2026-10-03 立；**2026-11-01 重构**）════════════════════════
+        // 旧口径：AI 君主对称做媒，实力(Tier) → 关系 → 性格，每国 90 天 ≤1 桩；
+        //        玩家当君主整条 return（红线 8）。
+        // 现口径（用户 2026-11-01）：
+        //   · **封臣自动做媒**：玩家君主也开（只替封臣，不动玩家家族），30 天 ≤1 桩；
+        //   · **选人**：`MatchPriority` 门第 50 ＞ 民族 20 ＞ 关系 20 ＞ 年龄差 15 ＞ 催婚 10；
+        //   · **硬门槛**：女方 <40、年龄差 ≤15、意愿 ≥0、无军团/战斗/订婚等硬阻断；
+        //   · 同一家族 180 天内不重复；AI 向玩家求配仍独立 90 天窗口并弹确认。
+        // 红线 8 未被推翻：自动媒官**永不**替玩家家族成员结婚；玩家家族仍走嫁女/求配确认。
 
-        /// <summary>AI 做媒的节奏：同国两次之间至少这么多天（草稿 §六：90 天）。</summary>
+        /// <summary>AI **向玩家家族求配**的窗口（90 天；封臣自动做媒另用 <see cref="VassalMatchIntervalDays"/>）。</summary>
         public const int AutoMatchIntervalDays = 90;
 
         /// <summary>"近似搭配"的 Tier 差上限（门当户对）。</summary>
@@ -1004,59 +1001,75 @@ namespace CalradiaRoundtable.Core
             return !((honorA && calcB) || (calcA && honorB));
         }
 
-        /// <summary>每日检视：按"实力 → 关系 → 性格"三级判据挑**第一对**符合的撮合（每国每 90 天至多 1 次）。</summary>
+        /// <summary>封臣自动做媒的节奏（**2026-11-01**）：同国 30 天 ≤1 桩。</summary>
+        public const int VassalMatchIntervalDays = 30;
+
+        /// <summary>同一家族两次出嫁/娶亲的最短间隔（天）：防“一家一个月嫁光”。</summary>
+        public const int ClanMatchCooldownDays = 180;
+
+        private const string ClanMatchKeyPrefix = "matchmake_clan_";
+
+        /// <summary>
+        /// 每日检视（**2026-11-01 重构**）：
+        ///   ① `TryAskPlayerClan`：AI 向玩家家族求配（独立 90 天窗口，仍须玩家确认）；
+        ///   ② **封臣自动做媒**：玩家君主也开（**只替封臣，不动玩家家族**），30 天 ≤1 桩；
+        ///   ③ 选人走 `BuildRecommendedPairs`：门第 ＞ 民族 ＞ 关系 ＞ 年龄差 ＞ 催婚，具体到男女；
+        ///   ④ 同一家族 180 天内不重复；玩家家族/统治家族/雇佣兵不进候选。
+        ///
+        /// 旧实现的三道闸（2026-11-01 前）：玩家君主整条 return、同国 90 天 ≤1 桩、
+        /// Tier 差 2 硬 pass ⇒ 玩家当君主时封臣几乎不结婚。
+        /// </summary>
         public static void TryAutoMatchmake(Kingdom kingdom, KingdomState state)
         {
             if (!Enabled || kingdom?.RulingClan == null || state == null) return;
 
-            // 红线 8：玩家所在的国不代决 —— **但"AI 向玩家家族求配"是允许的**（弹确认框，仍由玩家拍板）。
-            // **2026-10-03 补齐**：原来这一行 return 把"求配"整条挡掉了（旧注释也明说"本期先不做"）。
-            if (kingdom == Clan.PlayerClan?.Kingdom && kingdom.RulingClan == Clan.PlayerClan) return;   // 玩家当君主 ⇒ 走他自己的恩典/赐婚 UI
-
             int today = RoundtableEngine.CurrentDay;
             string key = kingdom.StringId ?? "";
-            // ⚠️ **"AI 向玩家家族求配"也要过同一把冷却**（**2026-10-05 读日志揪出**）：
-            //   它原先排在冷却闸**之前**，于是每天都跑一遍 ⇒ `[赐婚] 撮合复核未过…` 四天 3407 条，
-            //   真信号被噪音埋掉。现在与自动撮合共用 `AiActionLedger.Matchmake` 这一把尺。
-            if (!AiActionLedger.IsDue(state?.AiActions, key, AiActionLedger.Matchmake, today, AutoMatchIntervalDays)) return;
+
+            // ① 向玩家家族求配：与封臣自动做媒**分开计频**（90 天），仍走确认框。
             TryAskPlayerClan(kingdom, state);
 
-            var vassals = kingdom.Clans
-                   .Where(c => c != null && c != kingdom.RulingClan && c.Leader != null
-                          && c != Clan.PlayerClan)   // **2026-10-03 封臣实测**：玩家家不被 AI 直接娶，只走 TryAskPlayerClan（有确认框）
-                .ToList();
+            // ② 封臣自动做媒：玩家君主不再整条停手，但候选里没有玩家家族。
+            if (!AiActionLedger.IsDue(state.AiActions, key, AiActionLedger.MatchmakeVassal,
+                                      today, VassalMatchIntervalDays)) return;
 
-            for (int i = 0; i < vassals.Count; i++)
+            var pairs = BuildRecommendedPairs(kingdom, 6);
+            if (pairs.Count == 0) return;
+
+            foreach (var pair in pairs)
             {
-                for (int j = i + 1; j < vassals.Count; j++)
-                {
-                    var a = vassals[i];
-                    var b = vassals[j];
+                if (!ClanMatchDue(state, key, pair.A, today)) continue;
+                if (!ClanMatchDue(state, key, pair.B, today)) continue;
+                if (!BrokerWithHeroes(kingdom, state, pair.A, pair.HA, pair.B, pair.HB)) continue;
 
-                    int kind = PowerPairKind(a.Tier, b.Tier);
-                    if (kind == 0) continue;                                     // ① 实力：中间态 pass
+                AiActionLedger.Note(state.AiActions, key, AiActionLedger.MatchmakeVassal, today);
+                NoteClanMatch(state, key, pair.A, today);
+                NoteClanMatch(state, key, pair.B, today);
 
-                    if (a.GetRelationWithClan(b) < BrokerMinRelation) continue;   // ② 关系：不达标 pass
+                RoundtableDiagnostics.LogError(
+                    $"[赐婚] **王室媒官**：{pair.A.Name} 的 {pair.HA.Name} × {pair.B.Name} 的 {pair.HB.Name}"
+                    + $"（门第 {pair.DoorScore}｜民族 {pair.CultureScore}｜关系 {pair.RelationScore}（{pair.Relation}）"
+                    + $"｜年龄 {pair.AgeScore}｜催婚 {pair.UrgeScore}｜总分 {pair.TotalScore}）"
+                    + $" ⇒ 该国下次至早第 {today + VassalMatchIntervalDays} 天");
 
-                    var pa = RoundtableEngine.GetClanTraitProfile(a);
-                    var pb = RoundtableEngine.GetClanTraitProfile(b);
-                    if (!PersonalitiesFit(pa.Valor, pa.Calculating, pa.Honor, pa.Mercy, pa.Generosity,
-                                          pb.Valor, pb.Calculating, pb.Honor, pb.Mercy, pb.Generosity))
-                        continue;                                                // ③ 性格：对立 pass
-
-                    if (!CanBroker(kingdom, a, b, out _)) continue;
-
-                    if (Broker(kingdom, state, a, b))
-                    {
-                        AiActionLedger.Note(state?.AiActions, key, AiActionLedger.Matchmake, today);
-                        RoundtableDiagnostics.LogError(
-                            $"[赐婚] **AI 君主做媒**：{a.Name} × {b.Name}"
-                            + $"（实力档 {(kind == 1 ? "近似搭配" : "大配小")}，Tier {a.Tier}/{b.Tier}，关系 {a.GetRelationWithClan(b)}）"
-                            + $"⇒ 该国下次至早第 {today + AutoMatchIntervalDays} 天");
-                        return;
-                    }
-                }
+                // 玩家是君主：每月一桩的汇总式提醒（不逐桩弹，避免刷屏）。
+                if (kingdom == Clan.PlayerClan?.Kingdom)
+                    RoundtableDiagnostics.Notify(Localizer.Pick(
+                        $"[媒官] {kingdom.Name}：{pair.A.Name} 的 {pair.HA.Name} × {pair.B.Name} 的 {pair.HB.Name} 成婚（媒官促成）",
+                        $"[Matchmaker] {kingdom.Name}: {pair.HA.Name} of {pair.A.Name} married {pair.HB.Name} of {pair.B.Name}."));
+                return;
             }
+        }
+
+        private static bool ClanMatchDue(KingdomState state, string kingdomId, Clan clan, int today)
+            => clan != null
+               && AiActionLedger.IsDue(state?.AiActions, kingdomId,
+                    ClanMatchKeyPrefix + clan.StringId, today, ClanMatchCooldownDays);
+
+        private static void NoteClanMatch(KingdomState state, string kingdomId, Clan clan, int today)
+        {
+            if (clan == null) return;
+            AiActionLedger.Note(state?.AiActions, kingdomId, ClanMatchKeyPrefix + clan.StringId, today);
         }
 
         private static void ChangeRelationSafe(Hero a, Hero b, int delta)
