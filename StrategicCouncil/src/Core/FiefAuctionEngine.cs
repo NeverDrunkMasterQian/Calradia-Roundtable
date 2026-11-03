@@ -178,7 +178,7 @@ namespace CalradiaRoundtable.Core
             if (kingdom?.RulingClan?.Leader == null || state?.ActiveAuctions == null) return;
             var ruler = kingdom.RulingClan;
 
-            foreach (var auction in state.ActiveAuctions.Values)
+            foreach (var auction in state.ActiveAuctions.Values.ToList())
             {
                 if (auction == null || auction.Finalized) continue;
 
@@ -186,6 +186,24 @@ namespace CalradiaRoundtable.Core
                 if (settlement == null || settlement.OwnerClan == ruler) continue;
 
                 var driftedTo = settlement.OwnerClan;   // 须在易主前取，改完就变成统治家族了
+
+                // ⚠️⚠️ **2026-11-03 修复：外敌攻占 ≠ 本国内部漂移**。
+                // 旧实现只判“owner != ruler”就拉回，于是敌国攻下/原版判给敌国封臣的城，
+                // 会被本国过期的待处分封排期**硬抢回玩家王室**（实机：阿弥塔堤斯被西帝国的
+                // 穆尼提德斯取得后，被 `ReassertCrownOwnership` 拉回布卢托斯）。
+                // 现在只有“现主仍属本王国”才允许拉回；外敌/无主/叛军 ⇒ 本国排期与待偿同步作废。
+                if (driftedTo == null || driftedTo.Kingdom != kingdom)
+                {
+                    state.ActiveAuctions.Remove(auction.SettlementId);
+                    int voided = FiefClaimLedger.VoidClaims(state, settlement.StringId,
+                        $"已属 {driftedTo?.Name?.ToString() ?? "无主"}"
+                        + $"（{driftedTo?.Kingdom?.Name?.ToString() ?? "无国"}），非本国封地");
+                    RoundtableDiagnostics.LogError(
+                        $"[分封] 「{settlement.Name}」现属 {driftedTo?.Name?.ToString() ?? "无主"}"
+                        + $"（{driftedTo?.Kingdom?.Name?.ToString() ?? "无国"}）⇒ **不拉回**；"
+                        + $"本国待处分封排期作废，待偿作废 {voided} 条");
+                    continue;
+                }
 
                 // ⚠️⚠️ **2026-09-28 豁免：立族授给新家族的那块地，圆桌不许抢回来**。
                 //   实机证据（同日）：`芬·布拉查` 14:06:46 成立并拿到「雷索斯堡」，而该堡**本来还挂在
