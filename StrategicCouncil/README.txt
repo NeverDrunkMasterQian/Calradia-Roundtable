@@ -49,16 +49,19 @@
    - 封臣不忠值、私人行为（烧村 / 伏击 / 私盟）、国家精神健康度
      每日更新，并向其他 MOD 广播事件（叛国预警等）。
 
-6. 本版新增（v1.3.1 · 2026-10-19）
-    - 君主流程：君主定决议不再经游说与「提案确认」；进攻档进各家之议，建设／防御档当场落定。
-    - 分封：君主自留的城不再被自动送走（定处置方式／封臣申领／无人角逐三条路全部封闭）；
-      雇佣兵不得持有封地（分封、战功、恩典、退盟四条路）。
-    - 国策意见：改三态模型——一个家族支持一个或多个议案，不是它支持的就取中立，
-      另有一两个它明确反对的。
-    - 议和：按战事进展与战争疲劳加权，打惨的一方肯谈；战损比计入疲劳
-      （我方损失为对方三倍时，疲劳积累极快）。
-    - 决议计时：同档重议不再重置 252 天安全阀。
-    - 存档：SubModule.xml 版本号升到 v1.3.1，老档会提示「模组不匹配」，建议新开档。
+6. 本版修复（v1.3.2 · 2026-11-03｜BUG 修复小版本）
+     - 外敌攻占：敌国取得的城不再被本国过期分封排期抢回；过期排期与待偿同步作废。
+     - 玩家君主：AI 不再代行恩典/褫夺；不忠 ≥8 的抄地改为弹「是/否」，否后 30 天不再追问。
+     - 买地不涨不忠：删除“未参战拍得城池 +2”，改战功待偿（拍卖 20% 分红 / 免费分封扣关系 /
+       君主保留满 5 年按季结算，每族每季 ≤2）。
+     - 读档不刷屏：大贵族“不参拍”通知静默；未分配领地通知状态随档。
+     - 派系合并：立场距离 0、领袖关系 ≥25、合计 ≤4 家时自动收口。
+     - 婚配：玩家君主国封臣恢复自动做媒（30 天/国、同族 180 天）；恩典新增「媒官推荐」
+       批量撮合；婚配按门第/民族/关系/年龄/催婚排序，女 40 / 年龄差 15 自动不排（手动仍可）。
+     - 立族：定制 NPC 固定 2 男 2 女；选人池、赐婚半桩等修复。
+     - 存档：SubModule.xml 版本号升到 v1.3.2，老档会提示「模组不匹配」，建议新开档。
+7. 上一版新增（v1.3.1 · 2026-10-19）
+     君主流程、分封自留城、雇佣兵持地、国策三态、议和加权、决议计时修正。
 7. 上一版新增（v1.3.0 · 2026-10-04）
     政体大修：四种政体各自长出一套独占玩法；君主退位机制；政治生活补全
     （私盟分军事／经济／政治三轨，派系有自己的主张与纪律，恩赏与仇逐笔记账）。
@@ -213,22 +216,27 @@ strategic course of the whole continent becomes traceable.
      pacts) and national mental health update daily, and are broadcast as
      events to other mods (e.g. treason warnings).
 
-6. NEW IN THIS VERSION (v1.3.1 - 2026-10-19)
-    - Ruler flow: the monarch no longer goes through lobbying or a "proposal
-      confirmation" screen. The offensive tier goes to the council of proposals;
-      build / defend resolves immediately.
-    - Fiefs: a fief the ruler keeps is no longer handed away automatically
-      (grant-mode, vassal-claim and uncontested paths all closed); mercenaries
-      can no longer hold fiefs (grant, war merit, grace, leaving the kingdom).
-    - Council opinion is now three-state: a clan supports one or more
-      resolutions, is neutral on the rest, and opposes one or two.
-    - Peace is weighted by war progress and war fatigue, so the side being
-      beaten is willing to talk; the casualty ratio now drives fatigue.
-    - Resolution timer: re-deciding the same tier no longer resets the
-      252-day safety valve.
-    - WARNING: the SubModule version is now v1.3.1 - old saves will report a
-      module mismatch. A new campaign is recommended.
-7. PREVIOUS VERSION (v1.3.0 - 2026-10-04)
+6. FIXES IN THIS VERSION (v1.3.2 - 2026-11-03)
+     - Enemy captures: a city taken by an enemy is no longer pulled back by a
+       stale native distribution queue; stale queues and claims are voided.
+     - Player ruler: AI no longer performs grace/seizure for you; disloyalty >=8
+       confiscation is a yes/no prompt, and declining snoozes it for 30 days.
+     - Buying land no longer raises disloyalty: war-claim settlement now pays a
+       20% auction dividend, a free grant costs relation, and crown-held fiefs
+       convert after 5 years (max 2.0 per house per season).
+     - No more repeated "unassigned fief / bidding" notices on load.
+     - Factions with identical stances merge when relation >=25 and the combined
+       size is <=4 houses.
+     - Vassals auto-marry again (30 days per kingdom, 180 per house); a new
+       matchmaker bulk screen; women 40+ and age gaps >15 are excluded from auto
+       matching but manual matching is still allowed.
+     - Clan-founding NPCs are now fixed at 2 male + 2 female.
+     - WARNING: the SubModule version is now v1.3.2 - old saves will report a
+       module mismatch. A new campaign is recommended.
+7. PREVIOUS VERSION (v1.3.1 - 2026-10-19)
+     Ruler flow, fief retention, mercenary land ban, three-state opinion,
+     peace weighting, resolution timer.
+8. PREVIOUS VERSION (v1.3.0 - 2026-10-04)
     Government overhaul: each of the four government types gets its own
     gameplay; ruler abdication; expanded political life (three-track private
     pacts, faction agendas and discipline, ledgers of favours and grudges).
