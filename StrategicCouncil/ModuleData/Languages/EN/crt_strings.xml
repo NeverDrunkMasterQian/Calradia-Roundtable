@@ -305,5 +305,11 @@
     <string id="crt_hint_v2_front_orders" text="On: vanguard raids enemy villages in peace and defends the border fief when invaded; Off: no vanguard orders." />
     <string id="crt_set_v2_main_force" text="Offensive: main force on one target" />
     <string id="crt_hint_v2_main_force" text="On: medium/large houses on the same direction all besiege the same target (no real army in phase 1). Off: no main-force orders." />
+    <string id="crt_set_v2_defense_ledger" text="Defence: threat ledger &amp; defence orders" />
+    <string id="crt_hint_v2_defense_ledger" text="On: threatened/sieged fiefs enter a ledger; approved relief issues a defence order to the provider house; success feeds back, failure relays to at most 3 houses. Off: legacy defence." />
+    <string id="crt_set_v2_historical" text="Strategy: historical grudge" />
+    <string id="crt_hint_v2_historical" text="On: lost fiefs, sieges, multi-front war, long war and broken treaties build kingdom-vs-kingdom hatred; old grudge gives +1 stance and only high hatred allows a great expedition. Off: legacy gate/pick." />
+    <string id="crt_set_v2_hatred" text="Great-expedition hatred threshold" />
+    <string id="crt_hint_v2_hatred" text="Only with historical grudge on. Hatred at or above this value permits a great expedition; lower = easier, higher = more conservative. Default 80." />
     </strings>
 </base>

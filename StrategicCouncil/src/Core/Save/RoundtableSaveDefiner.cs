@@ -73,6 +73,9 @@ namespace CalradiaRoundtable.Core.Save
             AddClassDefinition(typeof(ClanFrontAssignment), 21, null);
             AddClassDefinition(typeof(WeeklyForceSnapshot), 22, null);
             AddClassDefinition(typeof(FrontAllocationState), 23, null);
+            // **v2.0 二批（2026-12-01）**：24/25 只追加。
+            AddClassDefinition(typeof(DefenseRelayRecord), 24, null);
+            AddClassDefinition(typeof(KingdomBiasRecord), 25, null);
         }
 
         protected override void DefineContainerDefinitions()
@@ -119,6 +122,9 @@ namespace CalradiaRoundtable.Core.Save
             ConstructContainerDefinition(typeof(List<ClanFrontAssignment>));
             ConstructContainerDefinition(typeof(List<WeeklyForceSnapshot>));
             ConstructContainerDefinition(typeof(List<FrontAllocationState>));
+            // **v2.0 二批（2026-12-01）**：两个列表容器，缺一保存会失败。
+            ConstructContainerDefinition(typeof(List<DefenseRelayRecord>));
+            ConstructContainerDefinition(typeof(List<KingdomBiasRecord>));
         }
     }
 }

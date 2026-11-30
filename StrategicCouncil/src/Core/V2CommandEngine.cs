@@ -25,6 +25,16 @@ namespace CalradiaRoundtable.Core
 
             int today = RoundtableEngine.CurrentDay;
 
+            // v2.0 二批：守土战令完成/失败判定 + 换家接力（在当日协防请求处理之后调用）。
+            if (V2CommandSettings.DefenseLedger)
+            {
+                try { V2DefenseLedger.Tick(kingdom, state); }
+                catch (Exception ex)
+                {
+                    RoundtableDiagnostics.LogError($"[V2·战令] {kingdom.Name} 结算异常：{ex.GetType().Name}: {ex.Message}");
+                }
+            }
+
             // 每层各自兜底：某一层异常不得拖垮其余层（也符合“每国/每子系统隔离”的既有纪律）。
             if (V2CommandSettings.WeeklySnapshot)
             {

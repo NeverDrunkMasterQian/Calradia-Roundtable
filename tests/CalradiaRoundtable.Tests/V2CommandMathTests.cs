@@ -55,6 +55,18 @@ namespace CalradiaRoundtable.Tests
         }
 
         [Fact]
+        public void HatredAndRelay_BoundsAreStable()
+        {
+            Assert.Equal(0f, V2CommandMath.ClampHatred(-5f));
+            Assert.Equal(100f, V2CommandMath.ClampHatred(120f));
+            Assert.Equal(42f, V2CommandMath.ClampHatred(42f));
+
+            Assert.True(V2CommandMath.CanRelay(0));
+            Assert.True(V2CommandMath.CanRelay(2));
+            Assert.False(V2CommandMath.CanRelay(3));
+        }
+
+        [Fact]
         public void SplitShares_MainIs65Percent_RestSplits()
         {
             var one = V2CommandMath.SplitShares(1);

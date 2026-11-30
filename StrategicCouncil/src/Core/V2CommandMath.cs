@@ -33,6 +33,17 @@ namespace CalradiaRoundtable.Core
         /// <summary>“附近”近似阈值：无定居点拓扑图，按 2 倍邻接距离近似“跳 1 个定居点”。</summary>
         public const float NearDistance = 240f;
 
+        /// <summary>敌意/历史账的硬边界（0–100）。</summary>
+        public static float ClampHatred(float value)
+        {
+            if (value < 0f) return 0f;
+            if (value > 100f) return 100f;
+            return value;
+        }
+
+        /// <summary>换家接力上限：同一据点最多 3 家。</summary>
+        public static bool CanRelay(int relayCount) => relayCount < 3;
+
         /// <summary>兵力比（我方 ÷ 敌方；敌方为 0 时按 2.0 封顶）。</summary>
         public static float Ratio(int ownTroops, int enemyTroops)
         {

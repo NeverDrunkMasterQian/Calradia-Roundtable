@@ -157,6 +157,10 @@ namespace CalradiaRoundtable.Models
         [SaveableProperty(36)] public List<ClanFrontAssignment> ClanFrontAssignments { get; set; } = new List<ClanFrontAssignment>();
         [SaveableProperty(38)] public List<WeeklyForceSnapshot> WeeklyForceSnapshots { get; set; } = new List<WeeklyForceSnapshot>();
         [SaveableProperty(39)] public List<FrontAllocationState> FrontAllocations { get; set; } = new List<FrontAllocationState>();
+
+        // v2.0 二批（2026-12-01）：规格书原 33/40，因 31 已占用 ⇒ 实际 34/41。
+        [SaveableProperty(34)] public List<DefenseRelayRecord> DefenseRelayCount { get; set; } = new List<DefenseRelayRecord>();
+        [SaveableProperty(41)] public List<KingdomBiasRecord> KingdomBiasLedger { get; set; } = new List<KingdomBiasRecord>();
     }
 
     /// <summary>

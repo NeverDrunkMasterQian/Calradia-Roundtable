@@ -198,6 +198,12 @@ namespace CalradiaRoundtable.Models
         public List<WeeklyForceSnapshot> WeeklyForceSnapshots { get; set; } = new List<WeeklyForceSnapshot>(); // 38
         public List<FrontAllocationState> FrontAllocations { get; set; } = new List<FrontAllocationState>();   // 39
 
+        // v2.0 二批（2026-12-01）：34 接力计数 / 41 历史账落盘；台账与战令运行期。
+        public List<DefenseRelayRecord> DefenseRelayCount { get; set; } = new List<DefenseRelayRecord>();      // 34
+        public List<KingdomBiasRecord> KingdomBiasLedger { get; set; } = new List<KingdomBiasRecord>();        // 41
+        public List<ThreatLedgerEntry> ThreatLedger { get; set; } = new List<ThreatLedgerEntry>();
+        public List<DefenseOrder> DefenseOrders { get; set; } = new List<DefenseOrder>();
+
         /// <summary>
         /// 进行中的军功贷款（变更案 §2）：战功家族财力不足时可贷款参与竞标，按季还款。
         /// </summary>

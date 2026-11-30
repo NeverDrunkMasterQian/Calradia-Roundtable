@@ -115,6 +115,9 @@ namespace CalradiaRoundtable.Core
             if (kingdom == null || state == null) return;
             state.DefenseRequests ??= new List<DefenseRequest>();
 
+            // **v2.0 二批**：先刷新威胁台账（运行期），供本日求援/战令共读。
+            V2DefenseLedger.Refresh(kingdom, state);
+
             int today = RoundtableEngine.CurrentDay;
 
             // 清理：已裁决且超过留存期的请求删除，腾出名额让同据点可再次请援
@@ -131,6 +134,14 @@ namespace CalradiaRoundtable.Core
                 if (!IsTriggeredForRequest(settlement, kingdom)) continue;
                 if (state.DefenseRequests.Any(r => !r.Resolved && r.SettlementId == settlement.StringId))
                     continue;   // 已有待裁决请求，不重复生成
+
+                // **v2.0 二批**：换家上限 3；到顶后不再生成新的守土请求。
+                if (!V2DefenseLedger.CanRelay(state, settlement.StringId))
+                {
+                    RoundtableDiagnostics.Log(
+                        $"[V2·台账] {kingdom.Name}：「{settlement.Name}」换家已达上限 ⇒ 不再求援");
+                    continue;
+                }
 
                 // 被请求方＝王国内**够格的另一家**（有钱 / 有影响力 / 领地安全且兵力充足）
                 var provider = PickProviderClan(kingdom, settlement.OwnerClan, settlement);
@@ -619,6 +630,8 @@ namespace CalradiaRoundtable.Core
                 // 或抽不到兵），原先**无条件** `-1.0f`：玩家君主可反复"批准零驰援"（同城 7 天冷却一次）
                 // 给封臣**刷忠诚**。口径：只有**真的派出了兵**才算"倚仗"。
                 if (sent > 0) AdjustDisloyalty(state, clan, -1.0f, settlement);
+                // **v2.0 二批**：真派了兵才下守土战令（散兵层；不建真军团）。
+                if (sent > 0) V2DefenseLedger.OnRequestApproved(kingdom, state, settlement, clan, provider, sent);
 
                 // **第 1 批（案二 §四 正向联动 / §七 记账事件 ③）**：盟约"打仗时真出力"要记人情。
                 // 方向口径：**驰援方记功** ⇒ creditor=出兵方（provider）、debtor=请求方（clan）。

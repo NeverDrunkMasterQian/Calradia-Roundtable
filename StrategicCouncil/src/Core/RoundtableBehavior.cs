@@ -652,6 +652,11 @@ namespace CalradiaRoundtable.Core
                 RoundtableWarTracker.TakeDiff(out var opened, out var ended);
                 LogWarChanges(opened, ended);
 
+                // **v2.0 二批**：历史账吃同一份战况 diff（开关关则内部直接返回）。
+                // 读档/开局首帧先清运行期易主/围城快照，避免把上一战局的状态误记成今日事件。
+                if (_firstTickAfterLoad) V2HistoricalBias.Reset();
+                V2HistoricalBias.ObserveDaily(opened, ended);
+
                 // **2026-10-06 全量审核 P2-10**：把"停战"落成**可判据的时间点**（案一 §四.4"战后赏功臣"要用）。
                 // 运行期字段（不落盘，见 `KingdomState.LastWarEndDay` 注释）；不重复赏由随档的 AiActionLedger 把关。
                 if (ended != null)

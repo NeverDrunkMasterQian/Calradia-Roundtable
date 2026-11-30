@@ -26,6 +26,14 @@ namespace CalradiaRoundtable.Core
 
         public static bool Strategic => Master && S?.V2StrategicDeliberationEnabled == true;
 
+        /// <summary>二批：威胁台账 + 守土战令（含接力止损）。</summary>
+        public static bool DefenseLedger => Defense && S?.DefenseLedgerEnabled == true;
+
+        /// <summary>二批：王国×王国历史账（敌意/修正/大远征门槛）。</summary>
+        public static bool HistoricalBias => Master && S?.V2HistoricalBiasEnabled == true;
+
+        public static int GreatExpeditionHatredThreshold => S?.V2GreatExpeditionHatredThreshold ?? 80;
+
         public static bool Offensive => Master && S?.OffensiveCommandReworkEnabled == true;
         public static bool OffensiveLayer => Offensive && S?.OffensiveLayerEnabled == true;
         public static bool OffensiveFrontOrders => OffensiveLayer && S?.OffensiveFrontOrdersEnabled == true;

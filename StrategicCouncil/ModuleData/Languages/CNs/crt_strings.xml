@@ -298,5 +298,11 @@
     <string id="crt_hint_v2_front_orders" text="开：前锋平时劫掠敌村，本线出现入侵时转守边境据点；关闭＝不向前锋下散兵令。" />
     <string id="crt_set_v2_main_force" text="进攻：主力同指一目标" />
     <string id="crt_hint_v2_main_force" text="开：同方向的中大家族同时收到围攻同一目标的军令，模拟集中兵力（一期不建真军团）。关：不下围攻令。" />
+    <string id="crt_set_v2_defense_ledger" text="防守：威胁台账与守土战令" />
+    <string id="crt_hint_v2_defense_ledger" text="开：各据点威胁/围城进台账，协防批准后给守土家族下守土军令；完成回流、失败换家最多 3 次。关：既有协防行为。" />
+    <string id="crt_set_v2_historical" text="战略：历史账与国仇家恨" />
+    <string id="crt_hint_v2_historical" text="开：按失地/围城/多面受敌/久战/背约累积王国×王国敌意；旧仇给兵力比档 +1，敌意达阈值才允许大远征。关：既有门槛与选档。" />
+    <string id="crt_set_v2_hatred" text="大远征敌意阈值" />
+    <string id="crt_hint_v2_hatred" text="仅历史账开启时生效。对敌国敌意达到此值才允许大远征；调低更易倾国，调高更保守。默认 80。" />
     </strings>
 </base>

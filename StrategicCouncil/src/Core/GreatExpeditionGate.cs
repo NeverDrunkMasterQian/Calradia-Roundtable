@@ -86,7 +86,29 @@ namespace CalradiaRoundtable.Core
                 return false;
             }
 
-            // ── 择一：三个"不得不倾国"的正当理由 ──────────────────────────────
+            // ── **v2.0 二批（历史账）**：唯一钥匙改为对该敌国的敌意阈值 ────────────
+            // 开关关 ⇒ 逐字走下面的旧“三项择一”。三条困境不再是独立理由，只作为历史账的增量源。
+            if (V2CommandSettings.HistoricalBias)
+            {
+                var target = state?.CurrentResolution?.TargetKingdom;
+                if (target == null || !kingdom.IsAtWarWith(target))
+                    target = V2HistoricalBias.PrimaryEnemy(kingdom, state);
+                if (target == null)
+                {
+                    reason = "无历史账目标";
+                    return false;
+                }
+
+                float hatred = V2HistoricalBias.Hatred(kingdom, target);
+                int threshold = V2CommandSettings.GreatExpeditionHatredThreshold;
+                if (hatred >= threshold)
+                    return true;
+
+                reason = $"对 {target.Name} 敌意 {hatred:F0} < {threshold}（历史账未到国仇家恨）";
+                return false;
+            }
+
+            // ── 择一：三个"不得不倾国"的正当理由（旧轨，历史账关时）──────────────
             if (enemies >= MultiEnemyThreshold) return true;
 
             if (HasEnemyOnHomeSoil(kingdom))

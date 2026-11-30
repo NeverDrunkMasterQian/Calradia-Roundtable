@@ -73,4 +73,81 @@ namespace CalradiaRoundtable.Models
         [SaveableProperty(4)] public string TargetSettlementId { get; set; }
         [SaveableProperty(5)] public int AssignedDay { get; set; }
     }
+
+    // ══ v2.0 二批（2026-12-01）══════════════════════════════════════════════
+    // 存档：34 DefenseRelayCount / 41 KingdomBiasLedger；威胁台账与战令是运行期，读档重建。
+
+    /// <summary>围城/守土战令（运行期，不落盘；读档后由威胁台账重建）。</summary>
+    public enum DefenseOrderStatus
+    {
+        Accepted = 0,
+        Executing = 1,
+        Completed = 2,
+        Failed = 3
+    }
+
+    /// <summary>
+    /// **守土战令**（运行期）：一条“王国 → 家族”的守土任务单；结构与 §七 战令一致的精简版。
+    /// </summary>
+    public class DefenseOrder
+    {
+        public string SettlementId { get; set; }
+        public string RequestingClanId { get; set; }
+        public string ProviderClanId { get; set; }
+        public string EnemyKingdomId { get; set; }
+        public int IssuedDay { get; set; }
+        public int ExpireDay { get; set; }
+        public int Status { get; set; }
+        public int RelayCount { get; set; }
+        public int Layer { get; set; }
+        public int Role { get; set; }
+        public float Share { get; set; }
+        public float Progress { get; set; }
+    }
+
+    /// <summary>
+    /// **威胁台账条目**（运行期）：据点 / 围城或压境 / 起始日 / 通告状态。
+    /// 不落盘；读档后由每日扫描重建（避免无意义的存档膨胀）。
+    /// </summary>
+    public class ThreatLedgerEntry
+    {
+        public string SettlementId { get; set; }
+        public string EnemyKingdomId { get; set; }
+        public bool IsUnderSiege { get; set; }
+        public int StartDay { get; set; }
+        public int LastSeenDay { get; set; }
+        public bool Notified { get; set; }
+    }
+
+    /// <summary>
+    /// **换家接力计数**（规格书原号 33，因 31 被占用顺延为 **34**）：
+    /// 同据点防守失败/换家次数，上限 3；成功守下或围城解除后清零/移除。
+    /// </summary>
+    public class DefenseRelayRecord
+    {
+        [SaveableProperty(1)] public string SettlementId { get; set; }
+        [SaveableProperty(2)] public int Count { get; set; }
+        [SaveableProperty(3)] public int LastDay { get; set; }
+    }
+
+    /// <summary>
+    /// **王国×王国历史账**（规格书原号 40，因 31 被占用顺延为 **41**）。
+    /// 敌意 0–100；失地/被围/多面受敌/久战/背约是增量源；和约后按日衰减。
+    /// `FirstWarDeclarerId` 在每日 diff 下无法可靠判定先手，**留空**（不写猜测）。
+    /// </summary>
+    public class KingdomBiasRecord
+    {
+        [SaveableProperty(1)] public string EnemyKingdomId { get; set; }
+        [SaveableProperty(2)] public int WarCount { get; set; }
+        [SaveableProperty(3)] public int LostFiefCount { get; set; }
+        [SaveableProperty(4)] public int SiegeCount { get; set; }
+        [SaveableProperty(5)] public int FirstWarDay { get; set; }
+        [SaveableProperty(6)] public int LastPeaceDay { get; set; }
+        [SaveableProperty(7)] public bool BrokeTreaty { get; set; }
+        [SaveableProperty(8)] public float Hatred { get; set; }
+        [SaveableProperty(9)] public int LastUpdateDay { get; set; }
+        [SaveableProperty(10)] public string FirstWarDeclarerId { get; set; }
+        [SaveableProperty(11)] public int LastLongWarDay { get; set; }
+        [SaveableProperty(12)] public int LastPressureDay { get; set; }
+    }
 }

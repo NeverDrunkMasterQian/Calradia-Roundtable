@@ -395,5 +395,20 @@ public bool MercenaryFiefRecover { get; set; } = true;
             HintText = "{=crt_hint_v2_main_force}开：同方向的中大家族同时收到围攻同一目标的军令，模拟集中兵力（一期不建真军团）。关：不向主力下围攻令。")]
         [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
         public bool OffensiveMainForceEnabled { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_defense_ledger}防守：威胁台账与守土战令", Order = 12, RequireRestart = false,
+            HintText = "{=crt_hint_v2_defense_ledger}开：各据点威胁/围城进台账，协防批准后给守土家族下守土军令；完成回流、失败换家最多 3 次。关：既有协防行为。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool DefenseLedgerEnabled { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_historical}战略：历史账与国仇家恨", Order = 13, RequireRestart = false,
+            HintText = "{=crt_hint_v2_historical}开：按失地/围城/多面受敌/久战/背约累积王国×王国敌意；旧仇给兵力比档 +1，敌意达阈值才允许大远征。关：既有门槛与选档。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool V2HistoricalBiasEnabled { get; set; } = false;
+
+        [SettingPropertyInteger("{=crt_set_v2_hatred}大远征敌意阈值", 0, 100, "F0", Order = 14, RequireRestart = false,
+            HintText = "{=crt_hint_v2_hatred}仅历史账开启时生效。对敌国敌意达到此值才允许大远征；调低更易倾国，调高更保守。默认 80。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public int V2GreatExpeditionHatredThreshold { get; set; } = 80;
     }
 }
