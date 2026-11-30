@@ -1,5 +1,5 @@
 ﻿============================================
- 卡拉迪亚圆桌会议 (Calradia Roundtable)  v1.2.4
+ 卡拉迪亚圆桌会议 (Calradia Roundtable)  v2.0.0
 ============================================
 
 一、这是什么
@@ -49,7 +49,14 @@
    - 封臣不忠值、私人行为（烧村 / 伏击 / 私盟）、国家精神健康度
      每日更新，并向其他 MOD 广播事件（叛国预警等）。
 
-6. 本版修复（v1.3.2 · 2026-11-03｜BUG 修复小版本）
+6. 本版新增（v2.0.0 · 2026-12-01｜圣王在朝 · 四批默认关）
+     - 防守：只认围城求援；AI 家族优先出兵；威胁台账 + 守土战令 + 换家接力上限 3。
+     - 战役/战略：每 7 天兵力快照；主战线 65% / 最多 3 线；兵力比定档；历史账、旧仇 +1、大远征敌意阈值。
+     - 进攻/人事：前锋劫掠/转守、后备守土、主力同指；原生选将；真军团 3 天缓冲后解散返还重拉；小时级三档战术。
+     - 悬项：军团影响力实付账（军团长家族实付、余额 before→after）；契约∩主力层候选池。
+     - 明确未交付：P-MERIT/战功分摊（37 号字段不落）；先手仍留空；望族分另立接口。
+     - 存档：SubModule `<Version>` 保守维持 v1.3.2（不因版本号拒绝旧档）；对外版本 v2.0.0，建议仍先备份存档。
+6b. 上一版修复（v1.3.2 · 2026-11-03｜BUG 修复小版本）
      - 外敌攻占：敌国取得的城不再被本国过期分封排期抢回；过期排期与待偿同步作废。
      - 玩家君主：AI 不再代行恩典/褫夺；不忠 ≥8 的抄地改为弹「是/否」，否后 30 天不再追问。
      - 买地不涨不忠：删除“未参战拍得城池 +2”，改战功待偿（拍卖 20% 分红 / 免费分封扣关系 /
@@ -128,19 +135,19 @@
 
 六、兼容性与说明
 --------------------------------------------
-  - 目标游戏版本：Mount & Blade II: Bannerlord v1.5.3
+  - 目标游戏版本：Mount & Blade II: Bannerlord v1.5.7
   - 本 MOD 采用选择性持久化：国民度四项、当前决议、开会计时、军功贷款、家族不忠、国家精神、
     政体 / 私盟 / 派系会随存档保存（读档不清零，否则长期战争的代价可被反复读档洗掉）；
     进行中的竞标、战线偏好等运行期状态不保存。
     代价：MOD 停用后存档里这部分数据无法再反序列化，需彻底拔模时请趁仍启用另存一份干净存档。
-  - 本版为正式 v1.2.4。存档兼容：目前 mod 各版本存档不兼容，
-    如果需要使用 MOD 建议提前预留纯净存档。
+  - 本版为正式 **v2.0.0**。存档：`<Version>` 仍为 v1.3.2（版本号不会拒绝旧档），
+    但 v2 新增字段/实验轨建议先备份存档；停用 MOD 前请保留一份仍启用的干净存档。
   - 日志文件（如需排查）：
     Modules\CalradiaRoundtable\bin\Win64_Shipping_Client\council_debug.log
     （需在 MCM 中开启"详细日志"；council_observe.log 始终输出）
 
 ============================================
- English  |  Calradia Roundtable  v1.2.4
+ English  |  Calradia Roundtable  v2.0.0
 ============================================
 
 1. WHAT IS THIS
@@ -216,7 +223,14 @@ strategic course of the whole continent becomes traceable.
      pacts) and national mental health update daily, and are broadcast as
      events to other mods (e.g. treason warnings).
 
-6. FIXES IN THIS VERSION (v1.3.2 - 2026-11-03)
+6. NEW IN v2.0.0 (2026-12-01 - "Sage King Holds Court", four default-off batches)
+     - Defence: siege-only relief, AI houses first, threat ledger / defence orders / relay cap 3.
+     - Campaign & strategy: weekly strength snapshot, main front 65% / max 3 fronts, strength-ratio stance, historical grudge and great-expedition threshold.
+     - Offence & personnel: vanguard raid/defend, reserve defence, main force on one target; native leader selection; real army with 3-day buffer, disband/refund/relaunch; hourly tactics.
+     - Follow-ups: actual-paid influence ledger for armies (payerBefore→after); pact-circle ∩ main-layer leader pool.
+     - NOT delivered: P-MERIT / merit sharing (field 37 not used); first-declarer remains blank; clan-rank has no dedicated writable entry.
+     - Save: SubModule `<Version>` stays v1.3.2 (old saves are not rejected by version); outward version is v2.0.0. Back up saves anyway.
+6b. PREVIOUS FIXES (v1.3.2 - 2026-11-03)
      - Enemy captures: a city taken by an enemy is no longer pulled back by a
        stale native distribution queue; stale queues and claims are voided.
      - Player ruler: AI no longer performs grace/seizure for you; disloyalty >=8
@@ -325,7 +339,7 @@ In game, press ESC -> Mod Options -> "Calradia Roundtable" to adjust:
 
 6. COMPATIBILITY AND NOTES
 --------------------------------------------
-  - Target game version: Mount & Blade II: Bannerlord v1.5.3
+  - Target game version: Mount & Blade II: Bannerlord v1.5.7
   - This mod uses selective persistence: the four national condition values,
     the current resolution, council timers, war loans, family disloyalty,
     national spirit and government / pacts / factions are saved with the
@@ -335,9 +349,10 @@ In game, press ESC -> Mod Options -> "Calradia Roundtable" to adjust:
     Trade-off: once the mod is disabled, that part of the save can no longer
     be deserialised - if you intend to remove the mod for good, save a clean
     copy while it is still enabled.
-  - This is the official v1.2.3 release. Save compatibility: currently the
-    mod's versions are NOT save-compatible with one another; if you intend to
-    use the mod, keep a clean save ready in advance.
+  - This is the official **v2.0.0** release. Save: `<Version>` remains v1.3.2
+    (the version number will not reject old saves), but back up before trying
+    the new default-off experiments; keep a clean save while enabled before
+    removing the mod.
   - Log files (for troubleshooting):
     Modules\CalradiaRoundtable\bin\Win64_Shipping_Client\council_debug.log
     (requires "Verbose Logging" in MCM; council_observe.log is always
