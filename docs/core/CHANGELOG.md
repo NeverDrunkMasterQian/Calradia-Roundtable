@@ -26,7 +26,7 @@
 >
 > **验证**：编译 0/0；测试 **190 通过 / 0 失败 / 4 Skip**；门禁 **passed=10 failed=0**（含 release/deploy；`staleDll=0`）；`audit-release` PASS。最终 DLL **982,528 B / `902800DE2C98…`**，dev＝module＝release 一致。
 >
-> **工坊**：`ChangeNotes` 747 字（中英双语标题 + 四批 + 15 分钟实机 + 六项待完善 + v2.1 约定）；`ItemDescription` 首行双语 v2.0.0、7,757 / 7,804 B；**待用户确认上传**。**git push 与工坊上传均未执行。**
+> **工坊**：`ChangeNotes` 747 字（中英双语标题 + 四批 + 15 分钟实机 + 六项待完善 + v2.1 约定）；`ItemDescription` 首行双语 v2.0.0、7,757 / 7,804 B。**已上传（2026-12-01 02:58:17 线上刷新；ItemId 3800890935；visibility=0；file_size=1,640,747）**。**git push 未执行**，待用户确认。
 
 ## [未发版] - 2026-12-01（**v2.0.0 四批**：悬项闭环 · 实付账 / 契约候选池 / 先手与望族分探针）
 
