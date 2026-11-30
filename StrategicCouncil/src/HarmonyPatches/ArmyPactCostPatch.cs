@@ -37,9 +37,10 @@ namespace CalradiaRoundtable.HarmonyPatches
         [HarmonyPostfix]
         public static void Postfix(MobileParty armyLeaderParty, MobileParty party, ref int __result)
         {
-            if (__result <= 0) return;
+            int listPrice = __result;
             try
             {
+                if (__result <= 0) return;
                 if (RoundtableSettings.Instance?.PactFactionDepthEnabled != true) return;
                 // 总开关快路径（2026-10-06：所有"注数值"补丁都受 ModEnabled 管，判定口径见 `PatchHelpers.GetResolution`）
                 if (RoundtableSettings.Instance?.ModEnabled == false) return;
@@ -65,8 +66,13 @@ namespace CalradiaRoundtable.HarmonyPatches
                     "army_pact:" + (a.StringId ?? "") + "|" + (b.StringId ?? ""),
                     $"[军团协同] {b.Name} 加入盟友 {a.Name} 的军团 ⇒ 影响力 {__result} → {reduced}（盟约 x{PactCostFactor}）");
                 __result = reduced;
-            }
-            catch { }
-        }
-    }
-}
+                }
+                catch { }
+                finally
+                {
+                // 实付账：listPrice=折前，__result=折后；只在真实加入时入账（UI 预览不算）。
+                ArmyInfluenceLedger.RecordCharge(armyLeaderParty, party, listPrice, __result);
+                }
+                }
+                }
+                }

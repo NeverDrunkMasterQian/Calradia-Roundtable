@@ -8,6 +8,52 @@
 
 **版本一览（新到旧）**：`v1.3.2` 2026-11-03 ｜ `v1.3.1` 2026-10-19 ｜ `v1.3.0` 2026-10-04 ｜ `v1.2.1` 2026-09-24 ｜ `v1.2.0` 2026-09-21 ｜ `v1.1.0` 2026-09-16
 
+## [未发版] - 2026-12-01（**v2.0.0 四批**：悬项闭环 · 实付账 / 契约候选池 / 先手与望族分探针）
+
+**用户口径**：`v2.0.0 第四批 · 悬项闭环 + 15分钟实机测试构建`；提交原则 **测试通过才提交**。D7 15 分钟实机已通过（+132190 B / 470 行 `[V2·]` / 11 层；无 v2 异常；详见 `docs/reviews/v2.0.0-15分钟实机验证记录.md`）。
+
+### A1 · 影响力返还实付账
+
+- 原生 IL 钉死：`Army.OnAddPartyInternal` 先 `CalculatePartyInfluenceCost(LeaderParty, party)`，再 `ChangeClanInfluenceAction.Apply(army.LeaderParty.LeaderHero.Clan, -cost)` —— **实付方是军团长家族**，不是加入方。
+- `ArmyPactCostPatch` 在 postfix/finally 记录 **折前 `listPrice` / 折后实付 `__result`**；`ArmyInfluenceApplyPatch` 在真正 `ChangeClanInfluenceAction.Apply` 后补 **payerBefore→after**。
+- `ArmyInfluenceLedger`（运行期，不落盘）按军团/付款家族聚合；`V2ArmyCommand` 解散时按**实扣记录**返还，无记录时明确“不返还，不用模型估算冒充”。
+- 日志：
+  ```text
+  [V2·军团·实付] ... 应付 N / 实付 M｜余额 before→after｜军团 ...
+  [V2·军团·返还] ... 实付 M｜余额 before→after｜军团 ...
+  ```
+
+### A2 · 契约圈 ∩ 主力层候选池
+
+- `V2LeaderSelection.SelectForArmy`：以**统治家族**为锚，`ActivePacts` + `HasPactOfKind(Military)` 取直接军事伙伴，与 `ClanFrontAssignments` 主力层取交集；交集为空退回主力层；主力层为空退回全王国（排除玩家/雇佣兵）。
+- 日志写 `契约∩主力 N/M` 或 `退回主力层 M 家`；不取 2 跳/连通分量。
+
+### B3 · FirstWarDeclarerId
+
+- 找到 `CampaignEvents.WarDeclared : IMbEvent<IFaction, IFaction, DeclareWarDetail>`；但参数只叫 `faction1/faction2`，`DeclareWarDetail` 只有原因，**没有 declare 方字段**。
+- 结论：**不落账、不猜先手，继续留空**；不按参数顺序猜。
+
+### B4 · 望族分
+
+- `ClanRankEngine` 只有读入口，无写入口；原生 `Clan.Influence` 可写，但会改变 `Influence / 500` 的寡头排序尺，违反“不改寡头语义”。
+- 结论：**不补写，另立接口**；完成回流继续只落不忠/君恩/关系。
+
+### C · P-MERIT
+
+- `CasualtyStrength` 是 side 级单 `float`，不能按家族拆；**不得用 `ContributionToBattle` 冒充**。
+- 不交付 §8.4、不落 37、不预占、不新增 `OffensiveMeritShareEnabled`。
+
+### D6 · 测试构建（未提交）
+
+- 功能构建：**982528** B / `0148AC3B7F4C…`；编译 0/0；测试 **190 通过 / 0 失败 / 4 Skip**；门禁 **passed=10 failed=0**；`audit-release` PASS。
+- 18 开测试构建：**982528** B / `97873B5139FC…`，构建 **2026-12-01 02:11:25**；17 bool true + 阈值 80；**未提交**；D7 通过后已还原。
+- D7：**+132190 B / 470 行 `[V2·]` / 11 层**；实付 1 条（应付 70 / 实付 70｜余额 2149.6→2079.6）；无 v2 异常/崩溃。返还路径本次未触发；候选池仅触发“退回主力层”路径。
+- **本批无新增存档字段、无新增 MCM 开关、无新增词表键。**
+
+### 验证记录
+
+`docs/reviews/v2.0-第四批-验证记录.md`（含 A1 IL、B3/B4 探针、测试构建、D7 检查点）。
+
 ## [未发版] - 2026-12-01（**v2.0.0 三批**：探针后 · 带兵选型 / 真军团 / 战术层；P-MERIT 未过不交付）
 
 **用户口径**：`开始第三批（探针后批次）`，严格按规格书 §十五 + SOP；五个阻塞探针先求证；未过不交付对应部分。

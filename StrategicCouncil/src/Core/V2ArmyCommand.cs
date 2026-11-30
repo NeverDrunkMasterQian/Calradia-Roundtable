@@ -158,22 +158,40 @@ namespace CalradiaRoundtable.Core
             }
         }
 
-        /// <summary>按原生军团成本模型返还各家影响力；失败不影响解散流程。</summary>
+        /// <summary>
+        /// 用 `ArmyInfluenceLedger` 的**实付记录**返还；无记录时明确不返还（不拿模型估算冒充实付）。
+        /// 原生实付方是军团长家族（`OnAddPartyInternal` 扣 leaderClan），账本按实际 payer 聚合。
+        /// </summary>
         private static void RefundArmyInfluence(Army army)
         {
             try
             {
-                var model = Campaign.Current?.Models?.ArmyManagementCalculationModel;
-                if (model == null || army.LeaderParty == null) return;
-                foreach (var p in army.Parties)
+                var refunds = ArmyInfluenceLedger.TakeRefundForArmy(army);
+                if (refunds == null || refunds.Count == 0)
                 {
-                    if (p == null || p == army.LeaderParty || p.LeaderHero?.Clan == null) continue;
-                    if (p.LeaderHero.Clan == Clan.PlayerClan) continue;
-                    int cost = model.CalculatePartyInfluenceCost(army.LeaderParty, p);
-                    if (cost > 0) ChangeClanInfluenceAction.Apply(p.LeaderHero.Clan, cost);
+                    RoundtableDiagnostics.LogError(
+                        $"[V2·军团·返还] 军团 {army?.LeaderParty?.Name?.ToString() ?? "?"} 无实付记录"
+                        + "（早于记账补丁/非真实加入）⇒ 不返还，不用模型估算冒充");
+                    return;
+                }
+
+                foreach (var kv in refunds)
+                {
+                    var clan = FindClan(kv.Key);
+                    if (clan == null || kv.Value <= 0) continue;
+                    float before = clan.Influence;
+                    ChangeClanInfluenceAction.Apply(clan, kv.Value);
+                    float after = clan.Influence;
+                    RoundtableDiagnostics.LogError(
+                        $"[V2·军团·返还] {clan.Name}: 实付 {kv.Value}"
+                        + $"｜余额 {before:F1}→{after:F1}｜军团 {army.LeaderParty?.Name}");
                 }
             }
-            catch { /* 返还失败不阻断解散/重拉 */ }
+            catch (Exception ex)
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[V2·军团·返还] 异常：{ex.GetType().Name}: {ex.Message}");
+            }
         }
 
         private static Settlement NearestEnemySettlement(Kingdom kingdom, Kingdom enemy)

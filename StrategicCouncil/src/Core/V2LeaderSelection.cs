@@ -25,24 +25,57 @@ namespace CalradiaRoundtable.Core
             clan = null;
             if (kingdom == null || enemy == null) return null;
 
-            var assignments = state?.ClanFrontAssignments?
+            var mainClans = state?.ClanFrontAssignments?
                 .Where(a => a != null && a.EnemyKingdomId == enemy.StringId
                             && (V2FrontRole)a.Role == V2FrontRole.Main)
                 .Select(a => FindClan(a.ClanId))
                 .Where(c => c != null && c != Clan.PlayerClan && !RoundtableEngine.IsMercenaryClan(c))
                 .Distinct()
-                .ToList();
+                .ToList() ?? new List<Clan>();
 
-            if (assignments == null || assignments.Count == 0)
+            // §11.2：直接军事契约伙伴（1 跳）∩ 本战线主力层。
+            // 锚点＝统治家族；用 ActivePacts + HasPactOfKind 同一数据源，不取连通分量。
+            var ruler = kingdom.RulingClan;
+            var activePacts = RoundtableEngine.ActivePacts(state);
+            var pactMain = new List<Clan>();
+            if (ruler != null && activePacts != null)
             {
-                assignments = kingdom.Clans
+                foreach (var c in mainClans)
+                {
+                    if (c == null || c == ruler || c == Clan.PlayerClan) continue;
+                    bool direct = activePacts.Any(p => p != null
+                        && p.Kind == PactKinds.Military
+                        && ((p.ClanAId == ruler.StringId && p.ClanBId == c.StringId)
+                            || (p.ClanBId == ruler.StringId && p.ClanAId == c.StringId)))
+                        && RoundtableEngine.HasPactOfKind(state, ruler, c, PactKinds.Military);
+                    if (direct) pactMain.Add(c);
+                }
+            }
+
+            var candidates = pactMain.Count > 0 ? pactMain : mainClans;
+            string source;
+            if (candidates.Count == 0)
+            {
+                candidates = kingdom.Clans
                     .Where(c => c != null && c != Clan.PlayerClan && !RoundtableEngine.IsMercenaryClan(c))
                     .ToList();
+                source = $"无主力分层 ⇒ 全王国 {candidates.Count} 家";
             }
+            else if (pactMain.Count > 0)
+            {
+                source = $"契约∩主力 {pactMain.Count}/{mainClans.Count} 家（锚点 {ruler?.Name}）";
+            }
+            else
+            {
+                source = $"契约∩主力为空 ⇒ 退回主力层 {mainClans.Count} 家";
+            }
+
+            RoundtableDiagnostics.LogError(
+                $"[V2·军团] {kingdom.Name} 团长候选池：{source}");
 
             Hero best = null;
             float bestScore = float.MinValue;
-            foreach (var c in assignments)
+            foreach (var c in candidates)
             {
                 var h = Select(c, forArmy: true, requireIdle: false);
                 if (h == null) continue;

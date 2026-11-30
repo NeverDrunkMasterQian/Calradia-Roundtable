@@ -167,6 +167,7 @@ namespace CalradiaRoundtable.Core
                     // 因此此处清理不会抹掉读档恢复的数据——持久化状态正是由 SyncData 在本调用之后灌回的。
                     RoundtableEngine.ClearStates();
                     FiefAuctionEngine.Reset();   // 分封竞标的据点易主快照随战局重建
+                    ArmyInfluenceLedger.Reset();  // 四批：军团实付账为运行期，换局/读档清空
                     WarMeritTracker.Reset();     // 战功账本同为内存态：读档后由新战斗重建（见其类注释）
                     StateManager.ResetCaches();   // 战局重建：交战计数 ＋ **敌国聚落缓存**（P1-4）
                     // **P3 §6.4（2026-10-01 交叉审核）**：**跨战局静态残留**一并清掉——上面清的是"引擎内存态"，
