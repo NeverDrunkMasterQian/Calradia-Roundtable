@@ -68,6 +68,11 @@ namespace CalradiaRoundtable.Core.Save
             // **战功待偿账**（2026-11-01）：只含 string/float/int ⇒ 容器可枚举、可注册。
             // 编号 **19**（只追加、绝不复用）。
             AddClassDefinition(typeof(FiefClaimRecord), 19, null);
+            // **v2.0 一批**（2026-11-30）：四个纯数据模型；类号 20–23 只追加。
+            AddClassDefinition(typeof(OffensiveOrderState), 20, null);
+            AddClassDefinition(typeof(ClanFrontAssignment), 21, null);
+            AddClassDefinition(typeof(WeeklyForceSnapshot), 22, null);
+            AddClassDefinition(typeof(FrontAllocationState), 23, null);
         }
 
         protected override void DefineContainerDefinitions()
@@ -109,6 +114,11 @@ namespace CalradiaRoundtable.Core.Save
             ConstructContainerDefinition(typeof(List<PendingFiefSnapshot>));
             // **战功待偿账**（2026-11-01）：同上，注册类 ≠ 注册容器。
             ConstructContainerDefinition(typeof(List<FiefClaimRecord>));
+            // **v2.0 一批**（2026-11-30）：四个列表容器，缺一会在创建存档时失败。
+            ConstructContainerDefinition(typeof(List<OffensiveOrderState>));
+            ConstructContainerDefinition(typeof(List<ClanFrontAssignment>));
+            ConstructContainerDefinition(typeof(List<WeeklyForceSnapshot>));
+            ConstructContainerDefinition(typeof(List<FrontAllocationState>));
         }
     }
 }

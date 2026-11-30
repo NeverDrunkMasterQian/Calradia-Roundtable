@@ -273,5 +273,30 @@
     <string id="clan_agenda_pact_detail" text="私盟是两家的私下约定（军事／经济／政治三选一，每家最多两份）。" />
     <string id="clan_agenda_pact_hint" text="只看与办私盟：缔结 / 解除" />
     <string id="clan_agenda_pact" text="私盟" />
-  </strings>
+    <string id="crt_grp_v2command" text="v2.0 指挥（实验）" />
+    <string id="crt_set_v2_master" text="v2.0 指挥重制（实验总闸）" />
+    <string id="crt_hint_v2_master" text="关闭＝全部退回既有行为（默认）。开启后各层子闸才可能生效；建议先只开一层做 A/B。" />
+    <string id="crt_set_v2_defense" text="防守：围城求援与出兵方排序" />
+    <string id="crt_hint_v2_defense" text="开启后仅改动防守请求链：只在该据点已被围城时求援，且优先由 AI 家族出兵、玩家家族垫底。关闭＝既有行为。" />
+    <string id="crt_set_v2_under_siege" text="防守：仅在围城中求援" />
+    <string id="crt_hint_v2_under_siege" text="开：只有 Settlement.IsUnderSiege 为真才生成/维持请求；关：沿用“敌军团压境”的旧判据。" />
+    <string id="crt_set_v2_provider_ai" text="防守：AI 家族优先出兵" />
+    <string id="crt_hint_v2_provider_ai" text="开：够格的 AI 家族优先，玩家家族垫底；只有玩家家族是唯一够格者时才弹窗。关：沿用旧排序。" />
+    <string id="crt_set_v2_campaign" text="战役：周快照与主战线分配" />
+    <string id="crt_hint_v2_campaign" text="开启后每 7 天采集真兵力快照，并计算主战线与 65%／次要线份额。关闭＝不采集、不分配。" />
+    <string id="crt_set_v2_weekly" text="战役：启用周兵力快照" />
+    <string id="crt_hint_v2_weekly" text="开：每 7 天把各敌国的我方/敌方/可用/前线/守土兵力写入存档。关：不写 v2 快照。" />
+    <string id="crt_set_v2_front_alloc" text="战役：启用主战线分配" />
+    <string id="crt_hint_v2_front_alloc" text="开：玩家按会议目标、AI 按敌国最大兵力定主战线；主战线 65%，次要线分摊 35%，最多 3 条。" />
+    <string id="crt_set_v2_strategic" text="战略：兵力比定档" />
+    <string id="crt_hint_v2_strategic" text="开：AI 提案档位改由周快照兵力比叠加性格 ±1 决定；玩家君主与玩家家族不受影响。关：沿用性格选档。" />
+    <string id="crt_set_v2_offensive" text="进攻：分层与散兵军令" />
+    <string id="crt_hint_v2_offensive" text="开启后启用 v2 进攻层：按最近封地给家族定前锋/主力/后备，并下达对应散兵军令。关闭＝既有 AI 行为。" />
+    <string id="crt_set_v2_layer" text="进攻：启用前锋/主力/后备分层" />
+    <string id="crt_hint_v2_layer" text="开：按最近封地距敌远近分层，30 天重算；一家只挂一个方向。关：不写分层快照。" />
+    <string id="crt_set_v2_front_orders" text="进攻：前锋两令" />
+    <string id="crt_hint_v2_front_orders" text="开：前锋平时劫掠敌村，本线出现入侵时转守边境据点；关闭＝不向前锋下散兵令。" />
+    <string id="crt_set_v2_main_force" text="进攻：主力同指一目标" />
+    <string id="crt_hint_v2_main_force" text="开：同方向的中大家族同时收到围攻同一目标的军令，模拟集中兵力（一期不建真军团）。关：不下围攻令。" />
+    </strings>
 </base>

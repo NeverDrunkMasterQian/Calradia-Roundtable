@@ -329,5 +329,71 @@ public bool MercenaryFiefRecover { get; set; } = true;
         //   MCM 不再提供该开关；原"关态零新增"守卫与两条旧路（`PrivyCouncilUI` 旧政治议程块、
         //   `IsPlayerProposer` 旧口径）已一并删除。EN/CNs 的 `crt_set_/crt_hint_clan_foundation` 键同步删除。
         //   （MCM 设置按**属性名**扁平存储 ⇒ 删项不会影响其它设置；旧 `crt_settings.txt` 里那一行成为无效残留，无害。）
+
+        // ══ **v2.0「圣王在朝」一批（2026-11-30）** ═══════════════════════════════════
+        // 双轨纪律：总闸默认关；关态 = 既有行为。子闸在总闸之下，避免“开 A 关 B”的孤岛状态。
+        // 本批只开 防守两改造 / 前锋两令 / 后备散兵防御 / 主力同指一目标 / 周快照 / 主战线分配 /
+        // 战略层兵力比定档；真军团、战功分摊、带兵选型、战术层、历史账留待二/三批。
+        // 键名与 hints 必须同步 ModuleData/Languages/{EN,CNs}/crt_strings.xml（键名不可重复、组内 Order 唯一）。
+
+        [SettingPropertyBool("{=crt_set_v2_master}v2.0 指挥重制（实验总闸）", Order = 0, RequireRestart = false,
+            HintText = "{=crt_hint_v2_master}关闭＝全部退回既有行为（默认）。开启后，下面各层子闸才可能生效；建议先只开一层做 A/B。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool V2CommandReworkEnabled { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_defense}防守：围城求援与出兵方排序", Order = 1, RequireRestart = false,
+            HintText = "{=crt_hint_v2_defense}开启后仅改动防守请求链：只在该据点已被围城时求援，且优先由 AI 家族出兵、玩家家族垫底。关闭＝既有行为。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool DomesticDefenseReworkEnabled { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_under_siege}防守：仅在围城中求援", Order = 2, RequireRestart = false,
+            HintText = "{=crt_hint_v2_under_siege}开：只有 Settlement.IsUnderSiege 为真才生成/维持请求（军团在 35 距离内游弋但未围城不再触发）。关：沿用“敌军团压境”的旧判据。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool DefenseUnderSiegeOnly { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_provider_ai}防守：AI 家族优先出兵", Order = 3, RequireRestart = false,
+            HintText = "{=crt_hint_v2_provider_ai}开：够格的 AI 家族优先，玩家家族垫底；只有玩家家族是唯一够格者时才弹窗。关：沿用“可调民兵最多”的旧排序。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool DefenseProviderAiFirst { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_campaign}战役：周快照与主战线分配", Order = 4, RequireRestart = false,
+            HintText = "{=crt_hint_v2_campaign}开启后每 7 天采集一次真兵力快照，并计算主战线与 65%／次要线份额。关闭＝不采集、不分配，既有会议逻辑不变。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool CampaignLayerReworkEnabled { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_weekly}战役：启用周兵力快照", Order = 5, RequireRestart = false,
+            HintText = "{=crt_hint_v2_weekly}开：每 7 天把各敌国的我方/敌方/可用/前线/守土兵力写入存档。关：使用既有观察数据，不写 v2 快照。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool WeeklyForceSnapshotEnabled { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_front_alloc}战役：启用主战线分配", Order = 6, RequireRestart = false,
+            HintText = "{=crt_hint_v2_front_alloc}开：按周快照判主战线（玩家按会议目标，AI 按敌国最大兵力），主战线 65%，次要线分摊 35%，最多 3 条。关：不写分配结果。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool FrontAllocationEnabled { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_strategic}战略：兵力比定档", Order = 7, RequireRestart = false,
+            HintText = "{=crt_hint_v2_strategic}开：AI 提案档位改由周快照兵力比（≥2 远征／≥1.3 袭击／≥0.75 骚扰／否则防御）叠加性格 ±1 决定；玩家君主与玩家家族不受影响。关：沿用性格选档。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool V2StrategicDeliberationEnabled { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_offensive}进攻：分层与散兵军令", Order = 8, RequireRestart = false,
+            HintText = "{=crt_hint_v2_offensive}开启后启用 v2 进攻层：按最近封地给家族定前锋/主力/后备，并下达对应的散兵层军令。关闭＝既有 AI 行为。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool OffensiveCommandReworkEnabled { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_layer}进攻：启用前锋/主力/后备分层", Order = 9, RequireRestart = false,
+            HintText = "{=crt_hint_v2_layer}开：按最近封地距敌远近分层（边境/附近/腹地），30 天重算；一家只挂一个方向。关：不写分层快照。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool OffensiveLayerEnabled { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_front_orders}进攻：前锋两令", Order = 10, RequireRestart = false,
+            HintText = "{=crt_hint_v2_front_orders}开：前锋平时劫掠敌村，本线出现入侵时转守边境据点；关闭＝不向前锋下散兵令。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool OffensiveFrontOrdersEnabled { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_main_force}进攻：主力同指一目标", Order = 11, RequireRestart = false,
+            HintText = "{=crt_hint_v2_main_force}开：同方向的中大家族同时收到围攻同一目标的军令，模拟集中兵力（一期不建真军团）。关：不向主力下围攻令。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool OffensiveMainForceEnabled { get; set; } = false;
     }
 }

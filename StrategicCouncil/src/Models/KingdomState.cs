@@ -190,6 +190,14 @@ namespace CalradiaRoundtable.Models
         /// </summary>
         public List<FiefClaimRecord> FiefClaims { get; set; } = new List<FiefClaimRecord>();
 
+        // ══ v2.0「圣王在朝」一批（2026-11-30）════════════════════════════════════
+        // 规格书原号 31–40；31 已被 FiefClaims 占用，按“只追加不改旧号”整体顺延到 32–41。
+        // 本批实际落 35/36/38/39；32–34、37、40–41 保留给二/三批，届时再追加，不预占空字段。
+        public List<OffensiveOrderState> OffensiveOrders { get; set; } = new List<OffensiveOrderState>();     // 35
+        public List<ClanFrontAssignment> ClanFrontAssignments { get; set; } = new List<ClanFrontAssignment>(); // 36
+        public List<WeeklyForceSnapshot> WeeklyForceSnapshots { get; set; } = new List<WeeklyForceSnapshot>(); // 38
+        public List<FrontAllocationState> FrontAllocations { get; set; } = new List<FrontAllocationState>();   // 39
+
         /// <summary>
         /// 进行中的军功贷款（变更案 §2）：战功家族财力不足时可贷款参与竞标，按季还款。
         /// </summary>

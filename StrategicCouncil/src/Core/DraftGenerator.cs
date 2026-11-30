@@ -746,8 +746,13 @@ namespace CalradiaRoundtable.Core
             //（原三维轨 `DraftNationalProfiles` 那条已删；⚠️ `Allowed` 过滤规则仍只写一遍：
             //  原先"两轨共用"是为了防口径漂移，现在一轨独用，规则本身一字未动）。
             var traitProfile = RoundtableEngine.GetClanTraitProfile(clan).Spread(DecisionSpreadFactor);
-            return DecisionModule.PickBest(traitProfile, candidates, k => DraftTraitProfiles[k],
+            var best = DecisionModule.PickBest(traitProfile, candidates, k => DraftTraitProfiles[k],
                 MobilizationLevel.Build, out _);
+            // **v2.0 一批（2026-11-30）**：开关关 ⇒ 原样返回，逐字保持既有行为；
+            // 开关开 ⇒ 仅 AI 家族（玩家/玩家君主在 V2StrategicLayer 内跳过）按周快照兵力比覆盖档位。
+            return V2CommandSettings.Strategic
+                ? V2StrategicLayer.AdjustProposal(kingdom, clan, best)
+                : best;
 
             bool Allowed(MobilizationLevel k)
                 => !(defensive && IsOffensive(k)) && (available == null || available.Contains(k));

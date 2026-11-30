@@ -280,5 +280,30 @@
     <string id="clan_agenda_pact_detail" text="A pact is a private deal between two houses (military/economic/political; two per house at most)." />
     <string id="clan_agenda_pact_hint" text="Pacts only: forge or break" />
     <string id="clan_agenda_pact" text="Pacts" />
-  </strings>
+    <string id="crt_grp_v2command" text="v2.0 Command (experimental)" />
+    <string id="crt_set_v2_master" text="v2.0 Command Rework (master, experimental)" />
+    <string id="crt_hint_v2_master" text="Off = legacy behaviour (default). Turn on the sub-switches below only after enabling this master; A/B one layer at a time." />
+    <string id="crt_set_v2_defense" text="Defence: siege-only requests &amp; provider order" />
+    <string id="crt_hint_v2_defense" text="Changes only the defence request chain: requests only when the settlement is under siege, and AI houses provide first while the player house is last. Off = legacy." />
+    <string id="crt_set_v2_under_siege" text="Defence: request only when under siege" />
+    <string id="crt_hint_v2_under_siege" text="On: only Settlement.IsUnderSiege triggers/keeps a request; Off: legacy 'enemy army nearby' check." />
+    <string id="crt_set_v2_provider_ai" text="Defence: AI houses provide first" />
+    <string id="crt_hint_v2_provider_ai" text="On: eligible AI houses first, player house last; popup only when the player house is the sole provider. Off: legacy militia ordering." />
+    <string id="crt_set_v2_campaign" text="Campaign: weekly snapshot &amp; main front" />
+    <string id="crt_hint_v2_campaign" text="On: every 7 days capture real troop strength and compute the main front plus 65% / secondary shares. Off: no snapshot, no allocation." />
+    <string id="crt_set_v2_weekly" text="Campaign: enable weekly strength snapshot" />
+    <string id="crt_hint_v2_weekly" text="On: every 7 days persist own/enemy/available/frontline/defence-locked troops per enemy. Off: no v2 snapshot." />
+    <string id="crt_set_v2_front_alloc" text="Campaign: enable main-front allocation" />
+    <string id="crt_hint_v2_front_alloc" text="On: player uses the council target, AI uses the enemy with the largest force; main front 65%, secondaries split 35%, max 3 fronts." />
+    <string id="crt_set_v2_strategic" text="Strategy: strength-ratio stance" />
+    <string id="crt_hint_v2_strategic" text="On: AI proposals derive their level from the weekly strength ratio plus a +/-1 personality shift; player ruler/house unaffected. Off: legacy personality pick." />
+    <string id="crt_set_v2_offensive" text="Offensive: layers &amp; skirmish orders" />
+    <string id="crt_hint_v2_offensive" text="On: classify houses as vanguard/main/reserve by nearest fief and issue matching skirmish orders. Off: legacy AI." />
+    <string id="crt_set_v2_layer" text="Offensive: enable vanguard/main/reserve layers" />
+    <string id="crt_hint_v2_layer" text="On: layer by nearest fief distance, recomputed every 30 days; one direction per house. Off: no layer snapshot." />
+    <string id="crt_set_v2_front_orders" text="Offensive: vanguard's two orders" />
+    <string id="crt_hint_v2_front_orders" text="On: vanguard raids enemy villages in peace and defends the border fief when invaded; Off: no vanguard orders." />
+    <string id="crt_set_v2_main_force" text="Offensive: main force on one target" />
+    <string id="crt_hint_v2_main_force" text="On: medium/large houses on the same direction all besiege the same target (no real army in phase 1). Off: no main-force orders." />
+    </strings>
 </base>

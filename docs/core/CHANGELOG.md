@@ -8,6 +8,54 @@
 
 **版本一览（新到旧）**：`v1.3.2` 2026-11-03 ｜ `v1.3.1` 2026-10-19 ｜ `v1.3.0` 2026-10-04 ｜ `v1.2.1` 2026-09-24 ｜ `v1.2.0` 2026-09-21 ｜ `v1.1.0` 2026-09-16
 
+## [未发版] - 2026-11-30（**v2.0.0 一批**：圣王在朝 · 零风险落地）
+
+**用户口径**：`主导推进 v2.0.0「圣王在朝」实施`；本批只做规格书 **第一批**，所有 MCM 双轨开关默认关闭。
+**对外版本仍为 `v1.3.2`**：本批全部是默认关的实验轨，不占对外版本位（按代码规范 §四“默认关闭的实验轨＝零变化”）。
+
+### 范围（严格第一批）
+
+- 防守两改造：`DefenseUnderSiegeOnly`（只认 `Settlement.IsUnderSiege`）＋ `DefenseProviderAiFirst`（AI 家族优先、玩家家族垫底）。
+- 前锋两令：平时劫掠敌村；本线被围/军团压境时转守边境据点。
+- 后备散兵防御：按最近封地落 `SetMoveDefendSettlement`。
+- 主力同指一目标：同方向中大族同时 `SetMoveBesiegeSettlement` 同一目标（**一期模拟集中，不创建真军团**）。
+- 周快照（每 7 天，`NumberOfHealthyMembers`）＋ 主战线分配（玩家按会议目标、AI 按敌国最大兵力；主 65%，最多 3 线）。
+- 战略层兵力比定档：AI 提案按 ≥2 远征／≥1.3 袭击／≥0.75 骚扰／否则防御，叠加性格 ±1；玩家君主/玩家家族豁免。
+- P-SIEGE 随批离线求证：`Settlement.IsUnderSiege` 存在且 public get；`BesiegedBy` 在 1.5.4 shipped assembly 中**未找到**，本批不消费。
+
+### 存档偏移（31 已被 `FiefClaims` 占用 ⇒ 整体 +1）
+
+规格书原 31–40 ⇒ 实际 **32–41**；本批只落有读写点的四个字段：
+
+| 实际号 | 字段 | 本批 |
+|---|---|---|
+| 35 | `OffensiveOrderState`（`OffensiveOrders`） | 落地 |
+| 36 | `ClanFrontAssignment`（`ClanFrontAssignments`） | 落地 |
+| 38 | `WeeklyForceSnapshot`（`WeeklyForceSnapshots`） | 落地 |
+| 39 | `FrontAllocationState`（`FrontAllocations`） | 落地 |
+| 32–34／37／40–41 | 威胁台账 / 守土令 / 接力 / 战功分摊 / 团长 / 历史账 | **不预占空字段**，对应批次追加 |
+
+- 四个 DTO 类号 **20–23**，四个 `List<T>` 容器已注册；运行时字段与 DTO 同名同型，`SnapshotMirror` 自动往返。
+- 缺省空表 ⇒ 旧档读入行为与字段不存在一致；`audit-save` / `audit-mirror` PASS。
+
+### MCM（全部默认 false）
+
+`V2CommandReworkEnabled`（总）／`DomesticDefenseReworkEnabled`／`DefenseUnderSiegeOnly`／`DefenseProviderAiFirst`／
+`CampaignLayerReworkEnabled`／`WeeklyForceSnapshotEnabled`／`FrontAllocationEnabled`／
+`V2StrategicDeliberationEnabled`／`OffensiveCommandReworkEnabled`／`OffensiveLayerEnabled`／
+`OffensiveFrontOrdersEnabled`／`OffensiveMainForceEnabled`。中英词表 25 键逐键对齐。
+
+### 验证
+
+- 编译 **0 警告 / 0 错误**；测试 **189 通过 / 0 失败 / 4 Skip**（新增 11 项 `V2CommandMath` 用例）。
+- 门禁 **passed=10 failed=0**（含 release/deploy；`staleDll=0`）；`audit-release` PASS。
+- 部署 **941568** B / `2438BFBC70DD…`，dev＝module＝release 三方一致（语言表同步）。
+- 验证记录：`docs/reviews/v2.0-第一批-验证记录.md`（含 P-SIEGE 命令与输出）。
+
+### 明确未做
+
+威胁台账/守土战令/换家接力（二批 32–34）／历史账与大远征门槛（二批 41）／真军团与团长、战功分摊（三批 36/37/40，P-ARMY-* / P-LEAD / P-MERIT）／战术层小时 tick（三批 P-TICK）。一期“敌国＝一条战线”为接触面近似（规格书 §6.1 允许）。
+
 ## [v1.3.2] - 2026-11-03（**BUG 修复小版本**：外敌攻占/代行褫夺/买地涨不忠/刷屏/派系/婚配）
 
 > **本版 = `v1.3.1` 之后（2026-10-31 ~ 11-03）的全部修复。** 下方 11-03 / 11-01 / 10-31 各节为本版明细，

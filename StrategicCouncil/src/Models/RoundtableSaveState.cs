@@ -149,6 +149,14 @@ namespace CalradiaRoundtable.Models
         /// 号段 **31**（只追加）。
         /// </summary>
         [SaveableProperty(31)] public List<FiefClaimRecord> FiefClaims { get; set; } = new List<FiefClaimRecord>();
+
+        // ══ v2.0「圣王在朝」一批（2026-11-30）════════════════════════════════════
+        // 规格书原号 31–40；31 已被 FiefClaims 占用 ⇒ 整体顺延 32–41。
+        // 本批实际使用 35/36/38/39；32–34、37、40–41 留给二/三批，**不预占空字段**。
+        [SaveableProperty(35)] public List<OffensiveOrderState> OffensiveOrders { get; set; } = new List<OffensiveOrderState>();
+        [SaveableProperty(36)] public List<ClanFrontAssignment> ClanFrontAssignments { get; set; } = new List<ClanFrontAssignment>();
+        [SaveableProperty(38)] public List<WeeklyForceSnapshot> WeeklyForceSnapshots { get; set; } = new List<WeeklyForceSnapshot>();
+        [SaveableProperty(39)] public List<FrontAllocationState> FrontAllocations { get; set; } = new List<FrontAllocationState>();
     }
 
     /// <summary>

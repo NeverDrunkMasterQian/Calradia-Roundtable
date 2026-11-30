@@ -191,6 +191,10 @@ namespace CalradiaRoundtable.Core
 
                 // ⑨ 协防请求：封臣据点遭敌威胁时向君主请援（玩家君主弹 UI，AI 君主自动裁定）
                 DefenseRequestEngine.UpdateDefenseRequests(kingdom, state);
+
+                // **v2.0 一批（2026-11-30）**：周快照／主战线分配／进攻层散兵军令。
+                // 总闸关 ⇒ 首行 return；关态既有行为逐字不变。
+                V2CommandEngine.Tick(kingdom, state);
             }
             catch (System.Exception ex)
             {

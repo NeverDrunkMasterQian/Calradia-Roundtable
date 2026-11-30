@@ -128,7 +128,7 @@ namespace CalradiaRoundtable.Core
                 if (!IsOwnVassalSettlement(settlement, kingdom)) continue;
                 // 付不起协防代价就不提请——让 AI 在求援上更审慎，而不是一有风吹草动就张口
                 if (!CanRequesterPay(settlement.OwnerClan)) continue;
-                if (!IsThreatened(settlement, kingdom)) continue;
+                if (!IsTriggeredForRequest(settlement, kingdom)) continue;
                 if (state.DefenseRequests.Any(r => !r.Resolved && r.SettlementId == settlement.StringId))
                     continue;   // 已有待裁决请求，不重复生成
 
@@ -155,7 +155,7 @@ namespace CalradiaRoundtable.Core
             foreach (var req in state.DefenseRequests.Where(r => !r.Resolved).ToList())
             {
                 var settlement = FindSettlement(req.SettlementId);
-                if (settlement == null || !IsThreatened(settlement, kingdom))
+                if (settlement == null || !IsTriggeredForRequest(settlement, kingdom))
                 {
                     req.Resolved = true;   // 威胁解除，作罢（不触发效果）
                     continue;
@@ -226,6 +226,18 @@ namespace CalradiaRoundtable.Core
                 if (sp.Distance(party.GetPosition2D) <= ThreatRadius) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// **v2.0 一批 · 求援触发判据**（2026-11-30）：
+        /// `DefenseUnderSiegeOnly` 开 ⇒ 只认 `Settlement.IsUnderSiege`（P-SIEGE 已离线取证：
+        /// `Settlement.IsUnderSiege` 为 public get）；关 ⇒ 逐字沿用 `IsThreatened`（敌军团 35 内）。
+        /// </summary>
+        private static bool IsTriggeredForRequest(Settlement s, Kingdom k)
+        {
+            if (V2CommandSettings.UnderSiegeOnly)
+                return s != null && s.IsUnderSiege;
+            return IsThreatened(s, k);
         }
 
         /// <summary>
@@ -899,10 +911,12 @@ namespace CalradiaRoundtable.Core
                 if (!IsQualifiedProvider(c, kingdom, target)) continue;
                 list.Add(c);
             }
-            // **案二 §四（2026-10-03 补齐）**：**盟友候选置顶** —— 私盟 > 同派 > 其余，组内仍按可出兵数降序
+            // **案二 §四（2026-10-03 补齐）**：**盟友候选置顶** —— 私盟 > 同派 > 其余，组内仍按可出兵数降序。
+            // **v2.0 一批**：`DefenseProviderAiFirst` 开 ⇒ 玩家家族再垫到最末；关 ⇒ 首项恒 0，逐字同旧排序。
             var st = RoundtableEngine.GetOrCreateState(kingdom);
-            return list.OrderByDescending(c => RoundtableEngine.HasPactOfKind(st, c, requester, PactKinds.Military) ? 2
-                                             : RoundtableEngine.SameFaction(st, c, requester) ? 1 : 0)
+            return list.OrderBy(c => V2CommandSettings.ProviderAiFirst && c == Clan.PlayerClan ? 1 : 0)
+                       .ThenByDescending(c => RoundtableEngine.HasPactOfKind(st, c, requester, PactKinds.Military) ? 2
+                                            : RoundtableEngine.SameFaction(st, c, requester) ? 1 : 0)
                        .ThenByDescending(c => ClanMilitiaAvailable(c, target)).ToList();
         }
 
@@ -914,7 +928,7 @@ namespace CalradiaRoundtable.Core
             {
                 if (s == null || s.OwnerClan != clan) continue;
                 if (!s.IsTown && !s.IsCastle) continue;
-                if (IsThreatened(s, clan.Kingdom)) return true;
+                if (IsTriggeredForRequest(s, clan.Kingdom)) return true;
             }
             return false;
         }
@@ -927,17 +941,42 @@ namespace CalradiaRoundtable.Core
         {
             if (kingdom?.Clans == null) return null;
 
-            Clan best = null;
-            int bestMilitia = 0;
+            // 开关关：逐字保持旧实现（可调民兵最多者）。
+            if (!V2CommandSettings.ProviderAiFirst)
+            {
+                Clan legacy = null;
+                int legacyMilitia = 0;
+                foreach (var c in kingdom.Clans)
+                {
+                    if (c == null || c == requester || RoundtableEngine.IsMercenaryClan(c)) continue;
+                    if (!IsQualifiedProvider(c, kingdom, target)) continue;
+
+                    int have = ClanMilitiaAvailable(c, target);
+                    if (have > legacyMilitia) { legacyMilitia = have; legacy = c; }
+                }
+                return legacy;
+            }
+
+            // v2：AI 家族优先，玩家家族垫底；仅当没有 AI 够格者时才落到玩家。
+            Clan bestAi = null, player = null;
+            int bestAiMilitia = 0, playerMilitia = 0;
             foreach (var c in kingdom.Clans)
             {
-                if (c == null || c == requester || RoundtableEngine.IsMercenaryClan(c)) continue;   // 2026-10-09 用户口径：雇佣兵不入协防候选
+                if (c == null || c == requester || RoundtableEngine.IsMercenaryClan(c)) continue;
                 if (!IsQualifiedProvider(c, kingdom, target)) continue;
 
                 int have = ClanMilitiaAvailable(c, target);
-                if (have > bestMilitia) { bestMilitia = have; best = c; }
+                if (c == Clan.PlayerClan)
+                {
+                    if (have > playerMilitia) { playerMilitia = have; player = c; }
+                }
+                else if (have > bestAiMilitia)
+                {
+                    bestAiMilitia = have;
+                    bestAi = c;
+                }
             }
-            return best;
+            return bestAi ?? player;
         }
 
         /// <summary>请求方付得起多少民兵（第纳尔与影响力合并折算）。</summary>
