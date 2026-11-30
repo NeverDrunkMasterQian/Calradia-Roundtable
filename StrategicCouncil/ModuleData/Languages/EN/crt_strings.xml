@@ -311,5 +311,11 @@
     <string id="crt_hint_v2_historical" text="On: lost fiefs, sieges, multi-front war, long war and broken treaties build kingdom-vs-kingdom hatred; old grudge gives +1 stance and only high hatred allows a great expedition. Off: legacy gate/pick." />
     <string id="crt_set_v2_hatred" text="Great-expedition hatred threshold" />
     <string id="crt_hint_v2_hatred" text="Only with historical grudge on. Hatred at or above this value permits a great expedition; lower = easier, higher = more conservative. Default 80." />
+    <string id="crt_set_v2_leader" text="Personnel: native leader-selection hook" />
+    <string id="crt_hint_v2_leader" text="On: only changes which hero leads a clan party (tactics/leadership/engineering first); player clan exempt. Off: native selection." />
+    <string id="crt_set_v2_army" text="Orders: real army create / disband-relaunch" />
+    <string id="crt_hint_v2_army" text="On: after a 3-day buffer on the main front, disband native armies, refund influence, and relaunch under the chosen leader (P-ARMY passed). Off: native armies. Player clan exempt." />
+    <string id="crt_set_v2_tactical" text="Tactics: hourly three-mode layer" />
+    <string id="crt_hint_v2_tactical" text="On: every hour, only inside war zones, judge local strength: mass when stronger, harass at parity, lure when weaker (P-TICK/P-SIEGE passed). Off: native tactics." />
     </strings>
 </base>

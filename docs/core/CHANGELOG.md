@@ -8,6 +8,59 @@
 
 **版本一览（新到旧）**：`v1.3.2` 2026-11-03 ｜ `v1.3.1` 2026-10-19 ｜ `v1.3.0` 2026-10-04 ｜ `v1.2.1` 2026-09-24 ｜ `v1.2.0` 2026-09-21 ｜ `v1.1.0` 2026-09-16
 
+## [未发版] - 2026-12-01（**v2.0.0 三批**：探针后 · 带兵选型 / 真军团 / 战术层；P-MERIT 未过不交付）
+
+**用户口径**：`开始第三批（探针后批次）`，严格按规格书 §十五 + SOP；五个阻塞探针先求证；未过不交付对应部分。
+
+### 五探针结论
+
+| 探针 | 结论 | 证据 |
+|---|---|---|
+| **P-LEAD** | **通过** | 1.5.7 shipped `HeroSpawnCampaignBehavior.GetBestAvailableCommander(Clan)` = **private Hero**，由 `ConsiderSpawningLordParties` 调用；已手动挂 prefix 换返回值 |
+| **P-ARMY-CREATE** | **通过** | `Kingdom.CreateArmy(Hero armyLeader, Settlement targetSettlement, ArmyTypes selectedArmyType, MBReadOnlyList<MobileParty> partiesToCallToArmy)` 为 public；内部 `new Army(...)` + `Gather(...)` |
+| **P-ARMY-DISBAND** | **通过** | `DisbandArmyAction.ApplyByUnknownReason(Army)` 为 public static；内部 `ApplyInternal(army, UnknownReason)` |
+| **P-MERIT** | **未过（不交付）** | `MapEventSide.CasualtyStrength` 是**单个 `System.Single`**，没有按家族拆分；`Parties` 仅能取每队 `ContributionToBattle`/`HealthyManCountAtStart`，不是原口径的“按家族拆 CasualtyStrength” |
+| **P-TICK** | **通过（签名）／性能按设计条件通过** | `CampaignEvents.HourlyTickEvent` = `IMbEvent`，`AddNonSerializedListener(Object, Action)`；实现只扫 `ClanFrontAssignments`（交战战区），不全地图轮询 |
+| P-SIEGE | 复用一批 | `Settlement.IsUnderSiege` public get；战术诱敌深入用它 |
+
+> 按用户铁律：**P-MERIT 未过 ⇒ §8.4 战功分摊不交付、不落 37 号字段**；不得用 `ContributionToBattle` 冒充 `CasualtyStrength` 口径。
+
+### 交付范围
+
+- **P-LEAD 带兵选型**：新增 `V2LeaderSelection`（家族/军团长两套权重；平局比单手/双手/长杆）；`V2LeaderSelectionPatch` 手动挂原生 private 入口；**玩家家族豁免**；只改“选谁”，不动“带多少兵/兵从哪来”。
+- **P-ARMY 真军团**：新增 `V2ArmyCommand`：主战线 3 天缓冲 → 解散本国非玩家原生军团（按 `ArmyManagementCalculationModel.CalculatePartyInfluenceCost` 返还影响力）→ 以选中团长为 leaderParty 调 `Kingdom.CreateArmy` 重拉；**同一次 daily tick 原子完成**；玩家军团豁免。
+- **P-TICK 战术层**：新增 `V2TacticalLayer`，`HourlyTickEvent` 触发；只在 `ClanFrontAssignments` 范围内计算 35 半径局部兵力比：≥1.3 聚集围攻 / 0.75–1.3 劫掠骚扰 / ≤0.75 诱敌深入（守腹地，P-SIEGE 支撑）。`AiAggressionPatches` 在战术层开时让位给局部兵力裁决，关时逐字旧行为。
+- **P-MERIT**：不交付；不新增 `MeritShareLedger`、不新增 `OffensiveMeritShareEnabled`。
+
+### 存档（只加 40，37 不预占）
+
+| 实际号 | 字段 | 本批 |
+|---|---|---|
+| **40** | `ArmyLeaderSelection`（`List<ArmyLeaderSelectionRecord>`） | 落地（排期/团长/目标/缓冲/状态/成员） |
+| **37** | `MeritShareLedger` | **不落**（P-MERIT 未过；也不预占） |
+| 32/33 | `KingdomThreatLedger` / `DefenseOrderState` | 二批已决定运行期重建；三批不占用 |
+
+- DTO 类号 **26**；`List<ArmyLeaderSelectionRecord>` 容器已注册。
+- `ArmyLeaderSelection` 与运行时同名同型，`SnapshotMirror` 自动往返；`audit-save` / `audit-mirror` PASS。
+
+### MCM（全部默认 false）
+
+`ArmyLeaderSelectionEnabled`（P-LEAD）／`ArmyCreationEnabled`（P-ARMY）／`TacticalLayerEnabled`（P-TICK）。中英各新增 6 键，逐键对齐。
+
+### 验证
+
+- 编译 **0 警告 / 0 错误**；测试 **190 通过 / 0 失败 / 4 Skip**。
+- 门禁 **passed=10 failed=0**（含 release/deploy；`staleDll=0`）；`audit-release` PASS。
+- 部署 **976896** B / `20EA8EB7CD4D…`，dev＝module＝release 三方一致。
+- 验证记录：`docs/reviews/v2.0-第三批-验证记录.md`（五探针命令、输出、失败边界）。
+
+### 明确未做
+
+- **战功分摊（§8.4）与 37 号字段**：P-MERIT 未过，按规则不交付；维持原生记功。
+- 军团长契约候选池的“直接军事契约 ∩ 主战线主力层”目前**以主战线主力层为主**（契约交集留后续细化），但已按主战线选团长并重拉。
+- 战术层仅覆盖 `ClanFrontAssignments` 内的家族；未覆盖无分层记录的新开战线（等每日分层）。
+- 真军团解散/重拉只对主战线、且玩家家族豁免；不处理非主战线敌国。
+
 ## [未发版] - 2026-12-01（**v2.0.0 二批**：台账与结算 · 威胁台账 / 守土战令 / 历史账）
 
 **用户口径**：`开始 v2.0.0 第二批（台账与结算：威胁台账+历史账+战令）`，严格只做该批；所有 MCM 双轨开关默认关；存档只追加 **34 / 41**（规格书原 33 / 40 因 31 已被 `FiefClaims` 占用而整体顺延），不预占其它空号。

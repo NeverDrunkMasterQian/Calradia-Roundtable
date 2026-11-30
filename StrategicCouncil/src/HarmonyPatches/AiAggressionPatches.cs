@@ -3,6 +3,7 @@ using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.GameComponents;
 using TaleWorlds.CampaignSystem.Party;
+using CalradiaRoundtable.Core;
 using CalradiaRoundtable.Models;
 
 namespace CalradiaRoundtable.HarmonyPatches
@@ -27,6 +28,13 @@ namespace CalradiaRoundtable.HarmonyPatches
             try
             {
                 if (__0 == null || __1 == null || __0.IsMainParty) return;
+
+                // v2.0 三批：战术层开 ⇒ 旧“档位强制接战”让位，改由局部兵力比裁决。
+                if (V2CommandSettings.Tactical)
+                {
+                    if (V2TacticalLayer.ShouldEngage(__0)) __result = true;
+                    return;
+                }
 
                 var res = PatchHelpers.GetResolution(__0.MapFaction);
                 if (res?.TargetKingdom == null) return;
@@ -59,6 +67,13 @@ namespace CalradiaRoundtable.HarmonyPatches
             try
             {
                 if (__0 == null || __1 == null || __0.IsMainParty) return;
+
+                // v2.0 三批：战术层开 ⇒ 只按局部兵力比决定是否规避。
+                if (V2CommandSettings.Tactical)
+                {
+                    if (V2TacticalLayer.ShouldAvoid(__0)) __result = true;
+                    return;
+                }
 
                 var res = PatchHelpers.GetResolution(__0.MapFaction);
                 if (res?.TargetKingdom == null) return;

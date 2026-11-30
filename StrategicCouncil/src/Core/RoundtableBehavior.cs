@@ -98,6 +98,8 @@ namespace CalradiaRoundtable.Core
         public override void RegisterEvents()
         {
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, OnDailyTick);
+            // **v2.0 三批**：P-TICK 已证 HourlyTickEvent 为无参 IMbEvent；默认关时方法首行返回。
+            CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, OnHourlyTick);
 
             // 战功账本（2026-09-16）：据点战一结束就记功，并据此下调参战家族的不忠。
             //
@@ -640,6 +642,16 @@ namespace CalradiaRoundtable.Core
         /// <summary>按 StringId 取据点；据点不存在或 ID 无效时返回 null。</summary>
         private static Settlement FindSettlement(string id)
             => string.IsNullOrEmpty(id) ? null : Settlement.All.FirstOrDefault(s => s.StringId == id);
+
+        /// <summary>v2.0 三批战术层（每小时一次；开关关 ⇒ 首行返回，零行为）。</summary>
+        private void OnHourlyTick()
+        {
+            try { V2TacticalLayer.Tick(); }
+            catch (Exception ex)
+            {
+                RoundtableDiagnostics.LogError($"[V2·战术] 小时 tick 异常：{ex.GetType().Name}: {ex.Message}");
+            }
+        }
 
         private void OnDailyTick()
         {

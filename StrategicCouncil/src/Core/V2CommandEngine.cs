@@ -35,6 +35,16 @@ namespace CalradiaRoundtable.Core
                 }
             }
 
+            // v2.0 三批：主战线真军团（P-LEAD/P-ARMY 已过；默认关）。
+            if (V2CommandSettings.ArmyLayer)
+            {
+                try { V2ArmyCommand.Tick(kingdom, state); }
+                catch (Exception ex)
+                {
+                    RoundtableDiagnostics.LogError($"[V2·军团] {kingdom.Name} 异常：{ex.GetType().Name}: {ex.Message}");
+                }
+            }
+
             // 每层各自兜底：某一层异常不得拖垮其余层（也符合“每国/每子系统隔离”的既有纪律）。
             if (V2CommandSettings.WeeklySnapshot)
             {

@@ -204,6 +204,9 @@ namespace CalradiaRoundtable.Models
         public List<ThreatLedgerEntry> ThreatLedger { get; set; } = new List<ThreatLedgerEntry>();
         public List<DefenseOrder> DefenseOrders { get; set; } = new List<DefenseOrder>();
 
+        // v2.0 三批（2026-12-01）：40 军团长选拔/缓冲期排期；37 战功分摊未落（P-MERIT 未过）。
+        public List<ArmyLeaderSelectionRecord> ArmyLeaderSelection { get; set; } = new List<ArmyLeaderSelectionRecord>(); // 40
+
         /// <summary>
         /// 进行中的军功贷款（变更案 §2）：战功家族财力不足时可贷款参与竞标，按季还款。
         /// </summary>

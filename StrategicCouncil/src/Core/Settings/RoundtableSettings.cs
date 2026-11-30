@@ -410,5 +410,20 @@ public bool MercenaryFiefRecover { get; set; } = true;
             HintText = "{=crt_hint_v2_hatred}仅历史账开启时生效。对敌国敌意达到此值才允许大远征；调低更易倾国，调高更保守。默认 80。")]
         [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
         public int V2GreatExpeditionHatredThreshold { get; set; } = 80;
+
+        [SettingPropertyBool("{=crt_set_v2_leader}人事：原生选将入口（带兵选型）", Order = 15, RequireRestart = false,
+            HintText = "{=crt_hint_v2_leader}开：只改“家族选哪个英雄带兵”的选人结果（战术/统御/工程优先）；玩家家族豁免。关：原生选将。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool ArmyLeaderSelectionEnabled { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_army}战令：真军团创建/解散重拉", Order = 16, RequireRestart = false,
+            HintText = "{=crt_hint_v2_army}开：主战线 3 天缓冲后解散原生军团、返还影响力、以选中团长重拉（P-ARMY 已过）。关：原生军团。玩家家族豁免。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool ArmyCreationEnabled { get; set; } = false;
+
+        [SettingPropertyBool("{=crt_set_v2_tactical}战术：小时级三档战术", Order = 17, RequireRestart = false,
+            HintText = "{=crt_hint_v2_tactical}开：每小时只在交战战区判断局部兵力，敌弱聚集、均势骚扰、敌强诱敌深入（P-TICK/P-SIEGE 已过）。关：原生战术。")]
+        [SettingPropertyGroup("{=crt_grp_v2command}v2.0 指挥（实验）", GroupOrder = 3)]
+        public bool TacticalLayerEnabled { get; set; } = false;
     }
 }

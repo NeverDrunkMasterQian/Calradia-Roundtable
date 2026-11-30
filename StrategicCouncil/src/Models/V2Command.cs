@@ -150,4 +150,21 @@ namespace CalradiaRoundtable.Models
         [SaveableProperty(11)] public int LastLongWarDay { get; set; }
         [SaveableProperty(12)] public int LastPressureDay { get; set; }
     }
+
+    /// <summary>
+    /// **三批 · 军团长选拔与缓冲期排期**（实际号 **40**；P-LEAD/P-ARMY 已过）。
+    /// 只记“选谁、哪个敌国、哪个目标、何时组建”；Army 对象本身不入档，读档后按状态重建。
+    /// </summary>
+    public class ArmyLeaderSelectionRecord
+    {
+        [SaveableProperty(1)] public string EnemyKingdomId { get; set; }
+        [SaveableProperty(2)] public string LeaderClanId { get; set; }
+        [SaveableProperty(3)] public string LeaderHeroId { get; set; }
+        [SaveableProperty(4)] public string TargetSettlementId { get; set; }
+        [SaveableProperty(5)] public int ScheduledDay { get; set; }
+        [SaveableProperty(6)] public int DueDay { get; set; }
+        [SaveableProperty(7)] public int Status { get; set; }          // 0=排期，1=已建，2=失败
+        [SaveableProperty(8)] public int CreatedDay { get; set; }
+        [SaveableProperty(9)] public string MemberClanIdsCsv { get; set; }
+    }
 }

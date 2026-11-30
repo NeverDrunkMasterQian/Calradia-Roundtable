@@ -34,6 +34,15 @@ namespace CalradiaRoundtable.Core
 
         public static int GreatExpeditionHatredThreshold => S?.V2GreatExpeditionHatredThreshold ?? 80;
 
+        /// <summary>三批：原生选将入口（P-LEAD 已过）。</summary>
+        public static bool LeaderSelection => Master && S?.ArmyLeaderSelectionEnabled == true;
+
+        /// <summary>三批：真军团创建/解散重拉（P-ARMY 已过）。</summary>
+        public static bool ArmyLayer => Master && S?.ArmyCreationEnabled == true;
+
+        /// <summary>三批：小时级战术层（P-TICK/P-SIEGE 已过）。</summary>
+        public static bool Tactical => Master && S?.TacticalLayerEnabled == true;
+
         public static bool Offensive => Master && S?.OffensiveCommandReworkEnabled == true;
         public static bool OffensiveLayer => Offensive && S?.OffensiveLayerEnabled == true;
         public static bool OffensiveFrontOrders => OffensiveLayer && S?.OffensiveFrontOrdersEnabled == true;

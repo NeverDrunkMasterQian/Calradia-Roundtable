@@ -76,6 +76,7 @@ namespace CalradiaRoundtable.Core.Save
             // **v2.0 二批（2026-12-01）**：24/25 只追加。
             AddClassDefinition(typeof(DefenseRelayRecord), 24, null);
             AddClassDefinition(typeof(KingdomBiasRecord), 25, null);
+            AddClassDefinition(typeof(ArmyLeaderSelectionRecord), 26, null);   // 三批
         }
 
         protected override void DefineContainerDefinitions()
@@ -125,6 +126,7 @@ namespace CalradiaRoundtable.Core.Save
             // **v2.0 二批（2026-12-01）**：两个列表容器，缺一保存会失败。
             ConstructContainerDefinition(typeof(List<DefenseRelayRecord>));
             ConstructContainerDefinition(typeof(List<KingdomBiasRecord>));
+            ConstructContainerDefinition(typeof(List<ArmyLeaderSelectionRecord>));
         }
     }
 }

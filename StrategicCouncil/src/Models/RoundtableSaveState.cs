@@ -161,6 +161,9 @@ namespace CalradiaRoundtable.Models
         // v2.0 二批（2026-12-01）：规格书原 33/40，因 31 已占用 ⇒ 实际 34/41。
         [SaveableProperty(34)] public List<DefenseRelayRecord> DefenseRelayCount { get; set; } = new List<DefenseRelayRecord>();
         [SaveableProperty(41)] public List<KingdomBiasRecord> KingdomBiasLedger { get; set; } = new List<KingdomBiasRecord>();
+
+        // v2.0 三批（2026-12-01）：实际号 40；37 未落（P-MERIT 未过，不预占）。
+        [SaveableProperty(40)] public List<ArmyLeaderSelectionRecord> ArmyLeaderSelection { get; set; } = new List<ArmyLeaderSelectionRecord>();
     }
 
     /// <summary>
