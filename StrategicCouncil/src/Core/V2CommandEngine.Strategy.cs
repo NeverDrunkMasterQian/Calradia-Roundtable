@@ -1,6 +1,7 @@
 using System.Linq;
 using TaleWorlds.CampaignSystem;
 using CalradiaRoundtable.Models;
+using CalradiaRoundtable.HarmonyPatches;
 
 namespace CalradiaRoundtable.Core
 {
@@ -83,7 +84,9 @@ namespace CalradiaRoundtable.Core
                 return current;
             }
 
-            RoundtableDiagnostics.LogError(
+            // 2026-12-07：同一家族同一档位的一天一次（实测同一秒连刷 15+ 条）；档位变化则重新打印一条。
+            PatchHelpers.LogOncePerDay(
+                "v2_strategy:" + kingdom.StringId + "|" + clan.StringId + "|" + (int)level,
                 $"[V2·战略] {kingdom.Name}／{clan.Name}：对 {target.Name} 兵力比 {ratio:F2}"
                 + $"，基础档 {DraftGenerator.NameOf(baseLevel)}，性格修正 {mod:+#;-#;0}"
                 + (V2CommandSettings.HistoricalBias ? $"，旧仇 {hatred:F0}" : "")

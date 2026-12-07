@@ -5,6 +5,7 @@ using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
 using CalradiaRoundtable.Models;
+using CalradiaRoundtable.HarmonyPatches;
 
 namespace CalradiaRoundtable.Core
 {
@@ -22,6 +23,24 @@ namespace CalradiaRoundtable.Core
         private const float Radius = 35f;
         private const float StrongRatio = 1.3f;
         private const float WeakRatio = 0.75f;
+
+        // ★ **下令/打印去重**（2026-12-07，用户实测：同一队伍同一目标连刷 57 条）。
+        //   键 = party.StringId，值 = "模式|目标Id"；当"模式+目标未变"且队伍确实仍指向该目标时跳过，
+        //   不再重复 `SetMove*` 与重复打印。目标变了、或队伍已被别处改道（TargetSettlement 不符）
+        //   ⇒ 照常重下 ⇒ 最坏退化为改前的每次重下，不影响执行。
+        private static readonly Dictionary<string, string> LastOrder =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+
+        private static bool SkipIfSame(MobileParty party, string mode, Settlement target)
+        {
+            string key = mode + "|" + target.StringId;
+            if (LastOrder.TryGetValue(party.StringId, out var prev)
+                && prev == key
+                && party.TargetSettlement == target)
+                return true;
+            LastOrder[party.StringId] = key;
+            return false;
+        }
 
         public static void Tick()
         {
@@ -53,21 +72,21 @@ namespace CalradiaRoundtable.Core
                         if (ratio >= StrongRatio)
                         {
                             var target = NearestEnemySettlement(kingdom, enemy);
-                            if (target == null) continue;
+                            if (target == null || SkipIfSame(party, "聚集吃掉", target)) continue;
                             party.SetMoveBesiegeSettlement(target, MobileParty.NavigationType.Default);
                             Log(kingdom, clan, "聚集吃掉", ratio, target);
                         }
                         else if (ratio <= WeakRatio)
                         {
                             var target = DeepOwnSettlement(kingdom, enemy);
-                            if (target == null) continue;
+                            if (target == null || SkipIfSame(party, "诱敌深入", target)) continue;
                             party.SetMoveDefendSettlement(target, false, MobileParty.NavigationType.Default);
                             Log(kingdom, clan, "诱敌深入", ratio, target);
                         }
                         else
                         {
                             var target = NearestEnemyVillage(enemy, party);
-                            if (target == null) continue;
+                            if (target == null || SkipIfSame(party, "牵制骚扰", target)) continue;
                             party.SetMoveRaidSettlement(target, MobileParty.NavigationType.Default, false);
                             Log(kingdom, clan, "牵制骚扰", ratio, target);
                         }
@@ -175,7 +194,8 @@ namespace CalradiaRoundtable.Core
         }
 
         private static void Log(Kingdom kingdom, Clan clan, string mode, float ratio, Settlement target)
-            => RoundtableDiagnostics.LogError(
+            => PatchHelpers.LogOncePerDay(
+                "v2_tac:" + clan.StringId + "|" + mode + "|" + target.StringId,
                 $"[V2·战术] {kingdom.Name}：{clan.Name} 局部比 {ratio:F2} ⇒ {mode}「{target.Name}」");
 
         private static Kingdom FindKingdom(string id)

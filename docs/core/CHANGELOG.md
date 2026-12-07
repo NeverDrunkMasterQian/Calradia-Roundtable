@@ -41,6 +41,15 @@
 - 最终 DLL **982,528 B / `5D0EA951142721A5…`**，dev＝module＝release 一致；
 - **待实机**：重开/读档后预期 `[族·自愈]` NRE 归零、`[族·唯一化] 本日小结` 每天出现一次、劫匪不再刷"本日不动"。
 
+### 同日追加：战术/战略日志去重（2026-12-07）
+
+**用户实测反馈**：`[V2·战术]` 同一队伍同一目标每秒连刷（`库赛特：阿契特 局部比 999.00 ⇒ 聚集吃掉「瓦尔维克」` 单段 57 条）；`[V2·战略]` 同一家族同一秒重复 15+ 条。
+
+- `V2TacticalLayer`：新增 `LastOrder`（`partyId → 模式|目标Id`）；「模式+目标未变且 `party.TargetSettlement == target`」时跳过 `SetMove*` 与打印；`Log` 改走 `PatchHelpers.LogOncePerDay`（同队同目标每日一条，目标变化重新打印）。最坏退化为改前行为，不影响执行。
+- `V2CommandEngine.Strategy.cs`：`[V2·战略]` 改走 `PatchHelpers.LogOncePerDay`（每家族每档每日一条，档位变化重新打印）。
+- **清空旧日志**：部署目录 `council_debug.log`（91.7 MB）与 `council_observe.log`（8.5 MB）已删除，下次启动从零积累。
+- 验证：编译 **0/0**；测试 **190/0/4 Skip**；门禁 **9 PASS**；最终 DLL **983,040 B / `B7D638D1F4B7AE22…`**，dev＝module＝release 一致。
+
 ## [v2.0.0] - 2026-12-01（**圣王在朝 · 四批全部完成并实机验证**）
 
 > **对外版本 `v2.0.0`。** `SubModule.xml` 的 `<Version>` **保守维持 `v1.3.2`**：该字段是存档兼容开关，v2 四批均为默认关实验轨/只追加字段，不为对外大版本号强行升位，避免旧档因版本号提示「模组不匹配」。对外版本只在 CHANGELOG、README 与工坊描述体现。
