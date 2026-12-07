@@ -8,6 +8,39 @@
 
 **版本一览（新到旧）**：**`v2.0.0` 2026-12-01** ｜ `v1.3.2` 2026-11-03 ｜ `v1.3.1` 2026-10-19 ｜ `v1.3.0` 2026-10-04 ｜ `v1.2.1` 2026-09-24 ｜ `v1.2.0` 2026-09-21 ｜ `v1.1.0` 2026-09-16
 
+## [未发版] - 2026-12-07（**族长唯一化 ② 段空 pick 未跳过 · 每日 NRE 中断修复**）
+
+**用户口径**：实测数小时未见崩溃，要求审阅最近 5 小时 `council_debug.log` 找逻辑 BUG；定位后「修吧」。
+
+### 病 · 现象与证据
+
+- `[族·唯一化] 「劫匪」族长异常（空），但族内无活人可立（成员 0）⇒ 本日不动` —— **61 次**；
+- `[族·自愈] 异常（已吞）：NullReferenceException` —— **62 次**（与上条一一配对）；
+- `[族·唯一化] 改立 … 成功` 与 `[族·唯一化] 本日小结` —— **0 次**。
+
+小结只在 ② 循环走完后打印（条件 `stuck > 0`，劫匪必然命中）；从不出现 ⇒ **② 循环每次都在第一个"无活人可立"家族处被异常打断**，排在后面的家族整天不处理。外层 catch 兜住故不崩游戏，属**静默失效**。
+
+### 根因
+
+`ClanFoundationEngine.Rescue.cs · UniqueizeClanLeaders()` 第二段（残余补位）：
+
+- `PickSuccessor` 返回 null 时只 `stuck++` + 打日志，**缺 `continue`** ⇒ 仍调 `ChangeClanLeaderAction.ApplyWithSelectedNewLeader(c, null)`，原版抛 NRE；
+- catch 内插值 `pick.Name` 对 null **再抛 NRE 并冒出 catch** ⇒ 冒泡到 `RoundtableBehavior.cs` 的 `[族·自愈] 异常（已吞）`，整趟中断；
+- ② 段还漏了 `if (c.IsBanditFaction) continue;`（① 段 `EnsureLeaderUnique` 已有）。
+
+### 修复
+
+1. ② 段循环开头加 `if (c.IsBanditFaction) continue;`（非贵族/劫匪家族本来无族长无成员，PickSuccessor 恒 null）；
+2. `pick == null` 分支末加 `continue;` —— 本日不动，不再调 `Apply(c, null)`；
+3. catch 内 `pick.Name` → `pick?.Name?.ToString() ?? "(null)"`（防御性，`TextObject` 先转字符串）。
+
+### 验证
+
+- 编译 **0 警告 0 错误**；测试 **190 通过 / 0 失败 / 4 Skip**；
+- 门禁 `passed=9 failed=0 warned=0`（含 release/deploy，`staleDll=0`）；
+- 最终 DLL **982,528 B / `5D0EA951142721A5…`**，dev＝module＝release 一致；
+- **待实机**：重开/读档后预期 `[族·自愈]` NRE 归零、`[族·唯一化] 本日小结` 每天出现一次、劫匪不再刷"本日不动"。
+
 ## [v2.0.0] - 2026-12-01（**圣王在朝 · 四批全部完成并实机验证**）
 
 > **对外版本 `v2.0.0`。** `SubModule.xml` 的 `<Version>` **保守维持 `v1.3.2`**：该字段是存档兼容开关，v2 四批均为默认关实验轨/只追加字段，不为对外大版本号强行升位，避免旧档因版本号提示「模组不匹配」。对外版本只在 CHANGELOG、README 与工坊描述体现。

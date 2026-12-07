@@ -154,6 +154,11 @@ namespace CalradiaRoundtable.Core
             foreach (var c in all)
             {
                 if (c == null) continue;
+                // ⚠️ **劫匪等非贵族家族一律跳过**（2026-12-07 读日志揪出，与 ① 段 EnsureLeaderUnique 同规）：
+                //   它们本来就没有族长、也没有成员，`PickSuccessor` 恒为 null；若不跳过，每天都会在这里
+                //   打印"本日不动"并继续往下调 `ApplyWithSelectedNewLeader(c, null)` ⇒ NRE。
+                if (c.IsBanditFaction) continue;
+
                 var l = c.Leader;
                 if (l != null && l.IsAlive && l.Clan == c) continue;
 
@@ -171,6 +176,12 @@ namespace CalradiaRoundtable.Core
                             $"[族·唯一化] 「{c.Name}」族长异常（{DescribeBadLeader(l)}），但**族内无活人可立**"
                             + $"（成员 {c.Heroes?.Count ?? 0}）⇒ 本日不动（**不复活任何人**）");
                     }
+                    // ★ **无活人可立 ⇒ 本日不动，必须 continue**（2026-12-07 修）：
+                    //   原代码漏了这一句，pick=null 仍往下调 `ApplyWithSelectedNewLeader(c, null)`，
+                    //   原版抛 NRE → catch 里 `pick.Name` 再 NRE 冒出方法 → 冒泡成 `[族·自愈] 异常（已吞）`
+                    //   ⇒ **整趟 ② 循环被打断**、后排家族整天不处理、`本日小结` 永不打印
+                    //   （实证：61 次"劫匪本日不动" + 62 次 NRE，0 次小结）。
+                    continue;
                 }
 
                 try
@@ -190,7 +201,7 @@ namespace CalradiaRoundtable.Core
                     //   这里**按家兜住**：记名留痕（谁、选了谁、原族长什么状态）＋ 继续下一家；下一轮日志即可直接点名。
                     failed++;
                     RoundtableDiagnostics.LogError(
-                        $"[族·唯一化] 「{c.Name}」改立 **{pick.Name}** 失败（已吞）：{ex.GetType().Name}: {ex.Message}"
+                        $"[族·唯一化] 「{c.Name}」改立 **{pick?.Name?.ToString() ?? "(null)"}** 失败（已吞）：{ex.GetType().Name}: {ex.Message}"
                         + $"｜成员 {c.Heroes?.Count ?? 0}｜原族长 {DescribeBadLeader(l)}｜已跳过本家，继续下一家");
                 }
             }
