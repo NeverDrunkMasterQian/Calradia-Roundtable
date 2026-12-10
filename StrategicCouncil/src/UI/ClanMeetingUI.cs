@@ -189,7 +189,11 @@ namespace CalradiaRoundtable.UI
             ? Localizer.Get("clan_found_clan_limit")
             : ClanFoundationEngine.HasPendingFoundMotion(clan)
                 ? Localizer.Get("clan_found_motion_pending")
-                : null;
+                : !FiefLimitPolicy.ExceedsNeed(clan)
+                    ? Localizer.Pick(
+                        $"封地未超过人手需求（{FiefLimitPolicy.FiefCount(clan)}/{FiefLimitPolicy.SoftCap(clan)}）——无需分家",
+                        $"Fiefs within manpower capacity ({FiefLimitPolicy.FiefCount(clan)}/{FiefLimitPolicy.SoftCap(clan)}) - no need to split")
+                    : null;
         items.Add(new M2ChoiceItem(
             ClanMeetingEngine.AgendaFound,
             Localizer.Get("clan_agenda_found"),
@@ -310,6 +314,19 @@ case ClanMeetingEngine.AgendaPact:
                     $"[家族会议] 立族动议被拒：{clan.Name} 无动议资格"
                     + "（雇佣军服务期内不可提立族动议；立族须先入国）");
                 RoundtableDiagnostics.Notify(Localizer.Get("clan_found_no_qualify"));
+                return;
+            }
+
+            // ② **封地超限才算够格**（**2026-12-11 封地曲线 · 用户口径**）：
+            //    分家是"封地超过人手需求"的出口，未超限的家族不立族。
+            if (!FiefLimitPolicy.ExceedsNeed(clan))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[家族会议] 立族动议被拒：{clan.Name} 封地 {FiefLimitPolicy.FiefCount(clan)}"
+                    + $" 未超软上限 {FiefLimitPolicy.SoftCap(clan)}（人手需求）⇒ 无需分家");
+                RoundtableDiagnostics.Notify(Localizer.Pick(
+                    $"本家族封地 {FiefLimitPolicy.FiefCount(clan)} 处，未超过人手需求（上限 {FiefLimitPolicy.SoftCap(clan)} 处）——无需分家。",
+                    $"Your clan holds {FiefLimitPolicy.FiefCount(clan)} fiefs, within its manpower capacity ({FiefLimitPolicy.SoftCap(clan)}) - no need to split."));
                 return;
             }
 

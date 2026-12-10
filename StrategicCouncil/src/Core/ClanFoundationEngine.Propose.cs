@@ -150,9 +150,14 @@ namespace CalradiaRoundtable.Core
             /// <summary>没有合规候选家族时的否决原因（非空即"判据过了但没人可分"）。</summary>
             public bool NoCandidate;
 
+            /// <summary>是否存在"封地超限"的候选（2026-12-11 封地曲线：立族的唯一资格判据）。</summary>
+            public bool ByFiefLimit;
+
             /// <summary>命中维的可读标注（日志与界面共用）。</summary>
             public string HitDimension =>
-                ByScale && ByWar ? "规模+战局" : ByScale ? "规模" : ByWar ? "战局" : "无";
+                ByFiefLimit ? "封地超限"
+                : ByScale && ByWar ? "规模+战局"
+                : ByScale ? "规模" : ByWar ? "战局" : "无";
         }
 
         /// <summary>
@@ -183,7 +188,10 @@ namespace CalradiaRoundtable.Core
             v.NoCandidate = CollectCandidates(kingdom).Count == 0;
             v.LimitBlocked = CountClansAtFoundLimit(kingdom);
 
-            v.ShouldPropose = (v.ByScale || v.ByWar) && !v.NoCandidate;
+            // **2026-12-11 封地曲线**：候选池已按"封地超限"过滤（ShouldClanFoundAsSource）
+            // ⇒ 有超限家族就提；王国级"规模/战局"仅作日志读数，不再是必要条件。
+            v.ByFiefLimit = !v.NoCandidate;
+            v.ShouldPropose = !v.NoCandidate;
             return v;
         }
 
@@ -289,6 +297,9 @@ namespace CalradiaRoundtable.Core
             // **2026-10-25 用户口径**：每族终身一次；已有一条待批动议的也不再排第二条。
             if (HasReachedFoundLimit(clan)) return false;
             if (HasPendingFoundMotion(clan)) return false;
+            // **2026-12-11 封地曲线（用户口径）**：只有封地数超过"人手需求"的家族才立族——
+            // 分家是封地超限的出口，不再按王国规模/战局单独触发。
+            if (!FiefLimitPolicy.ExceedsNeed(clan)) return false;
             if ((clan.Fiefs?.Count() ?? 0) < 2) return false;
             // **2026-09-30（用户口径）**：**同一家族内至少要有两个完整家庭**才可走立族动议
             //（＝分家后源家族至少还留一户夫妻）；**玩家自己的家族除外**——玩家是自愿分家，允许掏空。

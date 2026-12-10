@@ -42,12 +42,9 @@ namespace CalradiaRoundtable.Core
         /// <summary>游戏历法一年 = 84 天（每季 21 天）。用于把"年利率"折算成实际利息。</summary>
         public const int GameDaysPerYear = 84;
 
-        /// <summary>
-        /// 参与竞标的封地上限：已达此数的家族"依惯例不参与本次竞标"。
-        /// 2026-09-11 审核修正：此前该阈值 5 在 4 处各硬编码一份（引擎 / AuctionAI / 两个 UI），
-        /// 改一处就会口径漂移——收敛为单一常量。
-        /// </summary>
-        public const int MaxFiefsForBid = 5;
+        // **2026-12-11 封地曲线**：原 `MaxFiefsForBid = 5`（参拍资格线）已废止，
+        // 由 `Core/FiefLimitPolicy` 按"成年领主 − (Tier−1) − 自由人手 ＋ 政体修正"动态计算；
+        // 竞拍/受封/恩典全部改读该策略，不再保留固定 5（避免新旧两套口径并存）。
 
         /// <summary>
         /// 战功第一在分封落定时的**额外**不忠回落（2026-09-16 新增）。
@@ -423,6 +420,20 @@ namespace CalradiaRoundtable.Core
             Clan target, string reason)
         {
             if (kingdom == null || state == null || settlement == null || target?.Leader == null) return;
+
+            // **2026-12-11 封地曲线**：已达硬上限 ⇒ 拒绝新增（御前会议分封/恩典都走这里）。
+            if (!FiefLimitPolicy.CanBeGranted(target))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[封地·上限] {target.Name} 封地 {FiefLimitPolicy.FiefCount(target)} ≥ 硬上限 {FiefLimitPolicy.HardCap(target)}"
+                    + $"（成年领主 {FiefLimitPolicy.AdultLords(target)}／部队需求 {FiefLimitPolicy.PartyDemand(target)}）"
+                    + $" ⇒ 拒绝分封「{settlement.Name}」");
+                if (target == Clan.PlayerClan)
+                    RoundtableDiagnostics.Notify(Localizer.Pick(
+                        $"{target.Name} 的封地已达上限（{FiefLimitPolicy.HardCap(target)} 处），无法再受封。",
+                        $"{target.Name} has reached the fief cap ({FiefLimitPolicy.HardCap(target)}); no more fiefs can be granted."));
+                return;
+            }
 
             state.ActiveAuctions ??= new Dictionary<string, FiefAuctionState>();
 

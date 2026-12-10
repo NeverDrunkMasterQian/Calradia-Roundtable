@@ -128,8 +128,8 @@ namespace CalradiaRoundtable.Core
             // 根因：`kingdom.Clans` 天然含雇佣兵家族，而此前所有候选池都只判 `Leader != null`。
             if (RoundtableEngine.IsMercenaryClan(clan)) return false;
 
-            int fiefs = clan.Fiefs != null ? clan.Fiefs.Count : 0;
-            if (fiefs >= MaxFiefsForBid) return false;    // 已有大片领地：不再贪求
+            // 2026-12-11 封地曲线：达到硬上限才不再贪求；软上限~硬顶之间仍可参拍（成本递增）。
+            if (!FiefLimitPolicy.CanBid(clan)) return false;
 
             // **2026-09-28 转正（统一）**：原五维/三维两轨与开关判据**一并删除** ⇒ 一律按五特质判：
             // 与"重实利"立场的契合度高于中性线（1/5）即为想要更多领地。

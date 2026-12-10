@@ -57,9 +57,9 @@ namespace CalradiaRoundtable.UI
 
             auction.PlayerNotified = true;
 
-            // 与 AI 同一条规则：大贵族（≥ MaxFiefsForBid 城）不参拍（变更案 §2.3）
-            int fiefs = playerClan.Fiefs?.Count() ?? 0;
-            if (fiefs >= FiefAuctionEngine.MaxFiefsForBid)
+            // 与 AI 同一条规则：封地超过人手需求（FiefLimitPolicy 软上限）的不参拍（变更案 §2.3）
+            int fiefs = FiefLimitPolicy.FiefCount(playerClan);
+            if (!FiefLimitPolicy.CanBid(playerClan))
             {
                 // **2026-11-01 用户口径**：大贵族不参拍的纯通知不再弹屏。
                 // 旧行为：每次读档/进入游戏，对**每一座还在王室手里未分配**的城重弹一次
@@ -67,7 +67,8 @@ namespace CalradiaRoundtable.UI
                 // 现在只留一行详细日志；玩家要看未分配领地，走御前会议「分配领地」。
                 auction.PlayerNotified = true;
                 RoundtableDiagnostics.Log(
-                    $"[分封] 玩家封地 {fiefs} ≥ {FiefAuctionEngine.MaxFiefsForBid}"
+                    $"[分封] 玩家封地 {fiefs} ≥ 硬上限 {FiefLimitPolicy.HardCap(playerClan)}"
+                    + $"，自由人手 {FiefLimitPolicy.FreeHands(playerClan)}"
                     + $" ⇒ 不参与「{auction.SettlementName}」竞标（纯通知已静默，仅留日志）");
                 return;
             }

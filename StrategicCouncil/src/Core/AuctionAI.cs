@@ -54,13 +54,14 @@ namespace CalradiaRoundtable.Core
         /// </summary>
         private static void ConsiderSealedBid(KingdomState state, FiefAuctionState auction, Clan clan)
         {
-            int fiefs = clan.Fiefs?.Count() ?? 0;
-            if (fiefs >= FiefAuctionEngine.MaxFiefsForBid) return;   // 大贵族不参拍
+            // 2026-12-11 封地曲线：达到硬上限才不参拍；软上限~硬顶之间仍可参拍（成本递增）。
+            if (!FiefLimitPolicy.CanBid(clan)) return;
 
             // 玩家家族不代出价：只弹一次界面，报不报、报多少由玩家在界面上定
             if (clan == Clan.PlayerClan) return;
 
-            int own = (int)(clan.Gold * FiefAuctionEngine.BidWealthRatio);
+            // 2026-12-11 封地曲线：超软上限后"越囤越贵" ⇒ 有效出价按倍率折减（1.3^超出）。
+            int own = (int)(clan.Gold * FiefAuctionEngine.BidWealthRatio / FiefLimitPolicy.CostMultiplier(clan));
             int threshold = FiefAuctionEngine.BidMinGold;   // 绝对资格线；0＝不设线（判定恒成立）
 
 

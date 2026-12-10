@@ -265,6 +265,15 @@ namespace CalradiaRoundtable.Models
         public float IdBonus { get; set; }
         public float EgoBonus { get; set; }
         public float SuperBonus { get; set; }
+
+        // —— 封地上限（2026-12-11 封地曲线）——
+
+        /// <summary>
+        /// **封地上限修正**（加到 `FiefLimitPolicy.SoftCap` 的政体项）。
+        /// 默认 0 ＝ 中立（未启用政体 ⇒ 与加入本系统前一致）；**专制 +1**（集权、总督任命效率高）、
+        /// **联邦 +1**（地方自治）；寡头/共和 0（三席制衡 / 元老院保守）。
+        /// </summary>
+        public int FiefCapBonus { get; set; }
     }
 
     /// <summary>
@@ -293,6 +302,7 @@ namespace CalradiaRoundtable.Models
             // ⇒ 君恩 2%→3%/点、派系豁免门槛 2→1（用户口径："只做数值调整不做机制调整"）。
             RoyalIntakeEnabled = true, GraceClosureScale = 1.5f,
             AbdicationMode = 4,   // 批三（用户#8）：**专制也可被逼宫，但阈值全档最高**（不忠 ≥8 ＋ 关系 ≤−50 ＋ 派系 ≥2/3 三重闸）
+            FiefCapBonus = 1,     // 2026-12-11 封地曲线：集权、总督任命效率高 ⇒ 多管 1 处
         };
 
         public static readonly GovernmentProfile Oligarchy = new GovernmentProfile
@@ -370,6 +380,7 @@ namespace CalradiaRoundtable.Models
             DisloyaltyScale = 0.875f, TreasonThresholdDelta = 0,
             ArmyBoostScale = 0.85f, WarAppetiteDelta = 0f, PeaceScoreDelta = 0f,
             IdBonus = 0.10f,
+            FiefCapBonus = 1,   // 2026-12-11 封地曲线：地方自治 ⇒ 多管 1 处
             // ── **联邦独家：私盟网络**（用户："联邦的游玩风味应该着落在私盟上"）──────────────
             MaxPactsPerClan = 3, MaxPactsPerRulingClan = 4,   // 每家 2→3；皇室 4（"最大的私盟头子"）
             MaxPactsPerKind = 2,                              // 同类可签两份（基准为 1 ＝ 排他）

@@ -279,7 +279,7 @@ namespace CalradiaRoundtable.UI
         }
 
         /// <summary>
-        /// 受封候选：本国封臣里**领地尚不算多者**（`Fiefs.Count &lt;` <see cref="FiefAuctionEngine.MaxFiefsForBid"/>），
+        /// 受封候选：本国封臣里**领地尚不算多者**（<see cref="FiefLimitPolicy.CanBeGranted"/>：未达硬上限），
         /// **无地 / 少地者优先**，同级按影响力降序。
         ///
         /// ⚠️ **2026-09-27 修复**（用户实机反馈："**新立族家族在君主分配城市时没出现在列表里，第一页没有，第二页也没有**"）：
@@ -301,7 +301,7 @@ namespace CalradiaRoundtable.UI
             return kingdom.Clans
                 .Where(c => c?.Leader != null && c != kingdom.RulingClan
                     && !RoundtableEngine.IsMercenaryClan(c)   // **2026-10-18**：雇佣兵无受封资格（同 `WantsMoreLand`）
-                    && (c.Fiefs?.Count ?? 0) < FiefAuctionEngine.MaxFiefsForBid)
+                    && FiefLimitPolicy.CanBeGranted(c))       // 2026-12-11：未达硬上限（人手需求曲线）
                 .OrderBy(c => c.Fiefs?.Count ?? 0)               // 无地/少地者优先（本方法口径）
                 .ThenByDescending(c => c.Influence)              // 同级按影响力
                 .ToList();

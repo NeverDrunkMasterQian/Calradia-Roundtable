@@ -320,6 +320,14 @@ namespace CalradiaRoundtable.Core
             string reason = null)
         {
             if (auction == null || auction.Finalized) return;
+            // **2026-12-11 封地曲线**：硬上限兜底（免费分封/立族授地最终都走这里）。
+            if (target != null && !FiefLimitPolicy.CanBeGranted(target))
+            {
+                RoundtableDiagnostics.LogError(
+                    $"[封地·上限] {target.Name} 封地 {FiefLimitPolicy.FiefCount(target)} ≥ 硬上限 {FiefLimitPolicy.HardCap(target)}"
+                    + $" ⇒ 拒绝免费分封「{auction.SettlementName}」");
+                return;
+            }
             reason ??= Localizer.Get("grant_reason_merit");
 
             // **2026-10-18 · 调用栈探针已移除**（定版清理，G8 发版清单 §2.9）：
