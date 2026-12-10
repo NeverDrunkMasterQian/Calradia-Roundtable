@@ -150,12 +150,12 @@ namespace CalradiaRoundtable.Core
             /// <summary>没有合规候选家族时的否决原因（非空即"判据过了但没人可分"）。</summary>
             public bool NoCandidate;
 
-            /// <summary>是否存在"封地超限"的候选（2026-12-11 封地曲线：立族的唯一资格判据）。</summary>
+            /// <summary>是否存在可立族候选（2026-12-11 封地曲线：人力富余或封地超限）。</summary>
             public bool ByFiefLimit;
 
             /// <summary>命中维的可读标注（日志与界面共用）。</summary>
             public string HitDimension =>
-                ByFiefLimit ? "封地超限"
+                ByFiefLimit ? "立族压力（人力/封地）"
                 : ByScale && ByWar ? "规模+战局"
                 : ByScale ? "规模" : ByWar ? "战局" : "无";
         }
@@ -297,9 +297,12 @@ namespace CalradiaRoundtable.Core
             // **2026-10-25 用户口径**：每族终身一次；已有一条待批动议的也不再排第二条。
             if (HasReachedFoundLimit(clan)) return false;
             if (HasPendingFoundMotion(clan)) return false;
-            // **2026-12-11 封地曲线（用户口径）**：只有封地数超过"人手需求"的家族才立族——
-            // 分家是封地超限的出口，不再按王国规模/战局单独触发。
-            if (!FiefLimitPolicy.ExceedsNeed(clan)) return false;
+            // **2026-12-11 封地曲线（用户口径）**：立族需要"人力/封地"压力之一——
+            //   · 人力富余（R ≥ 1）：人多地少 ⇒ 分人开枝散叶；
+            //   · 封地超限（N > SoftCap）：地多人少 ⇒ 分地减轻负担。
+            // 两者在公式上互斥（超限 ⇒ R < 1），故取 OR；不再按王国规模/战局单独触发。
+            if (!FiefLimitPolicy.ExceedsNeed(clan) && !FiefLimitPolicy.HasManpowerSurplus(clan))
+                return false;
             if ((clan.Fiefs?.Count() ?? 0) < 2) return false;
             // **2026-09-30（用户口径）**：**同一家族内至少要有两个完整家庭**才可走立族动议
             //（＝分家后源家族至少还留一户夫妻）；**玩家自己的家族除外**——玩家是自愿分家，允许掏空。

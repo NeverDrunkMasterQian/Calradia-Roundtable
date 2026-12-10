@@ -10,13 +10,15 @@
 
 ## [未发版] - 2026-12-11（**封地上限曲线 · 人手需求 + 立族联动**）
 
-**用户口径**：家族等级 → 成员数 → 政体；新族 2 级（1 部队 ＋ 1 总督 ＋ 自由人手）；定居点 N 需 N 人、部队需 `T−1` 人；**保兵力比多占地重要**。拍板 `R_min=1`、`L` 取成年领主、硬顶 `+1`、政体 专制 +1 / 联邦 +1 / 寡头·共和 0。追加：**只有封地超过公式需求的家族才立族**。
+**用户口径**：家族等级 → 成员数 → 政体；新族 2 级（1 部队 ＋ 1 总督 ＋ 自由人手）；定居点 N 需 N 人、部队需 `T−1` 人；**保兵力比多占地重要**。拍板 `R_min=1`、`L` 取成年领主、硬顶 `+1`、政体 专制 +1 / 联邦 +1 / 寡头·共和 0。追加：**只有封地超过公式需求的家族才立族**。**二次澄清（同日）**：立族要"人力富余（`R ≥ 1`）**或**封地超限（`N > SoftCap`）"——两者公式上互斥，故取 OR。
 
 ### 公式（`Core/FiefLimitPolicy`，单一数据源）
 
 - `L` = `AliveLords` 成年；`F` = `Tier − 1`；`N` = 城镇+城堡；
 - `SoftCap = max(1, L − F − 1 + FiefCapBonus)`；`HardCap = SoftCap + 1`；
-- `ExceedsNeed = N > SoftCap`（立族资格）；`AtHardCap = N ≥ HardCap`（拒绝新增）。
+- `R = L − F − N`（自由人手）；
+- `ExceedsNeed = N > SoftCap`（封地超限）；`HasManpowerSurplus = R ≥ 1`（人力富余，分出一户后不欠）；
+- `AtHardCap = N ≥ HardCap`（拒绝新增）。
 
 ### 数值（默认政体修正 0）
 
@@ -34,14 +36,14 @@
 - 4 处固定 5（`WantsMoreLand` / `ConsiderSealedBid` / `TryNotifyPlayer` / `GrantCandidates`）改读 `FiefLimitPolicy`；
 - `GrantSettlementTo` / `GrantFree` 加硬上限检查；
 - `AuctionAI` 出价按 `CostMultiplier`（`1.3^超出`）折减（软上限~硬顶之间仍可参拍、越囤越贵）；
-- `ShouldClanFoundAsSource` 加 `ExceedsNeed` 硬条件；`EvaluateAiPropose` 有超限候选就提（`ByFiefLimit`，命中维"封地超限"）；
+- `ShouldClanFoundAsSource` 加"人力富余 **OR** 封地超限"硬条件；`EvaluateAiPropose` 有压力候选就提（`ByFiefLimit`，命中维"立族压力（人力/封地）"）；
 - `ClanMeetingUI` 玩家入口拒绝 + 议事单置灰；
 - 删除 `MaxFiefsForBid`（不再保留固定 5，避免新旧两套口径）。
 
 ### 验证
 
-- 编译 **0/0**；测试 **190/0/4 Skip**；门禁 **9 PASS**；DLL **985,600 B / `FC4C6C4D8100…`**，dev＝module＝release 一致；
-- **待实机**：新族（T2/L4）第 3 座起不参拍、第 4 座起拒受封；未超限家族不进立族候选；旧档已有超限不追溯。
+- 编译 **0/0**；测试 **190/0/4 Skip**；门禁 **9 PASS**；DLL **985,600 B / `B94ABC146E88…`**，dev＝module＝release 一致；
+- **待实机**：新族（T2/L4）第 3 座起不参拍、第 4 座起拒受封；无压力家族（自由人手 <1 且封地未超限）不进立族候选；旧档已有超限不追溯。
 
 变更案：`docs/design/变更案-2026-12-11-封地上限曲线与立族联动.md`。
 

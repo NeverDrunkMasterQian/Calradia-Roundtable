@@ -67,8 +67,15 @@ namespace CalradiaRoundtable.Core
         /// <summary>硬上限：达到后拒绝新增获得（竞拍/受封/恩典）。</summary>
         public static int HardCap(Clan clan) => SoftCap(clan) + HardCapWidth;
 
-        /// <summary>当前封地是否已超软上限（立族联动的唯一资格判据）。</summary>
+        /// <summary>当前封地是否已超软上限（立族联动：地多人少的动机）。</summary>
         public static bool ExceedsNeed(Clan clan) => FiefCount(clan) > SoftCap(clan);
+
+        /// <summary>
+        /// **人力是否有富余**（`R = L − (Tier−1) − N ≥ 1`）：分出一户（夫妻＋子女）后主家仍不欠人手。
+        /// 这是与"封地超限"**互补**的立族动机（人多地少 ⇒ 分人开枝散叶）。
+        /// ⚠️ 两者在公式上**互斥**：封地超限 ⇒ `R &lt; 1` ⇒ 本判据必为 false ⇒ 立族取 OR。
+        /// </summary>
+        public static bool HasManpowerSurplus(Clan clan) => FreeHands(clan) >= 1;
 
         /// <summary>当前封地是否已达硬上限。</summary>
         public static bool AtHardCap(Clan clan) => FiefCount(clan) >= HardCap(clan);

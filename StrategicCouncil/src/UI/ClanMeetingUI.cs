@@ -189,10 +189,10 @@ namespace CalradiaRoundtable.UI
             ? Localizer.Get("clan_found_clan_limit")
             : ClanFoundationEngine.HasPendingFoundMotion(clan)
                 ? Localizer.Get("clan_found_motion_pending")
-                : !FiefLimitPolicy.ExceedsNeed(clan)
+                : !FiefLimitPolicy.ExceedsNeed(clan) && !FiefLimitPolicy.HasManpowerSurplus(clan)
                     ? Localizer.Pick(
-                        $"封地未超过人手需求（{FiefLimitPolicy.FiefCount(clan)}/{FiefLimitPolicy.SoftCap(clan)}）——无需分家",
-                        $"Fiefs within manpower capacity ({FiefLimitPolicy.FiefCount(clan)}/{FiefLimitPolicy.SoftCap(clan)}) - no need to split")
+                        $"无立族压力（自由人手 {FiefLimitPolicy.FreeHands(clan)}，封地 {FiefLimitPolicy.FiefCount(clan)}/{FiefLimitPolicy.SoftCap(clan)}）——无需分家",
+                        $"No founding pressure (free hands {FiefLimitPolicy.FreeHands(clan)}, fiefs {FiefLimitPolicy.FiefCount(clan)}/{FiefLimitPolicy.SoftCap(clan)}) - no need to split")
                     : null;
         items.Add(new M2ChoiceItem(
             ClanMeetingEngine.AgendaFound,
@@ -317,16 +317,16 @@ case ClanMeetingEngine.AgendaPact:
                 return;
             }
 
-            // ② **封地超限才算够格**（**2026-12-11 封地曲线 · 用户口径**）：
-            //    分家是"封地超过人手需求"的出口，未超限的家族不立族。
-            if (!FiefLimitPolicy.ExceedsNeed(clan))
+            // ② **人力/封地压力之一才算够格**（**2026-12-11 封地曲线 · 用户口径**）：
+            //    人力富余（R ≥ 1，分人）或封地超限（N > SoftCap，分地）——两者互斥，故取 OR。
+            if (!FiefLimitPolicy.ExceedsNeed(clan) && !FiefLimitPolicy.HasManpowerSurplus(clan))
             {
                 RoundtableDiagnostics.LogError(
-                    $"[家族会议] 立族动议被拒：{clan.Name} 封地 {FiefLimitPolicy.FiefCount(clan)}"
-                    + $" 未超软上限 {FiefLimitPolicy.SoftCap(clan)}（人手需求）⇒ 无需分家");
+                    $"[家族会议] 立族动议被拒：{clan.Name} 自由人手 {FiefLimitPolicy.FreeHands(clan)}（需 ≥1）"
+                    + $" 且封地 {FiefLimitPolicy.FiefCount(clan)} ≤ 软上限 {FiefLimitPolicy.SoftCap(clan)} ⇒ 无立族压力");
                 RoundtableDiagnostics.Notify(Localizer.Pick(
-                    $"本家族封地 {FiefLimitPolicy.FiefCount(clan)} 处，未超过人手需求（上限 {FiefLimitPolicy.SoftCap(clan)} 处）——无需分家。",
-                    $"Your clan holds {FiefLimitPolicy.FiefCount(clan)} fiefs, within its manpower capacity ({FiefLimitPolicy.SoftCap(clan)}) - no need to split."));
+                    $"本家族自由人手 {FiefLimitPolicy.FreeHands(clan)}（未富余），封地 {FiefLimitPolicy.FiefCount(clan)} 处也未超上限 {FiefLimitPolicy.SoftCap(clan)}——无需分家。",
+                    $"Your clan has {FiefLimitPolicy.FreeHands(clan)} free hands (no surplus) and {FiefLimitPolicy.FiefCount(clan)} fiefs within the cap ({FiefLimitPolicy.SoftCap(clan)}) - no need to split."));
                 return;
             }
 
