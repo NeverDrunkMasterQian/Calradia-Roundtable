@@ -59,6 +59,10 @@ namespace CalradiaRoundtable.Core
                     var enemy = FindKingdom(a.EnemyKingdomId);
                     var clan = FindClan(a.ClanId);
                     if (enemy == null || clan == null || clan == Clan.PlayerClan) continue;
+                    // ★ **2026-12-11 修（用户实证：德鲁伊莫尔堡卡 3 队）**：战线分配是 30 天才重算的旧值，
+                    //   议和后 `EnemyKingdomId` 仍指向已停战国 ⇒ 继续 `SetMoveBesiegeSettlement` 打一个
+                    //   不再交战的目标，原版围城无效、部队原地卡住。消费端必须先校验当前是否仍交战。
+                    if (!kingdom.IsAtWarWith(enemy)) continue;
 
                     var party = clan.Leader?.PartyBelongedTo;
                     if (party == null || party.IsMainParty || party.Army != null || !acted.Add(party.StringId))

@@ -34,6 +34,8 @@ namespace CalradiaRoundtable.Core
                 var enemy = FindKingdom(a.EnemyKingdomId);
                 var party = clan?.Leader?.PartyBelongedTo;
                 if (clan == null || enemy == null || party == null) continue;
+                // **2026-12-11 修**：与战术层同源——旧战线分配指向已停战国时不得再下进攻令。
+                if (!kingdom.IsAtWarWith(enemy)) continue;
                 if (clan == Clan.PlayerClan || party.IsMainParty || party.Army != null) continue;
                 if (party.DefaultBehavior != AiBehavior.None && party.DefaultBehavior != AiBehavior.Hold) continue;
 

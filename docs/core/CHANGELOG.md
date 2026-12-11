@@ -8,6 +8,20 @@
 
 **版本一览（新到旧）**：**`v3.0.1` 2026-12-11** ｜ `v2.0.0` 2026-12-01 ｜ `v1.3.2` 2026-11-03 ｜ `v1.3.1` 2026-10-19 ｜ `v1.3.0` 2026-10-04 ｜ `v1.2.1` 2026-09-24 ｜ `v1.2.0` 2026-09-21 ｜ `v1.1.0` 2026-09-16
 
+## [未发版] - 2026-12-11（**停战后旧战线仍下令围城/进攻 · 消费端缺交战校验**）
+
+**用户实证**：德鲁伊莫尔堡卡了 3 队瓦兰迪亚部队；瓦兰迪亚在 12-10 23:07 会议已是「敌国 0 / 决议 建设」（与巴旦尼亚停战），但 `ClanFrontAssignments` 仍保留旧战线「巴旦尼亚」。
+
+**根因**：`ClanFrontAssignments` 30 天才重算（`AssignmentRefreshDays`），停战后旧值仍在；`V2TacticalLayer` / `V2CommandEngine.Offense` 直接信任 `EnemyKingdomId`，**没有 `kingdom.IsAtWarWith(enemy)` 校验** ⇒ 继续 `SetMoveBesiegeSettlement` 打一个不再交战的目标，原版围城无效、部队原地卡住。（`V2ArmyCommand` 军团层已有校验，故没这问题。）
+
+**修复（3 处消费端 + 1 处重算）**：
+
+1. `V2TacticalLayer.Tick`：`!kingdom.IsAtWarWith(enemy)` ⇒ 跳过；
+2. `V2CommandEngine.Offense.TickOffensive`：同上；
+3. `V2CommandEngine.RebuildClanAssignments`：`FrontAllocations` 只保留当前仍交战的敌国。
+
+**验证**：编译 0/0；测试 190/0/4 Skip；静态门禁 PASS（release `staleDll=1` 因游戏在跑暂未部署）。**待部署**：游戏退出后同步 DLL 并跑含 deploy 的门禁。
+
 ## [v3.0.1] - 2026-12-11（**封地上限曲线 · 人手需求 + 立族联动**）
 
 > **本版同时包含 2026-12-07 的族长唯一化 NRE 修复与战术/战略日志去重**（见下方两个未发版节）。**对外版本与 `SubModule.xml <Version>` 统一为 `v3.0.1`**（2026-12-11 用户指示；旧档会提示「模组不匹配」）。

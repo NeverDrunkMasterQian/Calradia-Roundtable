@@ -241,8 +241,11 @@ namespace CalradiaRoundtable.Core
                 return;
 
             state.ClanFrontAssignments.Clear();
+            // **2026-12-11 修**：重算时只保留**当前仍交战**的战线——议和后 `FrontAllocations` 里的旧敌国
+            // 不得再被分给家族（否则消费端即便有校验，也会在 30 天内持续拿到一个无效目标）。
             var allocations = state.FrontAllocations
-                .Where(a => a != null && !string.IsNullOrEmpty(a.EnemyKingdomId))
+                .Where(a => a != null && !string.IsNullOrEmpty(a.EnemyKingdomId)
+                            && FindKingdom(a.EnemyKingdomId) is Kingdom e && kingdom.IsAtWarWith(e))
                 .ToList();
             if (allocations.Count == 0) return;
 
