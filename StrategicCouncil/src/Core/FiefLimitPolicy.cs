@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Settlements;
 
 namespace CalradiaRoundtable.Core
 {
@@ -57,12 +58,64 @@ namespace CalradiaRoundtable.Core
             return tier <= 0 ? 0 : tier - 1;
         }
 
-        /// <summary>软上限：可健康管理的封地数（超过 ⇒ 变贵/降权，不直接拒绝）。</summary>
-        public static int SoftCap(Clan clan)
+        /// <summary>全大陆城镇+城堡总数（约 253；动态取，避免写死）。</summary>
+        public static int TotalFiefs()
+            => Settlement.All.Count(s => s != null && (s.IsTown || s.IsCastle));
+
+        /// <summary>
+        /// 全大陆**家族总数**（含玩家王室、含无地/新立族；**排除雇佣兵**——用户 2026-12-11 口径）。
+        /// </summary>
+        public static int CountAllClans()
         {
-            int cap = AdultLords(clan) - PartyDemand(clan) - FreeHandsMin + GovernmentBonus(clan);
-            return Math.Max(1, cap);
+            int n = 0;
+            foreach (var k in Kingdom.All)
+            {
+                if (k?.Clans == null) continue;
+                foreach (var c in k.Clans)
+                    if (c?.Leader != null && !RoundtableEngine.IsMercenaryClan(c)) n++;
+            }
+            return n;
         }
+
+        // ══ **总量配额**（2026-12-11 用户二次拍板）════════════════════════════════
+        // 用户经验：完整征服后约 **20 个家族**分 253 座 ⇒ 平均 12.65 座/家。
+        // 旧人手公式（Tier 5~6 ⇒ 6~10）**低于**这个平均，等于限制扩张而非限制囤地。
+        // ⇒ 改为"配额主导、人手只做下限"：
+        //    Quota   = ceil(253 / max(N, 20))   // 终局锚点 20 家 ⇒ 13；早期 N 大 ⇒ 3~5
+        //    SoftCap = max(3, Quota)            // 至少 3 座，防新族被卡死
+        //    HardCap = SoftCap + 1
+        // 人手公式（AdultLords - PartyDemand - FreeHandsMin）**不再参与上限**，只保留：
+        //   · HasManpowerSurplus（立族动机，R ≥ 1）；
+        //   · FreeHands（日志读数）。
+
+        /// <summary>终局锚点：用户经验"完整征服后约 20 个家族"。</summary>
+        public const int TerminalClanAnchor = 20;
+
+        /// <summary>软上限下限（新族至少能管 3 座；人手公式退化为这个常量下限）。</summary>
+        public const int MinSoftCap = 3;
+
+        private static int _quotaDay = int.MinValue;
+        private static int _quota = -1;
+
+        /// <summary>
+        /// **总量配额软上限**：`ceil(总据点 / max(N, 20))`，下限 3。
+        /// 日切缓存（N 与据点总数一天内变化不大，且消费端在 UI 里高频调用）。
+        /// </summary>
+        public static int QuotaCap()
+        {
+            int today = RoundtableEngine.CurrentDay;
+            if (today == _quotaDay && _quota > 0) return _quota;
+
+            int total = TotalFiefs();
+            int n = Math.Max(CountAllClans(), TerminalClanAnchor);
+            int cap = (int)Math.Ceiling((double)total / n);
+            _quota = Math.Max(MinSoftCap, cap);
+            _quotaDay = today;
+            return _quota;
+        }
+
+        /// <summary>软上限：配额主导 ＋ 政体修正（人手公式已降为 <see cref="MinSoftCap"/> 下限）。</summary>
+        public static int SoftCap(Clan clan) => QuotaCap() + GovernmentBonus(clan);
 
         /// <summary>硬上限：达到后拒绝新增获得（竞拍/受封/恩典）。</summary>
         public static int HardCap(Clan clan) => SoftCap(clan) + HardCapWidth;
@@ -75,7 +128,7 @@ namespace CalradiaRoundtable.Core
         /// 这是与"封地超限"**互补**的立族动机（人多地少 ⇒ 分人开枝散叶）。
         /// ⚠️ 两者在公式上**互斥**：封地超限 ⇒ `R &lt; 1` ⇒ 本判据必为 false ⇒ 立族取 OR。
         /// </summary>
-        public static bool HasManpowerSurplus(Clan clan) => FreeHands(clan) >= 1;
+        public static bool HasManpowerSurplus(Clan clan) => FreeHands(clan) >= FreeHandsMin;
 
         /// <summary>当前封地是否已达硬上限。</summary>
         public static bool AtHardCap(Clan clan) => FiefCount(clan) >= HardCap(clan);
