@@ -34,11 +34,13 @@ $retiredAllowed = @('docs/README.md', 'docs/core/蓝图.md')
 
 # ---- scan set ----------------------------------------------------------------
 $allMd = @(Get-ChildItem $root -Recurse -File -Filter *.md -ErrorAction SilentlyContinue | Where-Object {
-    $_.FullName.Substring($root.Length + 1) -notmatch '^(bin|obj|\.git|release|dist|node_modules)\\'
+    # 2026-12-11 修：分隔符必须跨平台（`[\\/]`）——原先只写 `\\`，Linux CI 上 `^docs\\archive\\` 不匹配，
+    # 把冻结的 docs/archive/ 也扫进来，34 条历史旧引用被误报为 unresolved（本地 Windows 反而 PASS）。
+    $_.FullName.Substring($root.Length + 1) -notmatch '^(bin|obj|\.git|release|dist|node_modules)[\\/]'
 })
 # archive/ is frozen history: its own references are never rewritten, so never audited either.
 $mdFiles = @($allMd | Where-Object {
-    $_.FullName.Substring($root.Length + 1) -notmatch '^docs\\archive\\'
+    $_.FullName.Substring($root.Length + 1) -notmatch '^docs[\\/]archive[\\/]'
 })
 
 # ---- collect references ------------------------------------------------------
