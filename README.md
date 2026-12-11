@@ -38,7 +38,13 @@
 - 想让国家换个方向打——身为君主，改革政体、向派系首领递话；身为封臣，把你那一票按影响力砸进决议。
 - 看见 AI 忽然死战、忽然停手，想知道为什么——决议六档与大远征规则，让整块大陆的战略走向「有迹可循」。
 
-## 本版修复（v1.3.2 · 2026-11-03｜BUG 修复小版本）
+## 本版更新（v3.0.1 · 2026-12-11｜封地上限曲线 + 立族联动）
+- **封地上限按人手算**：软上限 = 成年领主 −（等级−1）− 1 ＋ 政体修正；硬上限 +1。超软上限竞拍越囤越贵，到硬上限拒绝新增（竞拍/受封/恩典）。
+- **立族联动**：只有人力富余（自由人手 ≥1）或封地超限的家族才分家；未达压力不进候选。
+- **政体修正**：专制 +1、联邦 +1；寡头/共和 0。
+- ⚠ **版本号统一**：对外版本与 `SubModule.xml <Version>` 均为 `v3.0.1`（旧档会提示「模组不匹配」，建议新开档或先备份）。
+
+## 上一版修复（v1.3.2 · 2026-11-03｜BUG 修复小版本）
 - **外敌攻占**：敌国取得的城不再被本国过期分封排期抢回；过期排期与待偿同步作废。
 - **玩家君主**：AI 不再代行恩典/褫夺；不忠 ≥8 的抄地改为弹「是/否」，否后 30 天不再追问。
 - **买地不涨不忠**：删除“未参战拍得城池 +2”，改战功待偿——拍卖抽成交价 20% 分红、免费分封扣关系、君主保留满 5 年按季结算（每族每季 ≤2）。
@@ -54,7 +60,7 @@
 | 项 | 值 |
 |---|---|
 | 模块 ID | `CalradiaRoundtable` |
-| 版本 | v1.3.2（模块 `<Version>` 同步为 `v1.3.2`；升版后老档会提示不匹配） |
+| 版本 | v3.0.1（模块 `<Version>` 同步为 `v3.0.1`；升版后老档会提示不匹配） |
 | 游戏版本 | 骑马与砍杀2：霸主 v1.5.3 |
 | 前置 | Bannerlord.Harmony、Bannerlord.ButterLib、Bannerlord.UIExtenderEx、Mod Configuration Menu v5（下称"四前置"） |
 
@@ -85,6 +91,8 @@
 ## 更新日志
 
 只记最近一版。v1.2.2 以前的批次原文见 [`docs/archive/CHANGELOG-历史卷.md`](docs/archive/CHANGELOG-历史卷.md)，完整索引见 [`docs/core/CHANGELOG.md`](docs/core/CHANGELOG.md)。
+
+**v3.0.1（2026-12-11）**——封地上限曲线 + 立族联动：软上限按人手算（成年领主 − 带队需求 − 1 + 政体修正）、硬上限 +1；超软竞拍变贵、到硬拒绝新增；立族仅限人力富余或封地超限；`SubModule <Version>` 统一 v3.0.1。
 
 **v1.3.2（2026-11-03）**——BUG 修复小版本：外敌攻占的城不再被本国过期排期抢回；玩家君主不再被 AI 代行恩典/褫夺；不忠 ≥8 自动抄地改手动「是/否」；拍卖买地不再涨不忠（改战功待偿：20% 分红 / 免费分封扣关系 / 5 年按季结算）；读档不再刷屏未分配领地通知；同立场派系自动合并；玩家君主国封臣恢复自动结婚 ＋ 媒人台批量撮合；立族 NPC 固定 2 男 2 女。
 
@@ -261,7 +269,7 @@ Legitimate in the open, human in the dark.
 | Item | Value |
 |---|---|
 | Module ID | `CalradiaRoundtable` |
-| Version | v1.3.2 (module `<Version>` is now v1.3.2; old saves will report a mismatch) |
+| Version | v3.0.1 (module `<Version>` is now v3.0.1; old saves will report a mismatch) |
 | Game version | Mount & Blade II: Bannerlord v1.5.3 |
 | Requirements | Bannerlord.Harmony, Bannerlord.ButterLib, Bannerlord.UIExtenderEx, Mod Configuration Menu v5 (the "four prerequisites") |
 
@@ -292,6 +300,8 @@ The module display name stays ASCII (`Calradia Roundtable`). The launcher cannot
 ## Changelog
 
 Only the latest version is listed here. Pre-v1.2.1 batch texts live in [`docs/archive/CHANGELOG-历史卷.md`](docs/archive/CHANGELOG-历史卷.md); the full index is in [`docs/core/CHANGELOG.md`](docs/core/CHANGELOG.md).
+
+**v3.0.1 (2026-12-11)** — fief-cap curve + clan-founding linkage: manpower-based soft cap (adult lords − party demand − 1 + government bonus), hard cap +1; above soft bids cost more, at hard new acquisitions are refused; clan founding only with manpower surplus or fief overflow; `SubModule <Version>` unified to v3.0.1.
 
 **v1.3.2 (2026-11-03)** — bug-fix release: enemy captures no longer pulled back by a stale native distribution queue; AI no longer performs grace/seizure for a player ruler; disloyalty >=8 confiscation is a manual yes/no; buying land no longer raises disloyalty (war-claim settlement: 20% dividend / free-grant relation loss / 5-year conversion); no more repeated unassigned-fief notices on load; identical-stance factions merge; vassals auto-marry again plus a matchmaker bulk screen; clan-founding NPCs fixed at 2 male + 2 female.
 
