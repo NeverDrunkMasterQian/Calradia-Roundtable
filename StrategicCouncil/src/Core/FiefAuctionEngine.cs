@@ -498,6 +498,14 @@ namespace CalradiaRoundtable.Core
                     RoundtableDiagnostics.Log($"[分封] {clan.Name} 不忠越线，论功行赏剔除，顺延下一位");
                     continue;
                 }
+                // **2026-12-18 修**：已达硬上限的家族不能受封（`GrantFree` 会拒绝）⇒ 顺延下一位，
+                // 否则会出现"免费分封未落定 → 次日重试 → 永远失败"的 837 条死循环（实机日志证据）。
+                if (!FiefLimitPolicy.CanBeGranted(clan))
+                {
+                    RoundtableDiagnostics.Log(
+                        $"[分封] {clan.Name} 封地 {FiefLimitPolicy.FiefCount(clan)} ≥ 硬上限 {FiefLimitPolicy.HardCap(clan)}，论功行赏顺延下一位");
+                    continue;
+                }
                 return clan;
             }
             return null;

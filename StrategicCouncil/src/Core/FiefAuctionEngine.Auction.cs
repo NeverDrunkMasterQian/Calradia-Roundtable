@@ -110,7 +110,15 @@ namespace CalradiaRoundtable.Core
                         if (playerIsVassal && !auction.PlayerRequestAsked)
                             UiPort.RequestFiefContest(kingdom, state, auction);
                         else
-                            ResolveContest(kingdom, state, auction);
+                        {
+                            // **2026-12-18 修（用户实证：AI 领主从不向 AI 国王申领）**：
+                            // `ProcessVassalRequests` 原先**零调用点**（死路径）——V2 角逐把 KeepByRuler
+                            // 分支改成了直接 `ResolveContest`，把"封臣申领（按性格/关系/影响力由君主定夺）"
+                            // 整条线丢了。先让封臣申领；无人申领/未落定再走角逐收口。
+                            ProcessVassalRequests(kingdom, state, auction);
+                            if (!auction.Finalized && !auction.RequestHandled)
+                                ResolveContest(kingdom, state, auction);
+                        }
                     }
 
                     // **P1-6（2026-10-01 交叉审核）**：`FreeGrant` **可能没落定**——

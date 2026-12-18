@@ -8,6 +8,22 @@
 
 **版本一览（新到旧）**：**`v3.0.1` 2026-12-11** ｜ `v2.0.0` 2026-12-01 ｜ `v1.3.2` 2026-11-03 ｜ `v1.3.1` 2026-10-19 ｜ `v1.3.0` 2026-10-04 ｜ `v1.2.1` 2026-09-24 ｜ `v1.2.0` 2026-09-21 ｜ `v1.1.0` 2026-09-16
 
+## [未发版] - 2026-12-18（**AI 封臣申领接线 + 免费分封硬上限死循环修复**）
+
+**用户实证**："AI 领主对 AI 国王申请领地"从未出现（全文件日志 `申领` 0 条），对玩家倒是有。
+
+**根因**：
+
+1. `ProcessVassalRequests`（封臣申领：按性格 `WantsMoreLand` → 不忠/寡头过滤 → 战功第一/影响力排序 → 关系/影响力批准）**零调用点**——V2 角逐把 `KeepByRuler` 分支改成直接 `ResolveContest`，丢掉了"封臣申领"整条线；
+2. 日志 837 条 `免费分封**未落定**`：`FirstLoyalCandidate` 选到已达硬上限的家族（如塔叙克斯 10 座 ≥ 硬上限 5），`GrantFree` 拒绝 → 未落定 → 次日重试，死循环。
+
+**修复**：
+
+1. `TickAuctionV2` 的 `KeepByRuler` 分支：先调 `ProcessVassalRequests`，`!Finalized && !RequestHandled` 再 `ResolveContest`（玩家封臣走 `RequestFiefContest` 不变；玩家君主只提醒不自动批不变）；
+2. `FirstLoyalCandidate`：跳过 `!FiefLimitPolicy.CanBeGranted`（已达硬上限）的家族，顺延下一位；全不合格则改 `KeepByRuler` 暂持。
+
+**验证**：编译 0/0；测试 190/0/4 Skip；门禁 9 PASS；DLL **988,160 B / `FA2262BF44E5…`**，dev＝module＝release 一致。
+
 ## [未发版] - 2026-12-18（**AI 君主超限自动分配 · 先弱小后强大**）
 
 **用户口径**："当 AI 君主持有的城市超过他应该持有的数量后，开始进行分配，分配逻辑是先补充弱小家族，然后是强大家族。"
