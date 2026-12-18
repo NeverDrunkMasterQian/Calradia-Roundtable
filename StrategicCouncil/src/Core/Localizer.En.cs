@@ -552,7 +552,6 @@ namespace CalradiaRoundtable.Core
             ["directive_defensive"] = "Hold our own lands",
             ["directive_none"] = "no directive",
             ["politics_block_no_data"] = "No political data for this realm yet.",
-            ["politics_block_at_war"] = "The realm is at war; pacts are not for now.",
             ["politics_block_ruler_no_faction"] = "You are the ruler and should not form factions - factions are raised against the ruler.",
             ["politics_block_already_in_faction"] = "You are already in a faction; leave it first.",
             ["politics_block_pact_self"] = "You cannot forge a pact with yourself.",

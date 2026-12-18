@@ -71,8 +71,7 @@ namespace CalradiaRoundtable.Core
             var playerClan = Clan.PlayerClan;
             if (kingdom == null || state == null || playerClan?.Leader == null)
                 return Localizer.Get("politics_block_no_data");
-            // 与自动路径同规（见 TryFormPacts）：仗没打完，政治重心不在此
-            if (StrategicCulture.IsKingdomAtWar(kingdom)) return Localizer.Get("politics_block_at_war");
+            // **2026-12-18 用户口径**：战时也允许拉帮结派 ⇒ 战争不再拦截玩家亲缔私盟。
             return null;
         }
 

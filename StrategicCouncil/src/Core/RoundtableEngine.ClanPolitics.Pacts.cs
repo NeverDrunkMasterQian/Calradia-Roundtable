@@ -36,7 +36,8 @@ namespace CalradiaRoundtable.Core
         public static void TryFormPacts(Kingdom kingdom, KingdomState state)
         {
             if (kingdom == null || state == null) return;
-            if (StrategicCulture.IsKingdomAtWar(kingdom)) return;
+            // **2026-12-18 用户口径**：战争时期太长了，几乎没有完全和平的窗口期 ⇒ 战时也允许拉帮结派（结新盟）。
+            // 原 `if (StrategicCulture.IsKingdomAtWar(kingdom)) return;` 已移除。
             state.Pacts ??= new List<ClanPactRecord>();
             int skippedByCap = 0;   // 本日因"任一方盟约已满"而跳过的组数（循环后一次性留痕，避免 n² 行刷屏）
             int skippedByKind = 0;  // 本日因"三轨皆满"而跳过的组数（2026-10-05；同类排他纳入 AI 选轨后新增）

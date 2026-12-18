@@ -581,7 +581,6 @@ namespace CalradiaRoundtable.Core
             ["directive_defensive"] = "固守本土",
             ["directive_none"] = "无训示",
             ["politics_block_no_data"] = "本国尚无政治生态数据",
-            ["politics_block_at_war"] = "国在战中，此刻不谈私盟",
             ["politics_block_ruler_no_faction"] = "你是君主，本就不该结党——派系是冲着君主来的",
             ["politics_block_already_in_faction"] = "你已在某个派系之中，先退出再说",
             ["politics_block_pact_self"] = "不能与自己结盟",
